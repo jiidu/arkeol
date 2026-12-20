@@ -192,10 +192,8 @@ const ITEMS = [
 ];
 store.items = store.items || {};
 (function () {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (s && s.items) store.items = s.items;
-  } catch (e) {}
+  const saved = readSavedStore();
+  if (saved && saved.items) store.items = saved.items;
 })();
 function rollKeepsake(x, y) {
   if (Math.random() > 0.4) return;

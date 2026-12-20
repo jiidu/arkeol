@@ -9,13 +9,11 @@ let inTent = false,
   tentSnap = null,
   tentBack = null;
 (function () {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (s) {
-      store.shots = s.shots || {};
-      store.maxLayer = s.maxLayer || 1;
-    }
-  } catch (e) {}
+  const saved = readSavedStore();
+  if (saved) {
+    store.shots = saved.shots || {};
+    store.maxLayer = saved.maxLayer || 1;
+  }
 })();
 const TL = (en, fi) => (LANG === 'fi' ? fi : en);
 

@@ -73,10 +73,8 @@ const WDEF = {
 };
 store.wardrobe = store.wardrobe || { own: {}, look: {} };
 (function () {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (s && s.wardrobe) store.wardrobe = s.wardrobe;
-  } catch (e) {}
+  const saved = readSavedStore();
+  if (saved && saved.wardrobe) store.wardrobe = saved.wardrobe;
   const w = store.wardrobe;
   w.own = w.own || {};
   w.look = Object.assign({}, WDEF, w.look || {});

@@ -225,10 +225,8 @@ RECIPES.find(r => r.id === 'silkrope').make = () => {
 };
 store.recipes = store.recipes || {};
 (function () {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (s && s.recipes) store.recipes = s.recipes;
-  } catch (e) {}
+  const saved = readSavedStore();
+  if (saved && saved.recipes) store.recipes = saved.recipes;
   for (const r of RECIPES) if (r.start) store.recipes[r.id] = 1;
 })();
 const knowsRecipe = id => !!store.recipes[id];

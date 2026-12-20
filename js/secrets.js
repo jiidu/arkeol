@@ -11,10 +11,8 @@ let terms = [],
   termBusy = false;
 store.dbs = store.dbs || {};
 (function () {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (s && s.dbs) store.dbs = s.dbs;
-  } catch (e) {}
+  const saved = readSavedStore();
+  if (saved && saved.dbs) store.dbs = saved.dbs;
 })();
 
 /* ------------------------------------------------ puzzles: always an integer answer */
