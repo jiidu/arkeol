@@ -29,6 +29,7 @@ index.html        Page markup: canvas, HUD, menus and every screen (all hidden b
 favicon.svg       16×16 pixel-art icon (pickaxe and gem)
 css/style.css     All styling. Later rules deliberately override earlier ones in places
 js/               Game code, loaded in a fixed order (see below)
+.prettierrc.json  Formatter settings (Prettier) for js/ and css/
 LICENSE           GNU GPL v3
 NOTICE            Additional attribution term under GPL §7(b)
 README.md         Short project description
@@ -279,8 +280,10 @@ Add `{id, n:{en,fi}, d:{en,fi}}` to `ACH` (`ui.js`) and call `unlock(id)` where 
 ## Conventions
 
 - Plain ES2020+ JavaScript. No frameworks and no external code at runtime.
-- The code is written in a dense style, so prefer small, local edits. Keep related logic together, and keep
-  new systems in their own file with a clear hook into the core.
+- JavaScript and CSS are formatted with Prettier (`.prettierrc.json`). Run
+  `npx prettier@3 --write "js/**/*.js" css/style.css` after editing. `index.html` is left as it is.
+- Prefer small, local edits. Keep related logic together, and keep new systems in their own file with a
+  clear hook into the core.
 - Pixel art is drawn in code. Keep shapes on whole pixels with `Math.round` to avoid blur.
 - Both languages for every visible string. Neutral, non-futuristic wording.
 - Respect `prefers-reduced-motion` for decorative CSS animation.
@@ -316,6 +319,7 @@ development is a headless browser (for example Playwright with Chromium):
 Before submitting a change:
 
 - Run `node --check` on every file in `js/`.
+- Run `npx prettier@3 --check .` and fix anything it reports.
 - Play at least a few layers of each kind.
 - Test both languages.
 - Test a narrow (phone-sized) viewport.
