@@ -12,7 +12,7 @@ let terms = [],
 store.dbs = store.dbs || {};
 (function () {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s && s.dbs) store.dbs = s.dbs;
   } catch (e) {}
 })();
@@ -24,7 +24,7 @@ function makePuzzle(lv) {
   const kinds = ['arith', 'seq', 'bin', 'eq'];
   if (d >= 4) kinds.push('mod', 'seq');
   if (d >= 5) kinds.push('hex', 'fib');
-  const k = pickR(kinds);
+  const k = pickRandom(kinds);
   let q, a;
   if (k === 'arith') {
     const x = R(3, 6 + d),
@@ -89,7 +89,7 @@ function makePuzzle(lv) {
   }
   const opts = new Set([a]);
   for (let g = 0; opts.size < 4 && g < 200; g++) {
-    const o = a + pickR([-1, 1]) * R(1, Math.max(3, Math.round(Math.abs(a) * 0.25) + 2));
+    const o = a + pickRandom([-1, 1]) * R(1, Math.max(3, Math.round(Math.abs(a) * 0.25) + 2));
     if (o >= 0 || a < 0) opts.add(o);
   }
   for (let o = a + 1; opts.size < 4; o++) opts.add(o);
@@ -134,8 +134,8 @@ function spawnSecrets(lv, H) {
     for (let a = 0; a < 400; a++) {
       const w = 9,
         h = 5,
-        x0 = ri(4, MW - w - 4),
-        y0 = ri(Math.max(sy + 3, 9), MH - h - 4);
+        x0 = ri(4, MAP_WIDTH - w - 4),
+        y0 = ri(Math.max(sy + 3, 9), MAP_HEIGHT - h - 4);
       if (!freeRect(x0, y0, w, h)) continue;
       const side = r() < 0.5 ? -1 : 1,
         dx = side < 0 ? x0 : x0 + w - 1;
@@ -146,12 +146,12 @@ function spawnSecrets(lv, H) {
         }
       const door = [];
       for (const dy of [h - 3, h - 2]) {
-        grid[idx(dx, y0 + dy)] = VDOOR;
+        grid[idx(dx, y0 + dy)] = VAULT_DOOR;
         door.push([dx, y0 + dy]);
       }
       for (let k = 1; k <= 3; k++) {
         const xx = dx + side * k;
-        for (const dy of [h - 3, h - 2]) if (grid[idx(xx, y0 + dy)] !== BED) grid[idx(xx, y0 + dy)] = AIR;
+        for (const dy of [h - 3, h - 2]) if (grid[idx(xx, y0 + dy)] !== BEDROCK) grid[idx(xx, y0 + dy)] = AIR;
         if (!isSolid(xx, y0 + h - 1)) grid[idx(xx, y0 + h - 1)] = STONE;
       }
       protRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
@@ -160,11 +160,11 @@ function spawnSecrets(lv, H) {
       // treasure inside
       const fy = y0 + h - 2,
         cx = x0 + Math.floor(w / 2);
-      crates.push({ x: cx * T + 2, y: (fy + 1) * T - 11.001, w: 12, h: 11 });
+      crates.push({ x: cx * TILE_SIZE + 2, y: (fy + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
       for (let k = 0; k < 3; k++)
         pickups.push({
-          x: (x0 + 2 + k * 2) * T + 5,
-          y: (fy + 1) * T - 5.001,
+          x: (x0 + 2 + k * 2) * TILE_SIZE + 5,
+          y: (fy + 1) * TILE_SIZE - 5.001,
           w: 6,
           h: 5,
           vx: 0,
@@ -177,8 +177,8 @@ function spawnSecrets(lv, H) {
       if (r() < 0.6) {
         const rel = chooseRelic();
         pickups.push({
-          x: (cx + 2) * T + 4,
-          y: (fy + 1) * T - 8.001,
+          x: (cx + 2) * TILE_SIZE + 4,
+          y: (fy + 1) * TILE_SIZE - 8.001,
           w: 8,
           h: 8,
           vx: 0,
@@ -192,8 +192,8 @@ function spawnSecrets(lv, H) {
       }
       if (r() < 0.5)
         pickups.push({
-          x: (cx - 2) * T + 4,
-          y: (fy + 1) * T - 6.001,
+          x: (cx - 2) * TILE_SIZE + 4,
+          y: (fy + 1) * TILE_SIZE - 6.001,
           w: 7,
           h: 6,
           vx: 0,
@@ -207,14 +207,14 @@ function spawnSecrets(lv, H) {
         const lk = lockedRecipes();
         if (lk.length)
           pickups.push({
-            x: (x0 + 1) * T + 4,
-            y: (fy + 1) * T - 6.001,
+            x: (x0 + 1) * TILE_SIZE + 4,
+            y: (fy + 1) * TILE_SIZE - 6.001,
             w: 8,
             h: 6,
             vx: 0,
             vy: 0,
             kind: 'recipe',
-            rid: pickR(lk).id,
+            rid: pickRandom(lk).id,
             value: 0,
             t: 99,
             still: true,
@@ -222,8 +222,8 @@ function spawnSecrets(lv, H) {
       }
       // the lever or button that opens it, somewhere else in the layer
       for (let b = 0; b < 3000 && !v.lever; b++) {
-        const x = ri(2, MW - 3),
-          y = ri(sy, MH - 3);
+        const x = ri(2, MAP_WIDTH - 3),
+          y = ri(sy, MAP_HEIGHT - 3);
         const dd = Math.hypot(x - dx, y - (y0 + h - 2));
         if (dd < 3 || dd > (b < 2000 ? 8 : 12)) continue;
         if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
@@ -255,8 +255,8 @@ function spawnSecrets(lv, H) {
   // old computers
   const nT = lv >= 2 ? (r() < 0.65 ? 1 : 0) + (lv >= 5 && r() < 0.35 ? 1 : 0) : 0;
   for (let a = 0; a < 1500 && terms.length < nT; a++) {
-    const x = ri(3, MW - 4),
-      y = ri(sy + 2, MH - 3);
+    const x = ri(3, MAP_WIDTH - 4),
+      y = ri(sy + 2, MAP_HEIGHT - 3);
     if (
       !airFloor(x, y) ||
       !airFloor(x + 1, y) ||
@@ -276,20 +276,37 @@ function spawnSecrets(lv, H) {
 function secretsHint(p, cx) {
   const cy = p.y + p.h / 2;
   for (const tm of terms) {
-    if (Math.abs(tm.tx * T + 16 - cx) < 1.6 * T && Math.abs(tm.ty * T + 8 - cy) < 1.3 * T) {
+    if (
+      Math.abs(tm.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
+      Math.abs(tm.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+    ) {
       if (hit.act) openTerm(tm);
-      return tm.locked ? t('termDead') : tm.solved ? t('termDone') : coarse ? t('hintTermT') : t('hintTerm');
+      return tm.locked
+        ? t('termDead')
+        : tm.solved
+          ? t('termDone')
+          : isCoarsePointer
+            ? t('hintTermT')
+            : t('hintTerm');
     }
   }
   for (const v of vaults) {
     const L = v.lever;
-    if (L && Math.abs(L.tx * T + 8 - cx) < 1.3 * T && Math.abs(L.ty * T + 8 - cy) < 1.3 * T) {
+    if (
+      L &&
+      Math.abs(L.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
+      Math.abs(L.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+    ) {
       if (hit.act) pullLever(v);
       return v.open ? t('leverDone') : L.k === 'lever' ? t('hintLever') : t('hintButton');
     }
     if (!v.open) {
       for (const [x, y] of v.door)
-        if (Math.abs(x * T + 8 - cx) < 2 * T && Math.abs(y * T + 8 - cy) < 1.5 * T) return t('vaultLocked');
+        if (
+          Math.abs(x * TILE_SIZE + 8 - cx) < 2 * TILE_SIZE &&
+          Math.abs(y * TILE_SIZE + 8 - cy) < 1.5 * TILE_SIZE
+        )
+          return t('vaultLocked');
     }
   }
   return '';
@@ -297,11 +314,11 @@ function secretsHint(p, cx) {
 function secretsClick(m, cx) {
   for (const tm of terms)
     if (
-      m.x > tm.tx * T &&
-      m.x < tm.tx * T + 2 * T &&
-      m.y > tm.ty * T - 4 &&
-      m.y < tm.ty * T + T &&
-      Math.hypot(tm.tx * T + 16 - cx, tm.ty * T - P.y) < 4 * T
+      m.x > tm.tx * TILE_SIZE &&
+      m.x < tm.tx * TILE_SIZE + 2 * TILE_SIZE &&
+      m.y > tm.ty * TILE_SIZE - 4 &&
+      m.y < tm.ty * TILE_SIZE + TILE_SIZE &&
+      Math.hypot(tm.tx * TILE_SIZE + 16 - cx, tm.ty * TILE_SIZE - P.y) < 4 * TILE_SIZE
     ) {
       openTerm(tm);
       return true;
@@ -310,9 +327,9 @@ function secretsClick(m, cx) {
     const L = v.lever;
     if (
       L &&
-      Math.abs(m.x - (L.tx * T + 8)) < 10 &&
-      Math.abs(m.y - (L.ty * T + 8)) < 10 &&
-      Math.hypot(L.tx * T + 8 - cx, L.ty * T - P.y) < 3 * T
+      Math.abs(m.x - (L.tx * TILE_SIZE + 8)) < 10 &&
+      Math.abs(m.y - (L.ty * TILE_SIZE + 8)) < 10 &&
+      Math.hypot(L.tx * TILE_SIZE + 8 - cx, L.ty * TILE_SIZE - P.y) < 3 * TILE_SIZE
     ) {
       pullLever(v);
       return true;
@@ -333,7 +350,7 @@ function pullLever(v) {
   }, 250);
   v.opening = 1;
   const [x, y] = v.door[0],
-    far2 = Math.hypot(x * T - P.x, y * T - P.y) > 8 * T;
+    far2 = Math.hypot(x * TILE_SIZE - P.x, y * TILE_SIZE - P.y) > 8 * TILE_SIZE;
   floatText(P.x + 5, P.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
   unlock('vault1');
 }
@@ -342,10 +359,19 @@ function updSecrets() {
     if (!v.opening || v.open) continue;
     v.opening++;
     if (v.opening % 14 === 0) {
-      const c = v.door.find(([x, y]) => grid[idx(x, y)] === VDOOR);
+      const c = v.door.find(([x, y]) => grid[idx(x, y)] === VAULT_DOOR);
       if (c) {
         grid[idx(c[0], c[1])] = AIR;
-        particle(c[0] * T + 8, c[1] * T + 8, ['#5e6670', '#3a3236', '#c8a030'], 10, 1.6, 30, 0.15, 1.5);
+        particle(
+          c[0] * TILE_SIZE + 8,
+          c[1] * TILE_SIZE + 8,
+          ['#5e6670', '#3a3236', '#c8a030'],
+          10,
+          1.6,
+          30,
+          0.15,
+          1.5
+        );
         sfx.knock();
         shake = Math.max(shake, 2);
       } else {
@@ -392,7 +418,7 @@ function openTerm(tm) {
         `ARKEOL-OS 2.6.18 (tty1)`,
         ``,
         `arkeol-os login: guest`,
-        `Last login: ${pickR(['Mon Mar 14 04:12', 'Fri Jun 12 07:40', 'Tue Apr  2 23:59'])} 2009 on tty1`,
+        `Last login: ${pickRandom(['Mon Mar 14 04:12', 'Fri Jun 12 07:40', 'Tue Apr  2 23:59'])} 2009 on tty1`,
         `$ ./decrypt /var/archive/*.db`,
         ``,
         t('termLocked'),
@@ -446,8 +472,8 @@ function answerTerm(v) {
       () => {}
     );
     pickups.push({
-      x: tm.tx * T + 12,
-      y: tm.ty * T - 2,
+      x: tm.tx * TILE_SIZE + 12,
+      y: tm.ty * TILE_SIZE - 2,
       w: 8,
       h: 6,
       vx: rand(-0.6, 0.6),
@@ -466,7 +492,7 @@ function answerTerm(v) {
         [`> ${v}`, 'ACCESS DENIED', '', `Kernel panic - not syncing: too many wrong answers`],
         () => {}
       );
-      particle(tm.tx * T + 16, tm.ty * T + 4, ['#fff1b0', '#ffb347'], 14, 2, 24, 0.15, 1);
+      particle(tm.tx * TILE_SIZE + 16, tm.ty * TILE_SIZE + 4, ['#fff1b0', '#ffb347'], 14, 2, 24, 0.15, 1);
     } else {
       tm.puz = makePuzzle(level);
       termPrint([`> ${v}`, 'ACCESS DENIED', t('termSolve', tm.tries), ``, `    ${tm.puz.q}`, ``], () =>
@@ -482,7 +508,7 @@ function dbLines(db, first) {
     if (first) {
       const lk = lockedRecipes();
       if (lk.length) {
-        const r = pickR(lk);
+        const r = pickRandom(lk);
         learnRecipe(r.id);
         db.got = tr(r.n);
       }
@@ -502,13 +528,13 @@ function dbLines(db, first) {
         const { tx, ty } = v.lever;
         for (let y = ty - 2; y <= ty + 2; y++)
           for (let x = tx - 2; x <= tx + 2; x++)
-            if (x >= 0 && y >= 0 && x < MW && y < MH) seen[idx(x, y)] = 1;
+            if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT) seen[idx(x, y)] = 1;
         for (const [x, y] of v.door) seen[idx(x, y)] = 1;
         if (!mapOn) toggleMap();
         else drawMini();
       }
-      const dx = v.lever.tx - Math.floor((P.x + 5) / T),
-        dy = v.lever.ty - Math.floor((P.y + 8) / T);
+      const dx = v.lever.tx - Math.floor((P.x + 5) / TILE_SIZE),
+        dy = v.lever.ty - Math.floor((P.y + 8) / TILE_SIZE);
       L.push(
         t('dbVault', Math.abs(dx), dx < 0 ? t('west') : t('east'), Math.abs(dy), dy < 0 ? t('up') : t('down'))
       );
@@ -516,7 +542,7 @@ function dbLines(db, first) {
   } else if (db.kind === 'cash') {
     const v = 300 + level * 60;
     if (first) addMoney(v, P.x + 5, P.y - 6, '#9ff0a0');
-    L.push(t('dbCash', fmt(v)));
+    L.push(t('dbCash', formatMoney(v)));
   } else if (db.kind === 'unlock') {
     if (first) {
       const k = randomCosmetic();
@@ -571,8 +597,8 @@ $('termInput').addEventListener('keydown', e => {
 
 /* ------------------------------------------------ drawing */
 function drawTerminal(d) {
-  const x = d.tx * T,
-    y = d.ty * T,
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE,
     tm = terms.find(q => q.tx === d.tx && q.ty === d.ty);
   R(x, y + 9, 30, 2, '#6b4426');
   R(x + 1, y + 11, 2, 5, '#4b2e18');
@@ -600,8 +626,8 @@ function drawTerminal(d) {
   R(x + 5, y + 8, 14, 1, '#a89c80');
 }
 function drawLever(d) {
-  const x = d.tx * T,
-    y = d.ty * T;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE;
   R(x + 4, y + 13, 8, 3, '#5e6670');
   R(x + 4, y + 13, 8, 1, '#8f99a3');
   ctx.save();
@@ -613,8 +639,8 @@ function drawLever(d) {
   ctx.restore();
 }
 function drawWButton(d) {
-  const x = d.tx * T + (d.sx < 0 ? 0 : 12),
-    y = d.ty * T + 5;
+  const x = d.tx * TILE_SIZE + (d.sx < 0 ? 0 : 12),
+    y = d.ty * TILE_SIZE + 5;
   R(x, y, 4, 7, '#5e6670');
   R(x + (d.sx < 0 ? 1 : 0), y + 2, 3, 3, d.on ? '#5a8a3a' : '#c0392b');
   if (!d.on && (frame >> 5) % 2) R(x + (d.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
@@ -622,10 +648,10 @@ function drawWButton(d) {
 function secretsLight(hole, glows) {
   for (const tm of terms) {
     if (tm.locked) continue;
-    const x = tm.tx * T + 13,
-      y = tm.ty * T + 1;
-    hole(x, y, 2.4 * T, 0.75);
-    glows.push([x, y, 1.6 * T, 'rgba(60,255,120,.14)']);
+    const x = tm.tx * TILE_SIZE + 13,
+      y = tm.ty * TILE_SIZE + 1;
+    hole(x, y, 2.4 * TILE_SIZE, 0.75);
+    glows.push([x, y, 1.6 * TILE_SIZE, 'rgba(60,255,120,.14)']);
   }
 }
 
@@ -635,7 +661,7 @@ function applyDisc(db, x, y) {
   const L = dbLines(db, true);
   const el = document.createElement('div');
   el.className = 'achT';
-  el.innerHTML = `<small>CD-ROM · ${esc(db.f)}</small><b>${esc(t('discT'))}</b>${esc(L.join(' '))}`;
+  el.innerHTML = `<small>CD-ROM · ${escapeHtml(db.f)}</small><b>${escapeHtml(t('discT'))}</b>${escapeHtml(L.join(' '))}`;
   $('achs').appendChild(el);
   setTimeout(() => el.remove(), 5200);
 }

@@ -4,57 +4,57 @@
 */
 'use strict';
 /* =========================================================== constants */
-const T = 16,
-  MW = 58,
-  MH = 54;
+const TILE_SIZE = 16,
+  MAP_WIDTH = 58,
+  MAP_HEIGHT = 54;
 const AIR = 0,
   DIRT = 1,
   STONE = 2,
-  BED = 3,
+  BEDROCK = 3,
   GOLD = 4,
-  DIAM = 5,
-  PLATE = 6,
-  TRAPL = 7,
-  TRAPR = 8,
+  DIAMOND = 5,
+  PRESSURE_PLATE = 6,
+  TRAP_LEFT = 7,
+  TRAP_RIGHT = 8,
   WATER = 9,
   BRICK = 10,
   GLYPH = 11,
-  SHOPB = 12,
-  GRAN = 13,
+  SHOP_WALL = 12,
+  GRANITE = 13,
   LAVA = 14,
   ICE = 15,
   SAND = 16,
   VAULT = 17,
-  VDOOR = 18,
+  VAULT_DOOR = 18,
   PLANK = 19;
-const HP = [0, 2, 4, Infinity, 5, 7, 4, 6, 6, 0, 9, 9, Infinity, 7, 0, 3, 1, Infinity, Infinity, 2];
-const SOL = [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1];
-const LIQ = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+const TILE_HP = [0, 2, 4, Infinity, 5, 7, 4, 6, 6, 0, 9, 9, Infinity, 7, 0, 3, 1, Infinity, Infinity, 2];
+const IS_SOLID = [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1];
+const IS_LIQUID = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
 const $ = id => document.getElementById(id);
-const cv = $('game');
-let ctx = cv.getContext('2d');
-const lc = document.createElement('canvas'),
-  lx = lc.getContext('2d');
-let S = 3,
-  VW = 320,
-  VH = 200,
-  DPR = 1,
-  lastOx = 0,
-  lastOy = 0;
-const coarse = matchMedia('(pointer:coarse)').matches;
+const gameCanvas = $('game');
+let ctx = gameCanvas.getContext('2d');
+const lightCanvas = document.createElement('canvas'),
+  lightCtx = lightCanvas.getContext('2d');
+let pixelScale = 3,
+  viewWidth = 320,
+  viewHeight = 200,
+  pixelRatio = 1,
+  lastCameraOffsetX = 0,
+  lastCameraOffsetY = 0;
+const isCoarsePointer = matchMedia('(pointer:coarse)').matches;
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
   const w = innerWidth,
     h = innerHeight;
-  cv.width = Math.round(w * DPR);
-  cv.height = Math.round(h * DPR);
-  cv.style.width = w + 'px';
-  cv.style.height = h + 'px';
-  lc.width = Math.ceil(cv.width / 4);
-  lc.height = Math.ceil(cv.height / 4);
-  S = Math.max(2, Math.round(Math.min(cv.width, cv.height) / (T * 14)));
-  VW = cv.width / S;
-  VH = cv.height / S;
+  gameCanvas.width = Math.round(w * pixelRatio);
+  gameCanvas.height = Math.round(h * pixelRatio);
+  gameCanvas.style.width = w + 'px';
+  gameCanvas.style.height = h + 'px';
+  lightCanvas.width = Math.ceil(gameCanvas.width / 4);
+  lightCanvas.height = Math.ceil(gameCanvas.height / 4);
+  pixelScale = Math.max(2, Math.round(Math.min(gameCanvas.width, gameCanvas.height) / (TILE_SIZE * 14)));
+  viewWidth = gameCanvas.width / pixelScale;
+  viewHeight = gameCanvas.height / pixelScale;
 }
 addEventListener('resize', resize);
 resize();
@@ -76,8 +76,8 @@ const hash = (x, y) => {
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
-const pickR = a => a[Math.floor(Math.random() * a.length)];
-const fmt = n => '$' + Math.round(n).toLocaleString(LANG === 'fi' ? 'fi-FI' : 'en-US');
+const pickRandom = a => a[Math.floor(Math.random() * a.length)];
+const formatMoney = n => '$' + Math.round(n).toLocaleString(LANG === 'fi' ? 'fi-FI' : 'en-US');
 function makeNoise(r) {
   const N = 64,
     v = new Float32Array(N * N);
@@ -94,17 +94,17 @@ function makeNoise(r) {
     return a + (b - a) * w;
   };
 }
-function mk(w, h) {
+function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 }
-const esc = s =>
+const escapeHtml = s =>
   String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /* =========================================================== persistent store */
-const SKEY = 'arkeol-v1';
+const STORAGE_KEY = 'arkeol-v1';
 let store = {
   best: 0,
   bestDepth: 0,
@@ -115,7 +115,7 @@ let store = {
   stats: { spiders: 0, wolves: 0, bombs: 0, blocks: 0, buys: 0, fish: 0, talks: 0, mummies: 0 },
 };
 try {
-  const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+  const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
   if (s) {
     store.best = s.best || 0;
     store.bestDepth = s.bestDepth || 0;
@@ -128,6 +128,6 @@ try {
 } catch (e) {}
 function save() {
   try {
-    localStorage.setItem(SKEY, JSON.stringify(store));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   } catch (e) {}
 }

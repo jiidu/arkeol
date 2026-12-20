@@ -124,17 +124,17 @@ function placeOnFloor(H, w, h, far, n, mk) {
   const { ri, airFloor } = H;
   let c = 0;
   for (let a = 0; a < 2500 && c < n; a++) {
-    const x = ri(3, MW - 5),
-      y = ri(H.sy + 3, MH - 3);
+    const x = ri(3, MAP_WIDTH - 5),
+      y = ri(H.sy + 3, MAP_HEIGHT - 3);
     if (!H.far(x, y, far)) continue;
     let ok = true;
-    const tw = Math.ceil(w / T),
-      th = Math.ceil(h / T);
+    const tw = Math.ceil(w / TILE_SIZE),
+      th = Math.ceil(h / TILE_SIZE);
     for (let yy = y - th + 1; yy <= y && ok; yy++)
       for (let xx = x; xx < x + tw && ok; xx++) if (grid[idx(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
     for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
     if (!ok) continue;
-    foes.push(mk(x * T + 1, (y + 1) * T - h - 0.001));
+    foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
     c++;
   }
 }
@@ -157,8 +157,8 @@ const gnd = (f, g = 0.32) => {
   f.vy = Math.min(f.vy + g, 7);
 };
 const edgeAhead = f => {
-  const ax = Math.floor((f.x + (f.face > 0 ? f.w + 2 : -2)) / T),
-    ay = Math.floor((f.y + f.h + 2) / T);
+  const ax = Math.floor((f.x + (f.face > 0 ? f.w + 2 : -2)) / TILE_SIZE),
+    ay = Math.floor((f.y + f.h + 2) / TILE_SIZE);
   return !isSolid(ax, ay);
 };
 function stompable(f, P0, fcx, h, dmg) {
@@ -174,12 +174,12 @@ function updRaptor(f, dx, dy, dist, sees, fcx) {
   f.t++;
   gnd(f);
   if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 8 * T) || (f.mt !== undefined && frame - f.mt < 150 && (dx || dy));
+  const hunt = (sees && dist < 8 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 150 && (dx || dy));
   if (f.onGround) {
     if (hunt) {
       if (Math.abs(dx) > 3) f.face = Math.sign(dx);
       f.vx += (f.face * 2.1 - f.vx) * 0.15;
-      if (f.cd <= 0 && Math.abs(dx) < 3 * T && Math.abs(dy) < 2 * T) {
+      if (f.cd <= 0 && Math.abs(dx) < 3 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
         f.vy = -3.8;
         f.vx = f.face * 3.3;
         f.cd = 70;
@@ -204,7 +204,7 @@ function updRex(f, dx, dy, dist, sees, fcx, fcy) {
   f.t++;
   gnd(f, 0.35);
   if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 10 * T) || (f.mt !== undefined && frame - f.mt < 240 && (dx || dy));
+  const hunt = (sees && dist < 10 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 240 && (dx || dy));
   if (hunt && !f.roared) {
     f.roared = true;
     f.st = 'roar';
@@ -229,7 +229,7 @@ function updRex(f, dx, dy, dist, sees, fcx, fcy) {
     if (hunt) {
       if (Math.abs(dx) > 6) f.face = Math.sign(dx);
       f.vx += (f.face * 1.05 - f.vx) * 0.06;
-      if (f.cd <= 0 && Math.abs(dx) < 2.6 * T && Math.abs(dy) < 2 * T) {
+      if (f.cd <= 0 && Math.abs(dx) < 2.6 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
         f.st = 'bite';
         f.t = 0;
       }
@@ -238,9 +238,9 @@ function updRex(f, dx, dy, dist, sees, fcx, fcy) {
       if (edgeAhead(f)) f.face *= -1;
       f.vx += (f.face * 0.35 - f.vx) * 0.05;
     }
-    if (f.onGround && Math.abs(f.vx) > 0.3 && f.t % 28 === 0 && dist < 12 * T) {
+    if (f.onGround && Math.abs(f.vx) > 0.3 && f.t % 28 === 0 && dist < 12 * TILE_SIZE) {
       sfx.stomp();
-      shake = Math.max(shake, dist < 6 * T ? 3 : 1.5);
+      shake = Math.max(shake, dist < 6 * TILE_SIZE ? 3 : 1.5);
     }
   }
   move(f);
@@ -262,7 +262,7 @@ function updKnight(f, dx, dy, dist, sees, fcx) {
   f.t++;
   gnd(f);
   if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 7 * T) || (f.mt !== undefined && frame - f.mt < 180 && (dx || dy));
+  const hunt = (sees && dist < 7 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 180 && (dx || dy));
   if (f.st === 'swing') {
     f.vx *= 0.6;
     if (f.t === 22) {
@@ -278,7 +278,7 @@ function updKnight(f, dx, dy, dist, sees, fcx) {
     if (hunt) {
       if (Math.abs(dx) > 3) f.face = Math.sign(dx);
       f.vx += (f.face * 0.9 - f.vx) * 0.12;
-      if (f.cd <= 0 && Math.abs(dx) < 1.5 * T && Math.abs(dy) < T) {
+      if (f.cd <= 0 && Math.abs(dx) < 1.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE) {
         f.st = 'swing';
         f.t = 0;
       }
@@ -305,7 +305,7 @@ function updMammoth(f, dx, dy, dist, sees, fcx) {
     if (f.t % 240 === 0 && Math.random() < 0.5) f.face *= -1;
     if (edgeAhead(f)) f.face *= -1;
     f.vx += (f.face * 0.25 - f.vx) * 0.05;
-    if (f.cd <= 0 && ((sees && dist < 5 * T && Math.abs(dy) < 2 * T) || f.hurt > 0)) {
+    if (f.cd <= 0 && ((sees && dist < 5 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) || f.hurt > 0)) {
       f.st = 'warn';
       f.t = 0;
       f.face = Math.sign(dx) || f.face;
@@ -513,8 +513,8 @@ function drawMammoth(f) {
   ctx.restore();
 }
 function drawEraDeco(d) {
-  const x = d.tx * T,
-    y = d.ty * T;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE;
   if (d.k === 'dinoegg') {
     for (let i = 0; i < 3; i++) {
       const ex = x + 2 + i * 4,

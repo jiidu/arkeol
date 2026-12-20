@@ -21,9 +21,9 @@ for (let i = 0; i < 70; i++)
   SKY.stars.push({ x: Math.random(), y: Math.random() * 0.8, s: Math.random(), p: Math.random() * 7 });
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 function rollSky() {
-  const s = pickR(SEASONS);
+  const s = pickRandom(SEASONS);
   SKY.season = s;
-  SKY.hour = pickR([5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5]);
+  SKY.hour = pickRandom([5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5]);
   const q = Math.random();
   SKY.weather =
     s === 'winter'
@@ -113,11 +113,11 @@ function skyNow() {
   return o;
 }
 const skyDL = () => (surf ? skyNow().dl : 1);
-const onSurface = () => surf && (state === 'menu' || (P && P.y < (surf.ground + 3) * T));
+const onSurface = () => surf && (state === 'menu' || (P && P.y < (surf.ground + 3) * TILE_SIZE));
 
 function drawSky() {
-  const sh = (surf.ground + 1) * T,
-    W = MW * T,
+  const sh = (surf.ground + 1) * TILE_SIZE,
+    W = MAP_WIDTH * TILE_SIZE,
     o = skyNow(),
     h = SKY.hour;
   const g = ctx.createLinearGradient(0, 0, 0, sh);
@@ -226,8 +226,8 @@ function drawSurfaceFx(x0, x1, y0, y1) {
       const ty = surf.top[x];
       if (ty === undefined || ty < y0 - 1 || ty > y1 + 1) continue;
       if (!isSolid(x, ty) || isSolid(x, ty - 1)) continue;
-      R(x * T, ty * T - 1, T, 3, '#eef2fa');
-      if (hash(x, ty) & 1) R(x * T + 3 + (hash(x, 9) % 8), ty * T - 2, 4, 1, '#ffffff');
+      R(x * TILE_SIZE, ty * TILE_SIZE - 1, TILE_SIZE, 3, '#eef2fa');
+      if (hash(x, ty) & 1) R(x * TILE_SIZE + 3 + (hash(x, 9) % 8), ty * TILE_SIZE - 2, 4, 1, '#ffffff');
     }
   }
   const o = skyNow(),
@@ -247,14 +247,14 @@ function drawSurfaceFx(x0, x1, y0, y1) {
   }
   if (SKY.weather === 'fog' && SKY.wint > 0 && onSurface()) {
     ctx.fillStyle = `rgba(200,206,214,${(0.16 * SKY.wint).toFixed(2)})`;
-    ctx.fillRect(x0 * T, 0, (x1 - x0 + 1) * T, (surf.ground + 2) * T);
+    ctx.fillRect(x0 * TILE_SIZE, 0, (x1 - x0 + 1) * TILE_SIZE, (surf.ground + 2) * TILE_SIZE);
   }
 }
 function drawFlash() {
   if (SKY.flash > 0 && surf && onSurface()) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(230,235,255,${((SKY.flash / 10) * 0.55).toFixed(2)})`;
-    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   }
 }
 
@@ -339,8 +339,8 @@ function updSurface() {
     else {
       SKY.weather =
         SKY.season === 'winter'
-          ? pickR(['snow', 'snow', 'fog', 'cloudy'])
-          : pickR(SKY.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']);
+          ? pickRandom(['snow', 'snow', 'fog', 'cloudy'])
+          : pickRandom(SKY.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']);
       if (old !== SKY.weather) SKY.wint = 0;
       SKY.target = 1;
     }
@@ -362,7 +362,7 @@ function updSurface() {
   if ((rain || snow) && SKY.wint > 0.05 && onSurface()) {
     const n = Math.round((rain ? (SKY.weather === 'storm' ? 7 : 4) : 2) * SKY.wint);
     for (let i = 0; i < n; i++) {
-      const x = cam.x + Math.random() * (VW + 80) - 40,
+      const x = cam.x + Math.random() * (viewWidth + 80) - 40,
         y = cam.y - 10;
       if (rain)
         SKY.drops.push({
@@ -392,20 +392,20 @@ function updSurface() {
       d.x += d.vx;
       d.y += d.vy;
     }
-    const tx = Math.floor(d.x / T),
-      ty = Math.floor(d.y / T);
+    const tx = Math.floor(d.x / TILE_SIZE),
+      ty = Math.floor(d.y / TILE_SIZE);
     if (
       ty >= 0 &&
-      ty < MH &&
+      ty < MAP_HEIGHT &&
       tx >= 0 &&
-      tx < MW &&
+      tx < MAP_WIDTH &&
       (isSolid(tx, ty) || isWater(tx, ty) || !skyA[idx(tx, ty)])
     ) {
       d.dead = true;
       if (!d.snow && Math.random() < 0.35)
         parts.push({
           x: d.x,
-          y: ty * T - 1,
+          y: ty * TILE_SIZE - 1,
           vx: rand(-0.4, 0.4),
           vy: -rand(0.3, 0.8),
           life: 10,
@@ -415,7 +415,7 @@ function updSurface() {
           sz: 1,
         });
     }
-    if (d.y > cam.y + VH + 20 || d.x < cam.x - 60) d.dead = true;
+    if (d.y > cam.y + viewHeight + 20 || d.x < cam.x - 60) d.dead = true;
   }
   SKY.drops = SKY.drops.filter(d => !d.dead);
   if (SKY.drops.length > 500) SKY.drops.splice(0, SKY.drops.length - 500);

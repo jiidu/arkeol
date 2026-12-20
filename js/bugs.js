@@ -65,13 +65,14 @@ function spawnBugs(lv, H) {
   const nCol = biome === 'cold' ? 0 : biome === 'hot' ? 2 : 1 + (lv >= 5 && r() < 0.5 ? 1 : 0);
   let c = 0;
   for (let a = 0; a < 1500 && c < nCol; a++) {
-    const x = ri(4, MW - 6),
-      y = ri(sy + 2, MH - 3);
+    const x = ri(4, MAP_WIDTH - 6),
+      y = ri(sy + 2, MAP_HEIGHT - 3);
     if (!airFloor(x, y) || !airFloor(x + 1, y) || !airFloor(x + 2, y) || !far(x, y, 11) || isWater(x, y))
       continue;
     const n = 3 + ri(0, 2 + Math.min(2, lv >> 2)),
       fire = biome === 'hot' || (lv >= 7 && r() < 0.4);
-    for (let k = 0; k < n; k++) foes.push(mkAnt(x * T + 2 + k * 6, (y + 1) * T - 4.001, fire));
+    for (let k = 0; k < n; k++)
+      foes.push(mkAnt(x * TILE_SIZE + 2 + k * 6, (y + 1) * TILE_SIZE - 4.001, fire));
     c++;
   }
   // scorpions like it hot and dry
@@ -80,10 +81,10 @@ function spawnBugs(lv, H) {
       (biome === 'hot' || biome === 'desert' ? 2 : r() < 0.6 ? 1 : 0) + (lv >= 8 && r() < 0.4 ? 1 : 0);
     let s = 0;
     for (let a = 0; a < 1500 && s < nS; a++) {
-      const x = ri(3, MW - 4),
-        y = ri(sy + 3, MH - 3);
+      const x = ri(3, MAP_WIDTH - 4),
+        y = ri(sy + 3, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !airFloor(x + 1, y) || !far(x, y, 12) || isWater(x, y)) continue;
-      foes.push(mkScorpion(x * T + 1, (y + 1) * T - 8.001));
+      foes.push(mkScorpion(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - 8.001));
       s++;
     }
   }
@@ -94,7 +95,7 @@ function updAnt(f, dx, dy, dist, sees, fcx) {
   f.t++;
   f.vy = Math.min(f.vy + 0.3, 6);
   if (f.bite > 0) f.bite--;
-  const chase = (sees && dist < 6 * T) || (f.mt !== undefined && frame - f.mt < 120 && (dx || dy));
+  const chase = (sees && dist < 6 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 120 && (dx || dy));
   if (f.onGround) {
     if (chase && f.bite <= 0) {
       if (Math.abs(dx) > 3) f.face = Math.sign(dx);
@@ -106,8 +107,8 @@ function updAnt(f, dx, dy, dist, sees, fcx) {
       f.vx = f.face * 0.45;
     }
     // turn round at ledges unless chasing
-    const ax = Math.floor((fcx + f.face * 5) / T),
-      ay = Math.floor((f.y + f.h + 2) / T);
+    const ax = Math.floor((fcx + f.face * 5) / TILE_SIZE),
+      ay = Math.floor((f.y + f.h + 2) / TILE_SIZE);
     if (!chase && !isSolid(ax, ay)) f.face *= -1;
   }
   move(f);
@@ -116,7 +117,7 @@ function updAnt(f, dx, dy, dist, sees, fcx) {
     else f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (chase && f.t % 40 === 0 && dist < 5 * T) sfx.antClick();
+  if (chase && f.t % 40 === 0 && dist < 5 * TILE_SIZE) sfx.antClick();
   if (state === 'play' && overlap(P, f)) {
     if (P.vy > 0.8 && P.y + P.h - f.y < 6 && !P.climb) {
       killFoe(f, 'stomp');
@@ -136,9 +137,9 @@ function updScorpion(f, dx, dy, dist, sees, fcx, fcy) {
   f.t++;
   f.vy = Math.min(f.vy + 0.3, 6);
   if (f.cd > 0) f.cd--;
-  const near = Math.abs(dx) < 1.9 * T && Math.abs(dy) < 14;
+  const near = Math.abs(dx) < 1.9 * TILE_SIZE && Math.abs(dy) < 14;
   if (f.st === 'walk') {
-    if (sees && dist < 7 * T) {
+    if (sees && dist < 7 * TILE_SIZE) {
       if (Math.abs(dx) > 4) f.face = Math.sign(dx);
       f.vx = f.face * 0.7;
       if (near && f.cd <= 0 && f.onGround) {
@@ -151,8 +152,8 @@ function updScorpion(f, dx, dy, dist, sees, fcx, fcy) {
       if (f.onGround) {
         if (Math.random() < 0.006) f.face *= -1;
         f.vx = f.face * 0.3;
-        const ax = Math.floor((fcx + f.face * 9) / T),
-          ay = Math.floor((f.y + f.h + 2) / T);
+        const ax = Math.floor((fcx + f.face * 9) / TILE_SIZE),
+          ay = Math.floor((f.y + f.h + 2) / TILE_SIZE);
         if (!isSolid(ax, ay)) f.face *= -1;
       }
     }
@@ -184,7 +185,7 @@ function updScorpion(f, dx, dy, dist, sees, fcx, fcy) {
       P.peak = P.y;
     } else if (f.st !== 'strike') hurt(1, 'cSting', fcx);
   }
-  return sees && dist < 7 * T ? 0.45 : 0;
+  return sees && dist < 7 * TILE_SIZE ? 0.45 : 0;
 }
 
 /* ------------------------------------------------ drawing */

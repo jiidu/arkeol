@@ -83,8 +83,9 @@ function buildDebugRoom() {
   prot.fill(1);
   seen.fill(1);
   if (skyA) skyA.fill(0);
-  for (let y = 0; y < MH; y++)
-    for (let x = 0; x < MW; x++) if (x <= 1 || y <= 1 || x >= MW - 2 || y >= MH - 2) grid[idx(x, y)] = BED;
+  for (let y = 0; y < MAP_HEIGHT; y++)
+    for (let x = 0; x < MAP_WIDTH; x++)
+      if (x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2) grid[idx(x, y)] = BEDROCK;
   decos = [];
   springs = [];
   foes = [];
@@ -118,19 +119,20 @@ function buildDebugRoom() {
   surf = null;
   // three halls joined by a ladder shaft on the right, with a little light shaft above the entrance
   for (const top of HALLS) {
-    for (let y = top; y < top + 4; y++) for (let x = 3; x < MW - 3; x++) grid[idx(x, y)] = AIR;
-    for (let x = 3; x < MW - 3; x++) grid[idx(x, top + 4)] = BRICK;
+    for (let y = top; y < top + 4; y++) for (let x = 3; x < MAP_WIDTH - 3; x++) grid[idx(x, y)] = AIR;
+    for (let x = 3; x < MAP_WIDTH - 3; x++) grid[idx(x, top + 4)] = BRICK;
   }
-  for (let y = HALLS[0]; y < HALLS[2] + 4; y++) for (const x of [MW - 6, MW - 5]) grid[idx(x, y)] = AIR;
+  for (let y = HALLS[0]; y < HALLS[2] + 4; y++)
+    for (const x of [MAP_WIDTH - 6, MAP_WIDTH - 5]) grid[idx(x, y)] = AIR;
   for (let y = 2; y < HALLS[0]; y++) for (const x of [4, 5]) grid[idx(x, y)] = AIR;
   shaft = { x: 4, y0: 2, y1: HALLS[0] - 1 };
   ropes = [
     {
-      tx: MW - 6,
+      tx: MAP_WIDTH - 6,
       top: HALLS[0],
       len: HALLS[2] + 4 - HALLS[0],
       cur: HALLS[2] + 4 - HALLS[0],
-      head: HALLS[0] * T,
+      head: HALLS[0] * TILE_SIZE,
       lad: true,
     },
   ];
@@ -138,7 +140,7 @@ function buildDebugRoom() {
   const D = debugDoors();
   for (let h = 0; h < 3; h++) {
     const list = D.filter(d => d.hall === h),
-      gap = list.length > 12 ? 3 : Math.floor((MW - 16) / list.length);
+      gap = list.length > 12 ? 3 : Math.floor((MAP_WIDTH - 16) / list.length);
     list.forEach((d, i) => {
       const tx = 8 + i * gap,
         fy = HALLS[h] + 3;
@@ -146,16 +148,16 @@ function buildDebugRoom() {
       if (i % 2 === 0) decos.push({ tx: tx + Math.floor(gap / 2), ty: fy, k: 'ftorch', sx: 0, sy: 1 });
     });
   }
-  P.x = 4 * T + 8;
-  P.y = (HALLS[0] + 4) * T - P.h - 0.01;
+  P.x = 4 * TILE_SIZE + 8;
+  P.y = (HALLS[0] + 4) * TILE_SIZE - P.h - 0.01;
   P.vx = P.vy = 0;
   P.peak = P.y;
   P.climb = null;
   P.safeFall = true;
   P.hp = Math.max(P.hp, P.maxHp);
   P.line = null;
-  cam.x = P.x - VW / 2;
-  cam.y = P.y - VH / 2;
+  cam.x = P.x - viewWidth / 2;
+  cam.y = P.y - viewHeight / 2;
   clampCam();
   showToast(
     'DEBUG',
@@ -177,8 +179,8 @@ function goLayer(n, opts) {
     buildLevel();
     DBG = null;
     state = 'play';
-    cam.x = P.x + 5 - VW / 2;
-    cam.y = P.y + 20 - VH / 2;
+    cam.x = P.x + 5 - viewWidth / 2;
+    cam.y = P.y + 20 - viewHeight / 2;
     renderHotbar();
     if (level === 1) startAtTent();
     irisOpen(P.x + 5, P.y + 20, 40);
@@ -188,7 +190,10 @@ function nearTent() {
   if (!P || level !== 1 || !surf) return false;
   const cx = P.x + P.w / 2;
   return decos.some(
-    d => d.k === 'tent' && Math.abs(d.tx * T + 8 - cx) < 2.5 * T && Math.abs(d.ty * T - P.y) < 3 * T
+    d =>
+      d.k === 'tent' &&
+      Math.abs(d.tx * TILE_SIZE + 8 - cx) < 2.5 * TILE_SIZE &&
+      Math.abs(d.ty * TILE_SIZE - P.y) < 3 * TILE_SIZE
   );
 }
 function debugHint(p, cx) {
@@ -196,16 +201,19 @@ function debugHint(p, cx) {
   const cy = p.y + p.h / 2;
   for (const d of decos) {
     if (d.k !== 'ddoor') continue;
-    if (Math.abs(d.tx * T + 8 - cx) < T && Math.abs(d.ty * T - cy) < 1.6 * T) {
+    if (
+      Math.abs(d.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
+      Math.abs(d.ty * TILE_SIZE - cy) < 1.6 * TILE_SIZE
+    ) {
       if (hit.act || hit.up) d.dd.go();
-      return (coarse ? '' : 'E / W: ') + d.dd.label();
+      return (isCoarsePointer ? '' : 'E / W: ') + d.dd.label();
     }
   }
   return '';
 }
 function drawDebugDoor(d) {
-  const x = d.tx * T,
-    y = d.ty * T - 8;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE - 8;
   R(x - 3, y - 3, 22, 27, '#3a3f52');
   R(x - 3, y - 3, 22, 1, '#5a6078');
   R(x, y, 16, 24, '#120e1a');

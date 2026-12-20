@@ -8,7 +8,7 @@ const PAD = { on: false, prev: [], held: {}, aim: null, nav: 0 };
 function padToast(txt) {
   const el = document.createElement('div');
   el.className = 'achT';
-  el.innerHTML = `<small>🎮︎</small><b>${esc(txt)}</b>`;
+  el.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
   $('achs').appendChild(el);
   setTimeout(() => el.remove(), 2600);
 }

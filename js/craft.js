@@ -226,7 +226,7 @@ RECIPES.find(r => r.id === 'silkrope').make = () => {
 store.recipes = store.recipes || {};
 (function () {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s && s.recipes) store.recipes = s.recipes;
   } catch (e) {}
   for (const r of RECIPES) if (r.start) store.recipes[r.id] = 1;
@@ -262,7 +262,7 @@ function learnRecipe(id, x, y) {
   if (x !== undefined) floatText(x, y, tr(r.n), '#ffe7a8');
   const el = document.createElement('div');
   el.className = 'achT';
-  el.innerHTML = `<small>${esc(t('newRecipe'))}</small><b>${esc(tr(r.n))}</b>${esc(t('newRecipeHint'))}`;
+  el.innerHTML = `<small>${escapeHtml(t('newRecipe'))}</small><b>${escapeHtml(tr(r.n))}</b>${escapeHtml(t('newRecipeHint'))}`;
   $('achs').appendChild(el);
   setTimeout(() => el.remove(), 4200);
   return true;
@@ -311,10 +311,10 @@ const HARVEST = {
 };
 function harvestBox(box) {
   let any = false;
-  const x0 = Math.floor(box.x / T),
-    x1 = Math.floor((box.x + box.w) / T),
-    y0 = Math.floor(box.y / T),
-    y1 = Math.floor((box.y + box.h) / T);
+  const x0 = Math.floor(box.x / TILE_SIZE),
+    x1 = Math.floor((box.x + box.w) / TILE_SIZE),
+    y0 = Math.floor(box.y / TILE_SIZE),
+    y1 = Math.floor((box.y + box.h) / TILE_SIZE);
   for (const d of decos) {
     if (d.dead || d.tx < x0 || d.tx > x1 || d.ty < y0 || d.ty > y1) continue;
     const h = HARVEST[d.k];
@@ -323,8 +323,8 @@ function harvestBox(box) {
     d.dead = true;
     any = true;
     sfx.cut();
-    particle(d.tx * T + 8, d.ty * T + 10, [MATS[h[0]].c, '#4a6a30'], 7, 1.2, 22, 0.1, 1);
-    if (Math.random() < h[2]) dropMat(h[0], d.tx * T + 8, d.ty * T + 8, h[1]);
+    particle(d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE + 10, [MATS[h[0]].c, '#4a6a30'], 7, 1.2, 22, 0.1, 1);
+    if (Math.random() < h[2]) dropMat(h[0], d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE + 8, h[1]);
   }
   for (const f of foods.slice()) {
     if (f.x + 10 < box.x || f.x > box.x + box.w || f.y + 10 < box.y || f.y > box.y + box.h) continue;
@@ -349,18 +349,21 @@ function nearStation() {
     cy = P.y + P.h / 2;
   return (
     decos.some(
-      d => !d.dead && d.k === 'campfire' && Math.hypot(d.tx * T + 8 - cx, d.ty * T + 8 - cy) < 4 * T
-    ) || npcs.some(n => n.type === 'coffee' && Math.hypot(n.x - cx, n.y - cy) < 5 * T)
+      d =>
+        !d.dead &&
+        d.k === 'campfire' &&
+        Math.hypot(d.tx * TILE_SIZE + 8 - cx, d.ty * TILE_SIZE + 8 - cy) < 4 * TILE_SIZE
+    ) || npcs.some(n => n.type === 'coffee' && Math.hypot(n.x - cx, n.y - cy) < 5 * TILE_SIZE)
   );
 }
 
 /* ------------------------------------------------ placing torches and ladders */
 function placeTorch() {
   if (!(P.torches > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / T),
-    ty = Math.floor((P.y + P.h / 2) / T);
+  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
+    ty = Math.floor((P.y + P.h / 2) / TILE_SIZE);
   if (
-    SOL[tileAt(tx, ty)] ||
+    IS_SOLID[tileAt(tx, ty)] ||
     decos.some(d => !d.dead && d.tx === tx && d.ty === ty && (d.k === 'torch' || d.k === 'ftorch'))
   )
     return false;
@@ -368,20 +371,20 @@ function placeTorch() {
   if (isSolid(tx + P.face, ty)) d = { tx, ty, k: 'torch', sx: P.face, sy: 0 };
   else if (isSolid(tx - P.face, ty)) d = { tx, ty, k: 'torch', sx: -P.face, sy: 0 };
   else {
-    const fy = Math.floor((P.y + P.h - 1) / T);
+    const fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
     if (isSolid(tx, fy + 1)) d = { tx, ty: fy, k: 'ftorch', sx: 0, sy: 1 };
   }
   if (!d) return false;
   decos.push(d);
   P.torches--;
   sfx.click();
-  particle(tx * T + 8, ty * T + 8, ['#ffcf7a', '#ffb347'], 8, 1, 20, -0.02, 1);
+  particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#ffcf7a', '#ffb347'], 8, 1, 20, -0.02, 1);
   return true;
 }
 function placeLadder() {
   if (!(P.ladders > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / T),
-    fy = Math.floor((P.y + P.h - 1) / T);
+  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
+    fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
   let lad = null;
   if (P.onGround) {
     const fx = tx + P.face;
@@ -401,7 +404,7 @@ function placeLadder() {
     if (len >= 2) lad = { tx, top, len };
   }
   if (!lad) return false;
-  ropes.push({ tx: lad.tx, top: lad.top, len: lad.len, cur: lad.len, head: lad.top * T, lad: true });
+  ropes.push({ tx: lad.tx, top: lad.top, len: lad.len, cur: lad.len, head: lad.top * TILE_SIZE, lad: true });
   P.ladders--;
   sfx.knock();
   return true;
@@ -431,7 +434,7 @@ function renderCraft() {
   for (const k of MATKEYS) {
     const s = document.createElement('span');
     s.className = 'mat' + (P.mats[k] || 0 ? '' : ' zero');
-    s.innerHTML = `<img alt="" src="${ICON['m_' + k]}"><b>${P.mats[k] || 0}</b><small>${esc(tr(MATS[k].n))}</small>`;
+    s.innerHTML = `<img alt="" src="${ICON['m_' + k]}"><b>${P.mats[k] || 0}</b><small>${escapeHtml(tr(MATS[k].n))}</small>`;
     mr.append(s);
   }
   const pl = $('craftPlace');
@@ -475,7 +478,7 @@ function renderCraft() {
       d = document.createElement('div');
     d.className = 'sitem craftItem' + (kn ? '' : ' sold');
     if (!kn) {
-      d.innerHTML = `<img alt="" src="${ICON.none}"><div><b>???</b><span>${esc(t('recipeLocked'))}</span></div>`;
+      d.innerHTML = `<img alt="" src="${ICON.none}"><div><b>???</b><span>${escapeHtml(t('recipeLocked'))}</span></div>`;
       g.append(d);
       continue;
     }
@@ -485,7 +488,7 @@ function renderCraft() {
           `<i class="${(P.mats[m] || 0) >= n ? 'ok' : 'no'}"><img alt="" src="${ICON['m_' + m]}">${P.mats[m] || 0}/${n}</i>`
       )
       .join('');
-    d.innerHTML = `<img alt="" src="${ICON[r.ic]}"><div><b>${esc(tr(r.n))}${r.station ? ` <em class="fireTag">${esc(t('fireTag'))}</em>` : ''}</b><span>${esc(tr(r.d))}</span><span class="needs">${needs}</span></div>`;
+    d.innerHTML = `<img alt="" src="${ICON[r.ic]}"><div><b>${escapeHtml(tr(r.n))}${r.station ? ` <em class="fireTag">${escapeHtml(t('fireTag'))}</em>` : ''}</b><span>${escapeHtml(tr(r.d))}</span><span class="needs">${needs}</span></div>`;
     const can =
       Object.entries(r.need).every(([m, n]) => (P.mats[m] || 0) >= n) &&
       (!r.station || at) &&

@@ -22,8 +22,8 @@ Object.assign(sfx, {
 /* direction the steam blows: away from the surface the vent sits in */
 const ventDir = d => (d.sx < 0 ? [1, 0] : d.sx > 0 ? [-1, 0] : d.sy < 0 ? [0, 1] : [0, -1]);
 function ventMouth(d) {
-  const x = d.tx * T,
-    y = d.ty * T;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE;
   return d.sx < 0 ? [x, y + 8] : d.sx > 0 ? [x + 16, y + 8] : d.sy < 0 ? [x + 8, y] : [x + 8, y + 16];
 }
 
@@ -33,8 +33,8 @@ function spawnVents(lv, H) {
   const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
   let c = 0;
   for (let a = 0; a < 2500 && c < n; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(Math.max(3, sy), MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
     if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
     // floors are the most common, then walls, then ceilings
     const pick = r();
@@ -56,7 +56,7 @@ function spawnVents(lv, H) {
     d.strong = r() < 0.35;
     d.t = ri(60, 400);
     d.st = 'rest';
-    d.len = (d.strong ? 6 : 3.5) * T;
+    d.len = (d.strong ? 6 : 3.5) * TILE_SIZE;
     decos.push(d);
     c++;
   }
@@ -74,7 +74,8 @@ function ventBox(d) {
 
 function updVents() {
   if (!P) return;
-  const near = d => Math.abs(d.tx * T - P.x) < VW && Math.abs(d.ty * T - P.y) < VH;
+  const near = d =>
+    Math.abs(d.tx * TILE_SIZE - P.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - P.y) < viewHeight;
   for (const d of decos) {
     if (d.k !== 'vent' || d.dead) continue;
     d.t--;
@@ -119,7 +120,7 @@ function updVents() {
           vy: dy * sp + rand(-0.35, 0.35) - 0.05,
           life: 22 + Math.random() * 16,
           max: 38,
-          col: pickR(['rgba(240,244,248,.75)', 'rgba(220,228,236,.6)', 'rgba(255,255,255,.85)']),
+          col: pickRandom(['rgba(240,244,248,.75)', 'rgba(220,228,236,.6)', 'rgba(255,255,255,.85)']),
           g: -0.004,
           sz: 2,
         });
@@ -159,8 +160,8 @@ function updVents() {
 }
 
 function drawVent(d) {
-  const x = d.tx * T,
-    y = d.ty * T,
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE,
     hot = biome === 'hot',
     rim = hot ? '#c8a83a' : '#8a8c96',
     dark = '#120c0e',

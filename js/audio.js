@@ -307,7 +307,7 @@ const sfx = {
     f.type = 'bandpass';
     const soft = ft === DIRT,
       ice = ft === ICE,
-      brick = ft === BRICK || ft === GLYPH || ft === SHOPB;
+      brick = ft === BRICK || ft === GLYPH || ft === SHOP_WALL;
     f.frequency.value = (ice ? 3200 : soft ? 520 : brick ? 1500 : 1100) * (0.9 + Math.random() * 0.2);
     f.Q.value = soft ? 0.8 : 1.7;
     g.gain.setValueAtTime((soft ? 0.09 : 0.12) * sfxVol + 0.0001, t0);
@@ -353,8 +353,8 @@ const sfx = {
     if (P)
       for (let k = 0; k < 10; k++)
         parts.push({
-          x: cam.x + Math.random() * VW,
-          y: cam.y + rand(0, VH * 0.3),
+          x: cam.x + Math.random() * viewWidth,
+          y: cam.y + rand(0, viewHeight * 0.3),
           vx: 0,
           vy: rand(0.2, 0.6),
           life: 80,
@@ -521,7 +521,7 @@ const TRACKS = {
           acc += d;
         }
       }
-      if (Math.random() < 0.015) M.bell(t, pickR([86, 89, 93]));
+      if (Math.random() < 0.015) M.bell(t, pickRandom([86, 89, 93]));
     },
     tension: false,
   },
@@ -543,7 +543,7 @@ const TRACKS = {
       }
       if (b % 2 === 0 && Math.random() < 0.28 + M.tension * 0.4)
         M.pluck(t, [69, 72, 74, 76, 79, 81, 84], 'triangle', 0.045, 1.5);
-      if (Math.random() < 0.02) M.bell(t, pickR([81, 84, 88]));
+      if (Math.random() < 0.02) M.bell(t, pickRandom([81, 84, 88]));
     },
     tension: true,
   },
@@ -605,7 +605,7 @@ const TRACKS = {
       }
       if (b % 2 === 0 && Math.random() < 0.22 + M.tension * 0.4)
         M.pluck(t, [76, 79, 81, 83, 86, 88, 91], 'sine', 0.035, 2.2);
-      if (Math.random() < 0.05) M.bell(t, pickR([88, 91, 93, 95]));
+      if (Math.random() < 0.05) M.bell(t, pickRandom([88, 91, 93, 95]));
     },
     tension: true,
   },
@@ -626,7 +626,7 @@ const TRACKS = {
       }
       if (b % 2 === 0 && Math.random() < 0.3 + M.tension * 0.35)
         M.pluck(t, [64, 66, 67, 69, 71, 73, 74, 76], 'triangle', 0.04, 1.3);
-      if (b % 8 === 4 && Math.random() < 0.4) M.harp(t, pickR([76, 78, 81, 83]));
+      if (b % 8 === 4 && Math.random() < 0.4) M.harp(t, pickRandom([76, 78, 81, 83]));
     },
     tension: true,
   },
@@ -653,8 +653,8 @@ const TRACKS = {
         M.bassN(t, CH[ci][0], E * 32, 0.045, true);
       }
       if (b % 2 === 0 && Math.random() < 0.32 + M.tension * 0.3)
-        M.box(t, pickR([77, 79, 81, 83, 84, 86, 88]));
-      if (Math.random() < 0.03) M.bell(t, pickR([89, 91, 95]));
+        M.box(t, pickRandom([77, 79, 81, 83, 84, 86, 88]));
+      if (Math.random() < 0.03) M.bell(t, pickRandom([89, 91, 95]));
     },
     tension: true,
   },
@@ -796,7 +796,7 @@ const TRACKS = {
         const sc = [64, 66, 67, 69, 71, 74, 76];
         M.box(t, sc[(b / 2 + ci * 2) % sc.length] - 12);
       }
-      if (Math.random() < 0.012) M.bell(t, pickR([83, 86, 88]));
+      if (Math.random() < 0.012) M.bell(t, pickRandom([83, 86, 88]));
     },
     tension: true,
   },
@@ -816,7 +816,7 @@ const TRACKS = {
         M.bassN(t, CH[ci][0] - 12, E * 32, 0.05, true);
       }
       M.fmel(t, b, [65, 67, 69, 71, 72, 74, 76, 77], 0.5 + M.tension * 0.3);
-      if (b % 8 === 6 && Math.random() < 0.3) M.harp(t, pickR([77, 79, 81, 84]));
+      if (b % 8 === 6 && Math.random() < 0.3) M.harp(t, pickRandom([77, 79, 81, 84]));
     },
     tension: true,
   },
@@ -833,7 +833,7 @@ const TRACKS = {
       if (p === 2 || p === 5 || (p === 7 && Math.random() < 0.6)) M.tek(t, 0.045);
       if (p === 4 && Math.random() < 0.5) M.tek(t, 0.03);
       M.fmel(t, b, [69, 70, 73, 74, 76, 77, 79, 81, 82], 0.55 + M.tension * 0.3);
-      if (b % 16 === 12 && Math.random() < 0.5) M.oud(t, pickR([57, 58, 61, 64]));
+      if (b % 16 === 12 && Math.random() < 0.5) M.oud(t, pickRandom([57, 58, 61, 64]));
     },
     tension: true,
   },
@@ -860,7 +860,7 @@ const TRACKS = {
         M.bassN(t, CH[ci][0], E * 32, 0.045, true);
       }
       if (b % 4 === 0 && Math.random() < 0.5) M.box(t, CH[ci][1 + ((b / 4) % 4)] + 24);
-      if (Math.random() < 0.07) M.bell(t, pickR([85, 88, 92, 97]));
+      if (Math.random() < 0.07) M.bell(t, pickRandom([85, 88, 92, 97]));
     },
     tension: true,
   },
@@ -891,13 +891,13 @@ const TRACKS = {
       const E = M.eighth; // whole-tone dream with drifting bells
       const WT = [60, 62, 64, 66, 68, 70, 72, 74, 76, 78];
       if (b % 32 === 0) {
-        const r = pickR([0, 2, 4]);
+        const r = pickRandom([0, 2, 4]);
         M.pad(t, [48 + r, 60 + r, 64 + r, 68 + r], E * 32, 'sine', 0.018, 1600);
         M.bassN(t, 36 + r, E * 32, 0.04, true);
       }
-      if (b % 2 === 0 && Math.random() < 0.35 + M.tension * 0.3) M.box(t, pickR(WT) + 12);
-      if (b % 16 === 8 && Math.random() < 0.5) M.flute(t, pickR(WT), E * 6);
-      if (Math.random() < 0.03) M.bell(t, pickR([86, 90, 94]));
+      if (b % 2 === 0 && Math.random() < 0.35 + M.tension * 0.3) M.box(t, pickRandom(WT) + 12);
+      if (b % 16 === 8 && Math.random() < 0.5) M.flute(t, pickRandom(WT), E * 6);
+      if (Math.random() < 0.03) M.bell(t, pickRandom([86, 90, 94]));
     },
     tension: true,
   },
@@ -911,9 +911,9 @@ const TRACKS = {
         M.pad(t, [62, 63], E * 32, 'sine', 0.006, 900);
         M.bassN(t, 26, E * 32, 0.05, true);
       }
-      if (b % 16 === 8 && Math.random() < 0.6) M.bell(t, pickR([74, 75, 79]));
+      if (b % 16 === 8 && Math.random() < 0.6) M.bell(t, pickRandom([74, 75, 79]));
       if (Math.random() < 0.05) M.wind(t, E * 6);
-      if (b % 32 === 20 && Math.random() < 0.5) M.oud(t, pickR([50, 51, 55]));
+      if (b % 32 === 20 && Math.random() < 0.5) M.oud(t, pickRandom([50, 51, 55]));
     },
     tension: false,
   },
@@ -1467,8 +1467,8 @@ const Music = {
       this.fRest = b + 1;
       return;
     }
-    this.fi = clamp((this.fi ?? 3) + pickR([-2, -1, -1, 1, 1, 2, 0]), 0, scale.length - 1);
-    const d = pickR([2, 2, 3, 4, 6]);
+    this.fi = clamp((this.fi ?? 3) + pickRandom([-2, -1, -1, 1, 1, 2, 0]), 0, scale.length - 1);
+    const d = pickRandom([2, 2, 3, 4, 6]);
     this.flute(t, scale[this.fi], this.eighth * d * 0.95);
     this.fRest = b + d + (Math.random() < 0.3 ? 4 : 0);
   },
@@ -1530,7 +1530,7 @@ let levelMusic = null,
 function pickLevelMusic() {
   const L = TRACKSETS[biome] || TRACKSETS.normal,
     opts = L.filter(n => n !== lastLevelMusic);
-  levelMusic = pickR(opts.length ? opts : L);
+  levelMusic = pickRandom(opts.length ? opts : L);
   lastLevelMusic = levelMusic;
 }
 const levelTrack = () => levelMusic || (TRACKSETS[biome] || TRACKSETS.normal)[0];

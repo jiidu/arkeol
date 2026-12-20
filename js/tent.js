@@ -10,7 +10,7 @@ let inTent = false,
   tentBack = null;
 (function () {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s) {
       store.shots = s.shots || {};
       store.maxLayer = s.maxLayer || 1;
@@ -167,13 +167,13 @@ function drawLayerShot(c, L, info) {
 function openAlbum() {
   const shots = store.shots || {},
     max = store.maxLayer || 1;
-  let html = `<h2 style="margin:0 0 12px">${esc(TL('Layer album', 'Kerrosalbumi'))}</h2><div class="album">`;
+  let html = `<h2 style="margin:0 0 12px">${escapeHtml(TL('Layer album', 'Kerrosalbumi'))}</h2><div class="album">`;
   const cleared = Object.keys(shots)
     .map(Number)
     .filter(L => L >= 2 && L < max)
     .sort((a, b) => a - b);
   for (const L of cleared)
-    html += `<button type="button" class="ashot" data-l="${L}"><canvas data-shot="${L}"></canvas><b>${esc(TL('Layer ', 'Kerros ') + L)}</b><span>${esc(t('b_' + (shots[L].b === 'void' ? 'normal' : shots[L].b)))}</span></button>`;
+    html += `<button type="button" class="ashot" data-l="${L}"><canvas data-shot="${L}"></canvas><b>${escapeHtml(TL('Layer ', 'Kerros ') + L)}</b><span>${escapeHtml(t('b_' + (shots[L].b === 'void' ? 'normal' : shots[L].b)))}</span></button>`;
   html += '</div>';
   openModal(html, true);
   document.querySelectorAll('[data-shot]').forEach(c => {
@@ -219,8 +219,8 @@ function leaveTent(then) {
     P.vx = P.vy = 0;
     P.peak = P.y;
     P.climb = null;
-    cam.x = P.x - VW / 2;
-    cam.y = P.y - VH / 2;
+    cam.x = P.x - viewWidth / 2;
+    cam.y = P.y - viewHeight / 2;
     clampCam();
     state = 'play';
     Music.play(levelTrack());
@@ -232,13 +232,13 @@ function buildTentRoom() {
   resetAtmosphere();
   inTent = true;
   // fresh arrays: the camp's own arrays live on untouched in tentSnap
-  grid = new Uint8Array(MW * MH).fill(BED);
-  dmgA = new Float32Array(MW * MH);
-  webA = new Uint8Array(MW * MH);
-  prot = new Uint8Array(MW * MH).fill(1);
-  seen = new Uint8Array(MW * MH).fill(1);
-  skyA = new Uint8Array(MW * MH);
-  corA = new Uint8Array(MW * MH);
+  grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(BEDROCK);
+  dmgA = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
+  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
+  seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
+  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   decos = [];
   springs = [];
   foes = [];
@@ -293,15 +293,15 @@ function buildTentRoom() {
     { tx: TCX, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
     { tx: TCX - 3, ty: fy, k: 'rug', sx: 0, sy: 1 }
   );
-  P.x = (TCX - 9) * T + 2;
-  P.y = TFLOOR * T - P.h - 0.01;
+  P.x = (TCX - 9) * TILE_SIZE + 2;
+  P.y = TFLOOR * TILE_SIZE - P.h - 0.01;
   P.vx = P.vy = 0;
   P.peak = P.y;
   P.climb = null;
   P.line = null;
   P.safeFall = true;
-  cam.x = P.x - VW / 2;
-  cam.y = P.y - VH / 2;
+  cam.x = P.x - viewWidth / 2;
+  cam.y = P.y - viewHeight / 2;
   clampCam();
   showToast(
     TL('The tent', 'Teltta'),
@@ -352,7 +352,10 @@ function tentHint(p, cx) {
   for (const d of decos) {
     const A = TENT_ACTS[d.k];
     if (!A) continue;
-    if (Math.abs(d.tx * T + 8 - cx) < 1.3 * T && Math.abs(d.ty * T + 8 - cy) < 1.6 * T) {
+    if (
+      Math.abs(d.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
+      Math.abs(d.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
+    ) {
       if (hit.act || (d.k === 'tflap' && hit.up)) A.go();
       return A.h();
     }
@@ -362,8 +365,8 @@ function tentHint(p, cx) {
 
 /* ------------------------------------------------ drawing */
 function drawTentDeco(d) {
-  const x = d.tx * T,
-    y = d.ty * T;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE;
   switch (d.k) {
     case 'tflap': {
       R(x + 2, y - 12, 12, 28, '#6a5236');
@@ -471,11 +474,12 @@ function drawTentDeco(d) {
 }
 function tentLight(hole, glows) {
   if (!inTent) return;
-  const lx = TCX * T + 8,
-    ly = 16 * T + 10,
+  const lx = TCX * TILE_SIZE + 8,
+    ly = 16 * TILE_SIZE + 10,
     f = 1 + Math.sin(frame * 0.07) * 0.03;
-  hole(lx, ly, 9 * T * f, 0.95);
-  glows.push([lx, ly, 5 * T, 'rgba(255,190,110,.28)']);
+  hole(lx, ly, 9 * TILE_SIZE * f, 0.95);
+  glows.push([lx, ly, 5 * TILE_SIZE, 'rgba(255,190,110,.28)']);
   for (const d of decos)
-    if (d.k === 'relicshelf') glows.push([d.tx * T + 8, d.ty * T - 2, 1.6 * T, 'rgba(255,220,140,.12)']);
+    if (d.k === 'relicshelf')
+      glows.push([d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE - 2, 1.6 * TILE_SIZE, 'rgba(255,220,140,.12)']);
 }

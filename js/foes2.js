@@ -44,7 +44,7 @@ const soft = (tx, ty) => {
   const tt = tileAt(tx, ty);
   return (tt === DIRT || tt === SAND || tt === STONE) && !prot[idx(tx, ty)];
 };
-const cellSolid = (x, y) => isSolid(Math.floor(x / T), Math.floor(y / T));
+const cellSolid = (x, y) => isSolid(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
 
 /* ------------------------------------------------ factories */
 function mkBat(x, y) {
@@ -158,8 +158,8 @@ function spawnExtraFoes(lv, H) {
   const nG = lv === 1 ? 1 : Math.min(1 + Math.floor(lv / 3), 3);
   let g = 0;
   for (let a = 0; a < 2000 && g < nG; a++) {
-    const x = ri(3, MW - 4),
-      y = ri(sy + 2, MH - 5);
+    const x = ri(3, MAP_WIDTH - 4),
+      y = ri(sy + 2, MAP_HEIGHT - 5);
     if (
       grid[idx(x, y)] !== AIR ||
       prot[idx(x, y)] ||
@@ -173,7 +173,7 @@ function spawnExtraFoes(lv, H) {
     let n = 0;
     for (let dx = -2; dx <= 2 && n < 2 + ri(0, 2); dx++) {
       if (grid[idx(x + dx, y)] === AIR && !prot[idx(x + dx, y)] && isSolid(x + dx, y - 1)) {
-        foes.push(mkBat((x + dx) * T + 4, y * T + 0.5));
+        foes.push(mkBat((x + dx) * TILE_SIZE + 4, y * TILE_SIZE + 0.5));
         n++;
       }
     }
@@ -184,20 +184,20 @@ function spawnExtraFoes(lv, H) {
     const nM = (r() < 0.55 ? 1 : 0) + (lv >= 6 && r() < 0.35 ? 1 : 0);
     let m = 0;
     for (let a = 0; a < 1500 && m < nM; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy + 2, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !far(x, y, 10) || isWater(x, y)) continue;
-      foes.push(mkMimic(x * T + 2, (y + 1) * T - 11.001));
+      foes.push(mkMimic(x * TILE_SIZE + 2, (y + 1) * TILE_SIZE - 11.001));
       m++;
     }
   }
   // one burrowing worm in soft ground
   if (lv >= 3 && biome !== 'cold' && (lv >= 5 || r() < 0.55)) {
     for (let a = 0; a < 1500; a++) {
-      const x = ri(4, MW - 5),
-        y = ri(Math.max(sy + 6, (MH * 0.35) | 0), MH - 4);
+      const x = ri(4, MAP_WIDTH - 5),
+        y = ri(Math.max(sy + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
       if (!soft(x, y) || !soft(x, y + 1) || !far(x, y, 16)) continue;
-      foes.push(mkWorm(x * T + 2, y * T + 2));
+      foes.push(mkWorm(x * TILE_SIZE + 2, y * TILE_SIZE + 2));
       break;
     }
   }
@@ -213,10 +213,10 @@ function spawnExtraFoes(lv, H) {
             : 0;
     let fc = 0;
     for (let a = 0; a < 1500 && fc < nF; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy + 2, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || grid[idx(x, y - 1)] !== AIR || !far(x, y, 10)) continue;
-      foes.push(mkFrog(x * T + 3, (y + 1) * T - 7.001, biome === 'moss' && r() < 0.4));
+      foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && r() < 0.4));
       fc++;
     }
   }
@@ -225,10 +225,10 @@ function spawnExtraFoes(lv, H) {
     const nW = 1 + (r() < 0.4 ? 1 : 0);
     let w = 0;
     for (let a = 0; a < 1500 && w < nW; a++) {
-      const x = ri(3, MW - 4),
-        y = ri(Math.max(sy + 4, (MH * 0.35) | 0), MH - 4);
+      const x = ri(3, MAP_WIDTH - 4),
+        y = ri(Math.max(sy + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
       if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y) || !far(x, y, 14)) continue;
-      foes.push(mkWisp(x * T + 4, y * T + 4));
+      foes.push(mkWisp(x * TILE_SIZE + 4, y * TILE_SIZE + 4));
       w++;
     }
   }
@@ -242,7 +242,7 @@ function wakeBat(f) {
   f.vy = 1;
   sfx.batScreech();
   for (const o of foes)
-    if (o.type === 'bat' && o.st === 'sleep' && Math.hypot(o.x - f.x, o.y - f.y) < 3 * T) {
+    if (o.type === 'bat' && o.st === 'sleep' && Math.hypot(o.x - f.x, o.y - f.y) < 3 * TILE_SIZE) {
       o.st = 'fly';
       o.t = Math.random() * 40;
       o.vy = 1;
@@ -254,8 +254,8 @@ function updBat(f, dx, dy, dist, sees, fcx, fcy) {
   if (f.st === 'sleep') {
     f.vx = f.vy = 0;
     if (
-      (sees && dist < 3.6 * T) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 6 * T)
+      (sees && dist < 3.6 * TILE_SIZE) ||
+      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 6 * TILE_SIZE)
     )
       wakeBat(f);
     return 0;
@@ -294,7 +294,7 @@ function updBat(f, dx, dy, dist, sees, fcx, fcy) {
       f.lost = 0;
       return 0;
     }
-    if (sees && dist < 5 * T) f.st = 'fly';
+    if (sees && dist < 5 * TILE_SIZE) f.st = 'fly';
   }
   const sp = Math.hypot(f.vx, f.vy),
     mx = f.st === 'flee' ? 1.3 : 1.35;
@@ -305,7 +305,12 @@ function updBat(f, dx, dy, dist, sees, fcx, fcy) {
   if (shop) {
     const nx = f.x + f.w / 2 + f.vx * 4,
       ny = f.y + f.h / 2 + f.vy * 4;
-    if (nx > shop.x0 * T && nx < (shop.x0 + shop.w) * T && ny > shop.y0 * T && ny < (shop.y0 + shop.h) * T) {
+    if (
+      nx > shop.x0 * TILE_SIZE &&
+      nx < (shop.x0 + shop.w) * TILE_SIZE &&
+      ny > shop.y0 * TILE_SIZE &&
+      ny < (shop.y0 + shop.h) * TILE_SIZE
+    ) {
       f.vx *= -1;
       f.vy *= -1;
       if (f.st === 'fly') {
@@ -331,7 +336,7 @@ function updMimic(f, dx, dy, dist, sees, fcx) {
     f.vx = 0;
     move(f);
     if (f.hitY) f.vy = 0;
-    if ((sees && dist < 1.7 * T) || (state === 'play' && overlap(P, f))) {
+    if ((sees && dist < 1.7 * TILE_SIZE) || (state === 'play' && overlap(P, f))) {
       f.st = 'awake';
       f.vy = -3.2;
       f.hop = 30;
@@ -354,7 +359,7 @@ function updMimic(f, dx, dy, dist, sees, fcx) {
   move(f);
   if (f.hitX) f.vx *= -0.4;
   if (f.hitY) f.vy = 0;
-  if (!sees && dist > 10 * T) {
+  if (!sees && dist > 10 * TILE_SIZE) {
     if (++f.lost > 420) {
       f.st = 'disguise';
       f.lost = 0;
@@ -375,9 +380,9 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
   f.anim++;
   if (f.st === 'lurk') {
     f.cd--;
-    if (dist < 13 * T && (dx || dy)) {
+    if (dist < 13 * TILE_SIZE && (dx || dy)) {
       const tx = pcx,
-        ty = pcy + 4 * T,
+        ty = pcy + 4 * TILE_SIZE,
         a = Math.atan2(ty - f.hy, tx - f.hx),
         nx = f.hx + Math.cos(a) * 0.7,
         ny = f.hy + Math.sin(a) * 0.7;
@@ -396,9 +401,9 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
     }
     if (
       f.cd <= 0 &&
-      Math.abs(f.hx - pcx) < 2.6 * T &&
+      Math.abs(f.hx - pcx) < 2.6 * TILE_SIZE &&
       f.hy > pcy &&
-      f.hy - pcy < 7 * T &&
+      f.hy - pcy < 7 * TILE_SIZE &&
       P.onGround &&
       !P.dead &&
       cellSolid(f.hx, f.hy)
@@ -410,10 +415,10 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
   } else if (f.st === 'rumble') {
     shake = Math.max(shake, 2.2);
     if (f.t % 6 === 0) {
-      const tx = Math.floor(f.hx / T);
-      let ty = Math.floor(f.hy / T);
+      const tx = Math.floor(f.hx / TILE_SIZE);
+      let ty = Math.floor(f.hy / TILE_SIZE);
       while (ty > 0 && isSolid(tx, ty)) ty--;
-      particle(f.hx + rand(-10, 10), (ty + 1) * T, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
+      particle(f.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
     }
     if (--f.t <= 0) {
       const a = Math.atan2(pcy - 10 - f.hy, pcx - f.hx);
@@ -429,12 +434,17 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
     f.vy += 0.11;
     f.hx += f.vx;
     f.hy += f.vy;
-    const tx = Math.floor(f.hx / T),
-      ty = Math.floor(f.hy / T);
+    const tx = Math.floor(f.hx / TILE_SIZE),
+      ty = Math.floor(f.hy / TILE_SIZE);
     if (soft(tx, ty)) breakTile(tx, ty, true);
-    if (f.hx < T || f.hx > (MW - 1) * T || f.hy < T || f.hy > (MH - 1) * T) {
-      f.hx = clamp(f.hx, T, (MW - 1) * T);
-      f.hy = clamp(f.hy, T, (MH - 1) * T);
+    if (
+      f.hx < TILE_SIZE ||
+      f.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
+      f.hy < TILE_SIZE ||
+      f.hy > (MAP_HEIGHT - 1) * TILE_SIZE
+    ) {
+      f.hx = clamp(f.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
+      f.hy = clamp(f.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
       f.st = 'lurk';
       f.cd = 240;
     } else if ((f.t > 22 && cellSolid(f.hx, f.hy)) || f.t > 110) {
@@ -456,7 +466,7 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
       }
     }
   }
-  return f.st === 'lurk' ? (dist < 8 * T ? 0.25 : 0) : 0.9;
+  return f.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
 }
 function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
   f.t++;
@@ -465,7 +475,7 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
   f.vx = f.vx || 0;
   f.vy = f.vy || 0;
   if (f.fade < 1) f.fade = Math.min(1, f.fade + 0.02);
-  if (sees && dist < 7 * T && !P.dead) f.chase = 90;
+  if (sees && dist < 7 * TILE_SIZE && !P.dead) f.chase = 90;
   else if (f.chase > 0) f.chase--;
   if (f.st === 'drift') {
     let tx = f.hx + Math.sin(f.t * 0.011 + f.anim) * 22,
@@ -500,11 +510,14 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
     f.fade = Math.max(0, 1 - f.t / 110);
     if (f.t > 110) {
       for (let a = 0; a < 200; a++) {
-        const x = 1 + Math.floor(Math.random() * (MW - 2)),
-          y = 1 + Math.floor(Math.random() * (MH - 2));
-        if (grid[idx(x, y)] === AIR && Math.hypot(x * T - pcx, y * T - pcy) > 14 * T) {
-          f.x = f.hx = x * T + 4;
-          f.y = f.hy = y * T + 4;
+        const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
+          y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
+        if (
+          grid[idx(x, y)] === AIR &&
+          Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > 14 * TILE_SIZE
+        ) {
+          f.x = f.hx = x * TILE_SIZE + 4;
+          f.y = f.hy = y * TILE_SIZE + 4;
           break;
         }
       }
@@ -540,14 +553,14 @@ function updFrog(f, dx, dy, dist, sees, fcx) {
   const wet = inWaterAt(fcx, f.y + f.h / 2);
   f.vy = Math.min(f.vy + (wet ? 0.12 : 0.28), wet ? 1.6 : 7);
   if (f.croak > 0) f.croak--;
-  else if (Math.random() < 0.004 && dist < 12 * T) {
+  else if (Math.random() < 0.004 && dist < 12 * TILE_SIZE) {
     f.croak = 30;
-    if (dist < 9 * T) sfx.croak();
+    if (dist < 9 * TILE_SIZE) sfx.croak();
   }
   if (f.onGround || wet) {
     f.vx *= 0.6;
     if (--f.hop <= 0) {
-      if (sees && dist < 7 * T) {
+      if (sees && dist < 7 * TILE_SIZE) {
         f.face = Math.sign(dx) || f.face;
         f.vx = f.face * (1.8 + Math.random() * 0.8);
         f.vy = -(3.8 + Math.random() * 1.2);
@@ -580,7 +593,7 @@ function updFrog(f, dx, dy, dist, sees, fcx) {
       f.hop = 80;
     }
   }
-  return sees && dist < 6 * T ? 0.25 : 0;
+  return sees && dist < 6 * TILE_SIZE ? 0.25 : 0;
 }
 function drawFrog(f) {
   const x = Math.round(f.x + f.w / 2),
@@ -675,7 +688,7 @@ const EXTRA_KILL = {
         vx: 0,
         vy: -2,
         kind: 'recipe',
-        rid: pickR(lk).id,
+        rid: pickRandom(lk).id,
         value: 0,
         t: 0,
       });
@@ -696,7 +709,7 @@ const EXTRA_KILL = {
     addMoney(120, f.x + 4, f.y - 6, '#c8fbff');
     dropMat('spores', f.x + 4, f.y + 4, 2);
     if (P) P.dark = 0;
-    flashes.push({ x: f.x + 4, y: f.y + 4, life: 18, max: 18, r: 4 * T });
+    flashes.push({ x: f.x + 4, y: f.y + 4, life: 18, max: 18, r: 4 * TILE_SIZE });
   },
 };
 
@@ -842,7 +855,7 @@ function drawWisp(f) {
   ctx.arc(x, y, 2.8, 0, 7);
   ctx.fill();
   // eyes that watch you when you are near
-  if (P && Math.hypot(P.x - f.x, P.y - f.y) < 4 * T && f.st === 'drift') {
+  if (P && Math.hypot(P.x - f.x, P.y - f.y) < 4 * TILE_SIZE && f.st === 'drift') {
     const lx = clamp((P.x - f.x) / 40, -0.8, 0.8),
       blink = ((frame + f.anim * 7) | 0) % 200 < 6;
     ctx.fillStyle = `rgba(20,50,80,${0.85 * a})`;
@@ -860,8 +873,8 @@ function extraLight(hole, glows) {
   for (const f of foes) {
     if (f.dead) continue;
     if (f.type === 'wisp') {
-      hole(f.x + 4, f.y + 4, 2.6 * T * f.fade, 0.8);
-      glows.push([f.x + 4, f.y + 4, 2 * T, `rgba(120,220,255,${0.25 * f.fade})`]);
+      hole(f.x + 4, f.y + 4, 2.6 * TILE_SIZE * f.fade, 0.8);
+      glows.push([f.x + 4, f.y + 4, 2 * TILE_SIZE, `rgba(120,220,255,${0.25 * f.fade})`]);
     }
   }
 }

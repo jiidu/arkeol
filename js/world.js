@@ -53,21 +53,21 @@ let cam = { x: 0, y: 0 },
   relicsRun = 0,
   mapOn = false,
   underwaterT = 0;
-const idx = (x, y) => y * MW + x;
+const idx = (x, y) => y * MAP_WIDTH + x;
 const tileAt = (x, y) =>
-  y >= MH && typeof bottom !== 'undefined' && bottom && x === bottom.tx
+  y >= MAP_HEIGHT && typeof bottom !== 'undefined' && bottom && x === bottom.tx
     ? AIR
-    : x < 0 || y < 0 || x >= MW || y >= MH
-      ? BED
+    : x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT
+      ? BEDROCK
       : grid[idx(x, y)];
-const isSolid = (x, y) => SOL[tileAt(x, y)] === 1;
+const isSolid = (x, y) => IS_SOLID[tileAt(x, y)] === 1;
 const isWater = (x, y) => tileAt(x, y) === WATER;
-const isSky = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && skyA[idx(x, y)] === 1;
+const isSky = (x, y) => x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && skyA[idx(x, y)] === 1;
 function boxHits(x, y, w, h) {
-  const x0 = Math.floor(x / T),
-    x1 = Math.floor((x + w - 0.001) / T),
-    y0 = Math.floor(y / T),
-    y1 = Math.floor((y + h - 0.001) / T);
+  const x0 = Math.floor(x / TILE_SIZE),
+    x1 = Math.floor((x + w - 0.001) / TILE_SIZE),
+    y0 = Math.floor(y / TILE_SIZE),
+    y1 = Math.floor((y + h - 0.001) / TILE_SIZE);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isSolid(tx, ty)) return true;
   return false;
 }
@@ -78,7 +78,10 @@ function move(e) {
   if (e.vx) {
     let nx = e.x + e.vx;
     if (boxHits(nx, e.y, e.w, e.h)) {
-      nx = e.vx > 0 ? Math.floor((nx + e.w) / T) * T - e.w - 0.001 : Math.floor(nx / T) * T + T + 0.001;
+      nx =
+        e.vx > 0
+          ? Math.floor((nx + e.w) / TILE_SIZE) * TILE_SIZE - e.w - 0.001
+          : Math.floor(nx / TILE_SIZE) * TILE_SIZE + TILE_SIZE + 0.001;
       if (boxHits(nx, e.y, e.w, e.h)) nx = e.x;
       e.hitX = Math.sign(e.vx);
     }
@@ -88,9 +91,9 @@ function move(e) {
     let ny = e.y + e.vy;
     if (boxHits(e.x, ny, e.w, e.h)) {
       if (e.vy > 0) {
-        ny = Math.floor((ny + e.h) / T) * T - e.h - 0.001;
+        ny = Math.floor((ny + e.h) / TILE_SIZE) * TILE_SIZE - e.h - 0.001;
         e.onGround = true;
-      } else ny = Math.floor(ny / T) * T + T + 0.001;
+      } else ny = Math.floor(ny / TILE_SIZE) * TILE_SIZE + TILE_SIZE + 0.001;
       if (boxHits(e.x, ny, e.w, e.h)) ny = e.y;
       e.hitY = Math.sign(e.vy);
     }
@@ -105,11 +108,11 @@ function los(x0, y0, x1, y1) {
   for (let i = 1; i < n; i++) {
     const x = x0 + ((x1 - x0) * i) / n,
       y = y0 + ((y1 - y0) * i) / n;
-    if (isSolid(Math.floor(x / T), Math.floor(y / T))) return false;
+    if (isSolid(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE))) return false;
   }
   return true;
 }
-const inWaterAt = (x, y) => isWater(Math.floor(x / T), Math.floor(y / T));
+const inWaterAt = (x, y) => isWater(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
 
 /* =========================================================== level generation */
 function newPlayer() {
@@ -198,12 +201,12 @@ function genLevel(lv) {
     }
     lastBiome = biome;
   }
-  const edge = (x, y) => x <= 1 || y <= 1 || x >= MW - 2 || y >= MH - 2;
+  const edge = (x, y) => x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2;
   // the surface (layer 1) or a ceiling with a light shaft (deeper layers)
-  const sx = ri(6, MW - 7);
-  const top = new Int16Array(MW);
+  const sx = ri(6, MAP_WIDTH - 7);
+  const top = new Int16Array(MAP_WIDTH);
   if (lv === 1) {
-    for (let x = 0; x < MW; x++) top[x] = 8 + Math.round((nz2(x / 10, 3.3) - 0.5) * 4);
+    for (let x = 0; x < MAP_WIDTH; x++) top[x] = 8 + Math.round((nz2(x / 10, 3.3) - 0.5) * 4);
     const c = sx - 4;
     if (c > 4) {
       const h = top[c];
@@ -214,13 +217,13 @@ function genLevel(lv) {
   } else top.fill(1);
   const ground = Math.max(top[sx], top[sx + 1]);
   const sy = lv === 1 ? ground + 6 : 5;
-  let cave = new Uint8Array(MW * MH);
-  for (let y = 0; y < MH; y++)
-    for (let x = 0; x < MW; x++) cave[idx(x, y)] = edge(x, y) ? 1 : r() < 0.535 ? 1 : 0;
+  let cave = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  for (let y = 0; y < MAP_HEIGHT; y++)
+    for (let x = 0; x < MAP_WIDTH; x++) cave[idx(x, y)] = edge(x, y) ? 1 : r() < 0.535 ? 1 : 0;
   for (let it = 0; it < 5; it++) {
-    const n = new Uint8Array(MW * MH);
-    for (let y = 0; y < MH; y++)
-      for (let x = 0; x < MW; x++) {
+    const n = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+    for (let y = 0; y < MAP_HEIGHT; y++)
+      for (let x = 0; x < MAP_WIDTH; x++) {
         if (edge(x, y)) {
           n[idx(x, y)] = 1;
           continue;
@@ -236,7 +239,8 @@ function genLevel(lv) {
     cave = n;
   }
   // solid crust right under the surface
-  for (let x = 0; x < MW; x++) for (let y = top[x]; y < top[x] + 3 && y < MH; y++) cave[idx(x, y)] = 1;
+  for (let x = 0; x < MAP_WIDTH; x++)
+    for (let y = top[x]; y < top[x] + 3 && y < MAP_HEIGHT; y++) cave[idx(x, y)] = 1;
   const carve = (x, y, rad) => {
     for (let j = -rad; j <= rad; j++)
       for (let i = -rad; i <= rad; i++) {
@@ -247,9 +251,9 @@ function genLevel(lv) {
   };
   let ex;
   do {
-    ex = ri(5, MW - 6);
+    ex = ri(5, MAP_WIDTH - 6);
   } while (Math.abs(ex - sx) < 16);
-  const ey = MH - 5;
+  const ey = MAP_HEIGHT - 5;
   let wx = sx + 2,
     wy = sy + 1;
   for (let k = 0; k < 900 && !(Math.abs(wx - ex) < 2 && Math.abs(wy - ey) < 2); k++) {
@@ -262,49 +266,50 @@ function genLevel(lv) {
       wx += [1, -1, 0, 0][d];
       wy += [0, 0, 1, -1][d];
     }
-    wx = clamp(wx, 2, MW - 3);
-    wy = clamp(wy, sy, MH - 3);
+    wx = clamp(wx, 2, MAP_WIDTH - 3);
+    wy = clamp(wy, sy, MAP_HEIGHT - 3);
   }
   for (let w = 0; w < 2; w++) {
-    let x = ri(3, MW - 4),
-      y = ri(sy + 6, MH - 8);
+    let x = ri(3, MAP_WIDTH - 4),
+      y = ri(sy + 6, MAP_HEIGHT - 8);
     for (let k = 0; k < 70; k++) {
       carve(x, y, r() < 0.25 ? 1 : 0);
       const d = ri(0, 3);
-      x = clamp(x + [1, -1, 0, 0][d], 2, MW - 3);
-      y = clamp(y + [0, 0, 1, -1][d], sy + 3, MH - 3);
+      x = clamp(x + [1, -1, 0, 0][d], 2, MAP_WIDTH - 3);
+      y = clamp(y + [0, 0, 1, -1][d], sy + 3, MAP_HEIGHT - 3);
     }
   }
   for (let y = sy - 1; y <= sy + 1; y++) for (let x = sx - 2; x <= sx + 3; x++) cave[idx(x, y)] = 0;
   for (let x = sx - 2; x <= sx + 3; x++) cave[idx(x, sy + 2)] = 1;
   for (let y = ey - 2; y <= ey; y++) for (let x = ex - 2; x <= ex + 2; x++) cave[idx(x, y)] = 0;
 
-  grid = new Uint8Array(MW * MH);
-  dmgA = new Float32Array(MW * MH);
-  webA = new Uint8Array(MW * MH);
-  seen = new Uint8Array(MW * MH);
-  prot = new Uint8Array(MW * MH);
-  skyA = new Uint8Array(MW * MH);
-  for (let y = 0; y < MH; y++)
-    for (let x = 0; x < MW; x++) {
+  grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  dmgA = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
+  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  for (let y = 0; y < MAP_HEIGHT; y++)
+    for (let x = 0; x < MAP_WIDTH; x++) {
       const i = idx(x, y);
       if (lv === 1 && y < top[x]) {
         grid[i] = AIR;
         skyA[i] = 1;
         continue;
       }
-      if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) {
-        grid[i] = BED;
+      if (x === 0 || y === 0 || x === MAP_WIDTH - 1 || y === MAP_HEIGHT - 1) {
+        grid[i] = BEDROCK;
         continue;
       }
       if (!cave[i]) {
         grid[i] = AIR;
         continue;
       }
-      const v = nz(x / 6, y / 6) * 0.75 + (y / MH) * 0.6 + lv * 0.03 + r() * 0.04;
+      const v = nz(x / 6, y / 6) * 0.75 + (y / MAP_HEIGHT) * 0.6 + lv * 0.03 + r() * 0.04;
       let tt = v < 0.6 ? DIRT : STONE;
       if (lv === 1 && y < top[x] + 3) tt = DIRT;
-      if (y > MH * 0.3 && nz2(x / 5, y / 5) > 0.66 - lv * 0.015 - (y / MH) * 0.08) tt = GRAN;
+      if (y > MAP_HEIGHT * 0.3 && nz2(x / 5, y / 5) > 0.66 - lv * 0.015 - (y / MAP_HEIGHT) * 0.08)
+        tt = GRANITE;
       else if (nz3(x / 4, y / 3) > 0.74 && !(lv === 1 && y < top[x] + 4) && biome !== 'cold') tt = SAND;
       grid[i] = tt;
     }
@@ -318,11 +323,11 @@ function genLevel(lv) {
   {
     let mv = true,
       n = 0;
-    while (mv && n < MH) {
+    while (mv && n < MAP_HEIGHT) {
       mv = false;
       n++;
-      for (let y = MH - 2; y >= 1; y--)
-        for (let x = 1; x < MW - 1; x++) {
+      for (let y = MAP_HEIGHT - 2; y >= 1; y--)
+        for (let x = 1; x < MAP_WIDTH - 1; x++) {
           const i = idx(x, y);
           if (grid[i] === SAND && grid[idx(x, y + 1)] === AIR) {
             grid[idx(x, y + 1)] = SAND;
@@ -339,16 +344,18 @@ function genLevel(lv) {
   shaft = { x: sx, y0: lv === 1 ? ground : 0, y1: sy };
   const protRect = (x0, y0, x1, y1) => {
     for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) if (x > 0 && y >= 0 && x < MW - 1 && y < MH - 1) prot[idx(x, y)] = 1;
+      for (let x = x0; x <= x1; x++)
+        if (x > 0 && y >= 0 && x < MAP_WIDTH - 1 && y < MAP_HEIGHT - 1) prot[idx(x, y)] = 1;
   };
   protRect(sx - 3, 0, sx + 4, sy + 3);
   protRect(ex - 3, ey - 3, ex + 3, ey + 1);
-  for (let x = 0; x < MW; x++) for (let y = 0; y < (lv === 1 ? top[x] + 2 : 2); y++) prot[idx(x, y)] = 1;
+  for (let x = 0; x < MAP_WIDTH; x++)
+    for (let y = 0; y < (lv === 1 ? top[x] + 2 : 2); y++) prot[idx(x, y)] = 1;
   const far = (x, y, d) => Math.hypot(x - sx, y - sy) > d;
   const freeRect = (x0, y0, w, h) => {
     for (let y = y0 - 2; y < y0 + h + 2; y++)
       for (let x = x0 - 2; x < x0 + w + 2; x++) {
-        if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1 || prot[idx(x, y)]) return false;
+        if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1 || prot[idx(x, y)]) return false;
       }
     return true;
   };
@@ -375,7 +382,7 @@ function genLevel(lv) {
       );
     }
     decos.push({ tx: sx, ty: ground - 1, k: 'derrick', sx: 0, sy: 0 });
-    for (let x = 2; x < MW - 2; x++) {
+    for (let x = 2; x < MAP_WIDTH - 2; x++) {
       if (Math.abs(x - sx) < 5 || (x >= sx - 9 && x <= sx)) continue;
       const h = hash(x, 77);
       if (h % 9 === 0) decos.push({ tx: x, ty: top[x] - 1, k: 'tree', sx: 0, sy: 1, v: (h >> 8) & 3 });
@@ -383,26 +390,31 @@ function genLevel(lv) {
     }
     clouds = [];
     for (let i = 0; i < 7; i++)
-      clouds.push({ x: r() * MW * T, y: r() * 60 + 10, w: 30 + r() * 50, s: 0.05 + r() * 0.12 });
+      clouds.push({
+        x: r() * MAP_WIDTH * TILE_SIZE,
+        y: r() * 60 + 10,
+        w: 30 + r() * 50,
+        s: 0.05 + r() * 0.12,
+      });
   }
   // Sabu's shop
   if (!inVoid && ((DBG && DBG.shop) || (lv >= 2 && (lv === 2 || r() < 0.7)))) {
     for (let a = 0; a < 300; a++) {
       const w = 13,
         h = 6,
-        x0 = ri(3, MW - w - 3),
-        y0 = ri(9, MH - h - 8);
+        x0 = ri(3, MAP_WIDTH - w - 3),
+        y0 = ri(9, MAP_HEIGHT - h - 8);
       if (!freeRect(x0, y0, w, h)) continue;
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
           const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[idx(x, y)] = wall ? SHOPB : AIR;
+          grid[idx(x, y)] = wall ? SHOP_WALL : AIR;
         }
       for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[idx(x0 + dx, y0 + dy)] = AIR;
       for (let k = 1; k <= 3; k++)
         for (const dy of [h - 3, h - 2]) {
           for (const xx of [x0 - k, x0 + w - 1 + k])
-            if (grid[idx(xx, y0 + dy)] !== BED) grid[idx(xx, y0 + dy)] = AIR;
+            if (grid[idx(xx, y0 + dy)] !== BEDROCK) grid[idx(xx, y0 + dy)] = AIR;
         }
       for (let k = 1; k <= 3; k++) {
         for (const xx of [x0 - k, x0 + w - 1 + k]) {
@@ -417,7 +429,7 @@ function genLevel(lv) {
         y0,
         w,
         h,
-        merchant: { x: mx * T + 1, y: (y0 + h - 1) * T - 18, w: 14, h: 18 },
+        merchant: { x: mx * TILE_SIZE + 1, y: (y0 + h - 1) * TILE_SIZE - 18, w: 14, h: 18 },
         stock: null,
         greeted: false,
       };
@@ -462,8 +474,8 @@ function genLevel(lv) {
     for (let a = 0; a < 300; a++) {
       const w = 9,
         h = 5,
-        x0 = ri(3, MW - w - 3),
-        y0 = ri(9, MH - h - 6);
+        x0 = ri(3, MAP_WIDTH - w - 3),
+        y0 = ri(9, MAP_HEIGHT - h - 6);
       if (!freeRect(x0, y0, w, h)) continue;
       if (shop && Math.abs(x0 - shop.x0) < 18 && Math.abs(y0 - shop.y0) < 10) continue;
       for (let y = y0; y < y0 + h; y++)
@@ -475,7 +487,7 @@ function genLevel(lv) {
       for (let k = 1; k <= 3; k++)
         for (const dy of [h - 3, h - 2]) {
           for (const xx of [x0 - k, x0 + w - 1 + k])
-            if (grid[idx(xx, y0 + dy)] !== BED && !prot[idx(xx, y0 + dy)]) grid[idx(xx, y0 + dy)] = AIR;
+            if (grid[idx(xx, y0 + dy)] !== BEDROCK && !prot[idx(xx, y0 + dy)]) grid[idx(xx, y0 + dy)] = AIR;
         }
       for (let k = 1; k <= 3; k++) {
         for (const xx of [x0 - k, x0 + w - 1 + k]) {
@@ -490,7 +502,7 @@ function genLevel(lv) {
         y0,
         w,
         h,
-        merchant: { x: mx * T + 1, y: (y0 + h - 1) * T - 18, w: 14, h: 18 },
+        merchant: { x: mx * TILE_SIZE + 1, y: (y0 + h - 1) * TILE_SIZE - 18, w: 14, h: 18 },
         stock: null,
         greeted: false,
       };
@@ -509,8 +521,8 @@ function genLevel(lv) {
     for (let a = 0; a < 300; a++) {
       const w = 9,
         h = 6,
-        x0 = ri(3, MW - w - 3),
-        y0 = ri(Math.floor(MH * 0.3), MH - h - 5);
+        x0 = ri(3, MAP_WIDTH - w - 3),
+        y0 = ri(Math.floor(MAP_HEIGHT * 0.3), MAP_HEIGHT - h - 5);
       if (!freeRect(x0, y0, w, h)) continue;
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
@@ -529,8 +541,8 @@ function genLevel(lv) {
       );
       const rel = chooseRelic(r);
       pickups.push({
-        x: cx * T + 4,
-        y: fy * T + 2,
+        x: cx * TILE_SIZE + 4,
+        y: fy * TILE_SIZE + 2,
         w: 8,
         h: 8,
         vx: 0,
@@ -542,16 +554,16 @@ function genLevel(lv) {
         still: true,
       });
       pots.push(
-        { x: (x0 + 1) * T + 3, y: (fy + 1) * T - 10, w: 10, h: 10 },
-        { x: (x0 + w - 2) * T + 3, y: (fy + 1) * T - 10, w: 10, h: 10 }
+        { x: (x0 + 1) * TILE_SIZE + 3, y: (fy + 1) * TILE_SIZE - 10, w: 10, h: 10 },
+        { x: (x0 + w - 2) * TILE_SIZE + 3, y: (fy + 1) * TILE_SIZE - 10, w: 10, h: 10 }
       );
-      if (r() < 0.55) foes.push(mkMummy((x0 + w - 3) * T + 3, (fy + 1) * T - 16.001));
+      if (r() < 0.55) foes.push(mkMummy((x0 + w - 3) * TILE_SIZE + 3, (fy + 1) * TILE_SIZE - 16.001));
       if (r() < 0.6) {
         const side = r() < 0.5 ? -1 : 1;
         const px = cx + side,
           tx = side < 0 ? x0 : x0 + w - 1;
-        grid[idx(px, fy + 1)] = PLATE;
-        grid[idx(tx, fy)] = side < 0 ? TRAPR : TRAPL;
+        grid[idx(px, fy + 1)] = PRESSURE_PLATE;
+        grid[idx(tx, fy)] = side < 0 ? TRAP_RIGHT : TRAP_LEFT;
         links.push({ tx, ty: fy, dir: -side, px, py: fy + 1, pressed: false, anim: 0 });
       }
       break;
@@ -559,24 +571,24 @@ function genLevel(lv) {
   }
   const vein = (n, ymin, lenA, lenB, type) => {
     for (let k = 0; k < n; k++) {
-      let x = ri(2, MW - 3),
-        y = ri(ymin, MH - 3),
+      let x = ri(2, MAP_WIDTH - 3),
+        y = ri(ymin, MAP_HEIGHT - 3),
         len = ri(lenA, lenB);
       for (let j = 0; j < len; j++) {
         const i = idx(x, y),
           tt = grid[i];
-        if (!prot[i] && (tt === DIRT || tt === STONE || tt === GRAN)) grid[i] = type;
+        if (!prot[i] && (tt === DIRT || tt === STONE || tt === GRANITE)) grid[i] = type;
         const d = ri(0, 3);
-        x = clamp(x + [1, -1, 0, 0][d], 1, MW - 2);
-        y = clamp(y + [0, 0, 1, -1][d], 1, MH - 2);
+        x = clamp(x + [1, -1, 0, 0][d], 1, MAP_WIDTH - 2);
+        y = clamp(y + [0, 0, 1, -1][d], 1, MAP_HEIGHT - 2);
       }
     }
   };
   vein(8 + lv, sy + 2, 2, 4, GOLD);
-  if (lv >= 2) vein(Math.min(1 + Math.floor(lv / 2), 5), Math.floor(MH * 0.4), 1, 2, DIAM);
+  if (lv >= 2) vein(Math.min(1 + Math.floor(lv / 2), 5), Math.floor(MAP_HEIGHT * 0.4), 1, 2, DIAMOND);
   if (biome === 'cold')
-    for (let y = sy; y < MH - 1; y++)
-      for (let x = 1; x < MW - 1; x++) {
+    for (let y = sy; y < MAP_HEIGHT - 1; y++)
+      for (let x = 1; x < MAP_WIDTH - 1; x++) {
         const i = idx(x, y),
           tt = grid[i];
         if ((tt === DIRT || tt === STONE) && grid[idx(x, y - 1)] === AIR && !prot[i] && r() < 0.35)
@@ -585,15 +597,15 @@ function genLevel(lv) {
   // water basins and their springs
   const basins = [];
   for (let a = 0; a < 500 && basins.length < 2 + (lv % 3); a++) {
-    const x = ri(3, MW - 4),
-      y = ri(Math.floor(MH * 0.25), MH - 4);
+    const x = ri(3, MAP_WIDTH - 4),
+      y = ri(Math.floor(MAP_HEIGHT * 0.25), MAP_HEIGHT - 4);
     if (grid[idx(x, y)] !== AIR || !isSolid(x, y + 1) || prot[idx(x, y)] || !far(x, y, 8)) continue;
     let rows = 0,
       tp = null;
     for (let yy = y; yy > y - 4; yy--) {
       let l = x,
         rr = x;
-      const sup = c => isSolid(c, yy + 1) || LIQ[tileAt(c, yy + 1)];
+      const sup = c => isSolid(c, yy + 1) || IS_LIQUID[tileAt(c, yy + 1)];
       if (grid[idx(x, yy)] !== AIR) break;
       while (grid[idx(l - 1, yy)] === AIR && sup(l - 1) && x - l < 14) l--;
       while (grid[idx(rr + 1, yy)] === AIR && sup(rr + 1) && rr - x < 14) rr++;
@@ -614,7 +626,7 @@ function genLevel(lv) {
           const ty = tp.y - k;
           if (ty < 2) break;
           if (isSolid(c, ty)) {
-            if (k >= 4 && tileAt(c, ty) !== BED) springs.push({ tx: c, ty });
+            if (k >= 4 && tileAt(c, ty) !== BEDROCK) springs.push({ tx: c, ty });
             break;
           }
         }
@@ -653,16 +665,16 @@ function genLevel(lv) {
   }
   for (const type of want) {
     for (let a = 0; a < 900; a++) {
-      const x = ri(3, MW - 4),
-        y = ri(sy, MH - 3);
-      if (npcs.some(n => Math.abs(n.x / T - x) < 8 && Math.abs(n.y / T - y) < 6)) continue;
+      const x = ri(3, MAP_WIDTH - 4),
+        y = ri(sy, MAP_HEIGHT - 3);
+      if (npcs.some(n => Math.abs(n.x / TILE_SIZE - x) < 8 && Math.abs(n.y / TILE_SIZE - y) < 6)) continue;
       let ok = true;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 0; dy++) {
           const i = idx(x + dx, y + dy);
           if (grid[i] !== AIR || prot[i]) ok = false;
         }
-        if (!SOL[tileAt(x + dx, y + 1)] && type !== 'fisher') ok = false;
+        if (!IS_SOLID[tileAt(x + dx, y + 1)] && type !== 'fisher') ok = false;
       }
       if (!ok || !isSolid(x, y + 1) || !far(x, y, lv === 1 ? 5 : 9) || Math.hypot(x - ex, y - ey) < 4)
         continue;
@@ -678,16 +690,16 @@ function genLevel(lv) {
               found = true;
               let yy = isWater(x + s * k, y) ? y : y + 1;
               while (isWater(x + s * k, yy - 1)) yy--;
-              wx = (x + s * k) * T + 8;
-              wy = yy * T + 3;
+              wx = (x + s * k) * TILE_SIZE + 8;
+              wy = yy * TILE_SIZE + 3;
             }
         if (!found) continue;
       } else if (!isSolid(x + face, y + 1)) continue;
       npcs.push({
         type,
         name: NPCD[type].names[ri(0, 2)],
-        x: x * T + 8,
-        y: (y + 1) * T,
+        x: x * TILE_SIZE + 8,
+        y: (y + 1) * TILE_SIZE,
         face,
         gift: false,
         li: 0,
@@ -702,8 +714,8 @@ function genLevel(lv) {
   // arrow traps
   const nTraps = Math.min(1 + Math.floor(lv / 2), 5);
   for (let a = 0; a < 900 && links.length < nTraps; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (grid[idx(x, y)] !== AIR || grid[idx(x, y - 1)] !== AIR || prot[idx(x, y)]) continue;
     const f = grid[idx(x, y + 1)];
     if (f !== DIRT && f !== STONE) continue;
@@ -714,22 +726,22 @@ function genLevel(lv) {
     for (; k <= 10; k++) {
       const tt = tileAt(x + dir * k, y);
       if (tt !== AIR) {
-        ok = k >= 3 && (tt === DIRT || tt === STONE || tt === GRAN);
+        ok = k >= 3 && (tt === DIRT || tt === STONE || tt === GRANITE);
         break;
       }
     }
     if (!ok) continue;
     const tx = x + dir * k;
     if (links.some(l => Math.abs(l.px - x) < 3 && Math.abs(l.py - (y + 1)) < 2)) continue;
-    grid[idx(tx, y)] = dir > 0 ? TRAPL : TRAPR;
-    grid[idx(x, y + 1)] = PLATE;
+    grid[idx(tx, y)] = dir > 0 ? TRAP_LEFT : TRAP_RIGHT;
+    grid[idx(x, y + 1)] = PRESSURE_PLATE;
     links.push({ tx, ty: y, dir: -dir, px: x, py: y + 1, pressed: false, anim: 0 });
   }
   const airFloor = (x, y) => grid[idx(x, y)] === AIR && isSolid(x, y + 1) && !prot[idx(x, y)];
   const nSp = Math.min(4 + lv * 2, 20);
   for (let a = 0; a < 1500 && foes.length < nSp; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (
       grid[idx(x, y)] !== AIR ||
       !isSolid(x, y - 1) ||
@@ -738,8 +750,8 @@ function genLevel(lv) {
       !far(x, y, 13)
     )
       continue;
-    if (foes.some(s => Math.abs(s.x / T - x) < 4 && Math.abs(s.y / T - y) < 4)) continue;
-    foes.push(mkSpider(x * T + 2, y * T + 0.01, 'hang'));
+    if (foes.some(s => Math.abs(s.x / TILE_SIZE - x) < 4 && Math.abs(s.y / TILE_SIZE - y) < 4)) continue;
+    foes.push(mkSpider(x * TILE_SIZE + 2, y * TILE_SIZE + 0.01, 'hang'));
     for (const dx of [-1, 1])
       if (grid[idx(x + dx, y)] === AIR && isSolid(x + dx, y - 1) && !prot[idx(x + dx, y)] && r() < 0.6)
         webA[idx(x + dx, y)] = isSolid(x + dx * 2, y) ? (dx < 0 ? 1 : 2) : 3;
@@ -747,14 +759,14 @@ function genLevel(lv) {
   const nW = lv <= 1 ? 1 : Math.min(1 + lv, 8);
   let wc = 0;
   for (let a = 0; a < 1500 && wc < nW; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy + 2, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy + 2, MAP_HEIGHT - 3);
     if (!airFloor(x, y) || grid[idx(x, y - 1)] !== AIR || !far(x, y, 15) || isWater(x, y)) continue;
     if (!airFloor(x + 1, y) && !airFloor(x - 1, y)) continue;
     foes.push({
       type: 'wolf',
-      x: x * T + 1,
-      y: (y + 1) * T - 11.001,
+      x: x * TILE_SIZE + 1,
+      y: (y + 1) * TILE_SIZE - 11.001,
       w: 14,
       h: 11,
       vx: 0,
@@ -777,10 +789,10 @@ function genLevel(lv) {
     const nS = biome === 'moss' ? 3 + Math.floor(lv / 3) : 1 + (lv > 2 ? 1 : 0);
     let sc = 0;
     for (let a = 0; a < 1500 && sc < nS; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy + 2, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !airFloor(x + 1, y) || !far(x, y, 12) || isWater(x, y)) continue;
-      foes.push(mkSnake(x * T + 1, (y + 1) * T - 7.001));
+      foes.push(mkSnake(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - 7.001));
       sc++;
     }
   }
@@ -788,10 +800,10 @@ function genLevel(lv) {
     const nM = Math.min((biome === 'hot' ? 2 : 1) + Math.floor(lv / 3), 5);
     let mc = 0;
     for (let a = 0; a < 1500 && mc < nM; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy + 2, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || grid[idx(x, y - 1)] !== AIR || !far(x, y, 15) || isWater(x, y)) continue;
-      foes.push(mkMummy(x * T + 3, (y + 1) * T - 16.001));
+      foes.push(mkMummy(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 16.001));
       mc++;
     }
   }
@@ -805,8 +817,8 @@ function genLevel(lv) {
   drips = [];
   const nD = lv === 1 ? 6 : biome === 'cold' ? 9 : biome === 'hot' ? 2 : 4;
   for (let a = 0; a < 900 && drips.length < nD; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 4);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 4);
     if (
       grid[idx(x, y)] !== AIR ||
       !isSolid(x, y - 1) ||
@@ -817,19 +829,28 @@ function genLevel(lv) {
       !far(x, y, 6)
     )
       continue;
-    if (drips.some(d => Math.abs(d.x / T - x) < 3 && Math.abs(d.y / T - y) < 3)) continue;
-    drips.push({ x: x * T + 4, y: y * T, w: 8, h: 11, st: 'hang', t: 0, vy: 0, ice: biome === 'cold' });
+    if (drips.some(d => Math.abs(d.x / TILE_SIZE - x) < 3 && Math.abs(d.y / TILE_SIZE - y) < 3)) continue;
+    drips.push({
+      x: x * TILE_SIZE + 4,
+      y: y * TILE_SIZE,
+      w: 8,
+      h: 11,
+      st: 'hang',
+      t: 0,
+      vy: 0,
+      ice: biome === 'cold',
+    });
   }
   foods = [];
   const nF = 3 + ri(0, 2) + (biome === 'shroom' ? 3 : 0) + (biome === 'moss' ? 2 : 0);
   for (let a = 0; a < 900 && foods.length < nF; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (
       !airFloor(x, y) ||
       isWater(x, y) ||
-      tileAt(x, y + 1) === PLATE ||
-      foods.some(f => Math.abs(f.x / T - x) < 3 && Math.abs(f.y / T - y) < 2)
+      tileAt(x, y + 1) === PRESSURE_PLATE ||
+      foods.some(f => Math.abs(f.x / TILE_SIZE - x) < 3 && Math.abs(f.y / TILE_SIZE - y) < 2)
     )
       continue;
     const q = r(),
@@ -847,19 +868,28 @@ function genLevel(lv) {
               : q < 0.78
                 ? 'berryR'
                 : 'berryB';
-    foods.push({ x: x * T + 3, y: (y + 1) * T - 9, kind, ph: r() * 7 });
+    foods.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 9, kind, ph: r() * 7 });
   }
   rocks = [];
   for (let a = 0; a < 900 && rocks.length < 10; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
-    if (!airFloor(x, y) || isWater(x, y) || tileAt(x, y + 1) === PLATE) continue;
-    rocks.push({ x: x * T + 5, y: (y + 1) * T - 5.001, w: 6, h: 5, vx: 0, vy: 0, thrown: false, t: 0 });
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
+    if (!airFloor(x, y) || isWater(x, y) || tileAt(x, y + 1) === PRESSURE_PLATE) continue;
+    rocks.push({
+      x: x * TILE_SIZE + 5,
+      y: (y + 1) * TILE_SIZE - 5.001,
+      w: 6,
+      h: 5,
+      vx: 0,
+      vy: 0,
+      thrown: false,
+      t: 0,
+    });
   }
   let webs = 0;
   for (let a = 0; a < 800 && webs < 12 + lv * 2; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3),
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3),
       i = idx(x, y);
     if (webA[i] || grid[i] !== AIR || !isSolid(x, y - 1) || prot[i] || !far(x, y, 6)) continue;
     if (isSolid(x - 1, y)) webA[i] = 1;
@@ -868,30 +898,30 @@ function genLevel(lv) {
     if (webA[i]) webs++;
   }
   for (let a = 0; a < 900 && crates.length < 3 + Math.floor(lv / 2); a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
-    if (!airFloor(x, y) || !far(x, y, 6) || tileAt(x, y + 1) === PLATE || isWater(x, y)) continue;
-    if (crates.some(c => Math.abs(c.x / T - x) < 5)) continue;
-    crates.push({ x: x * T + 2, y: (y + 1) * T - 11.001, w: 12, h: 11 });
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
+    if (!airFloor(x, y) || !far(x, y, 6) || tileAt(x, y + 1) === PRESSURE_PLATE || isWater(x, y)) continue;
+    if (crates.some(c => Math.abs(c.x / TILE_SIZE - x) < 5)) continue;
+    crates.push({ x: x * TILE_SIZE + 2, y: (y + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
   }
   for (let a = 0; a < 900 && pots.length < 6 + lv; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (!airFloor(x, y) || !far(x, y, 5) || isWater(x, y)) continue;
-    if (pots.some(c => Math.abs(c.x / T - x) < 3 && Math.abs(c.y / T - y) < 2)) continue;
-    pots.push({ x: x * T + 3, y: (y + 1) * T - 10.001, w: 10, h: 10 });
+    if (pots.some(c => Math.abs(c.x / TILE_SIZE - x) < 3 && Math.abs(c.y / TILE_SIZE - y) < 2)) continue;
+    pots.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 10.001, w: 10, h: 10 });
   }
   const loreN = 1 + (r() < 0.55 ? 1 : 0);
   for (let n = 0; n < loreN; n++) {
     const item = chooseLore();
     if (!item) break;
     for (let a = 0; a < 600; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !far(x, y, 7) || isWater(x, y)) continue;
       pickups.push({
-        x: x * T + 4,
-        y: (y + 1) * T - 6.001,
+        x: x * TILE_SIZE + 4,
+        y: (y + 1) * TILE_SIZE - 6.001,
         w: 8,
         h: 6,
         vx: 0,
@@ -905,15 +935,15 @@ function genLevel(lv) {
       break;
     }
   }
-  for (let y = 2; y < MH - 1; y++)
-    for (let x = 1; x < MW - 1; x++) {
+  for (let y = 2; y < MAP_HEIGHT - 1; y++)
+    for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
       if (grid[i] !== AIR || prot[i]) continue;
       const up = tileAt(x, y - 1),
         dn = tileAt(x, y + 1);
       const h = hash(x + lv * 131, y);
       const q = (h % 1000) / 1000;
-      if ((up === STONE || up === GRAN) && !isSolid(x, y + 1) && q < 0.1)
+      if ((up === STONE || up === GRANITE) && !isSolid(x, y + 1) && q < 0.1)
         decos.push({ tx: x, ty: y, k: 'stal', sx: 0, sy: -1, v: (h >> 12) & 3 });
       else if (up === DIRT && q < 0.16)
         decos.push({ tx: x, ty: y, k: 'roots', sx: 0, sy: -1, v: (h >> 12) & 3 });
@@ -921,13 +951,14 @@ function genLevel(lv) {
         decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (h >> 12) & 3 });
       else if (dn === DIRT && q < 0.09)
         decos.push({ tx: x, ty: y, k: 'sprout', sx: 0, sy: 1, v: (h >> 12) & 3 });
-      else if (SOL[dn] && q < 0.105) decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (h >> 12) & 3 });
-      else if (y > MH * 0.45 && (SOL[dn] || SOL[up]) && q < 0.125)
-        decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: SOL[dn] ? 1 : -1, v: (h >> 12) & 3 });
+      else if (IS_SOLID[dn] && q < 0.105)
+        decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (h >> 12) & 3 });
+      else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[dn] || IS_SOLID[up]) && q < 0.125)
+        decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[dn] ? 1 : -1, v: (h >> 12) & 3 });
     }
   if (biome === 'moss' || biome === 'shroom')
-    for (let y = sy; y < MH - 1; y++)
-      for (let x = 1; x < MW - 1; x++) {
+    for (let y = sy; y < MAP_HEIGHT - 1; y++)
+      for (let x = 1; x < MAP_WIDTH - 1; x++) {
         const i = idx(x, y);
         if (grid[i] !== AIR || prot[i]) continue;
         const h = hash(x * 7 + lv, y * 3),
@@ -942,27 +973,27 @@ function genLevel(lv) {
   // ---- extra life: ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss
   const taken = new Set(decos.map(d => d.tx + ',' + d.ty));
   motes = [];
-  for (let y = sy; y < MH - 1; y++)
-    for (let x = 1; x < MW - 1; x++) {
+  for (let y = sy; y < MAP_HEIGHT - 1; y++)
+    for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
       if (grid[i] !== AIR || prot[i] || taken.has(x + ',' + y) || isWater(x, y)) continue;
       const up = tileAt(x, y - 1),
         dn = tileAt(x, y + 1),
         h = hash(x * 13 + lv * 7, y * 29) >>> 0,
         q = (h % 1000) / 1000,
-        deep = y > MH * 0.4,
+        deep = y > MAP_HEIGHT * 0.4,
         lush = biome === 'moss' || biome === 'normal';
       let k = null,
         sxx = 0,
         syy = 0,
         v = (h >>> 10) & 7;
-      if (SOL[dn] && dn !== SAND) {
+      if (IS_SOLID[dn] && dn !== SAND) {
         if (lush && (dn === DIRT || dn === STONE) && q < 0.055) k = 'fern';
         else if (lush && q < 0.12 && (dn === DIRT || dn === STONE)) k = 'grass';
         else if (deep && biome !== 'hot' && q < 0.145) k = 'glowflower';
         else if (biome === 'moss' && q < 0.2) k = 'grass';
         syy = 1;
-      } else if (SOL[up] && !isSolid(x, y + 1)) {
+      } else if (IS_SOLID[up] && !isSolid(x, y + 1)) {
         if (deep && biome !== 'hot' && q < 0.05) k = 'glowworm';
         else if (
           biome !== 'hot' &&
@@ -980,15 +1011,21 @@ function genLevel(lv) {
       }
       const mp = biome === 'moss' ? 0.75 : biome === 'normal' ? 0.32 : biome === 'shroom' ? 0.14 : 0,
         h2 = ((hash(x * 5 + lv, y * 11) >>> 0) % 1000) / 1000;
-      if (mp && SOL[dn] && dn !== SAND && h2 < mp)
+      if (mp && IS_SOLID[dn] && dn !== SAND && h2 < mp)
         decos.push({ tx: x, ty: y, k: 'mosscarpet', sx: 0, sy: 1, v: ((h2 * 997) | 0) & 7 });
-      if (mp && SOL[up] && up !== SAND && h2 > 1 - mp * 0.6)
+      if (mp && IS_SOLID[up] && up !== SAND && h2 > 1 - mp * 0.6)
         decos.push({ tx: x, ty: y, k: 'mossceil', sx: 0, sy: -1, v: ((h2 * 991) | 0) & 7 });
       if (k) {
         decos.push({ tx: x, ty: y, k, sx: sxx, sy: syy, v });
         taken.add(x + ',' + y);
         if ((k === 'glowflower' || k === 'fern') && motes.length < 16 && r() < 0.3)
-          motes.push({ x: x * T + 8, y: y * T + 2, r: 6 + r() * 10, s: 0.01 + r() * 0.02, p: r() * 7 });
+          motes.push({
+            x: x * TILE_SIZE + 8,
+            y: y * TILE_SIZE + 2,
+            r: 6 + r() * 10,
+            s: 0.01 + r() * 0.02,
+            p: r() * 7,
+          });
       }
     }
   let bc = 0;
@@ -1000,8 +1037,8 @@ function genLevel(lv) {
     return 0;
   };
   for (let a = 0; a < 2500 && bc < 3 + (lv % 3); a++) {
-    const x = ri(2, MW - 5),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 5),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (
       ![0, 1, 2].every(dx => grid[idx(x + dx, y)] === AIR && !prot[idx(x + dx, y)] && isSolid(x + dx, y + 1))
     )
@@ -1017,8 +1054,8 @@ function genLevel(lv) {
   const REM = ['oldpick', 'bedroll', 'tripod', 'oldlamp', 'flag', 'mark', 'mark'];
   let rc = 0;
   for (let a = 0; a < 800 && rc < 4 + ri(0, 3); a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3),
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3),
       k = REM[ri(0, REM.length - 1)];
     if (k === 'mark') {
       if (
@@ -1040,8 +1077,8 @@ function genLevel(lv) {
   if (!inVoid) {
     let mc = 0;
     for (let a = 0; a < 900 && mc < 3 + ri(0, 4); a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy, MAP_HEIGHT - 3);
       if (
         grid[idx(x, y)] !== AIR ||
         prot[idx(x, y)] ||
@@ -1056,8 +1093,8 @@ function genLevel(lv) {
     if (r() < 0.45) {
       let pc = 0;
       for (let a = 0; a < 900 && pc < 1 + ri(0, 2); a++) {
-        const x = ri(2, MW - 3),
-          y = ri(sy + 2, MH - 3);
+        const x = ri(2, MAP_WIDTH - 3),
+          y = ri(sy + 2, MAP_HEIGHT - 3);
         if (
           grid[idx(x, y)] !== AIR ||
           prot[idx(x, y)] ||
@@ -1074,19 +1111,19 @@ function genLevel(lv) {
   }
   gnats = [];
   for (let a = 0; a < 400 && gnats.length < 3 + ri(0, 2); a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (!airFloor(x, y) || grid[idx(x, y - 1)] !== AIR) continue;
     gnats.push({
-      x: x * T + 8,
-      y: y * T + 4,
+      x: x * TILE_SIZE + 8,
+      y: y * TILE_SIZE + 4,
       d: Array.from({ length: 5 + ri(0, 4) }, () => ({ a: r() * 7, r: 2 + r() * 5, s: 0.08 + r() * 0.12 })),
     });
   }
   let tc = 0;
   for (let a = 0; a < 400 && tc < 3 + (lv >> 1); a++) {
-    const x = ri(2, MW - 3),
-      y = ri(sy, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(sy, MAP_HEIGHT - 3);
     if (grid[idx(x, y)] !== AIR || prot[idx(x, y)]) continue;
     const sd = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
     if (!sd || !isSolid(x, y + 2)) continue;
@@ -1098,8 +1135,8 @@ function genLevel(lv) {
     let cc = 0;
     const want = 1 + (r() < 0.45 ? 1 : 0);
     for (let a = 0; a < 4000 && cc < want; a++) {
-      const x = ri(4, MW - 5),
-        y = ri(sy + 2, MH - 3);
+      const x = ri(4, MAP_WIDTH - 5),
+        y = ri(sy + 2, MAP_HEIGHT - 3);
       if (
         ![-1, 0, 1].every(dx => airFloor(x + dx, y)) ||
         grid[idx(x, y - 1)] !== AIR ||
@@ -1129,12 +1166,12 @@ function genLevel(lv) {
     const lk = lockedRecipes();
     if (lk.length && r() < 0.6)
       for (let a = 0; a < 600; a++) {
-        const x = ri(2, MW - 3),
-          y = ri(sy, MH - 3);
+        const x = ri(2, MAP_WIDTH - 3),
+          y = ri(sy, MAP_HEIGHT - 3);
         if (!airFloor(x, y) || !far(x, y, 9) || isWater(x, y)) continue;
         pickups.push({
-          x: x * T + 4,
-          y: (y + 1) * T - 6.001,
+          x: x * TILE_SIZE + 4,
+          y: (y + 1) * TILE_SIZE - 6.001,
           w: 8,
           h: 6,
           vx: 0,
@@ -1153,8 +1190,8 @@ function genLevel(lv) {
   const natRopes = [];
   ropes = [];
   for (let a = 0; a < 3000 && natRopes.length < 3 + ri(0, 2); a++) {
-    const x = ri(3, MW - 4),
-      y = ri(sy + 1, MH - 8);
+    const x = ri(3, MAP_WIDTH - 4),
+      y = ri(sy + 1, MAP_HEIGHT - 8);
     if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
     const side =
       isSolid(x - 1, y + 1) && !isSolid(x - 1, y) ? -1 : isSolid(x + 1, y + 1) && !isSolid(x + 1, y) ? 1 : 0;
@@ -1166,21 +1203,22 @@ function genLevel(lv) {
     let wall = 0;
     for (let k = 1; k < len; k++) if (isSolid(x - side, y + k) || isSolid(x + side, y + k)) wall++;
     const lad = wall >= len * 0.7 && r() < 0.75;
-    natRopes.push({ tx: x, top: y, len, cur: len, head: y * T, nat: !lad, lad, side });
+    natRopes.push({ tx: x, top: y, len, cur: len, head: y * TILE_SIZE, nat: !lad, lad, side });
   }
-  door = { x: ex * T, y: (ey + 1) * T - 24, w: 16, h: 24 };
+  door = { x: ex * TILE_SIZE, y: (ey + 1) * TILE_SIZE - 24, w: 16, h: 24 };
   if (lv === 1) {
     let len = 0;
     while (len < sy && !isSolid(sx, ground - 1 + len)) len++;
-    if (len > 2) natRopes.push({ tx: sx, top: ground - 1, len, cur: len, head: (ground - 1) * T, lad: true });
+    if (len > 2)
+      natRopes.push({ tx: sx, top: ground - 1, len, cur: len, head: (ground - 1) * TILE_SIZE, lad: true });
   }
   pendingRopes = natRopes;
-  for (let y = 1; y < MH - 1; y++)
-    for (let x = 1; x < MW - 1; x++) {
+  for (let y = 1; y < MAP_HEIGHT - 1; y++)
+    for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
       if (grid[i] === SAND) {
         const b = grid[idx(x, y + 1)];
-        if (b === AIR || LIQ[b]) grid[i] = DIRT;
+        if (b === AIR || IS_LIQUID[b]) grid[i] = DIRT;
       }
     }
   waterAwake = true;
@@ -1302,7 +1340,7 @@ function chooseLore() {
       pool.push({ cat: 'photo', id: i, k });
   });
   if (!pool.length) return null;
-  const it = pickR(pool);
+  const it = pickRandom(pool);
   placedLore.add(it.k);
   return it;
 }
@@ -1329,8 +1367,8 @@ function buildLevel() {
   flashes = [];
   levelKills = 0;
   // drop in from above
-  P.x = sx * T + T - P.w / 2;
-  P.y = (level === 1 ? 1 : 0) * T + 2;
+  P.x = sx * TILE_SIZE + TILE_SIZE - P.w / 2;
+  P.y = (level === 1 ? 1 : 0) * TILE_SIZE + 2;
   P.vx = 0;
   P.vy = 0.5;
   P.peak = P.y;
@@ -1339,8 +1377,8 @@ function buildLevel() {
   P.breath = P.maxBreath;
   P.safeFall = true;
   P.line = null;
-  cam.x = P.x - VW / 2;
-  cam.y = P.y - VH / 2;
+  cam.x = P.x - viewWidth / 2;
+  cam.y = P.y - viewHeight / 2;
   clampCam();
   if (shop) shop.stock = makeStock();
   const sp = foes.filter(f => f.type === 'spider').length,

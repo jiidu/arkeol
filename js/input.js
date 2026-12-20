@@ -129,7 +129,7 @@ addEventListener('keyup', e => {
   if (a) release(a);
 });
 addEventListener('blur', releaseAll);
-cv.addEventListener('pointermove', e => {
+gameCanvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') {
     inputMode = 'mouse';
     mouse.x = e.clientX;
@@ -139,10 +139,10 @@ cv.addEventListener('pointermove', e => {
     mouse.t = performance.now();
   }
 });
-cv.addEventListener('pointerleave', () => {
+gameCanvas.addEventListener('pointerleave', () => {
   mouse.inside = false;
 });
-cv.addEventListener('pointerdown', e => {
+gameCanvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse') inputMode = 'mouse';
   if (e.pointerType !== 'mouse') return;
   ensureAudio();
@@ -176,11 +176,11 @@ addEventListener('pointerup', e => {
   if (e.button === 0) release('mdig');
   if (e.button === 2 && useSrc === 'mouse') release('use');
 });
-cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('mousedown', e => {
+gameCanvas.addEventListener('contextmenu', e => e.preventDefault());
+gameCanvas.addEventListener('mousedown', e => {
   if (e.button === 1) e.preventDefault();
 });
-cv.addEventListener(
+gameCanvas.addEventListener(
   'wheel',
   e => {
     if (state !== 'play') return;
@@ -211,5 +211,8 @@ document.querySelectorAll('#touch button').forEach(b => {
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 function mouseWorld() {
-  return { x: (mouse.x * DPR + lastOx) / S, y: (mouse.y * DPR + lastOy) / S };
+  return {
+    x: (mouse.x * pixelRatio + lastCameraOffsetX) / pixelScale,
+    y: (mouse.y * pixelRatio + lastCameraOffsetY) / pixelScale,
+  };
 }

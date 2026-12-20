@@ -21,8 +21,8 @@ function spawnDesertDecor(H) {
   const { ri } = H;
   let c = 0;
   for (let a = 0; a < 1200 && c < 14; a++) {
-    const x = ri(2, MW - 3),
-      y = ri(4, MH - 3);
+    const x = ri(2, MAP_WIDTH - 3),
+      y = ri(4, MAP_HEIGHT - 3);
     if (
       grid[idx(x, y)] !== AIR ||
       prot[idx(x, y)] ||
@@ -34,7 +34,7 @@ function spawnDesertDecor(H) {
     decos.push({
       tx: x,
       ty: y,
-      k: pickR(['cactus', 'bones', 'amphora', 'cactus', 'skullsand']),
+      k: pickRandom(['cactus', 'bones', 'amphora', 'cactus', 'skullsand']),
       sx: 0,
       sy: 1,
       v: ri(0, 3),
@@ -45,8 +45,8 @@ function spawnDesertDecor(H) {
 
 /* ================================================= caravan, camel, cactus and other props */
 function drawAtmosDeco(d) {
-  const x = d.tx * T,
-    y = d.ty * T,
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE,
     v = d.v || 0;
   switch (d.k) {
     case 'cactus': {
@@ -130,8 +130,8 @@ function drawAtmosDeco(d) {
 function atmosLight(hole, glows) {
   for (const d of decos) {
     if (d.k === 'lanternpost') {
-      hole(d.tx * T + 5, d.ty * T - 5, 2.6 * T, 0.7);
-      glows.push([d.tx * T + 5, d.ty * T - 5, 1.8 * T, 'rgba(255,190,90,.22)']);
+      hole(d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 2.6 * TILE_SIZE, 0.7);
+      glows.push([d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
     }
   }
 }
@@ -157,9 +157,9 @@ function seedAtmos() {
   const n = inTent ? 0 : domain ? 4 : 6 + Math.min(6, level >> 1);
   for (let i = 0; i < n; i++)
     fogs.push({
-      x: Math.random() * MW * T,
-      y: (4 + Math.random() * (MH - 8)) * T,
-      r: (3 + Math.random() * 5) * T,
+      x: Math.random() * MAP_WIDTH * TILE_SIZE,
+      y: (4 + Math.random() * (MAP_HEIGHT - 8)) * TILE_SIZE,
+      r: (3 + Math.random() * 5) * TILE_SIZE,
       vx: (Math.random() - 0.5) * 0.12,
       ph: Math.random() * 9,
       a: 0.03 + Math.random() * 0.04,
@@ -178,10 +178,16 @@ function drawAtmos(x0, x1, y0, y1) {
   // drifting fog banks
   for (const f of fogs) {
     f.x += f.vx;
-    if (f.x < -f.r) f.x = MW * T + f.r;
-    if (f.x > MW * T + f.r) f.x = -f.r;
+    if (f.x < -f.r) f.x = MAP_WIDTH * TILE_SIZE + f.r;
+    if (f.x > MAP_WIDTH * TILE_SIZE + f.r) f.x = -f.r;
     const fy = f.y + Math.sin(frame * 0.004 + f.ph) * 10;
-    if (f.x + f.r < cam.x || f.x - f.r > cam.x + VW || fy + f.r < cam.y || fy - f.r > cam.y + VH) continue;
+    if (
+      f.x + f.r < cam.x ||
+      f.x - f.r > cam.x + viewWidth ||
+      fy + f.r < cam.y ||
+      fy - f.r > cam.y + viewHeight
+    )
+      continue;
     const a =
       f.a *
       (0.6 + deep * 0.6) *
@@ -201,18 +207,21 @@ function drawAtmos(x0, x1, y0, y1) {
         if (grid[idx(x, y)] !== AIR || !isSolid(x, y + 1) || skyA[idx(x, y)]) continue;
         const a = (0.05 + 0.04 * Math.sin(t + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
         ctx.fillStyle = `rgba(${C},${a.toFixed(3)})`;
-        ctx.fillRect(x * T, y * T + 10, T, 6);
+        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
         ctx.fillStyle = `rgba(${C},${(a * 0.5).toFixed(3)})`;
-        ctx.fillRect(x * T, y * T + 6, T, 4);
+        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 6, TILE_SIZE, 4);
       }
   }
   // dust motes that catch the lamp light
   for (const m of dust) {
     const wx =
-        cam.x + ((((m.x * VW + frame * 0.08 * m.z + Math.sin(frame * 0.01 + m.ph) * 6) % VW) + VW) % VW),
-      wy = cam.y + ((((m.y * VH + frame * 0.05 * m.z) % VH) + VH) % VH);
+        cam.x +
+        ((((m.x * viewWidth + frame * 0.08 * m.z + Math.sin(frame * 0.01 + m.ph) * 6) % viewWidth) +
+          viewWidth) %
+          viewWidth),
+      wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
     const d = Math.hypot(wx - pcx, wy - pcy),
-      lit = Math.max(0, 1 - d / ((P ? P.lampR : 6) * T * 0.9));
+      lit = Math.max(0, 1 - d / ((P ? P.lampR : 6) * TILE_SIZE * 0.9));
     if (lit <= 0.02 && !surf) continue;
     const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;
@@ -220,13 +229,13 @@ function drawAtmos(x0, x1, y0, y1) {
   }
   // now and then a little dust trickles from the ceiling
   if (!surf && !inTent && frame % 40 === 0 && P) {
-    const tx = Math.floor((pcx + rand(-VW / 2, VW / 2)) / T),
-      ty = Math.floor((pcy - rand(20, VH / 2)) / T);
+    const tx = Math.floor((pcx + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
+      ty = Math.floor((pcy - rand(20, viewHeight / 2)) / TILE_SIZE);
     if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
       for (let k = 0; k < 5; k++)
         parts.push({
-          x: tx * T + rand(2, 14),
-          y: (ty + 1) * T,
+          x: tx * TILE_SIZE + rand(2, 14),
+          y: (ty + 1) * TILE_SIZE,
           vx: rand(-0.05, 0.05),
           vy: rand(0.2, 0.5),
           life: 60,

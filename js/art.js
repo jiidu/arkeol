@@ -5,15 +5,15 @@
 'use strict';
 /* =========================================================== textures */
 function tex(fn, seed) {
-  const c = mk(T, T),
+  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
     g = c.getContext('2d'),
-    id = g.createImageData(T, T),
+    id = g.createImageData(TILE_SIZE, TILE_SIZE),
     r = mulberry32(seed);
   const px = (x, y, col) => {
     x |= 0;
     y |= 0;
-    if (x < 0 || y < 0 || x >= T || y >= T) return;
-    const i = (y * T + x) * 4;
+    if (x < 0 || y < 0 || x >= TILE_SIZE || y >= TILE_SIZE) return;
+    const i = (y * TILE_SIZE + x) * 4;
     id.data[i] = col[0];
     id.data[i + 1] = col[1];
     id.data[i + 2] = col[2];
@@ -29,16 +29,16 @@ const vary = (c, r, a) => {
 };
 const add = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
 function stoneFill(px, r, base) {
-  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(base, r, 8));
+  for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(base, r, 8));
   for (let k = 0; k < 6; k++) {
-    const bx = r() * T,
-      by = r() * T,
+    const bx = r() * TILE_SIZE,
+      by = r() * TILE_SIZE,
       dk = r() < 0.55 ? -15 : 11;
     for (let j = 0; j < 4; j++)
       px(bx + ((r() * 3) | 0) - 1, by + ((r() * 3) | 0) - 1, vary(add(base, dk), r, 3));
   }
-  let cx = r() * T,
-    cy = r() * T;
+  let cx = r() * TILE_SIZE,
+    cy = r() * TILE_SIZE;
   for (let j = 0; j < 5; j++) {
     px(cx, cy, add(base, -32));
     cx += r() < 0.6 ? 1 : 0;
@@ -58,8 +58,8 @@ function cluster(px, r, cols, n) {
   }
 }
 function brickFill(px, r, base, mortar) {
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++) {
+  for (let y = 0; y < TILE_SIZE; y++)
+    for (let x = 0; x < TILE_SIZE; x++) {
       const row = y >> 2,
         off = (row % 2) * 4;
       const m = y % 4 === 3 || (x + off) % 8 === 7;
@@ -74,8 +74,9 @@ const STONE_C = [108, 110, 121],
 const TEX = [];
 TEX[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
   tex((px, r) => {
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(DIRT_C, r, 7));
-    for (let k = 0; k < 22; k++) px(r() * T, r() * T, r() < 0.5 ? [92, 61, 37] : [140, 99, 63]);
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(DIRT_C, r, 7));
+    for (let k = 0; k < 22; k++)
+      px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [92, 61, 37] : [140, 99, 63]);
     if (r() < 0.8) {
       const x = r() * 13,
         y = r() * 13;
@@ -101,7 +102,7 @@ TEX[GOLD] = [0, 1, 2, 3].map(v =>
     );
   }, 300 + v)
 );
-TEX[DIAM] = [0, 1, 2, 3].map(v =>
+TEX[DIAMOND] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
     stoneFill(px, r, [92, 94, 106]);
     cluster(
@@ -116,10 +117,10 @@ TEX[DIAM] = [0, 1, 2, 3].map(v =>
     );
   }, 400 + v)
 );
-TEX[BED] = [0, 1, 2, 3].map(v =>
+TEX[BEDROCK] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
-    for (let y = 0; y < T; y += 2)
-      for (let x = 0; x < T; x += 2) {
+    for (let y = 0; y < TILE_SIZE; y += 2)
+      for (let x = 0; x < TILE_SIZE; x += 2) {
         const c = r() < 0.2 ? [60, 56, 68] : r() < 0.3 ? [24, 22, 29] : vary(BED_C, r, 4);
         px(x, y, c);
         px(x + 1, y, c);
@@ -128,7 +129,7 @@ TEX[BED] = [0, 1, 2, 3].map(v =>
       }
   }, 500 + v)
 );
-TEX[PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+TEX[PRESSURE_PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
   tex((px, r) => {
     stoneFill(px, r, STONE_C);
     for (let x = 2; x < 14; x++) px(x, 3, add(STONE_C, -17));
@@ -143,7 +144,7 @@ function trapTex(dir) {
     (px, r) => {
       const b = [86, 88, 98];
       stoneFill(px, r, b);
-      for (let i = 0; i < T; i++) {
+      for (let i = 0; i < TILE_SIZE; i++) {
         px(i, 0, add(b, 18));
         px(0, i, add(b, 14));
         px(i, 15, add(b, -30));
@@ -160,8 +161,8 @@ function trapTex(dir) {
     600 + (dir > 0 ? 1 : 0)
   );
 }
-TEX[TRAPL] = [trapTex(-1)];
-TEX[TRAPR] = [trapTex(1)];
+TEX[TRAP_LEFT] = [trapTex(-1)];
+TEX[TRAP_RIGHT] = [trapTex(1)];
 TEX[BRICK] = [0, 1, 2, 3].map(v => tex((px, r) => brickFill(px, r, SAND_C, [120, 92, 58]), 1000 + v));
 TEX[GLYPH] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
@@ -235,29 +236,30 @@ TEX[GLYPH] = [0, 1, 2, 3].map(v =>
     for (const [x, y] of G) px(x, y, d);
   }, 1100 + v)
 );
-TEX[SHOPB] = [0, 1, 2, 3].map(v =>
+TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
     brickFill(px, r, [168, 112, 74], [96, 62, 40]);
     if (v === 0)
-      for (let x = 0; x < T; x++) {
+      for (let x = 0; x < TILE_SIZE; x++) {
         px(x, 7, [52, 84, 170]);
         px(x, 8, [214, 170, 60]);
       }
   }, 1200 + v)
 );
-TEX[GRAN] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+TEX[GRANITE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
   tex((px, r) => {
     stoneFill(px, r, GRAN_C);
-    for (let k = 0; k < 14; k++) px(r() * T, r() * T, r() < 0.5 ? [150, 104, 112] : [34, 32, 40]);
-    for (let k = 0; k < 4; k++) px(r() * T, r() * T, [200, 196, 206]);
+    for (let k = 0; k < 14; k++)
+      px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [150, 104, 112] : [34, 32, 40]);
+    for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [200, 196, 206]);
   }, 1300 + v)
 );
 const BG0 = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
     const b = [34, 27, 25];
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(b, r, 4));
-    for (let k = 0; k < 10; k++) px(r() * T, r() * T, [26, 20, 19]);
-    for (let x = 0; x < T; x++) if (r() < 0.5) px(x, (v * 5) % T, [29, 23, 21]);
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
+    for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [26, 20, 19]);
+    for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, [29, 23, 21]);
   }, 700 + v)
 );
 // biome palettes: earthen (default), scorching and frozen layers share shapes but not colours
@@ -265,23 +267,24 @@ function biomeSet(dc, sc, gc, speck, seed) {
   return {
     [DIRT]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
       tex((px, r) => {
-        for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(dc, r, 7));
-        for (let k = 0; k < 22; k++) px(r() * T, r() * T, r() < 0.5 ? add(dc, -24) : add(dc, 20));
-        for (let k = 0; k < 4; k++) px(r() * T, r() * T, speck);
+        for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(dc, r, 7));
+        for (let k = 0; k < 22; k++)
+          px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? add(dc, -24) : add(dc, 20));
+        for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
       }, seed + v)
     ),
     [STONE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v => tex((px, r) => stoneFill(px, r, sc), seed + 10 + v)),
-    [GRAN]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+    [GRANITE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
       tex(
         (px, r) => {
           stoneFill(px, r, gc);
-          for (let k = 0; k < 10; k++) px(r() * T, r() * T, speck);
-          for (let k = 0; k < 8; k++) px(r() * T, r() * T, add(gc, -30));
+          for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
+          for (let k = 0; k < 8; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(gc, -30));
         },
         seed + 20 + v
       )
     ),
-    [PLATE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+    [PRESSURE_PLATE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
       tex(
         (px, r) => {
           stoneFill(px, r, sc);
@@ -297,7 +300,12 @@ function biomeSet(dc, sc, gc, speck, seed) {
   };
 }
 const TEXB = {
-  normal: { [DIRT]: TEX[DIRT], [STONE]: TEX[STONE], [GRAN]: TEX[GRAN], [PLATE]: TEX[PLATE] },
+  normal: {
+    [DIRT]: TEX[DIRT],
+    [STONE]: TEX[STONE],
+    [GRANITE]: TEX[GRANITE],
+    [PRESSURE_PLATE]: TEX[PRESSURE_PLATE],
+  },
   hot: biomeSet([150, 76, 48], [98, 72, 68], [58, 40, 42], [255, 150, 60], 2000),
   cold: biomeSet([100, 98, 112], [122, 140, 162], [72, 86, 108], [236, 244, 255], 2100),
   moss: biomeSet([64, 78, 44], [92, 108, 90], [60, 72, 62], [150, 210, 90], 2700),
@@ -306,32 +314,33 @@ const TEXB = {
 const bgSet = (b, seed) =>
   [0, 1, 2, 3].map(v =>
     tex((px, r) => {
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(b, r, 4));
-      for (let k = 0; k < 10; k++) px(r() * T, r() * T, add(b, -8));
-      for (let x = 0; x < T; x++) if (r() < 0.5) px(x, (v * 5) % T, add(b, -5));
+      for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
+      for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(b, -8));
+      for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, add(b, -5));
     }, seed + v)
   );
 TEX[ICE] = [0, 1].map(v =>
   tex((px, r) => {
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary([168, 212, 238], r, 6));
+    for (let y = 0; y < TILE_SIZE; y++)
+      for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary([168, 212, 238], r, 6));
     for (let k = 0; k < 3; k++) {
-      let x = r() * T,
-        y = r() * T;
+      let x = r() * TILE_SIZE,
+        y = r() * TILE_SIZE;
       for (let j = 0; j < 6; j++) {
         px(x, y, [236, 250, 255]);
         x++;
         y--;
       }
     }
-    for (let k = 0; k < 6; k++) px(r() * T, r() * T, [120, 170, 214]);
+    for (let k = 0; k < 6; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [120, 170, 214]);
   }, 2200 + v)
 );
 TEX[VAULT] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
-    for (let y = 0; y < T; y++)
-      for (let x = 0; x < T; x++) {
+    for (let y = 0; y < TILE_SIZE; y++)
+      for (let x = 0; x < TILE_SIZE; x++) {
         const edge = x === 0 || y === 0,
-          dk = x === T - 1 || y === T - 1;
+          dk = x === TILE_SIZE - 1 || y === TILE_SIZE - 1;
         px(x, y, edge ? [92, 98, 110] : dk ? [30, 32, 40] : vary([58, 62, 72], r, 4));
       }
     for (const [x, y] of [
@@ -346,18 +355,18 @@ TEX[VAULT] = [0, 1, 2, 3].map(v =>
     if (v === 1) for (let x = 4; x < 12; x++) px(x, 8, [44, 46, 56]);
   }, 1700 + v)
 );
-TEX[VDOOR] = [0, 1, 2, 3].map(v =>
+TEX[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
-    for (let y = 0; y < T; y++)
-      for (let x = 0; x < T; x++) {
+    for (let y = 0; y < TILE_SIZE; y++)
+      for (let x = 0; x < TILE_SIZE; x++) {
         px(x, y, vary([74, 66, 52], r, 4));
         if (x % 4 === 0) px(x, y, [44, 38, 30]);
       }
-    for (let x = 0; x < T; x++) {
+    for (let x = 0; x < TILE_SIZE; x++) {
       px(x, 0, [120, 108, 80]);
-      px(x, T - 1, [30, 26, 20]);
+      px(x, TILE_SIZE - 1, [30, 26, 20]);
     }
-    for (let y = 3; y < T; y += 6) for (let x = 1; x < T; x += 4) px(x, y, [170, 150, 90]);
+    for (let y = 3; y < TILE_SIZE; y += 6) for (let x = 1; x < TILE_SIZE; x += 4) px(x, y, [170, 150, 90]);
     px(7, 7, [200, 160, 60]);
     px(8, 7, [200, 160, 60]);
     px(7, 8, [140, 110, 40]);
@@ -367,21 +376,22 @@ TEX[VDOOR] = [0, 1, 2, 3].map(v =>
 TEX[SAND] = [0, 1, 2, 3].map(v =>
   tex((px, r) => {
     const b = [208, 184, 134];
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) px(x, y, vary(b, r, 6));
-    for (let k = 0; k < 26; k++) px(r() * T, r() * T, r() < 0.5 ? [182, 158, 110] : [228, 208, 160]);
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 6));
+    for (let k = 0; k < 26; k++)
+      px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [182, 158, 110] : [228, 208, 160]);
     for (let k = 0; k < 4; k++) {
-      const x = r() * T,
-        y = r() * T;
+      const x = r() * TILE_SIZE,
+        y = r() * TILE_SIZE;
       px(x, y, [150, 130, 96]);
     }
-    for (let x = 0; x < T; x++) if (r() < 0.4) px(x, (v * 4 + 7) % T, [196, 170, 122]);
+    for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.4) px(x, (v * 4 + 7) % TILE_SIZE, [196, 170, 122]);
   }, 3300 + v)
 );
 const SNOW = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 5),
+  const c = makeCanvas(TILE_SIZE, 5),
     g = c.getContext('2d'),
     r = mulberry32(2300 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     const h = 2 + ((r() * 3) | 0);
     for (let y = 0; y < h; y++) {
       g.fillStyle = y === 0 ? '#ffffff' : r() < 0.5 ? '#e6f0fa' : '#cfdcec';
@@ -391,10 +401,10 @@ const SNOW = [0, 1, 2, 3].map(v => {
   return c;
 });
 const ASH = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 3),
+  const c = makeCanvas(TILE_SIZE, 3),
     g = c.getContext('2d'),
     r = mulberry32(2400 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     const h = 1 + ((r() * 2) | 0);
     for (let y = 0; y < h; y++) {
       g.fillStyle = r() < 0.12 ? '#ff8a3a' : r() < 0.5 ? '#3a2620' : '#4a3028';
@@ -411,10 +421,10 @@ const BGS = {
   shroom: bgSet([30, 22, 40], 3000),
 };
 const MOSSB = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 6),
+  const c = makeCanvas(TILE_SIZE, 6),
     g = c.getContext('2d'),
     r = mulberry32(3100 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     const h = 3 + ((r() * 3) | 0);
     for (let y = 0; y < h; y++) {
       g.fillStyle = y === 0 ? '#6aa63c' : r() < 0.5 ? '#4a7a2e' : '#3a6224';
@@ -424,10 +434,10 @@ const MOSSB = [0, 1, 2, 3].map(v => {
   return c;
 });
 const MYC = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 4),
+  const c = makeCanvas(TILE_SIZE, 4),
     g = c.getContext('2d'),
     r = mulberry32(3200 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     if (r() < 0.6) {
       g.fillStyle = r() < 0.5 ? '#d8c8f0' : '#a888d8';
       g.fillRect(x, 0, 1, 1 + ((r() * 2) | 0));
@@ -441,10 +451,10 @@ const MYC = [0, 1, 2, 3].map(v => {
 });
 const BGB = [0, 1].map(v => tex((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v));
 const MOSS = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 4),
+  const c = makeCanvas(TILE_SIZE, 4),
     g = c.getContext('2d'),
     r = mulberry32(800 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     const h = 1 + ((r() * 3) | 0);
     for (let y = 0; y < h; y++) {
       g.fillStyle = y === 0 ? '#5d7a3a' : r() < 0.5 ? '#4a6230' : '#3e522a';
@@ -454,10 +464,10 @@ const MOSS = [0, 1, 2, 3].map(v => {
   return c;
 });
 const GRASS = [0, 1, 2, 3].map(v => {
-  const c = mk(T, 6),
+  const c = makeCanvas(TILE_SIZE, 6),
     g = c.getContext('2d'),
     r = mulberry32(850 + v);
-  for (let x = 0; x < T; x++) {
+  for (let x = 0; x < TILE_SIZE; x++) {
     const h = 2 + ((r() * 3) | 0);
     for (let y = 0; y < h; y++) {
       g.fillStyle = y === 0 ? '#8ab84a' : r() < 0.5 ? '#6a9a38' : '#4f7a2a';
@@ -471,7 +481,7 @@ const GRASS = [0, 1, 2, 3].map(v => {
   return c;
 });
 const CRACK = [1, 2, 3].map(st => {
-  const c = mk(T, T),
+  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
     g = c.getContext('2d'),
     r = mulberry32(900 + st);
   g.fillStyle = 'rgba(10,8,10,.75)';
@@ -490,11 +500,11 @@ const CRACK = [1, 2, 3].map(st => {
 });
 const WEB = [null, 1, 2, 3].map(v => {
   if (!v) return null;
-  const c = mk(T, T),
+  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
     g = c.getContext('2d');
   g.strokeStyle = 'rgba(230,232,240,.55)';
   g.lineWidth = 0.6;
-  const ox = v === 2 ? T : 0,
+  const ox = v === 2 ? TILE_SIZE : 0,
     oy = 0;
   if (v === 3) {
     for (let i = 0; i < 5; i++) {
@@ -530,7 +540,7 @@ const WEB = [null, 1, 2, 3].map(v => {
 
 /* =========================================================== icons */
 function pixIcon(fn, n = 16) {
-  const c = mk(n, n),
+  const c = makeCanvas(n, n),
     g = c.getContext('2d');
   const p = (x, y, w, h, col) => {
     g.fillStyle = col;

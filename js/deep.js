@@ -94,7 +94,7 @@ const GEMS = [
   },
 ];
 const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-TEX[DIAM] = GEMS.map((g, i) =>
+TEX[DIAMOND] = GEMS.map((g, i) =>
   tex(
     (px, r) => {
       stoneFill(px, r, [92, 94, 106]);
@@ -193,7 +193,7 @@ const ITEMS = [
 store.items = store.items || {};
 (function () {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s && s.items) store.items = s.items;
   } catch (e) {}
 })();
@@ -210,7 +210,7 @@ function rollKeepsake(x, y) {
     }
   }
   const pool = ITEMS.filter(i => i.r === rar);
-  const it = pickR(pool);
+  const it = pickRandom(pool);
   setTimeout(() => giveKeepsake(it, x, y), 450);
 }
 function giveKeepsake(it, x, y) {
@@ -228,7 +228,7 @@ function rareFx(it) {
     el = $('rareFx');
   el.style.setProperty('--rc', R2.c);
   el.className = 'rareFx r' + it.r;
-  el.innerHTML = `<div class="rays"></div><div class="rcard"><small>${esc(t('rareFind', tr(R2.n)))}</small><b>${esc(tr(it.n))}</b>${it.v ? `<span>${fmt(it.v)}</span>` : ''}</div>`;
+  el.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(it.n))}</b>${it.v ? `<span>${formatMoney(it.v)}</span>` : ''}</div>`;
   el.hidden = false;
   void el.offsetWidth;
   el.classList.add('on');
@@ -238,7 +238,7 @@ function rareFx(it) {
     .forEach((d, i) => setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), d));
   if (it.r >= 4) {
     shake = Math.max(shake, 6);
-    flashes.push({ x: P.x + 5, y: P.y + 5, life: 30, max: 30, r: 10 * T });
+    flashes.push({ x: P.x + 5, y: P.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
@@ -250,11 +250,11 @@ function rareFx(it) {
 /* ================================================= campfires you build, and pan coffee */
 function placeFire() {
   if (!(P.fires > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / T),
-    fy = Math.floor((P.y + P.h - 1) / T);
+  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
+    fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
   if (
     !P.onGround ||
-    SOL[tileAt(tx, fy)] ||
+    IS_SOLID[tileAt(tx, fy)] ||
     !isSolid(tx, fy + 1) ||
     decos.some(
       d =>
@@ -265,7 +265,7 @@ function placeFire() {
   decos.push({ tx, ty: fy, k: 'campfire', sx: 0, sy: 1, own: 1 });
   P.fires--;
   sfx.crate();
-  particle(tx * T + 8, fy * T + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
+  particle(tx * TILE_SIZE + 8, fy * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
 function updRegen() {
@@ -351,8 +351,8 @@ function spawnDeep(lv, H) {
   }
   const put = (where, k, extra) => {
     for (let a = 0; a < 600; a++) {
-      const x = ri(2, MW - 3),
-        y = ri(sy + 1, MH - 3);
+      const x = ri(2, MAP_WIDTH - 3),
+        y = ri(sy + 1, MAP_HEIGHT - 3);
       if (
         grid[idx(x, y)] !== AIR ||
         prot[idx(x, y)] ||
@@ -377,10 +377,10 @@ function spawnDeep(lv, H) {
   };
   // a layer that has slipped out of its own time
   if ((DBG && DBG.era) || (lv >= 3 && r() < 0.4)) {
-    era = (DBG && DBG.era) || pickR(ERAS);
+    era = (DBG && DBG.era) || pickRandom(ERAS);
     const n = 8 + ri(0, 6);
     for (let i = 0; i < n; i++) {
-      const [k, w] = pickR(ERADECO[era]);
+      const [k, w] = pickRandom(ERADECO[era]);
       put(w, k);
     }
     for (let i = 0; i < 1 + (r() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
@@ -389,7 +389,7 @@ function spawnDeep(lv, H) {
   if (lv >= 5) {
     const n = lv === 5 ? 3 : lv === 6 ? 6 : 9 + ri(0, 4);
     for (let i = 0; i < n; i++) {
-      const k = pickR(
+      const k = pickRandom(
         lv >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
       );
       put('wall', k, { txt: ri(0, 8) });
@@ -398,8 +398,8 @@ function spawnDeep(lv, H) {
   // the dragon sleeps only far below
   if ((DBG && DBG.dragon) || (lv >= 7 && r() < (lv >= 10 ? 0.45 : 0.28))) {
     for (let a = 0; a < 2000; a++) {
-      const x = ri(4, MW - 8),
-        y = ri(sy + 4, MH - 4);
+      const x = ri(4, MAP_WIDTH - 8),
+        y = ri(sy + 4, MAP_HEIGHT - 4);
       if (!far(x, y, 18)) continue;
       let ok = true;
       for (let yy = y - 3; yy <= y && ok; yy++)
@@ -407,7 +407,7 @@ function spawnDeep(lv, H) {
           if (grid[idx(xx, yy)] !== AIR || prot[idx(xx, yy)]) ok = false;
       for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
       if (!ok) continue;
-      foes.push(mkDragon(x * T, (y + 1) * T - 20.001));
+      foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
       break;
     }
   }
@@ -484,11 +484,11 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
         sz: 2,
       });
     if (
-      (sees && dist < 8 * T) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * T)
+      (sees && dist < 8 * TILE_SIZE) ||
+      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE)
     )
       wakeDragon(f);
-    return dist < 10 * T ? 0.2 : 0;
+    return dist < 10 * TILE_SIZE ? 0.2 : 0;
   }
   f.cd--;
   if (f.st === 'fly') {
@@ -503,7 +503,7 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
       f.vy *= 1.6 / sp;
     }
     f.face = Math.sign(dx) || f.face;
-    if (f.cd <= 0 && sees && dist < 11 * T) {
+    if (f.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
       f.st = 'breath';
       f.t = 48;
       sfx.inhale();
@@ -523,7 +523,7 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
         vy: rand(-0.3, 0.1),
         life: 20,
         max: 20,
-        col: pickR(['#ffb347', '#ff6a1a', '#fff1b0']),
+        col: pickRandom(['#ffb347', '#ff6a1a', '#fff1b0']),
         g: -0.01,
         sz: 1,
       });
@@ -679,8 +679,8 @@ function drawDragon(f) {
 
 /* ================================================= drawing the new decorations */
 function drawDeepDeco(d) {
-  const x = d.tx * T,
-    y = d.ty * T,
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE,
     v = d.v || 0;
   switch (d.k) {
     case 'painting': {
@@ -892,25 +892,25 @@ function drawDeepDeco(d) {
 function deepLight(hole, glows) {
   for (const d of decos) {
     if (d.dead) continue;
-    const x = d.tx * T + 8,
-      y = d.ty * T + 8;
+    const x = d.tx * TILE_SIZE + 8,
+      y = d.ty * TILE_SIZE + 8;
     if (d.k === 'rift') {
-      hole(x, y - 4, 2.6 * T, 0.7);
-      glows.push([x, y - 4, 2 * T, 'rgba(180,110,255,.22)']);
+      hole(x, y - 4, 2.6 * TILE_SIZE, 0.7);
+      glows.push([x, y - 4, 2 * TILE_SIZE, 'rgba(180,110,255,.22)']);
     } else if (d.k === 'neon' && (frame + d.tx * 13) % 97 > 3) {
-      hole(x, y, 1.8 * T, 0.55);
-      glows.push([x, y, 1.4 * T, d.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
+      hole(x, y, 1.8 * TILE_SIZE, 0.55);
+      glows.push([x, y, 1.4 * TILE_SIZE, d.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
     } else if (d.k === 'holo') {
-      hole(x, y - 2, 1.6 * T, 0.5);
-      glows.push([x, y - 2, 1.3 * T, 'rgba(100,240,255,.15)']);
+      hole(x, y - 2, 1.6 * TILE_SIZE, 0.5);
+      glows.push([x, y - 2, 1.3 * TILE_SIZE, 'rgba(100,240,255,.15)']);
     }
   }
   for (const f of foes)
     if (!f.dead && f.type === 'dragon' && f.st === 'breath') {
       const mx = f.x + f.w / 2 + f.face * 17,
         my = f.y + 6;
-      hole(mx, my, 3 * T, 0.85);
-      glows.push([mx, my, 2.4 * T, 'rgba(255,120,40,.3)']);
+      hole(mx, my, 3 * TILE_SIZE, 0.85);
+      glows.push([mx, my, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
     }
 }
 /* ambient dread in the deep */

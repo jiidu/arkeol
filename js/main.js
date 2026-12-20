@@ -149,9 +149,9 @@ function updateBest() {
   }
   rc.hidden = false;
   const it = (v, l) =>
-    `<span class="rc"><b${v.length > 7 ? ' class="long"' : ''}>${esc(v)}</b><small>${esc(t(l))}</small></span>`;
+    `<span class="rc"><b${v.length > 7 ? ' class="long"' : ''}>${escapeHtml(v)}</b><small>${escapeHtml(t(l))}</small></span>`;
   rc.innerHTML =
-    it(store.best > 0 ? fmt(store.best) : '—', 'recBest') +
+    it(store.best > 0 ? formatMoney(store.best) : '—', 'recBest') +
     it(store.bestDepth ? store.bestDepth + ' m' : '—', 'recDepth') +
     it(String(store.runs), 'recRuns');
 }
@@ -216,8 +216,8 @@ function start(data) {
   buildLevel();
   $('toast').classList.remove('on');
   applyLang();
-  cam.x = shaft.x * T - VW / 2;
-  cam.y = (surf ? surf.ground * T : 0) - VH * 0.45;
+  cam.x = shaft.x * TILE_SIZE - viewWidth / 2;
+  cam.y = (surf ? surf.ground * TILE_SIZE : 0) - viewHeight * 0.45;
   clampCam();
   if (data && data.alive && data.P) {
     newGame();

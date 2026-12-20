@@ -30,13 +30,13 @@ const TILECOL = {
   [DIRT]: ['#76503a', '#5c3d26', '#8c6340'],
   [STONE]: ['#6c6e79', '#565863', '#80828c'],
   [GOLD]: ['#f2c84b', '#6c6e79', '#b07c20'],
-  [DIAM]: ['#6ef2ff', '#5c5e6a', '#1c96c4'],
-  [PLATE]: ['#6c6e79', '#565863'],
-  [TRAPL]: ['#565863', '#3e3f48'],
-  [TRAPR]: ['#565863', '#3e3f48'],
+  [DIAMOND]: ['#6ef2ff', '#5c5e6a', '#1c96c4'],
+  [PRESSURE_PLATE]: ['#6c6e79', '#565863'],
+  [TRAP_LEFT]: ['#565863', '#3e3f48'],
+  [TRAP_RIGHT]: ['#565863', '#3e3f48'],
   [BRICK]: ['#be9862', '#8a6a40'],
   [GLYPH]: ['#be9862', '#5c4226'],
-  [GRAN]: ['#484450', '#96686f', '#2a2830'],
+  [GRANITE]: ['#484450', '#96686f', '#2a2830'],
 };
 function wakeWater() {
   waterAwake = true;
@@ -44,11 +44,11 @@ function wakeWater() {
 function breakTile(tx, ty, quiet, byAcid) {
   const i = idx(tx, ty),
     tt = tileAt(tx, ty);
-  if (!SOL[tt] || tt === BED || tt === SHOPB || tt === VAULT || tt === VDOOR) return;
+  if (!IS_SOLID[tt] || tt === BEDROCK || tt === SHOP_WALL || tt === VAULT || tt === VAULT_DOOR) return;
   grid[i] = AIR;
   dmgA[i] = 0;
-  const cx = tx * T + 8,
-    cy = ty * T + 8;
+  const cx = tx * TILE_SIZE + 8,
+    cy = ty * TILE_SIZE + 8;
   lastNoise = { x: cx, y: cy, f: frame };
   particle(cx, cy, TILECOL[tt] || '#777', 10, 2.2, 30, 0.2, 2);
   if (tt === GOLD) {
@@ -66,7 +66,7 @@ function breakTile(tx, ty, quiet, byAcid) {
         t: 0,
       });
   }
-  if (tt === DIAM) {
+  if (tt === DIAMOND) {
     const gi = gemTypeAt(tx, ty),
       G = GEMS[gi];
     pickups.push({
@@ -82,7 +82,7 @@ function breakTile(tx, ty, quiet, byAcid) {
       t: 0,
     });
   }
-  if ((tt === STONE && biome === 'hot' && Math.random() < 0.07) || (tt === GRAN && Math.random() < 0.035))
+  if ((tt === STONE && biome === 'hot' && Math.random() < 0.07) || (tt === GRANITE && Math.random() < 0.035))
     dropMat('powder', cx, cy);
   if ((tt === BRICK || tt === GLYPH) && Math.random() < 0.12)
     pickups.push({
@@ -100,15 +100,15 @@ function breakTile(tx, ty, quiet, byAcid) {
     P.planks = (P.planks || 0) + 1;
     renderHotbar();
   }
-  if (tt === TRAPL || tt === TRAPR || tt === PLATE)
+  if (tt === TRAP_LEFT || tt === TRAP_RIGHT || tt === PRESSURE_PLATE)
     links = links.filter(l => !((l.tx === tx && l.ty === ty) || (l.px === tx && l.py === ty)));
   for (const p of puddles)
     if (p.tx === tx && p.ty === ty) {
       p.life = 0;
-      acids.push({ x: cx, y: ty * T, vx: 0, vy: 0.5, life: 0 });
+      acids.push({ x: cx, y: ty * TILE_SIZE, vx: 0, vy: 0.5, life: 0 });
     }
   for (const a of arrows)
-    if (a.stuck && Math.floor(a.sx / T) === tx && Math.floor(a.sy / T) === ty) a.life = 0;
+    if (a.stuck && Math.floor(a.sx / TILE_SIZE) === tx && Math.floor(a.sy / TILE_SIZE) === ty) a.life = 0;
   for (const p of pickups)
     if (p.still && p.kind === 'parrow' && Math.abs(p.x + 4 - cx) < 12 && Math.abs(p.y - cy) < 12)
       p.still = false;
@@ -120,14 +120,14 @@ function breakTile(tx, ty, quiet, byAcid) {
 }
 function damageTile(tx, ty, amt) {
   const tt = tileAt(tx, ty);
-  if (!SOL[tt]) return false;
-  if (tt === BED || tt === SHOPB) {
-    if (Math.random() < 0.3) particle(tx * T + 8, ty * T + 8, '#888', 2, 1.5, 10, 0.1, 1);
+  if (!IS_SOLID[tt]) return false;
+  if (tt === BEDROCK || tt === SHOP_WALL) {
+    if (Math.random() < 0.3) particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, '#888', 2, 1.5, 10, 0.1, 1);
     return true;
   }
   const i = idx(tx, ty);
   dmgA[i] += amt;
-  if (dmgA[i] >= HP[tt]) breakTile(tx, ty);
+  if (dmgA[i] >= TILE_HP[tt]) breakTile(tx, ty);
   return true;
 }
 function hurt(n, why, fromX) {
@@ -230,14 +230,14 @@ function killFoe(f, how) {
       });
   }
   if (how === 'stomp') unlock('stomp');
-  if (how === 'ranged' && P && Math.hypot(f.x - P.x, f.y - P.y) > 6 * T) unlock('sniper');
+  if (how === 'ranged' && P && Math.hypot(f.x - P.x, f.y - P.y) > 6 * TILE_SIZE) unlock('sniper');
   save();
 }
 function addMoney(v, x, y, col) {
   if (x !== undefined && v > 0 && P.goldK) v = Math.round(v * P.goldK);
   P.money += v;
   P.earned += v;
-  if (x !== undefined) floatText(x, y, `+${fmt(v)}`, col || '#ffe08a');
+  if (x !== undefined) floatText(x, y, `+${formatMoney(v)}`, col || '#ffe08a');
 }
 function recordRun() {
   let nr = false;
@@ -263,7 +263,7 @@ function gameOver() {
     ch: level,
     chName: chapterName(level),
     depth: P.maxDepth || 0,
-    money: fmt(P.earned),
+    money: formatMoney(P.earned),
     earned: P.earned,
     gems: gemsTotal,
     relics: relicsRun,
@@ -272,14 +272,14 @@ function gameOver() {
     cause: P.cause ? t(P.cause) : '?',
   });
   $('oDepth').textContent = `${P.maxDepth || 0} m`;
-  $('oMoney').textContent = fmt(P.earned);
+  $('oMoney').textContent = formatMoney(P.earned);
   $('oGems').textContent = gemsTotal;
   $('oRelics').textContent = relicsRun;
-  $('oBest').textContent = fmt(store.best);
+  $('oBest').textContent = formatMoney(store.best);
   $('over').hidden = false;
   setTimeout(() => $('againBtn').focus(), 50);
 }
-const REACH = 2.1 * T;
+const REACH = 2.1 * TILE_SIZE;
 function keyAim() {
   const U = held.up,
     D = held.down,
@@ -289,21 +289,27 @@ function keyAim() {
     const an = PAD.aim,
       hx = cx + Math.cos(an) * 14,
       hy = cy + Math.sin(an) * 14;
-    return { tx: Math.floor(hx / T), ty: Math.floor(hy / T), ang: an, hx, hy };
+    return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: an, hx, hy };
   }
   if (U && !P.climb)
-    return { tx: Math.floor(cx / T), ty: Math.floor((P.y - 3) / T), ang: -Math.PI / 2, hx: cx, hy: P.y - 6 };
+    return {
+      tx: Math.floor(cx / TILE_SIZE),
+      ty: Math.floor((P.y - 3) / TILE_SIZE),
+      ang: -Math.PI / 2,
+      hx: cx,
+      hy: P.y - 6,
+    };
   if (D && !P.climb)
     return {
-      tx: Math.floor(cx / T),
-      ty: Math.floor((P.y + P.h + 3) / T),
+      tx: Math.floor(cx / TILE_SIZE),
+      ty: Math.floor((P.y + P.h + 3) / TILE_SIZE),
       ang: Math.PI / 2,
       hx: cx,
       hy: P.y + P.h + 6,
     };
   return {
-    tx: Math.floor((cx + P.face * (P.w / 2 + 4)) / T),
-    ty: Math.floor(cy / T),
+    tx: Math.floor((cx + P.face * (P.w / 2 + 4)) / TILE_SIZE),
+    ty: Math.floor(cy / TILE_SIZE),
     ang: P.face > 0 ? 0 : Math.PI,
     hx: cx + P.face * 12,
     hy: cy,
@@ -323,8 +329,8 @@ function mouseAim() {
   let tx = null,
     ty = null;
   for (let s = 3; s <= Math.min(REACH, d + 2); s += 2) {
-    const x = Math.floor((cx + dx * s) / T),
-      y = Math.floor((cy + dy * s) / T);
+    const x = Math.floor((cx + dx * s) / TILE_SIZE),
+      y = Math.floor((cy + dy * s) / TILE_SIZE);
     if (isSolid(x, y)) {
       tx = x;
       ty = y;
@@ -387,20 +393,20 @@ function hitStuff(box, dmg, fromX, how) {
       any = true;
     }
   if (how !== 'ranged' && harvestBox(box)) any = true;
-  const x0 = Math.floor(box.x / T),
-    x1 = Math.floor((box.x + box.w) / T),
-    y0 = Math.floor(box.y / T),
-    y1 = Math.floor((box.y + box.h) / T);
+  const x0 = Math.floor(box.x / TILE_SIZE),
+    x1 = Math.floor((box.x + box.w) / TILE_SIZE),
+    y0 = Math.floor(box.y / TILE_SIZE),
+    y1 = Math.floor((box.y + box.h) / TILE_SIZE);
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
-      if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+      if (x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT) continue;
       const i = idx(x, y);
       if (webA[i]) {
         webA[i] = 0;
         any = true;
         sfx.cut();
-        particle(x * T + 8, y * T + 6, 'rgba(230,232,240,.8)', 8, 1.2, 24, 0.03, 1);
-        if (Math.random() < 0.6) dropMat('silk', x * T + 8, y * T + 8);
+        particle(x * TILE_SIZE + 8, y * TILE_SIZE + 6, 'rgba(230,232,240,.8)', 8, 1.2, 24, 0.03, 1);
+        if (Math.random() < 0.6) dropMat('silk', x * TILE_SIZE + 8, y * TILE_SIZE + 8);
       }
     }
   return any;
@@ -467,14 +473,14 @@ function breakPot(p) {
 }
 function throwRope(down) {
   const cx = P.x + P.w / 2;
-  let tx = Math.floor(cx / T),
-    ty = Math.floor((P.y + P.h / 2) / T);
+  let tx = Math.floor(cx / TILE_SIZE),
+    ty = Math.floor((P.y + P.h / 2) / TILE_SIZE);
   if (down && P.onGround) {
     const fx = tx + P.face;
     if (isSolid(fx, ty)) return false;
     let len = 0;
     while (len < 10 && !isSolid(fx, ty + len)) len++;
-    ropes.push({ tx: fx, top: ty, len, cur: 0, head: ty * T });
+    ropes.push({ tx: fx, top: ty, len, cur: 0, head: ty * TILE_SIZE });
     sfx.rope();
     return true;
   }
@@ -494,22 +500,27 @@ function ropeAt() {
   const cx = P.x + P.w / 2;
   for (const r of ropes) {
     if (r.cur < 1) continue;
-    if (cx >= r.tx * T + 1 && cx < r.tx * T + T - 1 && P.y < (r.top + r.cur) * T && P.y + P.h > r.top * T)
+    if (
+      cx >= r.tx * TILE_SIZE + 1 &&
+      cx < r.tx * TILE_SIZE + TILE_SIZE - 1 &&
+      P.y < (r.top + r.cur) * TILE_SIZE &&
+      P.y + P.h > r.top * TILE_SIZE
+    )
       return r;
   }
   return null;
 }
 function explode(x, y) {
-  const R = 2.6 * T;
+  const R = 2.6 * TILE_SIZE;
   sfx.boom();
   shake = 16;
-  flashes.push({ x, y, life: 26, max: 26, r: 7 * T });
+  flashes.push({ x, y, life: 26, max: 26, r: 7 * TILE_SIZE });
   store.stats.bombs++;
-  for (let ty = Math.floor((y - R) / T); ty <= Math.floor((y + R) / T); ty++)
-    for (let tx = Math.floor((x - R) / T); tx <= Math.floor((x + R) / T); tx++) {
-      if (Math.hypot(tx * T + 8 - x, ty * T + 8 - y) >= R) continue;
-      if (SOL[tileAt(tx, ty)]) breakTile(tx, ty, true);
-      if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) webA[idx(tx, ty)] = 0;
+  for (let ty = Math.floor((y - R) / TILE_SIZE); ty <= Math.floor((y + R) / TILE_SIZE); ty++)
+    for (let tx = Math.floor((x - R) / TILE_SIZE); tx <= Math.floor((x + R) / TILE_SIZE); tx++) {
+      if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= R) continue;
+      if (IS_SOLID[tileAt(tx, ty)]) breakTile(tx, ty, true);
+      if (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT) webA[idx(tx, ty)] = 0;
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
@@ -555,7 +566,7 @@ function openCrate(c) {
         vx: 0,
         vy: -2,
         kind: 'recipe',
-        rid: pickR(lk).id,
+        rid: pickRandom(lk).id,
         value: 0,
         t: 0,
       });
@@ -828,7 +839,7 @@ function updatePlayer() {
     const mouseOn =
       inputMode === 'mouse' &&
       mouse.seen &&
-      !coarse &&
+      !isCoarsePointer &&
       (mouse.inside || held.mdig || held.use) &&
       performance.now() - (mouse.t || 0) < 6000;
     if (mouseOn && !p.climb) {
@@ -855,13 +866,13 @@ function updatePlayer() {
   const headWet = inWaterAt(cx, p.y + 2);
   let webbed = false;
   {
-    const x0 = Math.floor(p.x / T),
-      x1 = Math.floor((p.x + p.w) / T),
-      y0 = Math.floor(p.y / T),
-      y1 = Math.floor((p.y + p.h) / T);
+    const x0 = Math.floor(p.x / TILE_SIZE),
+      x1 = Math.floor((p.x + p.w) / TILE_SIZE),
+      y0 = Math.floor(p.y / TILE_SIZE),
+      y1 = Math.floor((p.y + p.h) / TILE_SIZE);
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++)
-        if (x >= 0 && y >= 0 && x < MW && y < MH && webA[idx(x, y)]) webbed = true;
+        if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && webA[idx(x, y)]) webbed = true;
   }
   if (webbed && !p.wasWebbed) unlock('web');
   p.wasWebbed = webbed;
@@ -872,10 +883,10 @@ function updatePlayer() {
   if (p.climb && ropeAt() !== p.climb) p.climb = null;
   if (p.climb) {
     const r = p.climb;
-    p.x = r.tx * T + T / 2 - p.w / 2;
+    p.x = r.tx * TILE_SIZE + TILE_SIZE / 2 - p.w / 2;
     p.vx = 0;
     p.vy = U ? -1.6 : D ? 1.9 : 0;
-    if (p.y + p.vy < r.top * T - 4) p.vy = 0;
+    if (p.y + p.vy < r.top * TILE_SIZE - 4) p.vy = 0;
     p.peak = p.y;
     if (hit.jump) {
       p.climb = null;
@@ -888,11 +899,11 @@ function updatePlayer() {
       if (p.onGround && D) p.climb = null;
     }
   } else {
-    const fyI = Math.floor((p.y + p.h + 1) / T),
+    const fyI = Math.floor((p.y + p.h + 1) / TILE_SIZE),
       onIce =
         p.onGround &&
-        (tileAt(Math.floor((p.x + 1) / T), fyI) === ICE ||
-          tileAt(Math.floor((p.x + p.w - 1) / T), fyI) === ICE);
+        (tileAt(Math.floor((p.x + 1) / TILE_SIZE), fyI) === ICE ||
+          tileAt(Math.floor((p.x + p.w - 1) / TILE_SIZE), fyI) === ICE);
     const acc = onIce ? 0.13 : p.onGround ? 0.45 : 0.28,
       max = p.inWater ? 1.4 : onIce ? 2.5 : 2.1;
     if (dir) p.vx += dir * acc;
@@ -937,13 +948,17 @@ function updatePlayer() {
     if (p.hitY) p.vy = 0;
     if (!p.onGround) p.peak = Math.min(p.peak, p.y);
     if (p.onGround && !wasG) {
-      const f = (p.y - p.peak) / T;
+      const f = (p.y - p.peak) / TILE_SIZE;
       particle(cx, p.y + p.h, '#6b5a4c', f > 3 ? 8 : 2, 1.2, 16, 0.05, 1);
       const shaftLand =
-        p.safeShaft && level === 1 && shaft && Math.abs(cx / T - shaft.x - 1) < 3 && p.y / T > surf.ground;
+        p.safeShaft &&
+        level === 1 &&
+        shaft &&
+        Math.abs(cx / TILE_SIZE - shaft.x - 1) < 3 &&
+        p.y / TILE_SIZE > surf.ground;
       if (shaftLand) p.safeShaft = false;
       if (p.safeFall || shaftLand) {
-        if (!(level === 1 && p.y / T <= surf.ground)) p.safeFall = false;
+        if (!(level === 1 && p.y / TILE_SIZE <= surf.ground)) p.safeFall = false;
         if (f > 3) {
           sfx.land();
           shake = Math.max(shake, 4);
@@ -956,7 +971,7 @@ function updatePlayer() {
       p.stepAcc = (p.stepAcc || 0) + Math.abs(p.vx);
       if (p.stepAcc > 15) {
         p.stepAcc = 0;
-        sfx.step(tileAt(Math.floor(cx / T), Math.floor((p.y + p.h + 1) / T)));
+        sfx.step(tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + p.h + 1) / TILE_SIZE)));
       }
     }
   }
@@ -990,8 +1005,8 @@ function updatePlayer() {
   }
   if (
     !p.dead &&
-    (tileAt(Math.floor(cx / T), Math.floor((p.y + p.h - 2) / T)) === LAVA ||
-      tileAt(Math.floor(cx / T), Math.floor((p.y + 4) / T)) === LAVA)
+    (tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + p.h - 2) / TILE_SIZE)) === LAVA ||
+      tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + 4) / TILE_SIZE)) === LAVA)
   ) {
     if (p.inv <= 0) {
       sfx.sizzle();
@@ -1033,7 +1048,16 @@ function updatePlayer() {
     ) {
       if (a.tx !== null && damageTile(a.tx, a.ty, p.pick)) {
         sfx.dig();
-        particle(a.tx * T + 8, a.ty * T + 8, TILECOL[tileAt(a.tx, a.ty)] || '#888', 4, 1.6, 16, 0.15, 1);
+        particle(
+          a.tx * TILE_SIZE + 8,
+          a.ty * TILE_SIZE + 8,
+          TILECOL[tileAt(a.tx, a.ty)] || '#888',
+          4,
+          1.6,
+          16,
+          0.15,
+          1
+        );
       }
     }
   }
@@ -1059,7 +1083,16 @@ function updatePlayer() {
         damageTile(a.tx, a.ty, (p.drill > 2 ? 0.85 : p.drill > 1 ? 0.42 : 0.24) * (p.haste > 0 ? 1.7 : 1))
       ) {
         if (frame % 3 === 0)
-          particle(a.tx * T + 8, a.ty * T + 8, TILECOL[tileAt(a.tx, a.ty)] || '#999', 2, 2, 12, 0.1, 1);
+          particle(
+            a.tx * TILE_SIZE + 8,
+            a.ty * TILE_SIZE + 8,
+            TILECOL[tileAt(a.tx, a.ty)] || '#999',
+            2,
+            2,
+            12,
+            0.1,
+            1
+          );
         shake = Math.max(shake, 1.2);
       }
       if (frame % 6 === 0) hitStuff({ x: a.hx - 7, y: a.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
@@ -1145,15 +1178,15 @@ function updatePlayer() {
   // interactions
   let hintTxt = '';
   if (overlap(p, door)) {
-    hintTxt = coarse ? t('hintDoorT') : t('hintDoor');
+    hintTxt = isCoarsePointer ? t('hintDoorT') : t('hintDoor');
     if (hit.up || hit.act) enterDoor();
   }
   if (
     shop &&
-    Math.abs(shop.merchant.x + 7 - cx) < 3 * T &&
-    Math.abs(shop.merchant.y + 9 - (p.y + p.h / 2)) < 2 * T
+    Math.abs(shop.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
+    Math.abs(shop.merchant.y + 9 - (p.y + p.h / 2)) < 2 * TILE_SIZE
   ) {
-    hintTxt = coarse ? t('hintShopT') : t('hintShop');
+    hintTxt = isCoarsePointer ? t('hintShopT') : t('hintShop');
     if (!shop.greeted) {
       shop.greeted = true;
       floatText(shop.merchant.x + 7, shop.merchant.y - 6, t('welcome'), '#f3dfb0');
@@ -1161,7 +1194,7 @@ function updatePlayer() {
     if (hit.act) openShop();
   }
   if (nearJunk(cx, p.y + p.h / 2)) {
-    hintTxt = coarse ? t('hintJunkT') : t('hintJunk');
+    hintTxt = isCoarsePointer ? t('hintJunkT') : t('hintJunk');
     if (!junk.greeted) {
       junk.greeted = true;
       floatText(junk.merchant.x + 7, junk.merchant.y - 6, t('junkHi'), '#f3dfb0');
@@ -1169,8 +1202,8 @@ function updatePlayer() {
     if (hit.act) openShop(junk);
   }
   for (const n of npcs) {
-    if (Math.abs(n.x - cx) < 1.8 * T && Math.abs(n.y - (p.y + p.h)) < 1.2 * T) {
-      hintTxt = coarse ? t('hintTalkT', npcTitle(n)) : t('hintTalk', npcTitle(n));
+    if (Math.abs(n.x - cx) < 1.8 * TILE_SIZE && Math.abs(n.y - (p.y + p.h)) < 1.2 * TILE_SIZE) {
+      hintTxt = isCoarsePointer ? t('hintTalkT', npcTitle(n)) : t('hintTalk', npcTitle(n));
       if (hit.act) talkTo(n);
       break;
     }
@@ -1194,14 +1227,15 @@ function updatePlayer() {
   for (const f of foods)
     if (f.kind === 'mushP') {
       if (f.cd > 0) f.cd--;
-      else if (Math.hypot(f.x + 5 - cx, f.y + 5 - (p.y + p.h / 2)) < 1.7 * T && !p.dead) puffSpores(f);
+      else if (Math.hypot(f.x + 5 - cx, f.y + 5 - (p.y + p.h / 2)) < 1.7 * TILE_SIZE && !p.dead)
+        puffSpores(f);
     }
   if (!hintTxt) {
     const fd = foods.find(
       f => f.kind !== 'mushP' && Math.abs(f.x + 5 - cx) < 12 && Math.abs(f.y + 5 - (p.y + p.h - 4)) < 14
     );
     if (fd) {
-      hintTxt = coarse ? t('hintEatT', tr(FOOD[fd.kind])) : t('hintEat', tr(FOOD[fd.kind]));
+      hintTxt = isCoarsePointer ? t('hintEatT', tr(FOOD[fd.kind])) : t('hintEat', tr(FOOD[fd.kind]));
       if (hit.act) {
         eatFood(fd);
         hit.act = false;
@@ -1213,7 +1247,7 @@ function updatePlayer() {
       r => !r.thrown && Math.abs(r.x + 3 - cx) < 12 && Math.abs(r.y - (p.y + p.h - 3)) < 14
     );
     if (nr) {
-      hintTxt = coarse ? t('hintRockT') : t('hintRock');
+      hintTxt = isCoarsePointer ? t('hintRockT') : t('hintRock');
       if (hit.act) pickRock(nr);
     }
   }
@@ -1226,8 +1260,8 @@ function updatePlayer() {
   const pressedAt = new Set();
   const addFeet = (e, who) => {
     if (!e.onGround) return;
-    const fy = Math.floor((e.y + e.h + 1.5) / T);
-    for (const fx of [Math.floor((e.x + 1) / T), Math.floor((e.x + e.w - 1) / T)])
+    const fy = Math.floor((e.y + e.h + 1.5) / TILE_SIZE);
+    for (const fx of [Math.floor((e.x + 1) / TILE_SIZE), Math.floor((e.x + e.w - 1) / TILE_SIZE)])
       pressedAt.add(fx + ',' + fy + ',' + who);
   };
   addFeet(p, 'p');
@@ -1242,11 +1276,11 @@ function updatePlayer() {
       l.anim = 20;
       sfx.click();
       const tt = tileAt(l.tx, l.ty);
-      if ((tt === TRAPL || tt === TRAPR) && !l.spent) {
+      if ((tt === TRAP_LEFT || tt === TRAP_RIGHT) && !l.spent) {
         l.spent = true;
         arrows.push({
-          x: l.dir < 0 ? l.tx * T - 1 : l.tx * T + T + 1,
-          y: l.ty * T + 8,
+          x: l.dir < 0 ? l.tx * TILE_SIZE - 1 : l.tx * TILE_SIZE + TILE_SIZE + 1,
+          y: l.ty * TILE_SIZE + 8,
           vx: l.dir * 7,
           stuck: false,
           life: 240,
@@ -1262,14 +1296,14 @@ function updatePlayer() {
     l.pressed = on;
     if (l.anim > 0) l.anim--;
   }
-  if (p.y > MH * T) {
+  if (p.y > MAP_HEIGHT * TILE_SIZE) {
     if (bottom) {
-      if (p.y > MH * T + 3 * T) startEnding();
+      if (p.y > MAP_HEIGHT * TILE_SIZE + 3 * TILE_SIZE) startEnding();
     } else hurt(9, 'cFall');
   }
   for (const s of springs) {
-    const sx = s.tx * T + 5;
-    if (cx > sx - 2 && cx < sx + 8 && p.y > s.ty * T) {
+    const sx = s.tx * TILE_SIZE + 5;
+    if (cx > sx - 2 && cx < sx + 8 && p.y > s.ty * TILE_SIZE) {
       const bot = fallBottom(s);
       if (p.y < bot) {
         unlock('shower');
@@ -1294,8 +1328,8 @@ function enterDoor() {
     P.fuelWarn = false;
     buildLevel();
     state = 'play';
-    cam.x = P.x + 5 - VW / 2;
-    cam.y = P.y + 20 - VH / 2;
+    cam.x = P.x + 5 - viewWidth / 2;
+    cam.y = P.y + 20 - viewHeight / 2;
     checkAch();
     renderHotbar();
     irisOpen(P.x + 5, P.y + 30, 46);
@@ -1321,7 +1355,7 @@ function puffSpores(f) {
       vy: rand(-0.9, -0.1),
       life: (70 + Math.random() * 50) | 0,
       max: 120,
-      col: pickR(['rgba(200,150,255,.7)', 'rgba(150,240,220,.6)', 'rgba(255,170,230,.6)']),
+      col: pickRandom(['rgba(200,150,255,.7)', 'rgba(150,240,220,.6)', 'rgba(255,170,230,.6)']),
       g: -0.004,
       sz: 2,
     });
@@ -1416,7 +1450,7 @@ function clickInteract() {
       m.x < mm.x + mm.w + 4 &&
       m.y > mm.y - 6 &&
       m.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * T
+      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * TILE_SIZE
     ) {
       openShop(junk);
       return true;
@@ -1429,7 +1463,7 @@ function clickInteract() {
       m.x < mm.x + mm.w + 4 &&
       m.y > mm.y - 6 &&
       m.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * T
+      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * TILE_SIZE
     ) {
       openShop();
       return true;
@@ -1444,7 +1478,7 @@ function clickInteract() {
       f.kind !== 'mushP' &&
       Math.abs(m.x - (f.x + 5)) < 9 &&
       Math.abs(m.y - (f.y + 5)) < 9 &&
-      Math.hypot(f.x - cx, f.y - P.y) < 3 * T
+      Math.hypot(f.x - cx, f.y - P.y) < 3 * TILE_SIZE
     ) {
       eatFood(f);
       return true;
@@ -1455,7 +1489,7 @@ function clickInteract() {
       P.stones < 8 &&
       Math.abs(m.x - (r.x + 3)) < 8 &&
       Math.abs(m.y - (r.y + 2)) < 8 &&
-      Math.hypot(r.x - cx, r.y - P.y) < 3 * T
+      Math.hypot(r.x - cx, r.y - P.y) < 3 * TILE_SIZE
     ) {
       pickRock(r);
       return true;
@@ -1465,7 +1499,7 @@ function clickInteract() {
       Math.abs(m.x - n.x) < 10 &&
       m.y > n.y - 24 &&
       m.y < n.y + 2 &&
-      Math.hypot(n.x - cx, n.y - (P.y + P.h)) < 3 * T
+      Math.hypot(n.x - cx, n.y - (P.y + P.h)) < 3 * TILE_SIZE
     ) {
       talkTo(n);
       return true;
@@ -1475,8 +1509,8 @@ function clickInteract() {
 function fallBottom(s) {
   const x = s.tx;
   let y = s.ty + 1;
-  while (y < MH && !isSolid(x, y) && !isWater(x, y)) y++;
-  return y * T;
+  while (y < MAP_HEIGHT && !isSolid(x, y) && !isWater(x, y)) y++;
+  return y * TILE_SIZE;
 }
 
 function updateFoes() {
@@ -1495,26 +1529,26 @@ function updateFoes() {
       rdy = pcy - fcy,
       dist = Math.hypot(rdx, rdy);
     const sees =
-      !P.dead && dist < 9 * T && los(fcx, fcy - 2, pcx, pcy - 2) && los(fcx, fcy + 2, pcx, pcy + 2);
+      !P.dead && dist < 9 * TILE_SIZE && los(fcx, fcy - 2, pcx, pcy - 2) && los(fcx, fcy + 2, pcx, pcy + 2);
     // enemies only know what they have seen, felt or heard: a remembered position, never the live one
     if (sees) {
       f.mx = pcx;
       f.my = pcy;
       f.mt = frame;
-    } else if (frame - lastNoise.f < 3 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * T) {
+    } else if (frame - lastNoise.f < 3 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE) {
       f.mx = lastNoise.x;
       f.my = lastNoise.y;
       f.mt = frame;
     }
-    const feel = f.type === 'worm' && dist < 7 * T && P.onGround,
+    const feel = f.type === 'worm' && dist < 7 * TILE_SIZE && P.onGround,
       mem = f.mt !== undefined && frame - f.mt < 240;
     const dx = sees || feel ? rdx : mem ? f.mx - fcx : 0,
       dy = sees || feel ? rdy : mem ? f.my - fcy : 0;
     if (f.type === 'spider') {
       if (dx) f.face = Math.sign(dx);
       if (f.st === 'hang') {
-        if (!isSolid(Math.floor(fcx / T), Math.floor((f.y - 2) / T))) f.st = 'fall';
-        else if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * T) {
+        if (!isSolid(Math.floor(fcx / TILE_SIZE), Math.floor((f.y - 2) / TILE_SIZE))) f.st = 'fall';
+        else if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * TILE_SIZE) {
           f.dropT = (f.dropT || 0) + 1;
           if (f.dropT > 55) f.st = 'fall';
         } else {
@@ -1525,7 +1559,7 @@ function updateFoes() {
             !f.wind &&
             sees &&
             f.aware > 45 &&
-            dist < 5 * T &&
+            dist < 5 * TILE_SIZE &&
             f.cd <= 0 &&
             onScreen(fcx, fcy) &&
             frame - lastEnemyShot > 120
@@ -1548,8 +1582,8 @@ function updateFoes() {
             sees &&
             f.aware > 45 &&
             f.cd <= 0 &&
-            dist > 2.5 * T &&
-            dist < 5 * T &&
+            dist > 2.5 * TILE_SIZE &&
+            dist < 5 * TILE_SIZE &&
             onScreen(fcx, fcy) &&
             frame - lastEnemyShot > 120
           ) {
@@ -1579,7 +1613,7 @@ function updateFoes() {
         }
       }
       f.charge = f.wind > 0 ? 1 : 0;
-      if (sees && dist < 7 * T) threat += 0.35;
+      if (sees && dist < 7 * TILE_SIZE) threat += 0.35;
       if (state === 'play' && overlap(P, f)) {
         if (P.vy > 1 && P.y + P.h - f.y < 9 && !P.climb) {
           killFoe(f, 'stomp');
@@ -1613,7 +1647,7 @@ function updateFoes() {
         if (f.lost > 120) {
           f.st = 'idle';
           f.lost = 0;
-        } else if (dist < 3 * T || f.watch <= 0) {
+        } else if (dist < 3 * TILE_SIZE || f.watch <= 0) {
           f.st = 'chase';
           if (!f.howled) {
             f.howled = true;
@@ -1622,7 +1656,7 @@ function updateFoes() {
           }
         }
       } else if (f.st === 'idle') {
-        if (sees && dist < 8 * T) {
+        if (sees && dist < 8 * TILE_SIZE) {
           f.st = 'watch';
           f.watch = 150 + Math.floor(Math.random() * 90);
           f.lost = 0;
@@ -1632,8 +1666,8 @@ function updateFoes() {
         } else if (f.onGround) {
           f.vx = f.face * 0.55;
           f.turn--;
-          const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / T),
-            row = Math.floor((f.y + f.h - 2) / T);
+          const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / TILE_SIZE),
+            row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
           if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || f.turn <= 0) {
             f.face *= -1;
             f.turn = 90 + Math.random() * 120;
@@ -1651,7 +1685,7 @@ function updateFoes() {
         f.face = tg;
         threat += sees ? 0.6 : 0.25;
         if (f.onGround) {
-          if (f.cd <= 0 && sees && Math.abs(dx) < 2.2 * T && Math.abs(dy) < T * 1.2) {
+          if (f.cd <= 0 && sees && Math.abs(dx) < 2.2 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2) {
             f.vx = tg * 2.4;
             f.vy = -1.5;
             f.cd = 160;
@@ -1659,12 +1693,17 @@ function updateFoes() {
           } else {
             const back = f.cd > 100;
             f.vx = clamp(f.vx + (back ? -tg * 0.12 : tg * 0.14), -1.2, 1.2);
-            const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / T),
-              row = Math.floor((f.y + f.h - 2) / T);
+            const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / TILE_SIZE),
+              row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
             if (isSolid(ahead, row) && f.jcd <= 0 && !isSolid(ahead, row - 1)) {
               f.vy = -4.4;
               f.jcd = 40;
-            } else if (dy < -T * 1.2 && dy > -T * 2.2 && Math.abs(dx) < 2.5 * T && f.jcd <= 0) {
+            } else if (
+              dy < -TILE_SIZE * 1.2 &&
+              dy > -TILE_SIZE * 2.2 &&
+              Math.abs(dx) < 2.5 * TILE_SIZE &&
+              f.jcd <= 0
+            ) {
               f.vy = -4.8;
               f.jcd = 70;
             }
@@ -1689,8 +1728,8 @@ function updateFoes() {
         }
       }
     }
-    if (f.y > MH * T) f.dead = true;
-    if (!f.dead && tileAt(Math.floor(fcx / T), Math.floor((f.y + f.h - 3) / T)) === LAVA) {
+    if (f.y > MAP_HEIGHT * TILE_SIZE) f.dead = true;
+    if (!f.dead && tileAt(Math.floor(fcx / TILE_SIZE), Math.floor((f.y + f.h - 3) / TILE_SIZE)) === LAVA) {
       sfx.sizzle();
       killFoe(f, 'lava');
     }
@@ -1701,7 +1740,7 @@ function updSnake(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
   if (f.cd > 0) f.cd--;
   if (f.st === 'slither') {
-    if (sees && dist < 4.5 * T && Math.abs(dy) < T * 1.2 && f.cd <= 0 && onScreen(fcx, f.y)) {
+    if (sees && dist < 4.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2 && f.cd <= 0 && onScreen(fcx, f.y)) {
       f.st = 'coil';
       f.t = 42;
       f.face = Math.sign(dx) || f.face;
@@ -1710,8 +1749,8 @@ function updSnake(f, dx, dy, dist, sees, fcx) {
     } else if (f.onGround) {
       f.vx = f.face * 0.35;
       f.turn--;
-      const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / T),
-        row = Math.floor((f.y + f.h - 2) / T);
+      const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / TILE_SIZE),
+        row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
       if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || f.turn <= 0) {
         f.face *= -1;
         f.turn = 120 + Math.random() * 120;
@@ -1785,7 +1824,7 @@ function applyPoison(dur) {
 }
 let lastEnemyShot = -999;
 function onScreen(x, y) {
-  return x > cam.x + 6 && x < cam.x + VW - 6 && y > cam.y + 6 && y < cam.y + VH - 6;
+  return x > cam.x + 6 && x < cam.x + viewWidth - 6 && y > cam.y + 6 && y < cam.y + viewHeight - 6;
 }
 /* fireballs leap from lava and bounce along the floor in the scorching layers */
 let fireballs = [],
@@ -1814,7 +1853,7 @@ let runKills = {
   },
   runFinds = 0;
 function curDepth() {
-  return P ? Math.max(0, Math.floor((level - 1) * MH - firstGround + (P.y + P.h) / T)) : 0;
+  return P ? Math.max(0, Math.floor((level - 1) * MAP_HEIGHT - firstGround + (P.y + P.h) / TILE_SIZE)) : 0;
 }
 function updateFireballs() {
   if (
@@ -1824,16 +1863,21 @@ function updateFireballs() {
     frame % 75 === 0 &&
     fireballs.length < 4
   ) {
-    const px = Math.floor((P.x + P.w / 2) / T),
-      py = Math.floor(P.y / T);
+    const px = Math.floor((P.x + P.w / 2) / TILE_SIZE),
+      py = Math.floor(P.y / TILE_SIZE);
     let done = false;
     for (let a = 0; a < 30 && !done; a++) {
       const x = px + Math.floor(rand(-14, 14)),
         y = py + Math.floor(rand(-8, 9));
-      if (Math.abs(x - px) >= 4 && tileAt(x, y) === LAVA && !LIQ[tileAt(x, y - 1)] && !isSolid(x, y - 1)) {
+      if (
+        Math.abs(x - px) >= 4 &&
+        tileAt(x, y) === LAVA &&
+        !IS_LIQUID[tileAt(x, y - 1)] &&
+        !isSolid(x, y - 1)
+      ) {
         fireballs.push({
-          x: x * T + 5,
-          y: y * T - 6,
+          x: x * TILE_SIZE + 5,
+          y: y * TILE_SIZE - 6,
           w: 6,
           h: 6,
           vx: rand(-1.5, 1.5),
@@ -1866,11 +1910,15 @@ function updateFireballs() {
         vy: -0.2,
         life: 16,
         max: 16,
-        col: pickR(['#ffd27a', '#ff8a3a', '#ff5a1a']),
+        col: pickRandom(['#ffd27a', '#ff8a3a', '#ff5a1a']),
         g: -0.01,
         sz: 1,
       });
-    if (tileAt(Math.floor((f.x + 3) / T), Math.floor((f.y + 3) / T)) === LAVA && f.vy > 0 && f.life > 10)
+    if (
+      tileAt(Math.floor((f.x + 3) / TILE_SIZE), Math.floor((f.y + 3) / TILE_SIZE)) === LAVA &&
+      f.vy > 0 &&
+      f.life > 10
+    )
       f.dead = true;
     if (f.b > 4 || f.life > 420) f.dead = true;
     if (state === 'play' && !P.dead && overlap(P, f)) {
@@ -1883,7 +1931,7 @@ function updateFireballs() {
 function updMummy(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
   if (f.st === 'patrol') {
-    if (sees && dist < 7 * T) {
+    if (sees && dist < 7 * TILE_SIZE) {
       f.st = 'chase';
       f.groan = 220;
       sfx.groan();
@@ -1909,8 +1957,8 @@ function updMummy(f, dx, dy, dist, sees, fcx) {
     f.face = tg;
     if (f.onGround) {
       f.vx = tg * 1.25;
-      const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / T),
-        row = Math.floor((f.y + f.h - 2) / T);
+      const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / TILE_SIZE),
+        row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
       if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) f.vy = -4.4;
     }
     if (--f.groan <= 0) {
@@ -1937,16 +1985,16 @@ function updateDrips() {
   const pcx = P.x + P.w / 2;
   for (const d of drips) {
     if (d.dead) continue;
-    const tx = Math.floor((d.x + 4) / T);
+    const tx = Math.floor((d.x + 4) / TILE_SIZE);
     if (d.st === 'hang') {
-      if (!isSolid(tx, Math.floor((d.y - 2) / T))) d.st = 'fall';
+      if (!isSolid(tx, Math.floor((d.y - 2) / TILE_SIZE))) d.st = 'fall';
       else if (
         state === 'play' &&
         !P.dead &&
         pcx > d.x - 8 &&
         pcx < d.x + 16 &&
         P.y > d.y &&
-        P.y - d.y < 9 * T &&
+        P.y - d.y < 9 * TILE_SIZE &&
         onScreen(d.x + 4, d.y + 4) &&
         los(d.x + 4, d.y + 12, pcx, P.y + 4)
       ) {
@@ -1974,7 +2022,7 @@ function updateDrips() {
           shatter(d);
           break;
         }
-      if (!d.dead && isSolid(tx, Math.floor((d.y + 12) / T))) shatter(d);
+      if (!d.dead && isSolid(tx, Math.floor((d.y + 12) / TILE_SIZE))) shatter(d);
     }
   }
   drips = drips.filter(d => !d.dead);
@@ -2060,9 +2108,9 @@ function updateRocks() {
       }
       if (r.onGround && sp < 0.4 && r.t > 10) r.thrown = false;
     }
-    if (tileAt(Math.floor((r.x + 3) / T), Math.floor((r.y + 3) / T)) === LAVA) r.gone = true;
+    if (tileAt(Math.floor((r.x + 3) / TILE_SIZE), Math.floor((r.y + 3) / TILE_SIZE)) === LAVA) r.gone = true;
   }
-  rocks = rocks.filter(r => !r.gone && r.y < MH * T);
+  rocks = rocks.filter(r => !r.gone && r.y < MAP_HEIGHT * TILE_SIZE);
 }
 function spit(s) {
   const scx = s.x + s.w / 2,
@@ -2087,20 +2135,20 @@ function sandStep() {
   let moved = false;
   const occ = new Set();
   const mark = e => {
-    for (let yy = Math.floor(e.y / T); yy <= Math.floor((e.y + e.h - 0.01) / T); yy++)
-      for (let xx = Math.floor(e.x / T); xx <= Math.floor((e.x + e.w - 0.01) / T); xx++)
-        occ.add(xx + yy * MW);
+    for (let yy = Math.floor(e.y / TILE_SIZE); yy <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); yy++)
+      for (let xx = Math.floor(e.x / TILE_SIZE); xx <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE); xx++)
+        occ.add(xx + yy * MAP_WIDTH);
   };
   for (const n of npcs) mark({ x: n.x - 6, y: n.y - 16, w: 12, h: 16 });
   for (const f of foes) if (!f.dead && f.type !== 'bat' && f.type !== 'wisp' && f.type !== 'worm') mark(f);
   for (const c of crates) mark(c);
   for (const q of pots) if (!q.broken) mark(q);
-  const px0 = Math.floor(P.x / T),
-    px1 = Math.floor((P.x + P.w - 0.01) / T),
-    py0 = Math.floor(P.y / T),
-    py1 = Math.floor((P.y + P.h - 0.01) / T);
-  for (let y = MH - 2; y >= 1; y--)
-    for (let x = 1; x < MW - 1; x++) {
+  const px0 = Math.floor(P.x / TILE_SIZE),
+    px1 = Math.floor((P.x + P.w - 0.01) / TILE_SIZE),
+    py0 = Math.floor(P.y / TILE_SIZE),
+    py1 = Math.floor((P.y + P.h - 0.01) / TILE_SIZE);
+  for (let y = MAP_HEIGHT - 2; y >= 1; y--)
+    for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
       if (grid[i] !== SAND) continue;
       const b = idx(x, y + 1),
@@ -2116,7 +2164,7 @@ function sandStep() {
         dmgA[i] = 0;
         moved = true;
         if (!isSolid(x, y + 2) && Math.random() < 0.3)
-          particle(x * T + 8, (y + 1) * T, ['#d0b886', '#e4d0a0'], 2, 0.6, 14, 0.1, 1);
+          particle(x * TILE_SIZE + 8, (y + 1) * TILE_SIZE, ['#d0b886', '#e4d0a0'], 2, 0.6, 14, 0.1, 1);
         if (isSolid(x, y + 2) && Math.random() < 0.5) sfx.sandLand();
       }
     }
@@ -2125,14 +2173,14 @@ function sandStep() {
 function waterStep() {
   if (!waterAwake) return;
   let moved = false;
-  const stamp = new Uint8Array(MW * MH);
+  const stamp = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   const flip = (frame >> 2) & 1;
-  for (let y = MH - 2; y >= 1; y--)
-    for (let k = 1; k < MW - 1; k++) {
-      const x = flip ? k : MW - 1 - k,
+  for (let y = MAP_HEIGHT - 2; y >= 1; y--)
+    for (let k = 1; k < MAP_WIDTH - 1; k++) {
+      const x = flip ? k : MAP_WIDTH - 1 - k,
         i = idx(x, y);
       const lq = grid[i];
-      if (!LIQ[lq] || stamp[i]) continue;
+      if (!IS_LIQUID[lq] || stamp[i]) continue;
       const b = idx(x, y + 1);
       if (grid[b] === AIR) {
         grid[b] = lq;
@@ -2148,7 +2196,7 @@ function waterStep() {
           if (!open[si]) continue;
           const s = si ^ flip ? 1 : -1;
           const xx = x + s * d;
-          if (xx < 1 || xx > MW - 2 || grid[idx(xx, y)] !== AIR) {
+          if (xx < 1 || xx > MAP_WIDTH - 2 || grid[idx(xx, y)] !== AIR) {
             open[si] = false;
             continue;
           }
@@ -2196,16 +2244,16 @@ function updateWorld() {
       sfx.hiss();
       continue;
     }
-    const tx = Math.floor(a.x / T),
-      ty = Math.floor(a.y / T);
+    const tx = Math.floor(a.x / TILE_SIZE),
+      ty = Math.floor(a.y / TILE_SIZE);
     if (isSolid(tx, ty)) {
       a.life = 999;
       particle(a.x, a.y, ['#a6f03a', '#6fb42a'], 8, 1.6, 20, 0.15, 1);
       let px = tx,
         py = ty;
       if (isSolid(px, py - 1)) {
-        px = Math.floor((a.x - a.vx) / T);
-        py = Math.floor(a.y / T) + 1;
+        px = Math.floor((a.x - a.vx) / TILE_SIZE);
+        py = Math.floor(a.y / TILE_SIZE) + 1;
         let k = 0;
         while (k < 6 && !isSolid(px, py)) {
           py++;
@@ -2213,7 +2261,13 @@ function updateWorld() {
         }
       }
       const pt = tileAt(px, py);
-      if (SOL[pt] && !isSolid(px, py - 1) && !isWater(px, py - 1) && pt !== BED && pt !== SHOPB) {
+      if (
+        IS_SOLID[pt] &&
+        !isSolid(px, py - 1) &&
+        !isWater(px, py - 1) &&
+        pt !== BEDROCK &&
+        pt !== SHOP_WALL
+      ) {
         const ex = puddles.find(q => q.tx === px && q.ty === py);
         if (ex) ex.life = 420;
         else puddles.push({ tx: px, ty: py, life: 420, bub: 0 });
@@ -2226,22 +2280,22 @@ function updateWorld() {
     q.life--;
     q.bub++;
     const tt = tileAt(q.tx, q.ty);
-    if (!SOL[tt] || isWater(q.tx, q.ty - 1)) {
+    if (!IS_SOLID[tt] || isWater(q.tx, q.ty - 1)) {
       q.life = 0;
       continue;
     }
     const i = idx(q.tx, q.ty);
     dmgA[i] += tt === DIRT ? 0.011 : tt === STONE ? 0.0035 : 0.002;
-    if (dmgA[i] >= HP[tt]) {
+    if (dmgA[i] >= TILE_HP[tt]) {
       breakTile(q.tx, q.ty, true, true);
       sfx.hiss();
       continue;
     }
     if (
       P.onGround &&
-      P.x + P.w > q.tx * T + 2 &&
-      P.x < q.tx * T + T - 2 &&
-      Math.abs(P.y + P.h - q.ty * T) < 2
+      P.x + P.w > q.tx * TILE_SIZE + 2 &&
+      P.x < q.tx * TILE_SIZE + TILE_SIZE - 2 &&
+      Math.abs(P.y + P.h - q.ty * TILE_SIZE) < 2
     )
       hurt(1, 'cAcid');
   }
@@ -2264,8 +2318,8 @@ function updateWorld() {
       }
     for (const p of pots)
       if (!p.broken && a.x > p.x && a.x < p.x + p.w && a.y > p.y && a.y < p.y + p.h) breakPot(p);
-    const tx = Math.floor((a.x + Math.sign(a.vx) * 5) / T),
-      ty = Math.floor(a.y / T);
+    const tx = Math.floor((a.x + Math.sign(a.vx) * 5) / TILE_SIZE),
+      ty = Math.floor(a.y / TILE_SIZE);
     if (isSolid(tx, ty)) {
       a.stuck = true;
       a.sx = a.x + Math.sign(a.vx) * 5;
@@ -2293,7 +2347,7 @@ function updateWorld() {
       if (level >= 3 && Math.random() < 0.4) ev.push('ambWhisper');
       if (foes.some(f => f.type === 'wolf' && !f.dead)) ev.push('distHowl');
       if (foes.some(f => f.type === 'mummy' && !f.dead)) ev.push('distGroan');
-      const e = pickR(ev);
+      const e = pickRandom(ev);
       if (e === 'distHowl') {
         const v = sfxVol;
         sfxVol = v * 0.35;
@@ -2303,18 +2357,19 @@ function updateWorld() {
       else sfx[e]();
     }
     if (P.hp === 1 && !P.dead && frame % 55 === 0) sfx.heartbeat();
-    if (frame % 30 === 0) Echo.wet(isSky(Math.floor((P.x + P.w / 2) / T), Math.floor(P.y / T)) ? 0.08 : 0.4);
+    if (frame % 30 === 0)
+      Echo.wet(isSky(Math.floor((P.x + P.w / 2) / TILE_SIZE), Math.floor(P.y / TILE_SIZE)) ? 0.08 : 0.4);
   }
   if (
     state === 'play' &&
     frame % 90 === 0 &&
-    gnats.some(g => Math.hypot(g.x - (P.x + P.w / 2), g.y - (P.y + P.h / 2)) < 3 * T)
+    gnats.some(g => Math.hypot(g.x - (P.x + P.w / 2), g.y - (P.y + P.h / 2)) < 3 * TILE_SIZE)
   )
     sfx.buzz();
   if (biome === 'moss' && frame % 14 === 0 && flies.length < 26)
     flies.push({
-      x: cam.x + Math.random() * VW,
-      y: cam.y + Math.random() * VH,
+      x: cam.x + Math.random() * viewWidth,
+      y: cam.y + Math.random() * viewHeight,
       ph: Math.random() * 7,
       life: 600,
     });
@@ -2324,45 +2379,45 @@ function updateWorld() {
     f.x += Math.cos(f.ph * 0.7) * 0.3;
     f.y += Math.sin(f.ph) * 0.25;
   }
-  flies = flies.filter(f => f.life > 0 && !isSolid(Math.floor(f.x / T), Math.floor(f.y / T)));
+  flies = flies.filter(f => f.life > 0 && !isSolid(Math.floor(f.x / TILE_SIZE), Math.floor(f.y / TILE_SIZE)));
   if (biome === 'shroom' && frame % 6 === 0)
     parts.push({
-      x: cam.x + Math.random() * VW,
-      y: cam.y + VH * Math.random(),
+      x: cam.x + Math.random() * viewWidth,
+      y: cam.y + viewHeight * Math.random(),
       vx: rand(-0.15, 0.15),
       vy: -rand(0.05, 0.2),
       life: 180,
       max: 180,
-      col: pickR(['rgba(200,150,255,.6)', 'rgba(120,230,220,.5)', 'rgba(255,170,220,.5)']),
+      col: pickRandom(['rgba(200,150,255,.6)', 'rgba(120,230,220,.5)', 'rgba(255,170,220,.5)']),
       g: 0,
       sz: 1,
     });
   if (biome === 'hot' && frame % 5 === 0)
     parts.push({
-      x: cam.x + Math.random() * VW,
-      y: cam.y + VH + 4,
+      x: cam.x + Math.random() * viewWidth,
+      y: cam.y + viewHeight + 4,
       vx: rand(-0.2, 0.2),
       vy: -rand(0.3, 0.8),
       life: 200,
       max: 200,
-      col: pickR(['#ff8a3a', '#ffb347', '#ff6a1a']),
+      col: pickRandom(['#ff8a3a', '#ffb347', '#ff6a1a']),
       g: -0.001,
       sz: 1,
     });
   if (biome === 'hot' && frame % 7 === 0) {
-    const x = Math.floor((cam.x + Math.random() * VW) / T),
-      y = Math.floor((cam.y + Math.random() * VH) / T);
-    if (tileAt(x, y) === LAVA && !LIQ[tileAt(x, y - 1)])
-      particle(x * T + 8, y * T + 2, ['#ffd27a', '#ff8a3a'], 3, 1.2, 20, 0.08, 1);
+    const x = Math.floor((cam.x + Math.random() * viewWidth) / TILE_SIZE),
+      y = Math.floor((cam.y + Math.random() * viewHeight) / TILE_SIZE);
+    if (tileAt(x, y) === LAVA && !IS_LIQUID[tileAt(x, y - 1)])
+      particle(x * TILE_SIZE + 8, y * TILE_SIZE + 2, ['#ffd27a', '#ff8a3a'], 3, 1.2, 20, 0.08, 1);
   }
   if (frame % 30 === 0 && state === 'play') {
-    const near = npcs.some(n => Math.hypot(n.x - (P.x + P.w / 2), n.y - (P.y + P.h)) < 7 * T);
+    const near = npcs.some(n => Math.hypot(n.x - (P.x + P.w / 2), n.y - (P.y + P.h)) < 7 * TILE_SIZE);
     const inShop =
       shop &&
-      P.x > shop.x0 * T &&
-      P.x < (shop.x0 + shop.w) * T &&
-      P.y > shop.y0 * T &&
-      P.y < (shop.y0 + shop.h) * T;
+      P.x > shop.x0 * TILE_SIZE &&
+      P.x < (shop.x0 + shop.w) * TILE_SIZE &&
+      P.y > shop.y0 * TILE_SIZE &&
+      P.y < (shop.y0 + shop.h) * TILE_SIZE;
     Music.play(
       inTent
         ? 'tent'
@@ -2430,9 +2485,9 @@ function updateWorld() {
     if (state === 'play' && p.t > 12 && overlap(P, { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 4 }))
       collect(p);
   }
-  pickups = pickups.filter(p => !p.got && p.y < MH * T);
+  pickups = pickups.filter(p => !p.got && p.y < MAP_HEIGHT * TILE_SIZE);
   for (const r of ropes) {
-    const topY = r.top * T;
+    const topY = r.top * TILE_SIZE;
     if (r.head > topY) {
       r.head = Math.max(topY, r.head - 12);
     } else if (r.cur < r.len) {
@@ -2443,7 +2498,7 @@ function updateWorld() {
     if (frame % 3 === 0) {
       const b = fallBottom(s);
       parts.push({
-        x: s.tx * T + 5 + Math.random() * 6,
+        x: s.tx * TILE_SIZE + 5 + Math.random() * 6,
         y: b - 1,
         vx: rand(-0.8, 0.8),
         vy: rand(-1.4, -0.4),
@@ -2457,8 +2512,8 @@ function updateWorld() {
   }
   if (surf && frame % 5 === 0)
     parts.push({
-      x: shaft.x * T + rand(0, 32),
-      y: shaft.y0 * T + rand(0, (shaft.y1 - shaft.y0) * T),
+      x: shaft.x * TILE_SIZE + rand(0, 32),
+      y: shaft.y0 * TILE_SIZE + rand(0, (shaft.y1 - shaft.y0) * TILE_SIZE),
       vx: rand(-0.1, 0.1),
       vy: rand(-0.05, 0.12),
       life: 120,
@@ -2469,8 +2524,8 @@ function updateWorld() {
     });
   else if (!surf && frame % 9 === 0)
     parts.push({
-      x: shaft.x * T + rand(0, 32),
-      y: rand(0, shaft.y1 * T),
+      x: shaft.x * TILE_SIZE + rand(0, 32),
+      y: rand(0, shaft.y1 * TILE_SIZE),
       vx: rand(-0.1, 0.1),
       vy: rand(0.05, 0.2),
       life: 120,
@@ -2485,7 +2540,7 @@ function updateWorld() {
     q.x += q.vx;
     q.y += q.vy;
     q.vx *= 0.97;
-    if (q.g > 0 && isSolid(Math.floor(q.x / T), Math.floor(q.y / T))) {
+    if (q.g > 0 && isSolid(Math.floor(q.x / TILE_SIZE), Math.floor(q.y / TILE_SIZE))) {
       q.vy *= -0.3;
       q.vx *= 0.5;
       q.y -= q.vy * 2;
@@ -2503,7 +2558,7 @@ function updateWorld() {
   if (clouds.length)
     for (const c of clouds) {
       c.x += c.s;
-      if (c.x > MW * T + 60) c.x = -80;
+      if (c.x > MAP_WIDTH * TILE_SIZE + 60) c.x = -80;
     }
   if (frame % 8 === 0) waterStep();
   if (frame % 5 === 0) sandStep();
@@ -2537,8 +2592,8 @@ function updateWorld() {
     const pcx = P.x + P.w / 2,
       pcy = P.y + P.h / 2;
     for (const s of springs) {
-      const d = Math.hypot(s.tx * T + 8 - pcx, (s.ty * T + fallBottom(s)) / 2 - pcy);
-      best = Math.max(best, clamp(1 - d / (9 * T), 0, 1));
+      const d = Math.hypot(s.tx * TILE_SIZE + 8 - pcx, (s.ty * TILE_SIZE + fallBottom(s)) / 2 - pcy);
+      best = Math.max(best, clamp(1 - d / (9 * TILE_SIZE), 0, 1));
     }
     Ambient.set(state === 'play' ? best * 0.09 : 0);
   }
@@ -2618,17 +2673,18 @@ function collect(p) {
 }
 function markSeen() {
   const r = Math.ceil(P.lampR) + 1,
-    cx = Math.floor((P.x + P.w / 2) / T),
-    cy = Math.floor((P.y + P.h / 2) / T);
+    cx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
+    cy = Math.floor((P.y + P.h / 2) / TILE_SIZE);
   for (let y = cy - r; y <= cy + r; y++)
     for (let x = cx - r; x <= cx + r; x++)
-      if (x >= 0 && y >= 0 && x < MW && y < MH && (x - cx) ** 2 + (y - cy) ** 2 <= r * r) seen[idx(x, y)] = 1;
+      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
+        seen[idx(x, y)] = 1;
 }
 function clampCam() {
-  const mw = MW * T,
-    mh = MH * T;
-  cam.x = VW >= mw ? (mw - VW) / 2 : clamp(cam.x, 0, mw - VW);
-  cam.y = VH >= mh ? (mh - VH) / 2 : clamp(cam.y, 0, mh - VH);
+  const mw = MAP_WIDTH * TILE_SIZE,
+    mh = MAP_HEIGHT * TILE_SIZE;
+  cam.x = viewWidth >= mw ? (mw - viewWidth) / 2 : clamp(cam.x, 0, mw - viewWidth);
+  cam.y = viewHeight >= mh ? (mh - viewHeight) / 2 : clamp(cam.y, 0, mh - viewHeight);
 }
 
 /* =========================================================== ranged weapons */
@@ -2680,7 +2736,7 @@ function fireWeapon(a, cx) {
   } else if (w === 'pistol') {
     shots.push({ x: mx, y: my, vx: ca * 10, vy: sa * 10, g: 0, dmg: 1.6, k: 'bullet', life: 70 });
     sfx.pistol();
-    flashes.push({ x: mx, y: my, life: 5, max: 5, r: 3 * T });
+    flashes.push({ x: mx, y: my, life: 5, max: 5, r: 3 * TILE_SIZE });
     shake = Math.max(shake, 2);
   } else {
     for (let k = 0; k < 6; k++) {
@@ -2699,7 +2755,7 @@ function fireWeapon(a, cx) {
     }
     sfx.shot();
     shake = Math.max(shake, 5);
-    flashes.push({ x: mx, y: my, life: 6, max: 6, r: 4 * T });
+    flashes.push({ x: mx, y: my, life: 6, max: 6, r: 4 * TILE_SIZE });
     particle(mx, my, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
     p.vx -= ca * 2.2;
   }
@@ -2722,7 +2778,7 @@ function updateShots() {
         pickups.push({ x: s.x - 4, y: s.y - 2, w: 8, h: 3, vx: 0, vy: -1, kind: 'parrow', ang: 0, t: 0 });
       continue;
     }
-    if (isSolid(Math.floor(s.x / T), Math.floor(s.y / T))) {
+    if (isSolid(Math.floor(s.x / TILE_SIZE), Math.floor(s.y / TILE_SIZE))) {
       s.life = 0;
       if (s.k === 'hell') hellBurst(s.x, s.y);
       if (s.k === 'arrow' || s.k === 'bolt') {
@@ -2774,8 +2830,8 @@ function useRod(src, cx) {
       p.face = m.x > cx ? 1 : -1;
     } else {
       let best = 1e9;
-      const px = Math.floor(cx / T),
-        py = Math.floor(p.y / T);
+      const px = Math.floor(cx / TILE_SIZE),
+        py = Math.floor(p.y / TILE_SIZE);
       for (let dy = -3; dy <= 5; dy++)
         for (let k = 1; k <= 8; k++) {
           const x = px + p.face * k,
@@ -2784,8 +2840,8 @@ function useRod(src, cx) {
             const d = k + Math.abs(dy) * 0.5;
             if (d < best) {
               best = d;
-              tx = x * T + 8;
-              ty = y * T + 4;
+              tx = x * TILE_SIZE + 8;
+              ty = y * TILE_SIZE + 4;
             }
           }
         }
@@ -2812,7 +2868,7 @@ function useRod(src, cx) {
 function updateLine(cx) {
   const L = P.line;
   if (!L) return;
-  if (P.dead || P.climb || Math.hypot(L.x - cx, L.y - P.y) > 12 * T) {
+  if (P.dead || P.climb || Math.hypot(L.x - cx, L.y - P.y) > 12 * TILE_SIZE) {
     P.line = null;
     return;
   }
@@ -2820,12 +2876,12 @@ function updateLine(cx) {
     L.vy += 0.2;
     L.x += L.vx;
     L.y += L.vy;
-    const tx = Math.floor(L.x / T),
-      ty = Math.floor(L.y / T);
+    const tx = Math.floor(L.x / TILE_SIZE),
+      ty = Math.floor(L.y / TILE_SIZE);
     if (isWater(tx, ty)) {
       let sy = ty;
       while (isWater(tx, sy - 1)) sy--;
-      L.y = sy * T + 3;
+      L.y = sy * TILE_SIZE + 3;
       L.st = 'float';
       L.wait = rand(150, 460);
       if (spotLeft(L.x, L.y) <= 0) {
@@ -2841,7 +2897,7 @@ function updateLine(cx) {
       floatText(cx, P.y - 8, t('noWater'), '#c7d3d9');
     }
   } else {
-    if (!isWater(Math.floor(L.x / T), Math.floor((L.y + 2) / T))) {
+    if (!isWater(Math.floor(L.x / TILE_SIZE), Math.floor((L.y + 2) / TILE_SIZE))) {
       P.line = null;
       return;
     }
@@ -3077,7 +3133,7 @@ function updateNpcs() {
   updFolk();
   for (const n of npcs) {
     n.anim++;
-    if (Math.abs(n.x - (P.x + P.w / 2)) > VW) continue;
+    if (Math.abs(n.x - (P.x + P.w / 2)) > viewWidth) continue;
     const fx = n.x + n.face * 13;
     if (n.type === 'coffee') {
       if (frame % 4 === 0)
@@ -3088,7 +3144,7 @@ function updateNpcs() {
           vy: -rand(0.4, 0.9),
           life: 22,
           max: 22,
-          col: pickR(['#ffb347', '#ff7a2e', '#fff1b0']),
+          col: pickRandom(['#ffb347', '#ff7a2e', '#fff1b0']),
           g: -0.01,
           sz: 1,
         });
@@ -3106,7 +3162,7 @@ function updateNpcs() {
         });
     }
     if (n.type === 'harmonica' && frame % 40 === 0)
-      texts.push({ x: n.x + n.face * 6, y: n.y - 20, txt: pickR(['♪', '♫']), col: '#f3dfb0', life: 60 });
+      texts.push({ x: n.x + n.face * 6, y: n.y - 20, txt: pickRandom(['♪', '♫']), col: '#f3dfb0', life: 60 });
     if (n.type === 'fisher' && n.wy && ((frame + n.anim) | 0) % 240 === 0)
       particle(n.wx, n.wy, '#cfeaff', 3, 0.8, 14, 0.1, 1);
   }

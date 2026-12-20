@@ -197,7 +197,7 @@ function unlock(id) {
   sfx.ach();
   const el = document.createElement('div');
   el.className = 'achT';
-  el.innerHTML = `<small>${esc(t('achUnlocked'))}</small><b>${esc(tr(a.n))}</b>${esc(tr(a.d))}`;
+  el.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
   $('achs').appendChild(el);
   setTimeout(() => el.remove(), 4200);
 }
@@ -243,22 +243,22 @@ $('modalClose').addEventListener('click', closeModal);
 const loreCount = c => Object.keys(store.lore).filter(k => k[0] === c).length;
 function paperHTML(i) {
   const p = PAPERS[i];
-  return `<div class="paper${p.al ? ' alienPaper' : ''}"><div class="meta">${esc(tr(p.who))}</div>${p.al ? `<img class="alien" alt="" src="${alienImg(p.al)}">` : ''}<p dir="auto">${esc(tr(p.body))}</p>${p.red ? `<p class="red">${esc(tr(p.red))}</p>` : ''}</div>`;
+  return `<div class="paper${p.al ? ' alienPaper' : ''}"><div class="meta">${escapeHtml(tr(p.who))}</div>${p.al ? `<img class="alien" alt="" src="${alienImg(p.al)}">` : ''}<p dir="auto">${escapeHtml(tr(p.body))}</p>${p.red ? `<p class="red">${escapeHtml(tr(p.red))}</p>` : ''}</div>`;
 }
 function showPaper(i, found) {
   openModal(
-    `${found ? `<p class="prog" style="text-align:center;margin:0 0 10px">${esc(t('foundPaper', loreCount('p'), PAPERS.length))}</p>` : ''}${paperHTML(i)}`
+    `${found ? `<p class="prog" style="text-align:center;margin:0 0 10px">${escapeHtml(t('foundPaper', loreCount('p'), PAPERS.length))}</p>` : ''}${paperHTML(i)}`
   );
 }
 function showPhoto(i, found) {
   openModal(
-    `${found ? `<p class="prog" style="text-align:center;margin:0 0 10px">${esc(t('foundPhoto', loreCount('f'), PHOTOS.length))}</p>` : ''}<div class="polaroid"><canvas id="phc"></canvas><div class="cap">${esc(tr(PHOTOS[i].cap))}</div></div>`
+    `${found ? `<p class="prog" style="text-align:center;margin:0 0 10px">${escapeHtml(t('foundPhoto', loreCount('f'), PHOTOS.length))}</p>` : ''}<div class="polaroid"><canvas id="phc"></canvas><div class="cap">${escapeHtml(tr(PHOTOS[i].cap))}</div></div>`
   );
   drawPhoto(PHOTOS[i].draw, $('phc'));
 }
 function showRelic(rel, isNew, found) {
   openModal(
-    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${esc(tr(ERA))}${isNew && found ? ' · ' + esc(t('newFind')) : ''}</div><h2>${esc(tr(rel.name))}</h2><div class="val">${fmt(rel.value)}</div><p>${esc(tr(rel.desc))}</p></div></div>`
+    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${escapeHtml(tr(ERA))}${isNew && found ? ' · ' + escapeHtml(t('newFind')) : ''}</div><h2>${escapeHtml(tr(rel.name))}</h2><div class="val">${formatMoney(rel.value)}</div><p>${escapeHtml(tr(rel.desc))}</p></div></div>`
   );
   drawRelic(rel.id, $('rlc'));
 }
@@ -366,7 +366,7 @@ function renderArchive(tab) {
       mkItem(
         store.relics[r.id],
         tr(r.name),
-        `${tr(ERA)} · ${fmt(r.value)}`,
+        `${tr(ERA)} · ${formatMoney(r.value)}`,
         () => showRelic(r),
         c => drawRelic(r.id, c)
       )
@@ -382,7 +382,9 @@ function renderAch() {
     if (got) n++;
     const d = document.createElement('div');
     d.className = got ? 'got' : 'locked';
-    d.innerHTML = got ? `<b>${esc(tr(a.n))}</b>${esc(tr(a.d))}` : `<b>???</b>${esc(t('achSecret'))}`;
+    d.innerHTML = got
+      ? `<b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`
+      : `<b>???</b>${escapeHtml(t('achSecret'))}`;
     g.appendChild(d);
   }
   const s = store.stats;
@@ -667,7 +669,7 @@ const SHOP_ITEMS = [
     p: 500,
     ic: 'blueprint',
     ok: () => lockedRecipes().length > 0,
-    buy: () => learnRecipe(pickR(lockedRecipes()).id),
+    buy: () => learnRecipe(pickRandom(lockedRecipes()).id),
   },
   {
     id: 'compass',
@@ -761,7 +763,7 @@ function openShop(which) {
           : makeStock();
   state = 'shop';
   releaseAll();
-  shopSay(pickR(tr(shopTalk().hi)));
+  shopSay(pickRandom(tr(shopTalk().hi)));
   if (S === junk) drawReijoPortrait($('sabu'));
   else if (S.kind === 'bake') drawBakerPortrait($('sabu'));
   else drawSabu($('sabu'));
@@ -783,7 +785,7 @@ $('shopClose').addEventListener('click', closeShop);
 function renderShop() {
   const g = $('shopGrid');
   g.innerHTML = '';
-  $('shopMoney').textContent = t('wallet', fmt(P.money));
+  $('shopMoney').textContent = t('wallet', formatMoney(P.money));
   const pr = it => Math.round((it.p * (1 + (level - 2) * 0.06)) / 10) * 10;
   const LIST = curShop === junk ? JUNK_ITEMS : curShop.kind === 'bake' ? BAKE_ITEMS : SHOP_ITEMS;
   for (const id of curShop.stock.ids) {
@@ -792,16 +794,16 @@ function renderShop() {
     const sold = curShop.stock.sold[id] || (it.once && !it.ok());
     const d = document.createElement('div');
     d.className = 'sitem' + (sold ? ' sold' : '');
-    d.innerHTML = `<img alt="" src="${ICON[it.ic]}"><div><b>${esc(tr(it.n))}</b><span>${esc(tr(it.d))}</span></div>`;
+    d.innerHTML = `<img alt="" src="${ICON[it.ic]}"><div><b>${escapeHtml(tr(it.n))}</b><span>${escapeHtml(tr(it.d))}</span></div>`;
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = sold ? t('sold') : fmt(pr(it));
+    b.textContent = sold ? t('sold') : formatMoney(pr(it));
     b.disabled = sold || !it.ok();
     b.addEventListener('click', () => {
       const price = pr(it);
       if (P.money < price) {
         sfx.nope();
-        shopSay(pickR(tr(shopTalk().no)));
+        shopSay(pickRandom(tr(shopTalk().no)));
         return;
       }
       P.money -= price;
@@ -810,7 +812,7 @@ function renderShop() {
       store.stats.buys++;
       save();
       sfx.buy();
-      shopSay(pickR(tr(shopTalk().buy)));
+      shopSay(pickRandom(tr(shopTalk().buy)));
       checkAch();
       renderShop();
       renderHotbar();

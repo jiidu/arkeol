@@ -74,7 +74,7 @@ const WDEF = {
 store.wardrobe = store.wardrobe || { own: {}, look: {} };
 (function () {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s && s.wardrobe) store.wardrobe = s.wardrobe;
   } catch (e) {}
   const w = store.wardrobe;
@@ -156,7 +156,7 @@ function gainCosmetic(key, x, y) {
   if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeC(it.id) : '#ffe7a8');
   const el = document.createElement('div');
   el.className = 'achT clothesT';
-  el.innerHTML = `<small>${esc(t('newClothes'))}</small><b>${esc(name)}</b>${esc(t('wHint'))}`;
+  el.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
   $('achs').appendChild(el);
   setTimeout(() => el.remove(), 4200);
   return true;
@@ -418,7 +418,7 @@ function renderWardrobe() {
   {
     const r = document.createElement('div');
     r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${esc(t('wBody'))}</span>`;
+    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wBody'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const [id, k] of [
@@ -443,7 +443,7 @@ function renderWardrobe() {
   {
     const r = document.createElement('div');
     r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${esc(t('wSkin'))}</span>`;
+    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const c of SKINS) {
@@ -481,7 +481,7 @@ function renderWardrobe() {
   {
     const r = document.createElement('div');
     r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${esc(t('wHairC'))}</span>`;
+    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const hh of HAIRS) {

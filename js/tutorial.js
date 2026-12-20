@@ -27,39 +27,42 @@ const TUT = [
   {
     id: 'move',
     en: () =>
-      coarse ? 'Walk with the ◀ ▶ buttons.' : `Walk with ${K('A')} ${K('D')} or ${K('←')} ${K('→')}.`,
-    fi: () => (coarse ? 'Kävele ◀ ▶ -napeilla.' : `Kävele ${K('A')} ${K('D')} tai ${K('←')} ${K('→')}.`),
+      isCoarsePointer
+        ? 'Walk with the ◀ ▶ buttons.'
+        : `Walk with ${K('A')} ${K('D')} or ${K('←')} ${K('→')}.`,
+    fi: () =>
+      isCoarsePointer ? 'Kävele ◀ ▶ -napeilla.' : `Kävele ${K('A')} ${K('D')} tai ${K('←')} ${K('→')}.`,
     init: s => {
       s.x0 = P.x;
     },
-    done: s => Math.abs(P.x - s.x0) > 2.5 * T,
+    done: s => Math.abs(P.x - s.x0) > 2.5 * TILE_SIZE,
   },
   {
     id: 'jump',
-    en: () => (coarse ? 'Tap Jump to hop over things.' : `${K('Space')} jumps. Hop over something.`),
-    fi: () => (coarse ? 'Hyppää Hyppy-napilla.' : `${K('Välilyönti')} hyppää. Hyppää jonkin yli.`),
+    en: () => (isCoarsePointer ? 'Tap Jump to hop over things.' : `${K('Space')} jumps. Hop over something.`),
+    fi: () => (isCoarsePointer ? 'Hyppää Hyppy-napilla.' : `${K('Välilyönti')} hyppää. Hyppää jonkin yli.`),
     done: s => !P.onGround && P.vy < -2,
   },
   {
     id: 'shaft',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'Head to the shaft and climb down the ladder.'
         : `Go to the shaft and climb down the ladder with ${K('S')} / ${K('↓')}.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Mene kuilulle ja kiipeä tikkaita alas.'
         : `Mene kuilulle ja kiipeä tikkaita alas ${K('S')} / ${K('↓')}.`,
-    done: () => !surf || P.y > (surf.ground + 3) * T,
+    done: () => !surf || P.y > (surf.ground + 3) * TILE_SIZE,
   },
   {
     id: 'dig',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'Tap Pick to swing the pickaxe and dig.'
         : `Swing the pickaxe with the ${K('left mouse button')} or ${K('X')}. It digs toward the cursor.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Hakku-nappi heilauttaa hakkua.'
         : `Heilauta hakkua ${K('hiiren vasemmalla')} tai ${K('X')}. Se kaivaa kohti osoitinta.`,
     init: s => {
@@ -80,11 +83,11 @@ const TUT = [
   {
     id: 'use',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'Use fires or places the item chosen in the bar at the bottom.'
         : `${K('Right mouse button')} or ${K('V')} uses the item in your hotbar. ${K('1')}–${K('9')} or the wheel picks one.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Käytä-nappi käyttää alapalkista valitun esineen.'
         : `${K('Hiiren oikea')} tai ${K('V')} käyttää pikapalkin esinettä. ${K('1')}–${K('9')} tai rulla valitsee.`,
     done: () => hit.use,
@@ -93,11 +96,11 @@ const TUT = [
   {
     id: 'act',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'Act talks to people, trades and opens doors.'
         : `${K('E')} talks to people, trades and opens doors.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Toimi-nappi juttelee, käy kauppaa ja avaa ovia.'
         : `${K('E')} juttelee, käy kauppaa ja avaa ovia.`,
     done: () => hit.act,
@@ -106,11 +109,11 @@ const TUT = [
   {
     id: 'craft',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'The Craft button turns what you gather into ropes, torches and more.'
         : `${K('Q')} opens crafting. Vines, bones and wood become ropes, torches and more.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Käsityö-nappi tekee kerätystä köysiä, soihtuja ja muuta.'
         : `${K('Q')} avaa käsityön. Köynnöksistä, luista ja puusta syntyy köysiä, soihtuja ja muuta.`,
     done: () => state === 'craft',
@@ -119,11 +122,11 @@ const TUT = [
   {
     id: 'door',
     en: () =>
-      coarse
+      isCoarsePointer
         ? 'Find the glowing door to go deeper. Good luck down there.'
         : `Find the glowing door to go deeper. ${K('Tab')} shows the map, ${K('P')} pauses. Good luck down there.`,
     fi: () =>
-      coarse
+      isCoarsePointer
         ? 'Etsi hehkuva ovi päästäksesi syvemmälle. Onnea matkaan.'
         : `Etsi hehkuva ovi päästäksesi syvemmälle. ${K('Tab')} näyttää kartan, ${K('P')} pysäyttää. Onnea matkaan.`,
     done: () => level >= 2,

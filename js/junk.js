@@ -252,7 +252,11 @@ function drawReijoPortrait(c) {
   p(20, 8, 9, 2, '#a08020');
 }
 function nearJunk(cx, cy) {
-  return junk && Math.abs(junk.merchant.x + 7 - cx) < 3 * T && Math.abs(junk.merchant.y + 9 - cy) < 2 * T;
+  return (
+    junk &&
+    Math.abs(junk.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
+    Math.abs(junk.merchant.y + 9 - cy) < 2 * TILE_SIZE
+  );
 }
 
 /* ------------------------------------------------ scrap weapons wear out and get tossed */
@@ -289,7 +293,7 @@ function updTossed() {
     o.y += o.vy;
     o.rot += o.vr;
     o.life--;
-    if (isSolid(Math.floor(o.x / T), Math.floor((o.y + 2) / T))) {
+    if (isSolid(Math.floor(o.x / TILE_SIZE), Math.floor((o.y + 2) / TILE_SIZE))) {
       o.vy *= -0.35;
       o.vx *= 0.6;
       o.vr *= 0.5;
@@ -317,7 +321,7 @@ function drawTossed() {
 }
 
 /* ------------------------------------------------ fishing spots run out after a few fish */
-const spotKey = (x, y) => Math.floor(x / (4 * T)) + ',' + Math.floor(y / (3 * T));
+const spotKey = (x, y) => Math.floor(x / (4 * TILE_SIZE)) + ',' + Math.floor(y / (3 * TILE_SIZE));
 function spotLeft(x, y) {
   const k = spotKey(x, y);
   if (!fishSpots[k]) fishSpots[k] = { n: 0, max: 2 + Math.floor(Math.random() * 3) };
@@ -334,36 +338,36 @@ function spotCaught(x, y) {
 function startAtTent() {
   if (!surf || !shaft) return;
   const tx = shaft.x - 4;
-  P.x = tx * T + 3;
-  P.y = surf.top[tx] * T - P.h - 0.01;
+  P.x = tx * TILE_SIZE + 3;
+  P.y = surf.top[tx] * TILE_SIZE - P.h - 0.01;
   P.vx = 0;
   P.vy = 0;
   P.face = 1;
   P.safeFall = true;
   P.safeShaft = true;
   introT = 0;
-  cam.x = P.x - VW / 2;
-  cam.y = P.y - VH / 2;
+  cam.x = P.x - viewWidth / 2;
+  cam.y = P.y - viewHeight / 2;
 }
 function introInput() {
   if (!introT) return false;
   introT++;
   for (const k in held) held[k] = false;
   for (const k in hit) hit[k] = false;
-  const tx = (shaft.x + 1) * T;
+  const tx = (shaft.x + 1) * TILE_SIZE;
   if (introT === 30) floatText(P.x + 5, P.y - 8, t('introSay'), '#efe4d2');
   if (introT > 70 && P.x + P.w / 2 < tx) {
     held.right = true;
     if (P.onGround && Math.abs(P.vx) < 0.2 && introT > 80 && introT % 20 === 0) hit.jump = held.jump = true;
   }
-  if (P.y > surf.ground * T + 2 * T || introT > 420) introT = 0;
+  if (P.y > surf.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
   return true;
 }
 function skipIntro() {
   if (!introT) return;
   introT = 0;
-  P.x = shaft.x * T + T - P.w / 2;
-  P.y = surf.ground * T + 2;
+  P.x = shaft.x * TILE_SIZE + TILE_SIZE - P.w / 2;
+  P.y = surf.ground * TILE_SIZE + 2;
   P.vx = 0;
   P.vy = 0.5;
   releaseAll();
@@ -371,8 +375,8 @@ function skipIntro() {
 
 /* ------------------------------------------------ iris wipe (a shrinking/growing circle around the hero) */
 function screenPos(wx, wy) {
-  const r = cv.getBoundingClientRect(),
-    k = r.width / VW;
+  const r = gameCanvas.getBoundingClientRect(),
+    k = r.width / viewWidth;
   return { x: r.left + (wx - cam.x) * k, y: r.top + (wy - cam.y) * k };
 }
 function irisRun(from, to, frames, wx, wy, done) {
