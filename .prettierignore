@@ -1,0 +1,7 @@
+# Only JavaScript and CSS are formatted. index.html is already readable, and reformatting it
+# could change the whitespace between inline elements and so the layout.
+*.html
+*.md
+*.svg
+LICENSE
+NOTICE

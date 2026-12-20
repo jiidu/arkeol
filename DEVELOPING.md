@@ -29,6 +29,7 @@ index.html        Page markup: canvas, HUD, menus and every screen (all hidden b
 favicon.svg       16×16 pixel-art icon (pickaxe and gem)
 css/style.css     All styling. Later rules deliberately override earlier ones in places
 js/               Game code, loaded in a fixed order (see below)
+.prettierrc.json  Formatter settings (Prettier) for js/ and css/
 LICENSE           GNU GPL v3
 NOTICE            Additional attribution term under GPL §7(b)
 README.md         Short project description
@@ -83,14 +84,14 @@ Every file starts with the same GPL header and `'use strict';`. Keep both in new
 
 ### Coordinates and tiles
 
-- The world is a grid of `MW × MH` tiles (58 × 54). Each tile is `T = 16` world pixels.
+- The world is a grid of `MAP_WIDTH × MAP_HEIGHT` tiles (58 × 54). Each tile is `TILE_SIZE = 16` world pixels.
 - `grid` (a typed array) holds tile ids. Use `idx(x, y)`, `tileAt(x, y)`, `isSolid(x, y)` and `isWater(x, y)`
   instead of indexing directly.
-- Tile ids are constants in `core.js` (`AIR`, `DIRT`, `STONE`, `BED`, …). Each id has an entry in three
+- Tile ids are constants in `core.js` (`AIR`, `DIRT`, `STONE`, `BEDROCK`, …). Each id has an entry in three
   parallel arrays:
-  - `HP[id]`: how much digging damage breaks it (`Infinity` = unbreakable)
-  - `SOL[id]`: 1 if solid
-  - `LIQ[id]`: 1 if liquid
+  - `TILE_HP[id]`: how much digging damage breaks it (`Infinity` = unbreakable)
+  - `IS_SOLID[id]`: 1 if solid
+  - `IS_LIQUID[id]`: 1 if liquid
 - Other per-tile arrays: `dmgA` (accumulated damage), `webA` (spider webs), `seen` (minimap fog), `prot`
   (protected by level generation: no random content is placed there), `skyA` (open sky on the surface).
 
@@ -140,7 +141,7 @@ game keeps running. **Watch the console while developing**, because a recurring 
 
 ### Rendering
 
-`render()` in `render.js` draws in world space with a camera (`cam`) and an integer scale `S`:
+`render()` in `render.js` draws in world space with a camera (`cam`) and an integer scale `pixelScale`:
 
 1. sky and background, background tiles, decorations
 2. ropes, doors, merchants, pickups, enemies, the player
@@ -261,7 +262,7 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `c
 ### Add a tile
 
 1. Add a constant in `core.js`.
-2. Extend `HP`, `SOL` and `LIQ`.
+2. Extend `TILE_HP`, `IS_SOLID` and `IS_LIQUID`.
 3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILECOL` in `game.js` (break particles) and the minimap colour in `drawMini()`.
 4. If the tile must never break, also guard it in `breakTile()`.
 
@@ -279,8 +280,10 @@ Add `{id, n:{en,fi}, d:{en,fi}}` to `ACH` (`ui.js`) and call `unlock(id)` where 
 ## Conventions
 
 - Plain ES2020+ JavaScript. No frameworks and no external code at runtime.
-- The code is written in a dense style, so prefer small, local edits. Keep related logic together, and keep
-  new systems in their own file with a clear hook into the core.
+- JavaScript and CSS are formatted with Prettier (`.prettierrc.json`). Run
+  `npx prettier@3 --write "js/**/*.js" css/style.css` after editing. `index.html` is left as it is.
+- Prefer small, local edits. Keep related logic together, and keep new systems in their own file with a
+  clear hook into the core.
 - Pixel art is drawn in code. Keep shapes on whole pixels with `Math.round` to avoid blur.
 - Both languages for every visible string. Neutral, non-futuristic wording.
 - Respect `prefers-reduced-motion` for decorative CSS animation.
@@ -316,6 +319,7 @@ development is a headless browser (for example Playwright with Chromium):
 Before submitting a change:
 
 - Run `node --check` on every file in `js/`.
+- Run `npx prettier@3 --check .` and fix anything it reports.
 - Play at least a few layers of each kind.
 - Test both languages.
 - Test a narrow (phone-sized) viewport.

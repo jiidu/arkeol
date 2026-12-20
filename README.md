@@ -7,3 +7,27 @@ An open source browser game inspired by Spelunky and Minecraft, among others.
 Open `index.html` in a browser to play.
 
 © 2026 JP Hakoluoto · [GPL-3.0](LICENSE) · [NOTICE](NOTICE)
+
+## Work in progress: readable code
+
+The code is being refactored from a dense one-line style into human-readable code, one file at a
+time. Gameplay must not change in any step.
+
+Done:
+
+- JavaScript and CSS are formatted with Prettier (see `DEVELOPING.md`).
+- `core.js`: descriptive names for its shared globals (`TILE_SIZE`, `pixelScale`, `IS_SOLID`, …),
+  named constants, per-tile `TILE_PROPERTIES`, shared `readSavedStore()`.
+
+Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
+
+- Rename short global names defined in other files, e.g. `P` → `player`, `dmgA` → `tileDamage`,
+  `R()` → a descriptive drawing helper name, and short local names inside functions.
+- Replace magic numbers with named constants that explain the value.
+- Split long functions such as `breakTile()`, `genLevel()` and `render()` into smaller ones.
+- Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).
+
+How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
+variables with the same name are left alone, check that each file's global declarations and uses
+match before and after, then run `node --check`, `npx prettier@3 --check .` and a Playwright run
+through several layers on desktop and phone viewports.
