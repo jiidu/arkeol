@@ -44,7 +44,8 @@ Done:
   placement goes through `placeAtRandomTiles()`. Pickups are made with `addPickup()`.
 - Long functions split into named steps: `spawnSecrets()`, `buildDomain()`,
   `collectLightSources()`, `spawnExtraFoes()`, `placeDwellers()`, `updateSurface()`, the steam
-  vents, the worm, bat, wisp and dragon updates, and `makePuzzle()` (now a table of puzzle kinds).
+  vents, the worm, bat, wisp and dragon updates, `updateTentacles()`, `updateFireballs()`,
+  `fireWeapon()`, and `makePuzzle()` and `collect()` (now tables by kind).
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
 
@@ -53,8 +54,8 @@ Still to do, file by file:
 - Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
   1100 are left, most of them in drawing code.
 - Replace magic numbers with named constants that explain the value.
-- Split the remaining long functions: game logic such as `fireWeapon()`, `collect()` and
-  `updateTentacles()`, the UI builders (`renderCraft()`, `hud()`,
+- Split the remaining long functions: game logic such as `clickInteract()`, `startEnding()` and
+  `spawnDeep()`, the UI builders (`renderCraft()`, `hud()`,
   `renderHotbar()`), and long lists of drawing cases (`buildIcons()`, `drawPhoto()`,
   `drawDeepDeco()`, the decoration groups in `render.js`).
 

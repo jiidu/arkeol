@@ -2073,78 +2073,91 @@ function curDepth() {
     ? Math.max(0, Math.floor((level - 1) * MAP_HEIGHT - firstGround + (player.y + player.h) / TILE_SIZE))
     : 0;
 }
+// In hot places, lava near the player spits a fireball now and then, a few at a time at most.
+const LAVA_SPIT_STEPS = 75;
+const MAX_FIREBALLS = 4;
+// Lava stays calm for the first 8 seconds on a layer.
+const LAVA_CALM_STEPS = 480;
+// A fireball dies after this many bounces or steps.
+const FIREBALL_MAX_BOUNCES = 4;
+const FIREBALL_MAX_LIFE = 420;
+
 function updateFireballs() {
   if (
     (biome === 'hot' || biome === 'void') &&
     state === 'play' &&
-    levelTime > 480 &&
-    frame % 75 === 0 &&
-    fireballs.length < 4
-  ) {
-    const px = Math.floor((player.x + player.w / 2) / TILE_SIZE),
-      py = Math.floor(player.y / TILE_SIZE);
-    let done = false;
-    for (let attempt = 0; attempt < 30 && !done; attempt++) {
-      const x = px + Math.floor(rand(-14, 14)),
-        y = py + Math.floor(rand(-8, 9));
-      if (
-        Math.abs(x - px) >= 4 &&
-        tileAt(x, y) === LAVA &&
-        !IS_LIQUID[tileAt(x, y - 1)] &&
-        !isSolid(x, y - 1)
-      ) {
-        fireballs.push({
-          x: x * TILE_SIZE + 5,
-          y: y * TILE_SIZE - 6,
-          w: 6,
-          h: 6,
-          vx: rand(-1.5, 1.5),
-          vy: -rand(5.5, 7.5),
-          b: 0,
-          life: 0,
-        });
-        sfx.whoosh();
-        done = true;
-      }
-    }
-  }
-  for (const fireball of fireballs) {
-    fireball.life++;
-    fireball.vy = Math.min(fireball.vy + 0.22, 7);
-    const vy0 = fireball.vy,
-      vx0 = fireball.vx;
-    move(fireball);
-    if (fireball.hitY > 0) {
-      fireball.vy = -Math.abs(vy0) * 0.72;
-      fireball.b++;
-      particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
-    } else if (fireball.hitY < 0) fireball.vy = 0;
-    if (fireball.hitX) fireball.vx = -vx0;
-    if (frame % 2 === 0)
-      parts.push({
-        x: fireball.x + 3 + rand(-1, 1),
-        y: fireball.y + 3,
-        vx: rand(-0.2, 0.2),
-        vy: -0.2,
-        life: 16,
-        max: 16,
-        col: pickRandom(['#ffd27a', '#ff8a3a', '#ff5a1a']),
-        g: -0.01,
-        sz: 1,
-      });
-    if (
-      tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
-      fireball.vy > 0 &&
-      fireball.life > 10
-    )
-      fireball.dead = true;
-    if (fireball.b > 4 || fireball.life > 420) fireball.dead = true;
-    if (state === 'play' && !player.dead && overlap(player, fireball)) {
-      hurt(1, 'cFire', fireball.x + 3);
-      fireball.dead = true;
-    }
-  }
+    levelTime > LAVA_CALM_STEPS &&
+    frame % LAVA_SPIT_STEPS === 0 &&
+    fireballs.length < MAX_FIREBALLS
+  )
+    spitFireballFromLava();
+  for (const fireball of fireballs) updateFireball(fireball);
   fireballs = fireballs.filter(fireball => !fireball.dead);
+}
+// Looks for open lava near the player, but not right next to them, and throws a fireball up from it.
+function spitFireballFromLava() {
+  const playerTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    playerTileY = Math.floor(player.y / TILE_SIZE);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const x = playerTileX + Math.floor(rand(-14, 14)),
+      y = playerTileY + Math.floor(rand(-8, 9));
+    if (
+      Math.abs(x - playerTileX) >= 4 &&
+      tileAt(x, y) === LAVA &&
+      !IS_LIQUID[tileAt(x, y - 1)] &&
+      !isSolid(x, y - 1)
+    ) {
+      fireballs.push({
+        x: x * TILE_SIZE + 5,
+        y: y * TILE_SIZE - 6,
+        w: 6,
+        h: 6,
+        vx: rand(-1.5, 1.5),
+        vy: -rand(5.5, 7.5),
+        b: 0,
+        life: 0,
+      });
+      sfx.whoosh();
+      return;
+    }
+  }
+}
+// A fireball falls, bounces off floors and walls, trails sparks, and dies back in the lava, after
+// too many bounces, or when it hits the player.
+function updateFireball(fireball) {
+  fireball.life++;
+  fireball.vy = Math.min(fireball.vy + 0.22, 7);
+  const speedYBeforeMove = fireball.vy,
+    speedXBeforeMove = fireball.vx;
+  move(fireball);
+  if (fireball.hitY > 0) {
+    fireball.vy = -Math.abs(speedYBeforeMove) * 0.72;
+    fireball.b++;
+    particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
+  } else if (fireball.hitY < 0) fireball.vy = 0;
+  if (fireball.hitX) fireball.vx = -speedXBeforeMove;
+  if (frame % 2 === 0)
+    parts.push({
+      x: fireball.x + 3 + rand(-1, 1),
+      y: fireball.y + 3,
+      vx: rand(-0.2, 0.2),
+      vy: -0.2,
+      life: 16,
+      max: 16,
+      col: pickRandom(['#ffd27a', '#ff8a3a', '#ff5a1a']),
+      g: -0.01,
+      sz: 1,
+    });
+  const fallingIntoLava =
+    tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
+    fireball.vy > 0 &&
+    fireball.life > 10;
+  if (fallingIntoLava || fireball.b > FIREBALL_MAX_BOUNCES || fireball.life > FIREBALL_MAX_LIFE)
+    fireball.dead = true;
+  if (state === 'play' && !player.dead && overlap(player, fireball)) {
+    hurt(1, 'cFire', fireball.x + 3);
+    fireball.dead = true;
+  }
 }
 function updateMummy(foe, dx, dy, dist, sees, fcx) {
   foe.vy = Math.min(foe.vy + 0.33, 7.5);
@@ -2962,77 +2975,91 @@ function settleCrates() {
       particle(crate.x + 6, crate.y + 11, '#6b5a4c', 6, 1, 16, 0.05, 1);
     }
 }
-function collect(pickup) {
-  pickup.got = true;
-  const cx = pickup.x + 3,
-    cy = pickup.y - 4;
-  if (pickup.kind === 'mat') {
-    gainMat(pickup.mat, 1, cx, cy);
-    return;
-  }
-  if (pickup.kind === 'disc') {
-    applyDisc(pickup.db, cx, cy);
-    return;
-  }
-  if (pickup.kind === 'recipe') {
-    if (!learnRecipe(pickup.rid, cx, cy - 4)) addMoney(150, cx, cy, '#efe4d2');
-    return;
-  }
-  if (pickup.kind === 'parrow') {
+// What picking up each kind of pickup does. (x, y) is where its text and sparkles appear. Treasure
+// can complete an achievement, so those handlers check achievements when they are done.
+const PICKUP_COLLECTORS = {
+  mat: (pickup, x, y) => gainMat(pickup.mat, 1, x, y),
+  disc: (pickup, x, y) => applyDisc(pickup.db, x, y),
+  // a recipe already known is sold on the spot
+  recipe: (pickup, x, y) => {
+    if (!learnRecipe(pickup.rid, x, y - 4)) addMoney(150, x, y, '#efe4d2');
+  },
+  // an arrow picked back up after it was shot
+  parrow: (pickup, x, y) => {
     player.arrows++;
-    floatText(cx, cy, t('plusArrow'), '#e6e0d0');
+    floatText(x, y, t('plusArrow'), '#e6e0d0');
     sfx.click();
     renderHotbar();
-    return;
-  }
-  if (pickup.kind === 'fish') {
-    player.mats.fish = (player.mats.fish || 0) + 1;
-    store.stats.fish++;
-    save();
-    unlock('fish1');
+  },
+  fish: collectFish,
+  gem: collectGem,
+  gold: (pickup, x, y) => {
     sfx.gold();
-    addMoney(pickup.value, cx, cy - 6, '#cfeaff');
-    floatText(cx, cy + 4, tr(pickup.fname), pickup.col);
-    checkAch();
-    return;
-  }
-  if (pickup.kind === 'gem') {
-    const G = GEMS[pickup.gid ?? 4];
-    gemsTotal++;
-    sfx.gem();
-    particle(cx, cy + 6, [hexOf(G.c[2]), hexOf(G.c[0])], 10 + (pickup.gid === 6 ? 20 : 0), 1.6, 26, 0, 1);
-    addMoney(pickup.value, cx, cy, hexOf(G.c[0]));
-    floatText(cx, cy + 6, tr(G.n), hexOf(G.c[0]));
-    unlock('first_gem');
-    if (pickup.gid === 6) rareFx({ r: 4, n: G.n, v: pickup.value });
-  } else if (pickup.kind === 'gold') {
-    sfx.gold();
-    particle(cx, cy + 6, '#ffe28a', 5, 1.2, 18, 0, 1);
-    addMoney(pickup.value, cx, cy);
+    particle(x, y + 6, '#ffe28a', 5, 1.2, 18, 0, 1);
+    addMoney(pickup.value, x, y);
     unlock('first_gold');
-  } else if (pickup.kind === 'relic') {
-    const rel = RELICS.find(relic => relic.id === pickup.rid);
-    sfx.relic();
-    addMoney(rel.value, cx, cy, '#ffd27a');
-    relicsRun++;
-    const isNew = !store.relics[rel.id];
-    store.relics[rel.id] = true;
-    save();
-    particle(cx, cy + 6, ['#ffd27a', '#fff3c0', '#d9a826'], 24, 2.2, 40, 0, 1.5);
-    showRelic(rel, isNew, true);
-  } else if (pickup.kind === 'lore') {
-    if (pickup.cat === 'paper') rollKeepsake(cx, cy);
-    if (pickup.cat === 'paper' && PAPERS[pickup.lid] && PAPERS[pickup.lid].unlock)
-      setTimeout(() => learnRecipe(PAPERS[pickup.lid].unlock), 600);
-    sfx.page();
-    runFinds++;
-    const k = (pickup.cat === 'paper' ? 'p' : 'f') + pickup.lid;
-    store.lore[k] = true;
-    save();
-    addMoney(100, cx, cy, '#efe4d2');
-    if (pickup.cat === 'paper') showPaper(pickup.lid, true);
-    else showPhoto(pickup.lid, true);
-  }
+    checkAch();
+  },
+  relic: collectRelic,
+  lore: collectLore,
+};
+// The black opal, the rarest gem, gets extra sparkle and its own announcement.
+const RAREST_GEM = 6;
+// The gem in a sealed vault is made without an id; it counts as a diamond.
+const DEFAULT_GEM = 4;
+
+function collect(pickup) {
+  pickup.got = true;
+  PICKUP_COLLECTORS[pickup.kind](pickup, pickup.x + 3, pickup.y - 4);
+}
+function collectFish(pickup, x, y) {
+  player.mats.fish = (player.mats.fish || 0) + 1;
+  store.stats.fish++;
+  save();
+  unlock('fish1');
+  sfx.gold();
+  addMoney(pickup.value, x, y - 6, '#cfeaff');
+  floatText(x, y + 4, tr(pickup.fname), pickup.col);
+  checkAch();
+}
+function collectGem(pickup, x, y) {
+  const gem = GEMS[pickup.gid ?? DEFAULT_GEM],
+    rarest = pickup.gid === RAREST_GEM;
+  gemsTotal++;
+  sfx.gem();
+  particle(x, y + 6, [hexOf(gem.c[2]), hexOf(gem.c[0])], 10 + (rarest ? 20 : 0), 1.6, 26, 0, 1);
+  addMoney(pickup.value, x, y, hexOf(gem.c[0]));
+  floatText(x, y + 6, tr(gem.n), hexOf(gem.c[0]));
+  unlock('first_gem');
+  if (rarest) rareFx({ r: 4, n: gem.n, v: pickup.value });
+  checkAch();
+}
+// A relic is sold at once and stays in the collection for good.
+function collectRelic(pickup, x, y) {
+  const relic = RELICS.find(candidate => candidate.id === pickup.rid);
+  sfx.relic();
+  addMoney(relic.value, x, y, '#ffd27a');
+  relicsRun++;
+  const isNew = !store.relics[relic.id];
+  store.relics[relic.id] = true;
+  save();
+  particle(x, y + 6, ['#ffd27a', '#fff3c0', '#d9a826'], 24, 2.2, 40, 0, 1.5);
+  showRelic(relic, isNew, true);
+  checkAch();
+}
+// A paper or a photo goes into the archive; a paper may hold a keepsake or teach a recipe.
+function collectLore(pickup, x, y) {
+  const isPaper = pickup.cat === 'paper';
+  if (isPaper) rollKeepsake(x, y);
+  if (isPaper && PAPERS[pickup.lid] && PAPERS[pickup.lid].unlock)
+    setTimeout(() => learnRecipe(PAPERS[pickup.lid].unlock), 600);
+  sfx.page();
+  runFinds++;
+  store.lore[(isPaper ? 'p' : 'f') + pickup.lid] = true;
+  save();
+  addMoney(100, x, y, '#efe4d2');
+  if (isPaper) showPaper(pickup.lid, true);
+  else showPhoto(pickup.lid, true);
   checkAch();
 }
 function markSeen() {
@@ -3052,78 +3079,102 @@ function clampCam() {
 }
 
 /* =========================================================== ranged weapons */
+// Weapons that fire a single projectile. Speeds are in pixels per step; the muzzle flash radius is
+// in tiles.
+const SINGLE_SHOT_WEAPONS = {
+  bow: { speed: 7, gravity: 0.13, damage: 2, kind: 'arrow', life: 240, sound: 'bow' },
+  xbow: { speed: 11, gravity: 0.03, damage: 3.5, kind: 'bolt', life: 240, sound: 'xbow', shake: 2 },
+  pistol: {
+    speed: 10,
+    gravity: 0,
+    damage: 1.6,
+    kind: 'bullet',
+    life: 70,
+    sound: 'pistol',
+    shake: 2,
+    flash: 3,
+  },
+};
+// How far in front of the player a shot starts, in pixels.
+const MUZZLE_DISTANCE = 9;
+const SHOTGUN_PELLETS = 6;
+// Waiting time before trying again after a dry fire, in steps.
+const DRY_FIRE_WAIT = 30;
+
 function fireWeapon(aim, cx) {
-  const p = player,
-    w = currentWeapon(),
-    d = WEAPONS[w];
-  if (DEMON_FIRE[w]) {
-    if (d.am && !(p[d.am] > 0)) {
-      p.wcd = 30;
-      sfx.click();
-      floatText(cx, p.y - 8, t('noSouls'), '#c7d3d9');
-      return;
-    }
-    if (d.am) p[d.am]--;
-    DEMON_FIRE[w](aim, cx);
+  const weapon = currentWeapon(),
+    weaponInfo = WEAPONS[weapon],
+    ammoKind = weaponInfo.am;
+  if (DEMON_FIRE[weapon]) {
+    if (ammoKind && !(player[ammoKind] > 0)) return dryFire(cx, t('noSouls'));
+    if (ammoKind) player[ammoKind]--;
+    DEMON_FIRE[weapon](aim, cx);
     renderHotbar();
     return;
   }
-  if (w === 'whip') {
-    p.wcd = d.cd;
-    p.whip = 10;
-    sfx.whip();
-    const bx = p.face > 0 ? p.x + p.w - 2 : p.x - 30;
-    startMelee(p.face, 32, 2, 'whip');
-    hitStuff({ x: bx, y: p.y - 4, w: 32, h: p.h + 4 }, 2, cx, 'whip');
-    return;
-  }
-  if (d.am && p[d.am] <= 0) {
-    p.wcd = 30;
-    sfx.click();
-    floatText(cx, p.y - 8, d.am === 'arrows' ? t('noArrows') : t('noAmmo'), '#c7d3d9');
-    return;
-  }
-  if (d.am) p[d.am]--;
-  p.wcd = d.cd;
-  setTimeout(() => wearWeapon(w), 0);
-  const ca = Math.cos(aim.ang),
-    sa = Math.sin(aim.ang),
-    mx = cx + ca * 9,
-    my = p.y + 6 + sa * 9;
-  if (w === 'bow') {
-    shots.push({ x: mx, y: my, vx: ca * 7, vy: sa * 7, g: 0.13, dmg: 2, k: 'arrow', life: 240 });
-    sfx.bow();
-  } else if (w === 'xbow') {
-    shots.push({ x: mx, y: my, vx: ca * 11, vy: sa * 11, g: 0.03, dmg: 3.5, k: 'bolt', life: 240 });
-    sfx.xbow();
-    shake = Math.max(shake, 2);
-  } else if (w === 'pistol') {
-    shots.push({ x: mx, y: my, vx: ca * 10, vy: sa * 10, g: 0, dmg: 1.6, k: 'bullet', life: 70 });
-    sfx.pistol();
-    flashes.push({ x: mx, y: my, life: 5, max: 5, r: 3 * TILE_SIZE });
-    shake = Math.max(shake, 2);
-  } else {
-    for (let k = 0; k < 6; k++) {
-      const an = aim.ang + rand(-0.2, 0.2),
-        sp = rand(7, 9);
-      shots.push({
-        x: mx,
-        y: my,
-        vx: Math.cos(an) * sp,
-        vy: Math.sin(an) * sp,
-        g: 0.05,
-        dmg: 1.4,
-        k: 'pellet',
-        life: 22,
-      });
-    }
-    sfx.shot();
-    shake = Math.max(shake, 5);
-    flashes.push({ x: mx, y: my, life: 6, max: 6, r: 4 * TILE_SIZE });
-    particle(mx, my, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
-    p.vx -= ca * 2.2;
-  }
+  if (weapon === 'whip') return crackWhip(weaponInfo, cx);
+  if (ammoKind && player[ammoKind] <= 0)
+    return dryFire(cx, ammoKind === 'arrows' ? t('noArrows') : t('noAmmo'));
+  if (ammoKind) player[ammoKind]--;
+  player.wcd = weaponInfo.cd;
+  setTimeout(() => wearWeapon(weapon), 0);
+  const muzzleX = cx + Math.cos(aim.ang) * MUZZLE_DISTANCE,
+    muzzleY = player.y + 6 + Math.sin(aim.ang) * MUZZLE_DISTANCE;
+  if (SINGLE_SHOT_WEAPONS[weapon]) fireSingleShot(SINGLE_SHOT_WEAPONS[weapon], aim.ang, muzzleX, muzzleY);
+  else fireShotgun(aim.ang, muzzleX, muzzleY);
   renderHotbar();
+}
+// Out of ammunition: a click, a short wait and a note above the player.
+function dryFire(cx, message) {
+  player.wcd = DRY_FIRE_WAIT;
+  sfx.click();
+  floatText(cx, player.y - 8, message, '#c7d3d9');
+}
+// The whip hits everything in a short reach in front of the player.
+function crackWhip(weaponInfo, cx) {
+  player.wcd = weaponInfo.cd;
+  player.whip = 10;
+  sfx.whip();
+  const reachX = player.face > 0 ? player.x + player.w - 2 : player.x - 30;
+  startMelee(player.face, 32, 2, 'whip');
+  hitStuff({ x: reachX, y: player.y - 4, w: 32, h: player.h + 4 }, 2, cx, 'whip');
+}
+function fireSingleShot(shot, angle, muzzleX, muzzleY) {
+  shots.push({
+    x: muzzleX,
+    y: muzzleY,
+    vx: Math.cos(angle) * shot.speed,
+    vy: Math.sin(angle) * shot.speed,
+    g: shot.gravity,
+    dmg: shot.damage,
+    k: shot.kind,
+    life: shot.life,
+  });
+  sfx[shot.sound]();
+  if (shot.flash) flashes.push({ x: muzzleX, y: muzzleY, life: 5, max: 5, r: shot.flash * TILE_SIZE });
+  if (shot.shake) shake = Math.max(shake, shot.shake);
+}
+// A spread of short-lived pellets, a big flash and a kick back.
+function fireShotgun(angle, muzzleX, muzzleY) {
+  for (let i = 0; i < SHOTGUN_PELLETS; i++) {
+    const pelletAngle = angle + rand(-0.2, 0.2),
+      speed = rand(7, 9);
+    shots.push({
+      x: muzzleX,
+      y: muzzleY,
+      vx: Math.cos(pelletAngle) * speed,
+      vy: Math.sin(pelletAngle) * speed,
+      g: 0.05,
+      dmg: 1.4,
+      k: 'pellet',
+      life: 22,
+    });
+  }
+  sfx.shot();
+  shake = Math.max(shake, 5);
+  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: 4 * TILE_SIZE });
+  particle(muzzleX, muzzleY, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
+  player.vx -= Math.cos(angle) * 2.2;
 }
 function updateShots() {
   for (const shot of shots) {
