@@ -1012,16 +1012,12 @@ function spawnTentacles(randomInt) {
     placed++;
   }
 }
+// The tentacle's root and the angle it grows at, away from the surface it is set into.
 function tentBase(tentacle) {
-  const x = tentacle.tx * TILE_SIZE,
-    y = tentacle.ty * TILE_SIZE;
-  return tentacle.sx < 0
-    ? [x, y + 8, 0]
-    : tentacle.sx > 0
-      ? [x + 16, y + 8, Math.PI]
-      : tentacle.sy < 0
-        ? [x + 8, y, Math.PI / 2]
-        : [x + 8, y + 16, -Math.PI / 2];
+  const [x, y] = surfaceAnchor(tentacle);
+  const angle =
+    tentacle.sx < 0 ? 0 : tentacle.sx > 0 ? Math.PI : tentacle.sy < 0 ? Math.PI / 2 : -Math.PI / 2;
+  return [x, y, angle];
 }
 // Fully reaching, a tentacle stretches to 1 + TENTACLE_STRETCH times its length.
 const TENTACLE_STRETCH = 1.6;
