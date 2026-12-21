@@ -47,10 +47,6 @@ const SEASON_WEATHER = {
     ['cloudy', 0.4],
   ],
 };
-function weatherForRoll(season, roll) {
-  const entry = SEASON_WEATHER[season].find(([, below]) => roll < below);
-  return entry ? entry[0] : 'clear';
-}
 // The first change of weather comes after WEATHER_FIRST_CHANGE plus up to the spread; later ones
 // after WEATHER_CHANGE plus up to the spread. When it is not clear, a change clears the sky with
 // WEATHER_CLEAR_CHANCE.
@@ -65,7 +61,7 @@ function rollSky() {
   const season = pickRandom(SEASONS);
   skyState.season = season;
   skyState.hour = pickRandom(SKY_START_HOURS);
-  skyState.weather = weatherForRoll(season, Math.random());
+  skyState.weather = pickByShare(SEASON_WEATHER[season], Math.random(), 'clear');
   skyState.wint = skyState.target = skyState.weather === 'clear' ? 0 : 1;
   skyState.drops = [];
   skyState.nextWx = frame + WEATHER_FIRST_CHANGE + Math.random() * WEATHER_CHANGE_SPREAD;

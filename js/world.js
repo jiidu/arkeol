@@ -900,27 +900,40 @@ function placeDwellers(gen) {
     );
   }
 }
+// Chances for each kind of dweller on a layer below the first (some only from a deeper layer), and
+// for one or two extra of any kind.
+const SURFACE_COFFEE_CHANCE = 0.5;
+const THINKER_CHANCE = 0.4;
+const HIPPIE_SHARE = 0.35;
+const SOLDIER_FIRST_LAYER = 3;
+const SOLDIER_CHANCE = 0.16;
+const TRAVELER_CHANCE = 0.16;
+const FISHER_CHANCE = 0.4;
+const ALIEN_FIRST_LAYER = 4;
+const ALIEN_CHANCE = 0.11;
+const EXTRA_DWELLER_CHANCE = 0.45;
+const SECOND_EXTRA_DWELLER_CHANCE = 0.12;
 // The kinds of dweller this layer gets, in the order they are placed.
 function chooseDwellers({ layer, random, randomInt, basins }) {
   if (inVoid) return [];
   if (debugOptions && debugOptions.people) return ['soldier', 'traveler', 'alien', 'hippie'];
   const dwellers = [];
   if (layer === 1) {
-    if (random() < 0.5) dwellers.push('coffee');
+    if (random() < SURFACE_COFFEE_CHANCE) dwellers.push('coffee');
     return dwellers;
   }
   // a fisher needs a pond, in a biome where fish live
   const fisherFits = basins.length && (biome === 'normal' || biome === 'moss' || biome === 'desert');
-  if (random() < 0.4) dwellers.push(random() < 0.35 ? 'hippie' : 'stoic');
-  if (layer >= 3 && random() < 0.16) dwellers.push('soldier');
-  if (random() < 0.16) dwellers.push('traveler');
-  if (fisherFits && random() < 0.4) dwellers.push('fisher');
-  if (layer >= 4 && random() < 0.11) dwellers.push('alien');
+  if (random() < THINKER_CHANCE) dwellers.push(random() < HIPPIE_SHARE ? 'hippie' : 'stoic');
+  if (layer >= SOLDIER_FIRST_LAYER && random() < SOLDIER_CHANCE) dwellers.push('soldier');
+  if (random() < TRAVELER_CHANCE) dwellers.push('traveler');
+  if (fisherFits && random() < FISHER_CHANCE) dwellers.push('fisher');
+  if (layer >= ALIEN_FIRST_LAYER && random() < ALIEN_CHANCE) dwellers.push('alien');
   // sometimes one or two more, of any kind that fits
   const pool = DWELLER_TYPES.filter(type => type !== 'fisher' || fisherFits);
-  if (random() < 0.45) {
+  if (random() < EXTRA_DWELLER_CHANCE) {
     dwellers.push(pool[randomInt(0, pool.length - 1)]);
-    if (random() < 0.12) {
+    if (random() < SECOND_EXTRA_DWELLER_CHANCE) {
       const others = pool.filter(type => type !== dwellers[0]);
       dwellers.push(others[randomInt(0, others.length - 1)]);
     }
@@ -929,8 +942,20 @@ function chooseDwellers({ layer, random, randomInt, basins }) {
 }
 // Open, unprotected air three tiles wide and two high on solid floor (a fisher may stand at the
 // water's edge), not near another person, the start or the exit.
+// People and traps keep this many tiles from the exit door.
+const EXIT_CLEARANCE = 4;
+const DWELLER_SPACING_X = 8;
+const DWELLER_SPACING_Y = 6;
+const SURFACE_DWELLER_START_DISTANCE = 5;
+const DWELLER_START_DISTANCE = 9;
 function isGoodDwellerSpot({ layer, exitX, exitY, farFromStart }, x, y, type) {
-  if (npcs.some(npc => Math.abs(npc.x / TILE_SIZE - x) < 8 && Math.abs(npc.y / TILE_SIZE - y) < 6))
+  if (
+    npcs.some(
+      npc =>
+        Math.abs(npc.x / TILE_SIZE - x) < DWELLER_SPACING_X &&
+        Math.abs(npc.y / TILE_SIZE - y) < DWELLER_SPACING_Y
+    )
+  )
     return false;
   let clear = true;
   for (let dx = -1; dx <= 1; dx++) {
@@ -943,8 +968,8 @@ function isGoodDwellerSpot({ layer, exitX, exitY, farFromStart }, x, y, type) {
   return (
     clear &&
     isSolid(x, y + 1) &&
-    farFromStart(x, y, layer === 1 ? 5 : 9) &&
-    Math.hypot(x - exitX, y - exitY) >= 4
+    farFromStart(x, y, layer === 1 ? SURFACE_DWELLER_START_DISTANCE : DWELLER_START_DISTANCE) &&
+    Math.hypot(x - exitX, y - exitY) >= EXIT_CLEARANCE
   );
 }
 // Water one or two tiles to the left (checked first) or right of a fisher at (x, y): the way to
@@ -960,42 +985,61 @@ function findFishingWater(x, y) {
     }
   return null;
 }
-// Pressure plates linked to arrow traps in the walls.
+// Pressure plates linked to arrow traps in the walls: one more every second layer, up to MAX_TRAPS.
+// The trap sits in a wall MIN_TRAP_REACH to MAX_TRAP_REACH tiles beside the plate.
+const MAX_TRAPS = 5;
+const TRAP_TRIES = 900;
+const TRAP_MIN_START_DISTANCE = 8;
+const MIN_TRAP_REACH = 3;
+const MAX_TRAP_REACH = 10;
+const TRAP_SPACING_X = 3;
+const TRAP_SPACING_Y = 2;
 function placeArrowTraps(gen) {
   const { layer, random, randomInt, shaftBottom, exitX, exitY, farFromStart } = gen;
-  // arrow traps
-  const nTraps = Math.min(1 + Math.floor(layer / 2), 5);
-  for (let attempt = 0; attempt < 900 && links.length < nTraps; attempt++) {
+  const trapCount = Math.min(1 + Math.floor(layer / 2), MAX_TRAPS);
+  for (let attempt = 0; attempt < TRAP_TRIES && links.length < trapCount; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || grid[tileIndex(x, y - 1)] !== AIR || protectedTiles[tileIndex(x, y)])
       continue;
     const tile = grid[tileIndex(x, y + 1)];
     if (tile !== DIRT && tile !== STONE) continue;
-    if (!farFromStart(x, y, 8) || Math.hypot(x - exitX, y - exitY) < 4) continue;
+    if (!farFromStart(x, y, TRAP_MIN_START_DISTANCE) || Math.hypot(x - exitX, y - exitY) < EXIT_CLEARANCE)
+      continue;
     const dir = random() < 0.5 ? -1 : 1;
     let wallFound = false,
       distance = 1;
-    for (; distance <= 10; distance++) {
+    for (; distance <= MAX_TRAP_REACH; distance++) {
       const tile = tileAt(x + dir * distance, y);
       if (tile !== AIR) {
-        wallFound = distance >= 3 && (tile === DIRT || tile === STONE || tile === GRANITE);
+        wallFound = distance >= MIN_TRAP_REACH && (tile === DIRT || tile === STONE || tile === GRANITE);
         break;
       }
     }
     if (!wallFound) continue;
     const tx = x + dir * distance;
-    if (links.some(link => Math.abs(link.px - x) < 3 && Math.abs(link.py - (y + 1)) < 2)) continue;
+    if (
+      links.some(
+        link => Math.abs(link.px - x) < TRAP_SPACING_X && Math.abs(link.py - (y + 1)) < TRAP_SPACING_Y
+      )
+    )
+      continue;
     grid[tileIndex(tx, y)] = dir > 0 ? TRAP_LEFT : TRAP_RIGHT;
     grid[tileIndex(x, y + 1)] = PRESSURE_PLATE;
     links.push({ tx, ty: y, dir: -dir, px: x, py: y + 1, pressed: false, anim: 0 });
   }
 }
-// Spiders, hanging from ceilings or on the floor.
+// Spiders hanging from ceilings: two more per layer up to MAX_SPIDERS, kept apart, often with webs
+// spun to the ceiling beside them.
+const MAX_SPIDERS = 20;
+const SPIDER_TRIES = 1500;
+const SPIDER_MIN_START_DISTANCE = 13;
+const SPIDER_SPACING = 4;
+const SPIDER_WEB_CHANCE = 0.6;
 function placeSpiders(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
-  const spiderCount = Math.min(4 + layer * 2, 20);
-  for (let attempt = 0; attempt < 1500 && foes.length < spiderCount; attempt++) {
+  const spiderCount = Math.min(4 + layer * 2, MAX_SPIDERS);
+  for (let attempt = 0; attempt < SPIDER_TRIES && foes.length < spiderCount; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -1003,10 +1047,15 @@ function placeSpiders(gen) {
       !isSolid(x, y - 1) ||
       isSolid(x, y + 1) ||
       protectedTiles[tileIndex(x, y)] ||
-      !farFromStart(x, y, 13)
+      !farFromStart(x, y, SPIDER_MIN_START_DISTANCE)
     )
       continue;
-    if (foes.some(foe => Math.abs(foe.x / TILE_SIZE - x) < 4 && Math.abs(foe.y / TILE_SIZE - y) < 4))
+    if (
+      foes.some(
+        foe =>
+          Math.abs(foe.x / TILE_SIZE - x) < SPIDER_SPACING && Math.abs(foe.y / TILE_SIZE - y) < SPIDER_SPACING
+      )
+    )
       continue;
     foes.push(mkSpider(x * TILE_SIZE + 2, y * TILE_SIZE + 0.01, 'hang'));
     for (const dx of [-1, 1])
@@ -1014,20 +1063,24 @@ function placeSpiders(gen) {
         grid[tileIndex(x + dx, y)] === AIR &&
         isSolid(x + dx, y - 1) &&
         !protectedTiles[tileIndex(x + dx, y)] &&
-        random() < 0.6
+        random() < SPIDER_WEB_CHANCE
       )
         tileWebs[tileIndex(x + dx, y)] = isSolid(x + dx * 2, y) ? (dx < 0 ? 1 : 2) : 3;
   }
 }
-// Wolves, away from the start.
+// Wolves and mummies are placed well away from the start.
+const BIG_FOE_TRIES = 1500;
+const BIG_FOE_MIN_START_DISTANCE = 15;
+// Wolves: one on the first layer, then one more per layer up to MAX_WOLVES.
+const MAX_WOLVES = 8;
 function placeWolves(gen) {
   const { layer, random, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  const wolfCount = layer <= 1 ? 1 : Math.min(1 + layer, 8);
+  const wolfCount = layer <= 1 ? 1 : Math.min(1 + layer, MAX_WOLVES);
   placeAtRandomTiles(
     gen,
     {
       count: wolfCount,
-      attempts: 1500,
+      attempts: BIG_FOE_TRIES,
       columns: [2, MAP_WIDTH - 3],
       rows: [shaftBottom + 2, MAP_HEIGHT - 3],
     },
@@ -1035,7 +1088,7 @@ function placeWolves(gen) {
       if (
         !isAirOverFloor(x, y) ||
         grid[tileIndex(x, y - 1)] !== AIR ||
-        !farFromStart(x, y, 15) ||
+        !farFromStart(x, y, BIG_FOE_MIN_START_DISTANCE) ||
         isWater(x, y)
       )
         return false;
@@ -1079,16 +1132,18 @@ function placeSnakes(gen) {
     );
   }
 }
-// Mummies from layer 2 down.
+// Mummies from layer 2 down: one (two in the hot biome) and one more every third layer, up to MAX_MUMMIES.
+const MUMMY_FIRST_LAYER = 2;
+const MAX_MUMMIES = 5;
 function placeMummies(gen) {
   const { layer, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  if (layer >= 2) {
-    const mummyCount = Math.min((biome === 'hot' ? 2 : 1) + Math.floor(layer / 3), 5);
+  if (layer >= MUMMY_FIRST_LAYER) {
+    const mummyCount = Math.min((biome === 'hot' ? 2 : 1) + Math.floor(layer / 3), MAX_MUMMIES);
     placeAtRandomTiles(
       gen,
       {
         count: mummyCount,
-        attempts: 1500,
+        attempts: BIG_FOE_TRIES,
         columns: [2, MAP_WIDTH - 3],
         rows: [shaftBottom + 2, MAP_HEIGHT - 3],
       },
@@ -1096,7 +1151,7 @@ function placeMummies(gen) {
         if (
           !isAirOverFloor(x, y) ||
           grid[tileIndex(x, y - 1)] !== AIR ||
-          !farFromStart(x, y, 15) ||
+          !farFromStart(x, y, BIG_FOE_MIN_START_DISTANCE) ||
           isWater(x, y)
         )
           return false;
@@ -1119,11 +1174,25 @@ function spawnOtherCreatures(gen) {
   spawnCorruption(layer, gen);
   drips = [];
 }
-// Ceiling drips; many in the cold biome, few in the hot one.
+// Ceiling drips, kept apart; many in the cold biome, few in the hot one.
+const SURFACE_LAYER_DRIPS = 6;
+const COLD_DRIPS = 9;
+const HOT_DRIPS = 2;
+const CAVE_DRIPS = 4;
+const DRIP_TRIES = 900;
+const DRIP_MIN_START_DISTANCE = 6;
+const DRIP_SPACING = 3;
 function placeDrips(gen) {
   const { layer, randomInt, shaftBottom, farFromStart } = gen;
-  const dripCount = layer === 1 ? 6 : biome === 'cold' ? 9 : biome === 'hot' ? 2 : 4;
-  for (let attempt = 0; attempt < 900 && drips.length < dripCount; attempt++) {
+  const dripCount =
+    layer === 1
+      ? SURFACE_LAYER_DRIPS
+      : biome === 'cold'
+        ? COLD_DRIPS
+        : biome === 'hot'
+          ? HOT_DRIPS
+          : CAVE_DRIPS;
+  for (let attempt = 0; attempt < DRIP_TRIES && drips.length < dripCount; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 4);
     if (
@@ -1133,10 +1202,15 @@ function placeDrips(gen) {
       isSolid(x, y + 2) ||
       isSolid(x, y + 3) ||
       protectedTiles[tileIndex(x, y)] ||
-      !farFromStart(x, y, 6)
+      !farFromStart(x, y, DRIP_MIN_START_DISTANCE)
     )
       continue;
-    if (drips.some(drip => Math.abs(drip.x / TILE_SIZE - x) < 3 && Math.abs(drip.y / TILE_SIZE - y) < 3))
+    if (
+      drips.some(
+        drip =>
+          Math.abs(drip.x / TILE_SIZE - x) < DRIP_SPACING && Math.abs(drip.y / TILE_SIZE - y) < DRIP_SPACING
+      )
+    )
       continue;
     drips.push({
       x: x * TILE_SIZE + 4,
@@ -1151,35 +1225,46 @@ function placeDrips(gen) {
   }
   foods = [];
 }
-// Food growing on the cave floors.
+// Food growing on the cave floors: a few patches, more in mushroom and moss caves, kept apart.
+// Each kind takes the share of the roll up to its value; the rest are blue berries.
+const FOOD_PATCHES = 3;
+const EXTRA_FOOD_PATCHES = 2;
+const SHROOM_EXTRA_FOOD = 3;
+const MOSS_EXTRA_FOOD = 2;
+const FOOD_TRIES = 900;
+const FOOD_SPACING_X = 3;
+const FOOD_SPACING_Y = 2;
+const SHROOM_CAVE_FOOD = [
+  ['mushR', 0.45],
+  ['mushP', 0.85],
+];
+const CAVE_FOOD = [
+  ['mushR', 0.28],
+  ['mushP', 0.46],
+  ['berryR', 0.78],
+];
 function placeFood(gen) {
   const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
-  const foodCount = 3 + randomInt(0, 2) + (biome === 'shroom' ? 3 : 0) + (biome === 'moss' ? 2 : 0);
-  for (let attempt = 0; attempt < 900 && foods.length < foodCount; attempt++) {
+  const foodCount =
+    FOOD_PATCHES +
+    randomInt(0, EXTRA_FOOD_PATCHES) +
+    (biome === 'shroom' ? SHROOM_EXTRA_FOOD : 0) +
+    (biome === 'moss' ? MOSS_EXTRA_FOOD : 0);
+  for (let attempt = 0; attempt < FOOD_TRIES && foods.length < foodCount; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
       !isAirOverFloor(x, y) ||
       isWater(x, y) ||
       tileAt(x, y + 1) === PRESSURE_PLATE ||
-      foods.some(food => Math.abs(food.x / TILE_SIZE - x) < 3 && Math.abs(food.y / TILE_SIZE - y) < 2)
+      foods.some(
+        food =>
+          Math.abs(food.x / TILE_SIZE - x) < FOOD_SPACING_X &&
+          Math.abs(food.y / TILE_SIZE - y) < FOOD_SPACING_Y
+      )
     )
       continue;
-    const pick = random(),
-      kind =
-        biome === 'shroom'
-          ? pick < 0.45
-            ? 'mushR'
-            : pick < 0.85
-              ? 'mushP'
-              : 'berryB'
-          : pick < 0.28
-            ? 'mushR'
-            : pick < 0.46
-              ? 'mushP'
-              : pick < 0.78
-                ? 'berryR'
-                : 'berryB';
+    const kind = pickByShare(biome === 'shroom' ? SHROOM_CAVE_FOOD : CAVE_FOOD, random(), 'berryB');
     foods.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 9, kind, ph: random() * 7 });
   }
   rocks = [];
@@ -1513,10 +1598,18 @@ function placeWallMarkings(gen) {
   }
   gnats = [];
 }
-// Swarms of gnats.
+// Swarms of gnats: GNAT_SWARMS plus up to EXTRA_GNAT_SWARMS. The wanted count is drawn again on
+// every try, which keeps the random numbers (and so the layers) as they always were.
+const GNAT_SWARMS = 3;
+const EXTRA_GNAT_SWARMS = 2;
+const GNAT_TRIES = 400;
 function placeGnats(gen) {
   const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
-  for (let attempt = 0; attempt < 400 && gnats.length < 3 + randomInt(0, 2); attempt++) {
+  for (
+    let attempt = 0;
+    attempt < GNAT_TRIES && gnats.length < GNAT_SWARMS + randomInt(0, EXTRA_GNAT_SWARMS);
+    attempt++
+  ) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR) continue;
@@ -1621,6 +1714,17 @@ function spawnDeepAndEraContent(gen) {
   spawnDeep(layer, gen);
   spawnEraFoes(layer, gen);
 }
+// A few old ropes hang at drops of OLD_ROPE_MIN_DROP to OLD_ROPE_MAX_DROP tiles beside a ledge, kept
+// apart. One with wall along most of its length (LADDER_WALL_SHARE) is often a ladder instead.
+const OLD_ROPES = 3;
+const EXTRA_OLD_ROPES = 2;
+const OLD_ROPE_TRIES = 3000;
+const OLD_ROPE_MIN_DROP = 5;
+const OLD_ROPE_MAX_DROP = 12;
+const OLD_ROPE_SPACING_X = 7;
+const OLD_ROPE_SPACING_Y = 10;
+const LADDER_WALL_SHARE = 0.7;
+const LADDER_CHANCE = 0.75;
 // Old ropes and ladders at natural drops, the exit door, sand that must not hang in the air, and
 // waking the liquids. Returns the start position for buildLevel().
 function finishLevel(gen) {
@@ -1628,7 +1732,12 @@ function finishLevel(gen) {
   // ---- old ropes and ladders left by earlier expeditions at natural drops
   const natRopes = [];
   ropes = [];
-  for (let attempt = 0; attempt < 3000 && natRopes.length < 3 + randomInt(0, 2); attempt++) {
+  // like the gnats, the wanted count is drawn again on every try
+  for (
+    let attempt = 0;
+    attempt < OLD_ROPE_TRIES && natRopes.length < OLD_ROPES + randomInt(0, EXTRA_OLD_ROPES);
+    attempt++
+  ) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(shaftBottom + 1, MAP_HEIGHT - 8);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -1636,12 +1745,17 @@ function finishLevel(gen) {
       isSolid(x - 1, y + 1) && !isSolid(x - 1, y) ? -1 : isSolid(x + 1, y + 1) && !isSolid(x + 1, y) ? 1 : 0;
     if (!side) continue; // a ledge to stand on beside the drop
     let len = 0;
-    while (len < 13 && !isSolid(x, y + len) && !isWater(x, y + len)) len++;
-    if (len < 5 || len > 12 || !isSolid(x, y + len)) continue;
-    if (natRopes.some(rope => Math.abs(rope.tx - x) < 7 && Math.abs(rope.top - y) < 10)) continue;
+    while (len <= OLD_ROPE_MAX_DROP && !isSolid(x, y + len) && !isWater(x, y + len)) len++;
+    if (len < OLD_ROPE_MIN_DROP || len > OLD_ROPE_MAX_DROP || !isSolid(x, y + len)) continue;
+    if (
+      natRopes.some(
+        rope => Math.abs(rope.tx - x) < OLD_ROPE_SPACING_X && Math.abs(rope.top - y) < OLD_ROPE_SPACING_Y
+      )
+    )
+      continue;
     let wall = 0;
     for (let k = 1; k < len; k++) if (isSolid(x - side, y + k) || isSolid(x + side, y + k)) wall++;
-    const isLadder = wall >= len * 0.7 && random() < 0.75;
+    const isLadder = wall >= len * LADDER_WALL_SHARE && random() < LADDER_CHANCE;
     natRopes.push({ tx: x, top: y, len, cur: len, head: y * TILE_SIZE, nat: !isLadder, lad: isLadder, side });
   }
   door = { x: exitX * TILE_SIZE, y: (exitY + 1) * TILE_SIZE - 24, w: 16, h: 24 };
