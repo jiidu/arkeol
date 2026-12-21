@@ -316,7 +316,7 @@ function secretsClick(m, cx) {
       m.x < tm.tx * TILE_SIZE + 2 * TILE_SIZE &&
       m.y > tm.ty * TILE_SIZE - 4 &&
       m.y < tm.ty * TILE_SIZE + TILE_SIZE &&
-      Math.hypot(tm.tx * TILE_SIZE + 16 - cx, tm.ty * TILE_SIZE - P.y) < 4 * TILE_SIZE
+      Math.hypot(tm.tx * TILE_SIZE + 16 - cx, tm.ty * TILE_SIZE - player.y) < 4 * TILE_SIZE
     ) {
       openTerm(tm);
       return true;
@@ -327,7 +327,7 @@ function secretsClick(m, cx) {
       L &&
       Math.abs(m.x - (L.tx * TILE_SIZE + 8)) < 10 &&
       Math.abs(m.y - (L.ty * TILE_SIZE + 8)) < 10 &&
-      Math.hypot(L.tx * TILE_SIZE + 8 - cx, L.ty * TILE_SIZE - P.y) < 3 * TILE_SIZE
+      Math.hypot(L.tx * TILE_SIZE + 8 - cx, L.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
     ) {
       pullLever(v);
       return true;
@@ -348,8 +348,8 @@ function pullLever(v) {
   }, 250);
   v.opening = 1;
   const [x, y] = v.door[0],
-    far2 = Math.hypot(x * TILE_SIZE - P.x, y * TILE_SIZE - P.y) > 8 * TILE_SIZE;
-  floatText(P.x + 5, P.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
+    far2 = Math.hypot(x * TILE_SIZE - player.x, y * TILE_SIZE - player.y) > 8 * TILE_SIZE;
+  floatText(player.x + 5, player.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
   unlock('vault1');
 }
 function updSecrets() {
@@ -531,24 +531,24 @@ function dbLines(db, first) {
         if (!mapOn) toggleMap();
         else drawMini();
       }
-      const dx = v.lever.tx - Math.floor((P.x + 5) / TILE_SIZE),
-        dy = v.lever.ty - Math.floor((P.y + 8) / TILE_SIZE);
+      const dx = v.lever.tx - Math.floor((player.x + 5) / TILE_SIZE),
+        dy = v.lever.ty - Math.floor((player.y + 8) / TILE_SIZE);
       L.push(
         t('dbVault', Math.abs(dx), dx < 0 ? t('west') : t('east'), Math.abs(dy), dy < 0 ? t('up') : t('down'))
       );
     } else L.push(t('dbVaultNone'));
   } else if (db.kind === 'cash') {
     const v = 300 + level * 60;
-    if (first) addMoney(v, P.x + 5, P.y - 6, '#9ff0a0');
+    if (first) addMoney(v, player.x + 5, player.y - 6, '#9ff0a0');
     L.push(t('dbCash', formatMoney(v)));
   } else if (db.kind === 'unlock') {
     if (first) {
       const k = randomCosmetic();
       if (k) {
         db.got = k;
-        setTimeout(() => gainCosmetic(k, P.x + 5, P.y - 20), 300);
+        setTimeout(() => gainCosmetic(k, player.x + 5, player.y - 20), 300);
       } else {
-        addMoney(400, P.x + 5, P.y - 6, '#9ff0a0');
+        addMoney(400, player.x + 5, player.y - 6, '#9ff0a0');
       }
     }
     L.push(t('dbUnlock'));

@@ -24,7 +24,7 @@ function buildDomain(kind) {
   lastDomainLv = level;
   const ph = Math.random() * 9;
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  dmgA = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
+  tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
   webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
   prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
@@ -184,16 +184,16 @@ function buildDomain(kind) {
 }
 function domainArrive() {
   if (!domain) return;
-  P.x = domain.px;
-  P.y = domain.py - P.h - 0.01;
-  P.vx = 0;
-  P.vy = 0;
-  P.peak = P.y;
-  P.safeFall = true;
-  P.hp = Math.max(P.hp, P.maxHp);
-  P.poison = 0;
-  cam.x = P.x - viewWidth / 2;
-  cam.y = P.y - viewHeight / 2;
+  player.x = domain.px;
+  player.y = domain.py - player.h - 0.01;
+  player.vx = 0;
+  player.vy = 0;
+  player.peak = player.y;
+  player.safeFall = true;
+  player.hp = Math.max(player.hp, player.maxHp);
+  player.poison = 0;
+  cam.x = player.x - viewWidth / 2;
+  cam.y = player.y - viewHeight / 2;
   clampCam();
   rollSky();
   if (domain.kind === 'traveler') {
@@ -219,7 +219,7 @@ function updDomain() {
     domain.lastWx = frame;
     rollSky();
   }
-  if (bottom && state === 'play' && !P.dead) {
+  if (bottom && state === 'play' && !player.dead) {
     if (frame % 3 === 0)
       parts.push({
         x: bottom.cx + rand(-5, 5),
@@ -360,7 +360,7 @@ function startEnding() {
     C(TL('The junk dealer', 'Romukauppias')),
     '<br>',
     C(TL('Expedition', 'Retkikunta'), 'eHead'),
-    C(TL('Money: ', 'Rahaa: ') + formatMoney(P.money)),
+    C(TL('Money: ', 'Rahaa: ') + formatMoney(player.money)),
     C(TL('Relics found: ', 'Reliikkejä: ') + relicsRun),
     C(TL('Layers: ', 'Kerroksia: ') + LAST_LAYER),
     '<br>',

@@ -46,7 +46,7 @@ function breakTile(tx, ty, quiet, byAcid) {
     tt = tileAt(tx, ty);
   if (!IS_SOLID[tt] || tt === BEDROCK || tt === SHOP_WALL || tt === VAULT || tt === VAULT_DOOR) return;
   grid[i] = AIR;
-  dmgA[i] = 0;
+  tileDamage[i] = 0;
   const cx = tx * TILE_SIZE + 8,
     cy = ty * TILE_SIZE + 8;
   lastNoise = { x: cx, y: cy, f: frame };
@@ -97,7 +97,7 @@ function breakTile(tx, ty, quiet, byAcid) {
       t: 0,
     });
   if (tt === PLANK) {
-    P.planks = (P.planks || 0) + 1;
+    player.planks = (player.planks || 0) + 1;
     renderHotbar();
   }
   if (tt === TRAP_LEFT || tt === TRAP_RIGHT || tt === PRESSURE_PLATE)
@@ -126,30 +126,30 @@ function damageTile(tx, ty, amt) {
     return true;
   }
   const i = idx(tx, ty);
-  dmgA[i] += amt;
-  if (dmgA[i] >= TILE_HP[tt]) breakTile(tx, ty);
+  tileDamage[i] += amt;
+  if (tileDamage[i] >= TILE_HP[tt]) breakTile(tx, ty);
   return true;
 }
 function hurt(n, why, fromX) {
-  if (P.inv > 0 || P.dead || state !== 'play') return;
-  P.hp -= n;
-  P.inv = 80;
+  if (player.inv > 0 || player.dead || state !== 'play') return;
+  player.hp -= n;
+  player.inv = 80;
   shake = Math.max(shake, 7);
   sfx.hurt();
-  P.climb = null;
+  player.climb = null;
   if (fromX !== undefined) {
-    P.vx = (P.x + P.w / 2 < fromX ? -1 : 1) * 2.6;
-    P.vy = -3;
+    player.vx = (player.x + player.w / 2 < fromX ? -1 : 1) * 2.6;
+    player.vy = -3;
   }
-  particle(P.x + P.w / 2, P.y + P.h / 2, ['#e2483d', '#a02b24'], 10, 2.5, 30, 0.2, 1.5);
+  particle(player.x + player.w / 2, player.y + player.h / 2, ['#e2483d', '#a02b24'], 10, 2.5, 30, 0.2, 1.5);
   $('hurt').style.opacity = 1;
-  if (P.hp <= 0) {
-    P.hp = 0;
-    P.dead = true;
-    P.cause = why;
+  if (player.hp <= 0) {
+    player.hp = 0;
+    player.dead = true;
+    player.cause = why;
     state = 'dead';
-    P.vy = -4;
-    P.line = null;
+    player.vy = -4;
+    player.line = null;
     setTimeout(gameOver, 1400);
   }
 }
@@ -157,9 +157,9 @@ function damageFoe(f, dmg, fromX, how) {
   if (f.dead) return;
   f.hp -= dmg;
   f.hurt = 10;
-  if (P) {
-    f.mx = P.x + P.w / 2;
-    f.my = P.y + P.h / 2;
+  if (player) {
+    f.mx = player.x + player.w / 2;
+    f.my = player.y + player.h / 2;
     f.mt = frame;
   }
   if (fromX !== undefined) {
@@ -230,23 +230,24 @@ function killFoe(f, how) {
       });
   }
   if (how === 'stomp') unlock('stomp');
-  if (how === 'ranged' && P && Math.hypot(f.x - P.x, f.y - P.y) > 6 * TILE_SIZE) unlock('sniper');
+  if (how === 'ranged' && player && Math.hypot(f.x - player.x, f.y - player.y) > 6 * TILE_SIZE)
+    unlock('sniper');
   save();
 }
 function addMoney(v, x, y, col) {
-  if (x !== undefined && v > 0 && P.goldK) v = Math.round(v * P.goldK);
-  P.money += v;
-  P.earned += v;
+  if (x !== undefined && v > 0 && player.goldK) v = Math.round(v * player.goldK);
+  player.money += v;
+  player.earned += v;
   if (x !== undefined) floatText(x, y, `+${formatMoney(v)}`, col || '#ffe08a');
 }
 function recordRun() {
   let nr = false;
-  if (P.earned > store.best && P.earned > 0) {
-    store.best = P.earned;
+  if (player.earned > store.best && player.earned > 0) {
+    store.best = player.earned;
     nr = true;
   }
-  if ((P.maxDepth || 0) > store.bestDepth) {
-    store.bestDepth = P.maxDepth;
+  if ((player.maxDepth || 0) > store.bestDepth) {
+    store.bestDepth = player.maxDepth;
     nr = true;
   }
   save();
@@ -262,17 +263,17 @@ function gameOver() {
   $('cause').textContent = t('recap', {
     ch: level,
     chName: chapterName(level),
-    depth: P.maxDepth || 0,
-    money: formatMoney(P.earned),
-    earned: P.earned,
+    depth: player.maxDepth || 0,
+    money: formatMoney(player.earned),
+    earned: player.earned,
     gems: gemsTotal,
     relics: relicsRun,
     lore: runFinds,
     k: runKills,
-    cause: P.cause ? t(P.cause) : '?',
+    cause: player.cause ? t(player.cause) : '?',
   });
-  $('oDepth').textContent = `${P.maxDepth || 0} m`;
-  $('oMoney').textContent = formatMoney(P.earned);
+  $('oDepth').textContent = `${player.maxDepth || 0} m`;
+  $('oMoney').textContent = formatMoney(player.earned);
   $('oGems').textContent = gemsTotal;
   $('oRelics').textContent = relicsRun;
   $('oBest').textContent = formatMoney(store.best);
@@ -283,43 +284,43 @@ const REACH = 2.1 * TILE_SIZE;
 function keyAim() {
   const U = held.up,
     D = held.down,
-    cx = P.x + P.w / 2,
-    cy = P.y + P.h / 2;
+    cx = player.x + player.w / 2,
+    cy = player.y + player.h / 2;
   if (typeof PAD !== 'undefined' && PAD.aim !== null) {
     const an = PAD.aim,
       hx = cx + Math.cos(an) * 14,
       hy = cy + Math.sin(an) * 14;
     return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: an, hx, hy };
   }
-  if (U && !P.climb)
+  if (U && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
-      ty: Math.floor((P.y - 3) / TILE_SIZE),
+      ty: Math.floor((player.y - 3) / TILE_SIZE),
       ang: -Math.PI / 2,
       hx: cx,
-      hy: P.y - 6,
+      hy: player.y - 6,
     };
-  if (D && !P.climb)
+  if (D && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
-      ty: Math.floor((P.y + P.h + 3) / TILE_SIZE),
+      ty: Math.floor((player.y + player.h + 3) / TILE_SIZE),
       ang: Math.PI / 2,
       hx: cx,
-      hy: P.y + P.h + 6,
+      hy: player.y + player.h + 6,
     };
   return {
-    tx: Math.floor((cx + P.face * (P.w / 2 + 4)) / TILE_SIZE),
+    tx: Math.floor((cx + player.face * (player.w / 2 + 4)) / TILE_SIZE),
     ty: Math.floor(cy / TILE_SIZE),
-    ang: P.face > 0 ? 0 : Math.PI,
-    hx: cx + P.face * 12,
+    ang: player.face > 0 ? 0 : Math.PI,
+    hx: cx + player.face * 12,
     hy: cy,
   };
 }
 function mouseAim() {
   if (!mouse.seen) return keyAim();
   const m = mouseWorld(),
-    cx = P.x + P.w / 2,
-    cy = P.y + P.h / 2 - 2;
+    cx = player.x + player.w / 2,
+    cy = player.y + player.h / 2 - 2;
   let dx = m.x - cx,
     dy = m.y - cy;
   const d = Math.hypot(dx, dy) || 1;
@@ -342,16 +343,16 @@ function mouseAim() {
 const aimFor = src => (src === 'mouse' ? mouseAim() : keyAim());
 function setFaceFromAim(a) {
   const c = Math.cos(a.ang);
-  if (Math.abs(c) > 0.2) P.face = c > 0 ? 1 : -1;
-  P.ang = a.ang;
-  let d = a.ang - P.aimAng;
+  if (Math.abs(c) > 0.2) player.face = c > 0 ? 1 : -1;
+  player.ang = a.ang;
+  let d = a.ang - player.aimAng;
   d = Math.atan2(Math.sin(d), Math.cos(d));
-  P.aimAng += d * 0.7;
+  player.aimAng += d * 0.7;
 }
 /* forgiving melee: a swing hits any enemy roughly on that side, and keeps hitting for a few frames */
 let melee = null;
 function meleeBox(side, reach) {
-  const p = P;
+  const p = player;
   return { x: side > 0 ? p.x + p.w - 3 : p.x + 3 - reach, y: p.y - 12, w: reach, h: p.h + 16 };
 }
 function startMelee(side, reach, dmg, how) {
@@ -359,9 +360,9 @@ function startMelee(side, reach, dmg, how) {
   return meleeTick();
 }
 function meleeTick() {
-  if (!melee || !P) return false;
+  if (!melee || !player) return false;
   const box = meleeBox(melee.side, melee.reach),
-    cx = P.x + P.w / 2;
+    cx = player.x + player.w / 2;
   let any = false;
   for (const f of foes)
     if (!f.dead && !melee.done.has(f) && overlap(box, f)) {
@@ -437,7 +438,7 @@ function breakPot(p) {
   } else if (r < 0.62) {
     pickups.push({ x: cx, y: cy, w: 6, h: 5, vx: rand(-1, 1), vy: -2, kind: 'gold', value: 30, t: 0 });
   } else if (r < 0.73) {
-    P.bombs++;
+    player.bombs++;
     floatText(p.x + 5, p.y - 6, t('plus1Bomb'), '#ffe7a8');
   } else if (r < 0.77) {
     const it = chooseLore();
@@ -472,11 +473,11 @@ function breakPot(p) {
   }
 }
 function throwRope(down) {
-  const cx = P.x + P.w / 2;
+  const cx = player.x + player.w / 2;
   let tx = Math.floor(cx / TILE_SIZE),
-    ty = Math.floor((P.y + P.h / 2) / TILE_SIZE);
-  if (down && P.onGround) {
-    const fx = tx + P.face;
+    ty = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+  if (down && player.onGround) {
+    const fx = tx + player.face;
     if (isSolid(fx, ty)) return false;
     let len = 0;
     while (len < 10 && !isSolid(fx, ty + len)) len++;
@@ -492,19 +493,19 @@ function throwRope(down) {
   let len = 0;
   while (len < 11 && !isSolid(tx, top + len)) len++;
   if (len < 1) return false;
-  ropes.push({ tx, top, len, cur: 0, head: P.y });
+  ropes.push({ tx, top, len, cur: 0, head: player.y });
   sfx.rope();
   return true;
 }
 function ropeAt() {
-  const cx = P.x + P.w / 2;
+  const cx = player.x + player.w / 2;
   for (const r of ropes) {
     if (r.cur < 1) continue;
     if (
       cx >= r.tx * TILE_SIZE + 1 &&
       cx < r.tx * TILE_SIZE + TILE_SIZE - 1 &&
-      P.y < (r.top + r.cur) * TILE_SIZE &&
-      P.y + P.h > r.top * TILE_SIZE
+      player.y < (r.top + r.cur) * TILE_SIZE &&
+      player.y + player.h > r.top * TILE_SIZE
     )
       return r;
   }
@@ -524,11 +525,11 @@ function explode(x, y) {
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
-  const d = Math.hypot(P.x + P.w / 2 - x, P.y + P.h / 2 - y);
+  const d = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
   if (d < R * 1.35) {
-    P.inv = 0;
+    player.inv = 0;
     hurt(2, 'cBomb', x);
-    P.vy = -5;
+    player.vy = -5;
   }
   for (const f of foes)
     if (!f.dead && Math.hypot(f.x + f.w / 2 - x, f.y + f.h / 2 - y) < R * 1.4) killFoe(f, 'bomb');
@@ -579,32 +580,32 @@ function openCrate(c) {
   }
   const r = Math.random();
   let txt;
-  if (!P.hasDrill && r < 0.3) {
-    P.hasDrill = true;
-    P.fuel = 60;
+  if (!player.hasDrill && r < 0.3) {
+    player.hasDrill = true;
+    player.fuel = 60;
     txt = t('foundDrill');
     sfx.relic();
-  } else if (!P.weapons.length && r < 0.42) {
+  } else if (!player.weapons.length && r < 0.42) {
     giveWeapon('bow');
-    P.slot = 1;
-    P.arrows += 6;
+    player.slot = 1;
+    player.arrows += 6;
     txt = t('foundBow');
     sfx.relic();
   } else if (r < 0.48) {
-    P.bombs += 2;
+    player.bombs += 2;
     txt = t('plus2Bombs');
   } else if (r < 0.72) {
-    P.ropes += 2;
+    player.ropes += 2;
     txt = t('plus2Ropes');
-  } else if (r < 0.84 && P.hasDrill) {
-    P.fuel = Math.min(100, P.fuel + 50);
+  } else if (r < 0.84 && player.hasDrill) {
+    player.fuel = Math.min(100, player.fuel + 50);
     txt = t('fuel50');
   } else if (r < 0.92 && ammoKind()) {
     const k = ammoKind();
-    P[k] += k === 'arrows' ? 5 : 4;
+    player[k] += k === 'arrows' ? 5 : 4;
     txt = k === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
-    P.hp = Math.min(P.hp + 1, Math.max(P.maxHp, 4));
+    player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
     txt = t('plusHeart');
   }
   floatText(c.x + 6, c.y - 6, txt, '#ffe7a8');
@@ -620,29 +621,29 @@ const WPN = {
   pistol: { n: { en: 'Scrap pistol', fi: 'Romupistooli' }, ic: 'pistol', cd: 16, am: 'ammo' },
   gun: { n: { en: 'Scrap shotgun', fi: 'Romuhaulikko' }, ic: 'gun', cd: 46, am: 'ammo' },
 };
-const curW = () => P.weapons[P.wi] || null;
+const curW = () => player.weapons[player.wi] || null;
 function ammoKind() {
-  if (P.weapons.some(w => WPN[w].am === 'arrows')) return 'arrows';
-  if (P.weapons.some(w => WPN[w].am === 'ammo')) return 'ammo';
+  if (player.weapons.some(w => WPN[w].am === 'arrows')) return 'arrows';
+  if (player.weapons.some(w => WPN[w].am === 'ammo')) return 'ammo';
   return null;
 }
 function giveWeapon(w) {
-  if (!P.weapons.includes(w)) P.weapons.push(w);
-  P.wi = P.weapons.indexOf(w);
-  P.slot = 1;
+  if (!player.weapons.includes(w)) player.weapons.push(w);
+  player.wi = player.weapons.indexOf(w);
+  player.slot = 1;
 }
 function slotNames() {
   const w = curW();
   return [
-    P.hasDrill ? t(P.drill > 2 ? 'drill3' : P.drill > 1 ? 'drill2' : 'drill') : t('noDrillS'),
+    player.hasDrill ? t(player.drill > 2 ? 'drill3' : player.drill > 1 ? 'drill2' : 'drill') : t('noDrillS'),
     w
       ? tr(WPN[w].n) +
         (WPN[w].am
-          ? ` · ${P[WPN[w].am]} ${t(WPN[w].am === 'arrows' ? 'arrowsW' : WPN[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
+          ? ` · ${player[WPN[w].am]} ${t(WPN[w].am === 'arrows' ? 'arrowsW' : WPN[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
           : '') +
-        (P.wdur && P.wdur[w] !== undefined ? ` · ${t('usesLeft', P.wdur[w])}` : '')
+        (player.wdur && player.wdur[w] !== undefined ? ` · ${t('usesLeft', player.wdur[w])}` : '')
       : t('noWeapon'),
-    P.rod ? t('rod') : t('noRodS'),
+    player.rod ? t('rod') : t('noRodS'),
     t('bomb'),
     t('rope'),
     t('stone'),
@@ -654,9 +655,15 @@ function slotNames() {
 function slotIcon(i) {
   const w = curW();
   return [
-    !P.hasDrill ? ICON.none : P.drill > 2 ? ICON.drill3 : P.drill > 1 ? ICON.drill2 : ICON.drill,
+    !player.hasDrill
+      ? ICON.none
+      : player.drill > 2
+        ? ICON.drill3
+        : player.drill > 1
+          ? ICON.drill2
+          : ICON.drill,
     w ? ICON[WPN[w].ic] : ICON.none,
-    P.rod ? ICON.rod : ICON.none,
+    player.rod ? ICON.rod : ICON.none,
     ICON.bomb,
     ICON.rope,
     ICON.stone,
@@ -667,19 +674,19 @@ function slotIcon(i) {
 }
 function slotHas(i) {
   return [
-    P.hasDrill,
-    P.weapons.length > 0,
-    P.rod,
-    P.gotBomb || P.bombs > 0,
-    P.gotRope || P.ropes > 0,
-    P.gotStone || P.stones > 0,
-    P.gotPlank || P.planks > 0,
-    P.gotFire || P.fires > 0,
-    P.gotTorch || P.torches > 0,
+    player.hasDrill,
+    player.weapons.length > 0,
+    player.rod,
+    player.gotBomb || player.bombs > 0,
+    player.gotRope || player.ropes > 0,
+    player.gotStone || player.stones > 0,
+    player.gotPlank || player.planks > 0,
+    player.gotFire || player.fires > 0,
+    player.gotTorch || player.torches > 0,
   ][i];
 }
 function renderHotbar() {
-  if (!P) return;
+  if (!player) return;
   const hb = $('hotbar');
   if (!hb.children.length) {
     for (let i = 0; i < 9; i++) {
@@ -698,99 +705,100 @@ function renderHotbar() {
   }
   const names = slotNames(),
     w = curW();
-  if (P.bombs > 0) P.gotBomb = true;
-  if (P.ropes > 0) P.gotRope = true;
-  if (P.stones > 0) P.gotStone = true;
-  if (P.planks > 0) P.gotPlank = true;
-  if (P.fires > 0) P.gotFire = true;
-  if (P.torches > 0) P.gotTorch = true;
-  P.order = P.order || [];
-  for (const i of [1, 0, 2, 3, 4, 5, 6, 7, 8]) if (slotHas(i) && !P.order.includes(i)) P.order.push(i);
-  if (!slotHas(P.slot)) {
-    const f = P.order.find(slotHas);
-    if (f !== undefined) P.slot = f;
+  if (player.bombs > 0) player.gotBomb = true;
+  if (player.ropes > 0) player.gotRope = true;
+  if (player.stones > 0) player.gotStone = true;
+  if (player.planks > 0) player.gotPlank = true;
+  if (player.fires > 0) player.gotFire = true;
+  if (player.torches > 0) player.gotTorch = true;
+  player.order = player.order || [];
+  for (const i of [1, 0, 2, 3, 4, 5, 6, 7, 8])
+    if (slotHas(i) && !player.order.includes(i)) player.order.push(i);
+  if (!slotHas(player.slot)) {
+    const f = player.order.find(slotHas);
+    if (f !== undefined) player.slot = f;
   }
   [...hb.children].forEach((b, i) => {
     b.hidden = !slotHas(i);
-    const pos = P.order.indexOf(i);
+    const pos = player.order.indexOf(i);
     b.style.order = pos < 0 ? 9 : pos;
     b.querySelector('.k').textContent = pos < 0 ? '' : pos + 1;
     const img = b.querySelector('img');
     const src = slotIcon(i);
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-    b.classList.toggle('sel', P.slot === i);
+    b.classList.toggle('sel', player.slot === i);
     b.title = names[i];
     b.setAttribute('aria-label', names[i]);
     b.dataset.btn = t('rmb');
     b.classList.toggle(
       'off',
       (i === 1 && !w) ||
-        (i === 2 && !P.rod) ||
-        (i === 3 && !P.bombs) ||
-        (i === 4 && !P.ropes) ||
-        (i === 5 && !P.stones) ||
-        (i === 6 && !P.planks) ||
-        (i === 7 && !P.fires) ||
-        (i === 8 && !P.torches) ||
-        (i === 0 && (!P.hasDrill || P.fuel <= 0))
+        (i === 2 && !player.rod) ||
+        (i === 3 && !player.bombs) ||
+        (i === 4 && !player.ropes) ||
+        (i === 5 && !player.stones) ||
+        (i === 6 && !player.planks) ||
+        (i === 7 && !player.fires) ||
+        (i === 8 && !player.torches) ||
+        (i === 0 && (!player.hasDrill || player.fuel <= 0))
     );
     b.querySelector('.n').textContent =
       i === 3
-        ? P.bombs
+        ? player.bombs
         : i === 4
-          ? P.ropes
+          ? player.ropes
           : i === 5
-            ? P.stones
+            ? player.stones
             : i === 6
-              ? P.planks
+              ? player.planks
               : i === 7
-                ? P.fires || 0
+                ? player.fires || 0
                 : i === 8
-                  ? P.torches || 0
+                  ? player.torches || 0
                   : i === 1 && w && WPN[w].am
-                    ? P[WPN[w].am]
-                    : i === 0 && P.hasDrill
-                      ? Math.round(P.fuel) + '%'
+                    ? player[WPN[w].am]
+                    : i === 0 && player.hasDrill
+                      ? Math.round(player.fuel) + '%'
                       : '';
   });
-  $('fuelGrp').hidden = !P.hasDrill;
+  $('fuelGrp').hidden = !player.hasDrill;
 }
 let slotNameT = 0;
 function showSlotName() {
   const el = $('slotName');
-  el.textContent = slotNames()[P.slot];
+  el.textContent = slotNames()[player.slot];
   el.classList.add('on');
   clearTimeout(slotNameT);
   slotNameT = setTimeout(() => el.classList.remove('on'), 1300);
 }
 function selectSlot(i) {
-  if (!P || !slotHas(i)) return;
-  P.slot = i;
-  if (i !== 2) P.line = null;
+  if (!player || !slotHas(i)) return;
+  player.slot = i;
+  if (i !== 2) player.line = null;
   renderHotbar();
   showSlotName();
 }
 function slotAtPos(n) {
-  return P && P.order && P.order[n] !== undefined ? P.order[n] : n;
+  return player && player.order && player.order[n] !== undefined ? player.order[n] : n;
 }
 function stepSlot(d) {
-  if (!P || !P.order || !P.order.length) return;
-  let k = P.order.indexOf(P.slot);
+  if (!player || !player.order || !player.order.length) return;
+  let k = player.order.indexOf(player.slot);
   for (let j = 0; j < 9; j++) {
-    k = (k + d + P.order.length) % P.order.length;
-    if (slotHas(P.order[k])) break;
+    k = (k + d + player.order.length) % player.order.length;
+    if (slotHas(player.order[k])) break;
   }
-  selectSlot(P.order[k]);
+  selectSlot(player.order[k]);
 }
 function pickSlot(i) {
-  if (i === 1 && P.slot === 1 && P.weapons.length > 1) cycleWeapon();
+  if (i === 1 && player.slot === 1 && player.weapons.length > 1) cycleWeapon();
   else selectSlot(i);
 }
 function cycleWeapon() {
-  if (!P.weapons.length) return;
-  P.wi = (P.wi + 1) % P.weapons.length;
-  P.slot = 1;
-  P.line = null;
+  if (!player.weapons.length) return;
+  player.wi = (player.wi + 1) % player.weapons.length;
+  player.slot = 1;
+  player.line = null;
   sfx.click();
   renderHotbar();
   showSlotName();
@@ -799,7 +807,7 @@ function cycleWeapon() {
 /* =========================================================== update */
 let drillSnd = 0;
 function updatePlayer() {
-  const p = P;
+  const p = player;
   p.anim++;
   if (p.scy > 0) p.scy--;
   if (p.inv > 0) p.inv--;
@@ -1287,7 +1295,7 @@ function updatePlayer() {
           sx: 0,
           sy: 0,
           trap: byP,
-          hp0: P.hp,
+          hp0: player.hp,
         });
         setTimeout(sfx.arrow, 40);
         if (byR && !byP) unlock('rockplate');
@@ -1316,23 +1324,23 @@ function enterDoor() {
   if (state !== 'play') return;
   state = 'trans';
   sfx.door();
-  P.vx = 0;
+  player.vx = 0;
   $('hint').hidden = true;
   $('talk').hidden = true;
-  if (P.hp === 1) unlock('lastheart');
+  if (player.hp === 1) unlock('lastheart');
   if (levelKills === 0 && level >= 2) unlock('pacifist');
   recordLayerShot();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 34, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 34, () => {
     level++;
-    P.fuel = Math.min(100, P.fuel + 25);
-    P.fuelWarn = false;
+    player.fuel = Math.min(100, player.fuel + 25);
+    player.fuelWarn = false;
     buildLevel();
     state = 'play';
-    cam.x = P.x + 5 - viewWidth / 2;
-    cam.y = P.y + 20 - viewHeight / 2;
+    cam.x = player.x + 5 - viewWidth / 2;
+    cam.y = player.y + 20 - viewHeight / 2;
     checkAch();
     renderHotbar();
-    irisOpen(P.x + 5, P.y + 30, 46);
+    irisOpen(player.x + 5, player.y + 30, 46);
   });
 }
 const FOOD = {
@@ -1359,34 +1367,34 @@ function puffSpores(f) {
       g: -0.004,
       sz: 2,
     });
-  P.trip = Math.max(P.trip || 0, 900);
+  player.trip = Math.max(player.trip || 0, 900);
   floatText(x, y - 10, t('fxTrip'), '#d8a0ff');
 }
 function eatFood(f) {
   foods = foods.filter(x => x !== f);
-  const cx = P.x + P.w / 2;
+  const cx = player.x + player.w / 2;
   sfx.eat();
   if (f.kind === 'mushR') {
-    P.haste = 1200;
-    floatText(cx, P.y - 10, t('fxHaste'), '#ffb347');
-    particle(cx, P.y + 4, ['#ffb347', '#fff1b0'], 12, 1.8, 24, 0, 1);
+    player.haste = 1200;
+    floatText(cx, player.y - 10, t('fxHaste'), '#ffb347');
+    particle(cx, player.y + 4, ['#ffb347', '#fff1b0'], 12, 1.8, 24, 0, 1);
   } else if (f.kind === 'mushP') {
-    P.trip = 900;
-    floatText(cx, P.y - 10, t('fxTrip'), '#d8a0ff');
-    particle(cx, P.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
+    player.trip = 900;
+    floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
+    particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
   } else if (f.kind === 'berryR') {
-    if (P.hp < 8) {
-      P.hp++;
-      P.maxHp = Math.max(P.maxHp, P.hp);
+    if (player.hp < 8) {
+      player.hp++;
+      player.maxHp = Math.max(player.maxHp, player.hp);
     }
-    floatText(cx, P.y - 10, t('plusHeart'), '#ff8a7a');
+    floatText(cx, player.y - 10, t('plusHeart'), '#ff8a7a');
   } else {
-    if (P.hp < 8) {
-      P.hp++;
-      P.maxHp = Math.max(P.maxHp, P.hp);
+    if (player.hp < 8) {
+      player.hp++;
+      player.maxHp = Math.max(player.maxHp, player.hp);
     }
-    P.poison = Math.max(0, (P.poison || 0) - 200);
-    floatText(cx, P.y - 10, t('fxBlue'), '#8ab0ff');
+    player.poison = Math.max(0, (player.poison || 0) - 200);
+    floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
 }
 function drawFood(f) {
@@ -1441,7 +1449,7 @@ function drawFood(f) {
 }
 function clickInteract() {
   const m = mouseWorld(),
-    cx = P.x + P.w / 2;
+    cx = player.x + player.w / 2;
   if (secretsClick(m, cx)) return true;
   if (junk) {
     const mm = junk.merchant;
@@ -1450,7 +1458,7 @@ function clickInteract() {
       m.x < mm.x + mm.w + 4 &&
       m.y > mm.y - 6 &&
       m.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * TILE_SIZE
+      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
     ) {
       openShop(junk);
       return true;
@@ -1463,13 +1471,19 @@ function clickInteract() {
       m.x < mm.x + mm.w + 4 &&
       m.y > mm.y - 6 &&
       m.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - P.y) < 4 * TILE_SIZE
+      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
     ) {
       openShop();
       return true;
     }
   }
-  if (overlap(P, door) && m.x > door.x - 4 && m.x < door.x + 20 && m.y > door.y - 4 && m.y < door.y + 28) {
+  if (
+    overlap(player, door) &&
+    m.x > door.x - 4 &&
+    m.x < door.x + 20 &&
+    m.y > door.y - 4 &&
+    m.y < door.y + 28
+  ) {
     enterDoor();
     return true;
   }
@@ -1478,7 +1492,7 @@ function clickInteract() {
       f.kind !== 'mushP' &&
       Math.abs(m.x - (f.x + 5)) < 9 &&
       Math.abs(m.y - (f.y + 5)) < 9 &&
-      Math.hypot(f.x - cx, f.y - P.y) < 3 * TILE_SIZE
+      Math.hypot(f.x - cx, f.y - player.y) < 3 * TILE_SIZE
     ) {
       eatFood(f);
       return true;
@@ -1486,10 +1500,10 @@ function clickInteract() {
   for (const r of rocks)
     if (
       !r.thrown &&
-      P.stones < 8 &&
+      player.stones < 8 &&
       Math.abs(m.x - (r.x + 3)) < 8 &&
       Math.abs(m.y - (r.y + 2)) < 8 &&
-      Math.hypot(r.x - cx, r.y - P.y) < 3 * TILE_SIZE
+      Math.hypot(r.x - cx, r.y - player.y) < 3 * TILE_SIZE
     ) {
       pickRock(r);
       return true;
@@ -1499,7 +1513,7 @@ function clickInteract() {
       Math.abs(m.x - n.x) < 10 &&
       m.y > n.y - 24 &&
       m.y < n.y + 2 &&
-      Math.hypot(n.x - cx, n.y - (P.y + P.h)) < 3 * TILE_SIZE
+      Math.hypot(n.x - cx, n.y - (player.y + player.h)) < 3 * TILE_SIZE
     ) {
       talkTo(n);
       return true;
@@ -1514,10 +1528,10 @@ function fallBottom(s) {
 }
 
 function updateFoes() {
-  const pcx = P.x + P.w / 2,
-    pcy = P.y + P.h / 2;
+  const pcx = player.x + player.w / 2,
+    pcy = player.y + player.h / 2;
   let threat = 0;
-  if (P.dark > 0) P.dark--;
+  if (player.dark > 0) player.dark--;
   for (const f of foes) {
     if (f.dead) continue;
     f.anim++;
@@ -1529,7 +1543,10 @@ function updateFoes() {
       rdy = pcy - fcy,
       dist = Math.hypot(rdx, rdy);
     const sees =
-      !P.dead && dist < 9 * TILE_SIZE && los(fcx, fcy - 2, pcx, pcy - 2) && los(fcx, fcy + 2, pcx, pcy + 2);
+      !player.dead &&
+      dist < 9 * TILE_SIZE &&
+      los(fcx, fcy - 2, pcx, pcy - 2) &&
+      los(fcx, fcy + 2, pcx, pcy + 2);
     // enemies only know what they have seen, felt or heard: a remembered position, never the live one
     if (sees) {
       f.mx = pcx;
@@ -1540,7 +1557,7 @@ function updateFoes() {
       f.my = lastNoise.y;
       f.mt = frame;
     }
-    const feel = f.type === 'worm' && dist < 7 * TILE_SIZE && P.onGround,
+    const feel = f.type === 'worm' && dist < 7 * TILE_SIZE && player.onGround,
       mem = f.mt !== undefined && frame - f.mt < 240;
     const dx = sees || feel ? rdx : mem ? f.mx - fcx : 0,
       dy = sees || feel ? rdy : mem ? f.my - fcy : 0;
@@ -1614,11 +1631,11 @@ function updateFoes() {
       }
       f.charge = f.wind > 0 ? 1 : 0;
       if (sees && dist < 7 * TILE_SIZE) threat += 0.35;
-      if (state === 'play' && overlap(P, f)) {
-        if (P.vy > 1 && P.y + P.h - f.y < 9 && !P.climb) {
+      if (state === 'play' && overlap(player, f)) {
+        if (player.vy > 1 && player.y + player.h - f.y < 9 && !player.climb) {
           killFoe(f, 'stomp');
-          P.vy = -4.6;
-          P.peak = P.y;
+          player.vy = -4.6;
+          player.peak = player.y;
         } else poisonHit(1, 'cBite', fcx, 420);
       }
     } else if (EXTRA_UPD[f.type]) {
@@ -1716,11 +1733,11 @@ function updateFoes() {
         if (f.st === 'idle') f.face *= -1;
       }
       if (f.hitY) f.vy = 0;
-      if (state === 'play' && overlap(P, f)) {
-        if (P.vy > 1 && P.y + P.h - f.y < 8 && !P.climb) {
+      if (state === 'play' && overlap(player, f)) {
+        if (player.vy > 1 && player.y + player.h - f.y < 8 && !player.climb) {
           damageFoe(f, 1.5, pcx, 'stomp');
-          P.vy = -5;
-          P.peak = P.y;
+          player.vy = -5;
+          player.peak = player.y;
         } else {
           hurt(1, 'cWolf', fcx);
           f.cd = Math.max(f.cd, 170);
@@ -1777,11 +1794,11 @@ function updSnake(f, dx, dy, dist, sees, fcx) {
     f.vx = 0;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 6 && !P.climb) {
-      damageFoe(f, 2, P.x + P.w / 2, 'stomp');
-      P.vy = -4.6;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 6 && !player.climb) {
+      damageFoe(f, 2, player.x + player.w / 2, 'stomp');
+      player.vy = -4.6;
+      player.peak = player.y;
     } else poisonHit(1, 'cSnake', fcx, 540);
   }
 }
@@ -1813,14 +1830,14 @@ function drawSnake(s) {
   ctx.restore();
 }
 function poisonHit(n, cause, fromX, dur) {
-  if (P.inv > 0 || P.dead || state !== 'play') return;
+  if (player.inv > 0 || player.dead || state !== 'play') return;
   hurt(n, cause, fromX);
   applyPoison(dur);
 }
 function applyPoison(dur) {
-  if (P.dead) return;
-  if (P.poison <= 0) floatText(P.x + P.w / 2, P.y - 10, t('poisoned'), '#9be86a');
-  P.poison = Math.max(P.poison || 0, Math.round(dur * (P.poisonK || 1)));
+  if (player.dead) return;
+  if (player.poison <= 0) floatText(player.x + player.w / 2, player.y - 10, t('poisoned'), '#9be86a');
+  player.poison = Math.max(player.poison || 0, Math.round(dur * (player.poisonK || 1)));
 }
 let lastEnemyShot = -999;
 function onScreen(x, y) {
@@ -1853,7 +1870,9 @@ let runKills = {
   },
   runFinds = 0;
 function curDepth() {
-  return P ? Math.max(0, Math.floor((level - 1) * MAP_HEIGHT - firstGround + (P.y + P.h) / TILE_SIZE)) : 0;
+  return player
+    ? Math.max(0, Math.floor((level - 1) * MAP_HEIGHT - firstGround + (player.y + player.h) / TILE_SIZE))
+    : 0;
 }
 function updateFireballs() {
   if (
@@ -1863,8 +1882,8 @@ function updateFireballs() {
     frame % 75 === 0 &&
     fireballs.length < 4
   ) {
-    const px = Math.floor((P.x + P.w / 2) / TILE_SIZE),
-      py = Math.floor(P.y / TILE_SIZE);
+    const px = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+      py = Math.floor(player.y / TILE_SIZE);
     let done = false;
     for (let a = 0; a < 30 && !done; a++) {
       const x = px + Math.floor(rand(-14, 14)),
@@ -1921,7 +1940,7 @@ function updateFireballs() {
     )
       f.dead = true;
     if (f.b > 4 || f.life > 420) f.dead = true;
-    if (state === 'play' && !P.dead && overlap(P, f)) {
+    if (state === 'play' && !player.dead && overlap(player, f)) {
       hurt(1, 'cFire', f.x + 3);
       f.dead = true;
     }
@@ -1972,17 +1991,17 @@ function updMummy(f, dx, dy, dist, sees, fcx) {
     else f.vx = 0;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 8 && !P.climb) {
-      damageFoe(f, 1, P.x + P.w / 2, 'stomp');
-      P.vy = -5;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 8 && !player.climb) {
+      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+      player.vy = -5;
+      player.peak = player.y;
     } else hurt(1, 'cMummy', fcx);
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
 function updateDrips() {
-  const pcx = P.x + P.w / 2;
+  const pcx = player.x + player.w / 2;
   for (const d of drips) {
     if (d.dead) continue;
     const tx = Math.floor((d.x + 4) / TILE_SIZE);
@@ -1990,13 +2009,13 @@ function updateDrips() {
       if (!isSolid(tx, Math.floor((d.y - 2) / TILE_SIZE))) d.st = 'fall';
       else if (
         state === 'play' &&
-        !P.dead &&
+        !player.dead &&
         pcx > d.x - 8 &&
         pcx < d.x + 16 &&
-        P.y > d.y &&
-        P.y - d.y < 9 * TILE_SIZE &&
+        player.y > d.y &&
+        player.y - d.y < 9 * TILE_SIZE &&
         onScreen(d.x + 4, d.y + 4) &&
-        los(d.x + 4, d.y + 12, pcx, P.y + 4)
+        los(d.x + 4, d.y + 12, pcx, player.y + 4)
       ) {
         d.st = 'shake';
         d.t = 26;
@@ -2011,7 +2030,7 @@ function updateDrips() {
       d.vy = Math.min(d.vy + 0.42, 9);
       d.y += d.vy;
       const box = { x: d.x + 1, y: d.y, w: 6, h: 12 };
-      if (state === 'play' && !P.dead && overlap(P, box)) {
+      if (state === 'play' && !player.dead && overlap(player, box)) {
         hurt(2, 'cStal', d.x + 4);
         shatter(d);
         continue;
@@ -2045,13 +2064,13 @@ function shatter(d) {
 /* stones: pick them up, throw them; a thrown stone can set off a pressure plate */
 function pickRock(r) {
   rocks = rocks.filter(x => x !== r);
-  P.stones++;
+  player.stones++;
   sfx.pickup();
   floatText(r.x + 3, r.y - 4, t('plusStone'), '#d8d0c4');
   renderHotbar();
 }
 function throwStone(src, cx) {
-  const p = P;
+  const p = player;
   if (p.stones <= 0) return;
   p.stones--;
   let vx, vy;
@@ -2115,8 +2134,8 @@ function updateRocks() {
 function spit(s) {
   const scx = s.x + s.w / 2,
     scy = s.y + (s.st === 'hang' ? s.h : 2);
-  const dx = P.x + P.w / 2 - scx + rand(-26, 26),
-    dy = P.y + P.h / 2 - scy + rand(-10, 8);
+  const dx = player.x + player.w / 2 - scx + rand(-26, 26),
+    dy = player.y + player.h / 2 - scy + rand(-10, 8);
   const dist = Math.hypot(dx, dy);
   const tt = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
     g = 0.18;
@@ -2143,10 +2162,10 @@ function sandStep() {
   for (const f of foes) if (!f.dead && f.type !== 'bat' && f.type !== 'wisp' && f.type !== 'worm') mark(f);
   for (const c of crates) mark(c);
   for (const q of pots) if (!q.broken) mark(q);
-  const px0 = Math.floor(P.x / TILE_SIZE),
-    px1 = Math.floor((P.x + P.w - 0.01) / TILE_SIZE),
-    py0 = Math.floor(P.y / TILE_SIZE),
-    py1 = Math.floor((P.y + P.h - 0.01) / TILE_SIZE);
+  const px0 = Math.floor(player.x / TILE_SIZE),
+    px1 = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
+    py0 = Math.floor(player.y / TILE_SIZE),
+    py1 = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
@@ -2160,8 +2179,8 @@ function sandStep() {
       ) {
         grid[b] = SAND;
         grid[i] = bt;
-        dmgA[b] = 0;
-        dmgA[i] = 0;
+        tileDamage[b] = 0;
+        tileDamage[i] = 0;
         moved = true;
         if (!isSolid(x, y + 2) && Math.random() < 0.3)
           particle(x * TILE_SIZE + 8, (y + 1) * TILE_SIZE, ['#d0b886', '#e4d0a0'], 2, 0.6, 14, 0.1, 1);
@@ -2232,11 +2251,11 @@ function updateWorld() {
     }
     if (
       state === 'play' &&
-      !P.dead &&
-      a.x > P.x - 2 &&
-      a.x < P.x + P.w + 2 &&
-      a.y > P.y - 2 &&
-      a.y < P.y + P.h + 2
+      !player.dead &&
+      a.x > player.x - 2 &&
+      a.x < player.x + player.w + 2 &&
+      a.y > player.y - 2 &&
+      a.y < player.y + player.h + 2
     ) {
       poisonHit(1, 'cAcid', a.x, 480);
       a.life = 999;
@@ -2285,17 +2304,17 @@ function updateWorld() {
       continue;
     }
     const i = idx(q.tx, q.ty);
-    dmgA[i] += tt === DIRT ? 0.011 : tt === STONE ? 0.0035 : 0.002;
-    if (dmgA[i] >= TILE_HP[tt]) {
+    tileDamage[i] += tt === DIRT ? 0.011 : tt === STONE ? 0.0035 : 0.002;
+    if (tileDamage[i] >= TILE_HP[tt]) {
       breakTile(q.tx, q.ty, true, true);
       sfx.hiss();
       continue;
     }
     if (
-      P.onGround &&
-      P.x + P.w > q.tx * TILE_SIZE + 2 &&
-      P.x < q.tx * TILE_SIZE + TILE_SIZE - 2 &&
-      Math.abs(P.y + P.h - q.ty * TILE_SIZE) < 2
+      player.onGround &&
+      player.x + player.w > q.tx * TILE_SIZE + 2 &&
+      player.x < q.tx * TILE_SIZE + TILE_SIZE - 2 &&
+      Math.abs(player.y + player.h - q.ty * TILE_SIZE) < 2
     )
       hurt(1, 'cAcid');
   }
@@ -2306,7 +2325,14 @@ function updateWorld() {
       continue;
     }
     a.x += a.vx;
-    if (state === 'play' && !P.dead && a.y > P.y && a.y < P.y + P.h && a.x > P.x - 3 && a.x < P.x + P.w + 3) {
+    if (
+      state === 'play' &&
+      !player.dead &&
+      a.y > player.y &&
+      a.y < player.y + player.h &&
+      a.x > player.x - 3 &&
+      a.x < player.x + player.w + 3
+    ) {
       hurt(2, 'cTrap', a.x - a.vx * 3);
       a.life = 0;
       continue;
@@ -2326,7 +2352,7 @@ function updateWorld() {
       a.sy = a.y;
       sfx.thunk();
       particle(a.x, a.y, '#999', 3, 1, 10, 0.1, 1);
-      if (a.trap && state === 'play' && !P.dead && P.hp >= a.hp0) unlock('dodge');
+      if (a.trap && state === 'play' && !player.dead && player.hp >= a.hp0) unlock('dodge');
     }
   }
   arrows = arrows.filter(a => a.life > 0);
@@ -2356,14 +2382,20 @@ function updateWorld() {
       } else if (e === 'distGroan') sfx.groan(0.28);
       else sfx[e]();
     }
-    if (P.hp === 1 && !P.dead && frame % 55 === 0) sfx.heartbeat();
+    if (player.hp === 1 && !player.dead && frame % 55 === 0) sfx.heartbeat();
     if (frame % 30 === 0)
-      Echo.wet(isSky(Math.floor((P.x + P.w / 2) / TILE_SIZE), Math.floor(P.y / TILE_SIZE)) ? 0.08 : 0.4);
+      Echo.wet(
+        isSky(Math.floor((player.x + player.w / 2) / TILE_SIZE), Math.floor(player.y / TILE_SIZE))
+          ? 0.08
+          : 0.4
+      );
   }
   if (
     state === 'play' &&
     frame % 90 === 0 &&
-    gnats.some(g => Math.hypot(g.x - (P.x + P.w / 2), g.y - (P.y + P.h / 2)) < 3 * TILE_SIZE)
+    gnats.some(
+      g => Math.hypot(g.x - (player.x + player.w / 2), g.y - (player.y + player.h / 2)) < 3 * TILE_SIZE
+    )
   )
     sfx.buzz();
   if (biome === 'moss' && frame % 14 === 0 && flies.length < 26)
@@ -2411,13 +2443,15 @@ function updateWorld() {
       particle(x * TILE_SIZE + 8, y * TILE_SIZE + 2, ['#ffd27a', '#ff8a3a'], 3, 1.2, 20, 0.08, 1);
   }
   if (frame % 30 === 0 && state === 'play') {
-    const near = npcs.some(n => Math.hypot(n.x - (P.x + P.w / 2), n.y - (P.y + P.h)) < 7 * TILE_SIZE);
+    const near = npcs.some(
+      n => Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 7 * TILE_SIZE
+    );
     const inShop =
       shop &&
-      P.x > shop.x0 * TILE_SIZE &&
-      P.x < (shop.x0 + shop.w) * TILE_SIZE &&
-      P.y > shop.y0 * TILE_SIZE &&
-      P.y < (shop.y0 + shop.h) * TILE_SIZE;
+      player.x > shop.x0 * TILE_SIZE &&
+      player.x < (shop.x0 + shop.w) * TILE_SIZE &&
+      player.y > shop.y0 * TILE_SIZE &&
+      player.y < (shop.y0 + shop.h) * TILE_SIZE;
     Music.play(
       inTent
         ? 'tent'
@@ -2429,7 +2463,7 @@ function updateWorld() {
               ? 'camp'
               : inShop
                 ? 'crypt'
-                : near || nearJunk(P.x + 5, P.y + 8)
+                : near || nearJunk(player.x + 5, player.y + 8)
                   ? 'campfire'
                   : levelTrack()
     );
@@ -2482,7 +2516,7 @@ function updateWorld() {
       } else if (p.hitY < 0) p.vy = 0;
       if (p.onGround) p.vx *= 0.85;
     }
-    if (state === 'play' && p.t > 12 && overlap(P, { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 4 }))
+    if (state === 'play' && p.t > 12 && overlap(player, { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 4 }))
       collect(p);
   }
   pickups = pickups.filter(p => !p.got && p.y < MAP_HEIGHT * TILE_SIZE);
@@ -2586,11 +2620,11 @@ function updateWorld() {
       c.vy = 0;
     }
   }
-  if (frame % 6 === 0 && P) markSeen();
-  if (frame % 10 === 0 && AC && P) {
+  if (frame % 6 === 0 && player) markSeen();
+  if (frame % 10 === 0 && AC && player) {
     let best = 0;
-    const pcx = P.x + P.w / 2,
-      pcy = P.y + P.h / 2;
+    const pcx = player.x + player.w / 2,
+      pcy = player.y + player.h / 2;
     for (const s of springs) {
       const d = Math.hypot(s.tx * TILE_SIZE + 8 - pcx, (s.ty * TILE_SIZE + fallBottom(s)) / 2 - pcy);
       best = Math.max(best, clamp(1 - d / (9 * TILE_SIZE), 0, 1));
@@ -2615,14 +2649,14 @@ function collect(p) {
     return;
   }
   if (p.kind === 'parrow') {
-    P.arrows++;
+    player.arrows++;
     floatText(cx, cy, t('plusArrow'), '#e6e0d0');
     sfx.click();
     renderHotbar();
     return;
   }
   if (p.kind === 'fish') {
-    P.mats.fish = (P.mats.fish || 0) + 1;
+    player.mats.fish = (player.mats.fish || 0) + 1;
     store.stats.fish++;
     save();
     unlock('fish1');
@@ -2672,9 +2706,9 @@ function collect(p) {
   checkAch();
 }
 function markSeen() {
-  const r = Math.ceil(P.lampR) + 1,
-    cx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
-    cy = Math.floor((P.y + P.h / 2) / TILE_SIZE);
+  const r = Math.ceil(player.lampR) + 1,
+    cx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    cy = Math.floor((player.y + player.h / 2) / TILE_SIZE);
   for (let y = cy - r; y <= cy + r; y++)
     for (let x = cx - r; x <= cx + r; x++)
       if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
@@ -2689,7 +2723,7 @@ function clampCam() {
 
 /* =========================================================== ranged weapons */
 function fireWeapon(a, cx) {
-  const p = P,
+  const p = player,
     w = curW(),
     d = WPN[w];
   if (DEMON_FIRE[w]) {
@@ -2812,7 +2846,7 @@ const FISH = [
   { n: 'relic', w: 3 },
 ];
 function useRod(src, cx) {
-  const p = P;
+  const p = player;
   if (!p.rod) {
     floatText(cx, p.y - 8, t('noRod'), '#c7d3d9');
     return;
@@ -2866,10 +2900,10 @@ function useRod(src, cx) {
   p.line = null;
 }
 function updateLine(cx) {
-  const L = P.line;
+  const L = player.line;
   if (!L) return;
-  if (P.dead || P.climb || Math.hypot(L.x - cx, L.y - P.y) > 12 * TILE_SIZE) {
-    P.line = null;
+  if (player.dead || player.climb || Math.hypot(L.x - cx, L.y - player.y) > 12 * TILE_SIZE) {
+    player.line = null;
     return;
   }
   if (L.st === 'fly') {
@@ -2887,18 +2921,18 @@ function updateLine(cx) {
       if (spotLeft(L.x, L.y) <= 0) {
         L.wait = 1e9;
         setTimeout(() => {
-          if (P.line === L) floatText(L.x, L.y - 10, t('noBites'), '#c7d3d9');
+          if (player.line === L) floatText(L.x, L.y - 10, t('noBites'), '#c7d3d9');
         }, 2600);
       }
       sfx.splash();
       particle(L.x, L.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
     } else if (isSolid(tx, ty) || ++L.t > 200) {
-      P.line = null;
-      floatText(cx, P.y - 8, t('noWater'), '#c7d3d9');
+      player.line = null;
+      floatText(cx, player.y - 8, t('noWater'), '#c7d3d9');
     }
   } else {
     if (!isWater(Math.floor(L.x / TILE_SIZE), Math.floor((L.y + 2) / TILE_SIZE))) {
-      P.line = null;
+      player.line = null;
       return;
     }
     if (L.st === 'float') {
@@ -2931,8 +2965,8 @@ function catchFish(L) {
       break;
     }
   }
-  const dx = P.x + P.w / 2 - L.x,
-    dy = P.y - L.y;
+  const dx = player.x + player.w / 2 - L.x,
+    dy = player.y - L.y;
   if (f.n === 'relic') {
     const rel = chooseRelic();
     pickups.push({
@@ -2966,7 +3000,7 @@ function catchFish(L) {
   particle(L.x, L.y, '#cfeaff', 10, 2, 20, 0.15, 1);
 }
 function rodTip() {
-  return { x: P.x + P.w / 2 + P.face * 14, y: P.y + P.h - 22 };
+  return { x: player.x + player.w / 2 + player.face * 14, y: player.y + player.h - 22 };
 }
 
 /* =========================================================== underground dwellers */
@@ -2988,10 +3022,10 @@ const NPCD = {
       ],
     },
     gift() {
-      P.poison = 0;
-      if (P.hp < 8) {
-        P.hp++;
-        P.maxHp = Math.max(P.maxHp, P.hp);
+      player.poison = 0;
+      if (player.hp < 8) {
+        player.hp++;
+        player.maxHp = Math.max(player.maxHp, player.hp);
       }
       unlock('coffee');
       return LANG === 'fi'
@@ -3016,8 +3050,8 @@ const NPCD = {
       ],
     },
     gift() {
-      if (!P.rod) {
-        P.rod = true;
+      if (!player.rod) {
+        player.rod = true;
         renderHotbar();
         return LANG === 'fi'
           ? 'Ota tämä onki, minulla on toinen. Heitä se veteen ja vedä, kun koho nykäisee. (Onki: paikka 3)'
@@ -3044,21 +3078,21 @@ const NPCD = {
       ],
     },
     gift() {
-      if (!P.weapons.length) {
+      if (!player.weapons.length) {
         giveWeapon('bow');
-        P.arrows += 8;
+        player.arrows += 8;
         renderHotbar();
         return LANG === 'fi'
           ? 'Tämä jousi on roikkunut seinälläni vuosia. Minä soitan, sinä ammut. (+ jousipyssy ja 8 nuolta)'
           : 'This bow has hung on my wall for years. I play, you shoot. (+ bow and 8 arrows)';
       }
       if (ammoKind() === 'arrows') {
-        P.arrows += 6;
+        player.arrows += 6;
         return LANG === 'fi'
           ? 'Löysin nämä nuolet kolosta. En osaa ampua, osaan vain soittaa. (+6 nuolta)'
           : "Found these arrows in a crevice. I can't shoot, I can only play. (+6 arrows)";
       }
-      P.bombs++;
+      player.bombs++;
       return LANG === 'fi'
         ? 'Löysin tämän kolosta. Pidä se kaukana minusta. (+1 pommi)'
         : 'Found this in a crevice. Keep it away from me. (+1 bomb)';
@@ -3079,7 +3113,7 @@ const NPCD = {
       ],
     },
     gift() {
-      P.ropes += 2;
+      player.ropes += 2;
       renderHotbar();
       return LANG === 'fi'
         ? 'Lankakerä on köyttä vahvempi, kun sen osaa punoa. Ota nämä. (+2 köyttä)'
@@ -3104,8 +3138,8 @@ const NPCD = {
       const it = chooseLore();
       if (it) {
         pickups.push({
-          x: P.x,
-          y: P.y,
+          x: player.x,
+          y: player.y,
           w: 8,
           h: 6,
           vx: 0,
@@ -3133,7 +3167,7 @@ function updateNpcs() {
   updFolk();
   for (const n of npcs) {
     n.anim++;
-    if (Math.abs(n.x - (P.x + P.w / 2)) > viewWidth) continue;
+    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
     const fx = n.x + n.face * 13;
     if (n.type === 'coffee') {
       if (frame % 4 === 0)

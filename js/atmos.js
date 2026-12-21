@@ -173,8 +173,8 @@ function drawAtmos(x0, x1, y0, y1) {
   if (key !== fogSeedLv) seedAtmos();
   const C = FOGC[biome] || FOGC.normal,
     deep = Math.min(1, level / 10),
-    pcx = P ? P.x + P.w / 2 : 0,
-    pcy = P ? P.y + P.h / 2 : 0;
+    pcx = player ? player.x + player.w / 2 : 0,
+    pcy = player ? player.y + player.h / 2 : 0;
   // drifting fog banks
   for (const f of fogs) {
     f.x += f.vx;
@@ -221,14 +221,14 @@ function drawAtmos(x0, x1, y0, y1) {
           viewWidth),
       wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
     const d = Math.hypot(wx - pcx, wy - pcy),
-      lit = Math.max(0, 1 - d / ((P ? P.lampR : 6) * TILE_SIZE * 0.9));
+      lit = Math.max(0, 1 - d / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
     if (lit <= 0.02 && !surf) continue;
     const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;
     ctx.fillRect(wx, wy, m.z > 1 ? 1.5 : 1, m.z > 1 ? 1.5 : 1);
   }
   // now and then a little dust trickles from the ceiling
-  if (!surf && !inTent && frame % 40 === 0 && P) {
+  if (!surf && !inTent && frame % 40 === 0 && player) {
     const tx = Math.floor((pcx + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
       ty = Math.floor((pcy - rand(20, viewHeight / 2)) / TILE_SIZE);
     if (isSolid(tx, ty) && !isSolid(tx, ty + 1))

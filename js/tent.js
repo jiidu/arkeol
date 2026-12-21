@@ -196,34 +196,34 @@ function enterTent() {
   if (state !== 'play' || inTent) return;
   state = 'trans';
   sfx.door();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 30, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 30, () => {
     tentSnap = snapWorld();
-    tentBack = { x: P.x, y: P.y };
+    tentBack = { x: player.x, y: player.y };
     buildTentRoom();
     state = 'play';
-    irisOpen(P.x + 5, P.y + 8, 40);
+    irisOpen(player.x + 5, player.y + 8, 40);
   });
 }
 function leaveTent(then) {
   if (!inTent) return;
   state = 'trans';
   sfx.door();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 26, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 26, () => {
     inTent = false;
     restoreWorld(tentSnap);
     tentSnap = null;
-    P.x = tentBack.x;
-    P.y = tentBack.y;
-    P.vx = P.vy = 0;
-    P.peak = P.y;
-    P.climb = null;
-    cam.x = P.x - viewWidth / 2;
-    cam.y = P.y - viewHeight / 2;
+    player.x = tentBack.x;
+    player.y = tentBack.y;
+    player.vx = player.vy = 0;
+    player.peak = player.y;
+    player.climb = null;
+    cam.x = player.x - viewWidth / 2;
+    cam.y = player.y - viewHeight / 2;
     clampCam();
     state = 'play';
     Music.play(levelTrack());
     if (then) then();
-    else irisOpen(P.x + 5, P.y + 8, 36);
+    else irisOpen(player.x + 5, player.y + 8, 36);
   });
 }
 function buildTentRoom() {
@@ -231,7 +231,7 @@ function buildTentRoom() {
   inTent = true;
   // fresh arrays: the camp's own arrays live on untouched in tentSnap
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(BEDROCK);
-  dmgA = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
+  tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
   webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
@@ -291,15 +291,15 @@ function buildTentRoom() {
     { tx: TCX, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
     { tx: TCX - 3, ty: fy, k: 'rug', sx: 0, sy: 1 }
   );
-  P.x = (TCX - 9) * TILE_SIZE + 2;
-  P.y = TFLOOR * TILE_SIZE - P.h - 0.01;
-  P.vx = P.vy = 0;
-  P.peak = P.y;
-  P.climb = null;
-  P.line = null;
-  P.safeFall = true;
-  cam.x = P.x - viewWidth / 2;
-  cam.y = P.y - viewHeight / 2;
+  player.x = (TCX - 9) * TILE_SIZE + 2;
+  player.y = TFLOOR * TILE_SIZE - player.h - 0.01;
+  player.vx = player.vy = 0;
+  player.peak = player.y;
+  player.climb = null;
+  player.line = null;
+  player.safeFall = true;
+  cam.x = player.x - viewWidth / 2;
+  cam.y = player.y - viewHeight / 2;
   clampCam();
   showToast(
     TL('The tent', 'Teltta'),
@@ -331,9 +331,9 @@ const TENT_ACTS = {
   cot: {
     h: () => TL('E: rest for a moment', 'E: lepää hetki'),
     go: () => {
-      P.hp = Math.max(P.hp, P.maxHp);
-      P.poison = 0;
-      floatText(P.x + 5, P.y - 10, TL('Rested', 'Levännyt'), '#ffe0b0');
+      player.hp = Math.max(player.hp, player.maxHp);
+      player.poison = 0;
+      floatText(player.x + 5, player.y - 10, TL('Rested', 'Levännyt'), '#ffe0b0');
       sfx.tea && sfx.tea();
     },
   },

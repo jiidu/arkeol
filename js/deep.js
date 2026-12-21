@@ -132,7 +132,7 @@ const ITEMS = [
     n: { en: 'Tin of coffee', fi: 'Kahvipurkki' },
     v: 0,
     fx: () => {
-      P.mats.beans = (P.mats.beans || 0) + 2;
+      player.mats.beans = (player.mats.beans || 0) + 2;
     },
   },
   { id: 'ring', r: 1, n: { en: 'Silver ring', fi: 'Hopeasormus' }, v: 180 },
@@ -142,7 +142,7 @@ const ITEMS = [
     n: { en: 'Two sticks of dynamite', fi: 'Kaksi dynamiittipötkyä' },
     v: 0,
     fx: () => {
-      P.bombs += 2;
+      player.bombs += 2;
       renderHotbar();
     },
   },
@@ -171,8 +171,8 @@ const ITEMS = [
     n: { en: 'Brass compass', fi: 'Messinkikompassi' },
     v: 900,
     fx: () => {
-      if (!P.compass) {
-        P.compass = true;
+      if (!player.compass) {
+        player.compass = true;
         return true;
       }
     },
@@ -185,8 +185,8 @@ const ITEMS = [
     n: { en: 'Golden scarab amulet', fi: 'Kultainen skarabeusamuletti' },
     v: 1500,
     fx: () => {
-      P.maxHp = Math.min(8, P.maxHp + 1);
-      P.hp = Math.min(8, P.hp + 1);
+      player.maxHp = Math.min(8, player.maxHp + 1);
+      player.hp = Math.min(8, player.hp + 1);
     },
   },
 ];
@@ -236,7 +236,7 @@ function rareFx(it) {
     .forEach((d, i) => setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), d));
   if (it.r >= 4) {
     shake = Math.max(shake, 6);
-    flashes.push({ x: P.x + 5, y: P.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
+    flashes.push({ x: player.x + 5, y: player.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
@@ -247,11 +247,11 @@ function rareFx(it) {
 
 /* ================================================= campfires you build, and pan coffee */
 function placeFire() {
-  if (!(P.fires > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
-    fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
+  if (!(player.fires > 0)) return false;
+  const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
   if (
-    !P.onGround ||
+    !player.onGround ||
     IS_SOLID[tileAt(tx, fy)] ||
     !isSolid(tx, fy + 1) ||
     decos.some(
@@ -261,18 +261,18 @@ function placeFire() {
   )
     return false;
   decos.push({ tx, ty: fy, k: 'campfire', sx: 0, sy: 1, own: 1 });
-  P.fires--;
+  player.fires--;
   sfx.crate();
   particle(tx * TILE_SIZE + 8, fy * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
 function updRegen() {
-  if (!(P.regen > 0)) return;
-  P.regen--;
+  if (!(player.regen > 0)) return;
+  player.regen--;
   if (frame % 14 === 0)
     parts.push({
-      x: P.x + P.w / 2 + rand(-2, 2),
-      y: P.y - 2,
+      x: player.x + player.w / 2 + rand(-2, 2),
+      y: player.y - 2,
       vx: rand(-0.1, 0.1),
       vy: -0.35,
       life: 30,
@@ -281,10 +281,10 @@ function updRegen() {
       g: 0,
       sz: 1,
     });
-  if (P.regen % 300 === 0 && P.hp < 8 && !P.dead) {
-    P.hp++;
-    P.maxHp = Math.max(P.maxHp, P.hp);
-    floatText(P.x + 5, P.y - 8, '+1 ♥', '#ff9a8a');
+  if (player.regen % 300 === 0 && player.hp < 8 && !player.dead) {
+    player.hp++;
+    player.maxHp = Math.max(player.maxHp, player.hp);
+    floatText(player.x + 5, player.y - 8, '+1 ♥', '#ff9a8a');
   }
 }
 
@@ -550,7 +550,7 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
   move(f);
   if (f.hitX) f.vx *= -0.5;
   if (f.hitY) f.vy *= -0.5;
-  if (state === 'play' && overlap(P, f)) hurt(1, 'cDragon', fcx);
+  if (state === 'play' && overlap(player, f)) hurt(1, 'cDragon', fcx);
   return 1;
 }
 function wakeDragon(f) {

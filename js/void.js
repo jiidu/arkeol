@@ -14,7 +14,7 @@ let inVoid = false,
 function snapWorld() {
   return {
     grid,
-    dmgA,
+    dmgA: tileDamage,
     webA,
     seen,
     prot,
@@ -63,7 +63,7 @@ function snapWorld() {
 }
 function restoreWorld(s) {
   grid = s.grid;
-  dmgA = s.dmgA;
+  tileDamage = s.dmgA;
   webA = s.webA;
   seen = s.seen;
   prot = s.prot;
@@ -184,14 +184,14 @@ Object.assign(sfx, {
 function enterVoid(d) {
   if (inVoid || state !== 'play') return;
   state = 'trans';
-  P.vx = 0;
-  P.vy = 0;
+  player.vx = 0;
+  player.vy = 0;
   sfx.voidIn();
   shake = Math.max(shake, 5);
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 40, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 40, () => {
     resetAtmosphere();
     voidSnap = snapWorld();
-    voidBack = { x: P.x, y: P.y, d };
+    voidBack = { x: player.x, y: player.y, d };
     inVoid = true;
     genLevel(level);
     const { sx, fy } = buildVoidTunnel();
@@ -209,52 +209,52 @@ function enterVoid(d) {
     fireballs = [];
     flies = [];
     levelTime = 0;
-    P.x = sx * TILE_SIZE + TILE_SIZE - P.w / 2;
-    P.y = fy * TILE_SIZE - P.h - 0.01;
-    P.vx = 0;
-    P.vy = 0;
-    P.peak = P.y;
-    P.climb = null;
-    P.inv = 60;
-    P.safeFall = true;
-    P.line = null;
+    player.x = sx * TILE_SIZE + TILE_SIZE - player.w / 2;
+    player.y = fy * TILE_SIZE - player.h - 0.01;
+    player.vx = 0;
+    player.vy = 0;
+    player.peak = player.y;
+    player.climb = null;
+    player.inv = 60;
+    player.safeFall = true;
+    player.line = null;
     door = { x: -999, y: -999, w: 0, h: 0 };
     placeDemonChest(sx);
     foes = foes.filter(f => !(f.type === 'spider' || f.type === 'wolf') || Math.random() < 0.4);
-    cam.x = P.x - viewWidth / 2;
-    cam.y = P.y - viewHeight / 2;
+    cam.x = player.x - viewWidth / 2;
+    cam.y = player.y - viewHeight / 2;
     clampCam();
     state = 'play';
     showToast(t('voidTitle'), t('voidSub'), t('voidKick'));
     Music.play('void');
-    irisOpen(P.x + 5, P.y + 20, 50);
+    irisOpen(player.x + 5, player.y + 20, 50);
   });
 }
 function exitVoid() {
   if (!inVoid || state !== 'play') return;
   state = 'trans';
   sfx.voidOut();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 40, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 40, () => {
     resetAtmosphere();
     restoreWorld(voidSnap);
     inVoid = false;
     demon = null;
-    P.x = voidBack.x;
-    P.y = voidBack.y;
-    P.vx = 0;
-    P.vy = 0;
-    P.climb = null;
-    P.inv = 60;
-    P.peak = P.y;
+    player.x = voidBack.x;
+    player.y = voidBack.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.climb = null;
+    player.inv = 60;
+    player.peak = player.y;
     if (voidBack.d) voidBack.d.dead = true;
     voidSnap = null;
-    cam.x = P.x - viewWidth / 2;
-    cam.y = P.y - viewHeight / 2;
+    cam.x = player.x - viewWidth / 2;
+    cam.y = player.y - viewHeight / 2;
     clampCam();
     state = 'play';
-    floatText(P.x + 5, P.y - 10, t('voidBack'), '#d8a0ff');
+    floatText(player.x + 5, player.y - 10, t('voidBack'), '#d8a0ff');
     Music.play(levelTrack());
-    irisOpen(P.x + 5, P.y + 8, 46);
+    irisOpen(player.x + 5, player.y + 8, 46);
   });
 }
 function placeDemonChest(sx) {
@@ -293,12 +293,12 @@ function openDemon() {
     y = demon.ty * TILE_SIZE + 8;
   particle(x, y, ['#ff2a3a', '#2a0008', '#ff8a3a', '#fff1b0'], 50, 3, 60, -0.02, 2);
   flashes.push({ x, y, life: 30, max: 30, r: 8 * TILE_SIZE });
-  const left = ['scythe', 'hellgun', 'bonebow'].filter(w => !P.weapons.includes(w));
+  const left = ['scythe', 'hellgun', 'bonebow'].filter(w => !player.weapons.includes(w));
   if (left.length) {
     const w = pickRandom(left);
     giveWeapon(w);
-    if (P.wdur) delete P.wdur[w];
-    P.souls = (P.souls || 0) + 12;
+    if (player.wdur) delete player.wdur[w];
+    player.souls = (player.souls || 0) + 12;
     renderHotbar();
     showSlotName();
     rareFx({ r: 4, n: WPN[w].n, v: 0 });
@@ -462,7 +462,7 @@ ICON.bonebow = pixIcon((p, g) => {
 });
 const DEMON_FIRE = {
   scythe: (a, cx) => {
-    const p = P;
+    const p = player;
     p.wcd = WPN.scythe.cd;
     p.scy = 14;
     sfx.scythe();
@@ -483,7 +483,7 @@ const DEMON_FIRE = {
       });
   },
   hellgun: (a, cx) => {
-    const p = P,
+    const p = player,
       ca = Math.cos(a.ang),
       sa = Math.sin(a.ang);
     p.wcd = WPN.hellgun.cd;
@@ -502,7 +502,7 @@ const DEMON_FIRE = {
     flashes.push({ x: cx + ca * 9, y: p.y + 6 + sa * 9, life: 6, max: 6, r: 3 * TILE_SIZE });
   },
   bonebow: (a, cx) => {
-    const p = P,
+    const p = player,
       ca = Math.cos(a.ang),
       sa = Math.sin(a.ang);
     p.wcd = WPN.bonebow.cd;
@@ -621,7 +621,7 @@ TEX[PLANK] = [0, 1, 2, 3].map(v =>
 );
 TILECOL[PLANK] = ['#9a6a3a', '#6b4426', '#c49a62'];
 function placePlank(src, cx) {
-  const p = P;
+  const p = player;
   if (!(p.planks > 0)) return false;
   let tx, ty;
   if (src === 'mouse' && mouse.seen) {
@@ -650,7 +650,7 @@ function placePlank(src, cx) {
   const box = { x: tx * TILE_SIZE, y: ty * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
   if (overlap(box, p) || foes.some(f => !f.dead && overlap(box, f))) return false;
   grid[idx(tx, ty)] = PLANK;
-  dmgA[idx(tx, ty)] = 0;
+  tileDamage[idx(tx, ty)] = 0;
   p.planks--;
   sfx.knock();
   particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#9a6a3a', '#c49a62'], 6, 1, 14, 0.1, 1);
@@ -983,7 +983,7 @@ function tentPts(d) {
   let x = bx,
     y = by,
     a = ang;
-  const tgt = P ? Math.atan2(P.y + P.h / 2 - by, P.x + P.w / 2 - bx) : ang;
+  const tgt = player ? Math.atan2(player.y + player.h / 2 - by, player.x + player.w / 2 - bx) : ang;
   let da = tgt - ang;
   while (da > Math.PI) da -= 2 * Math.PI;
   while (da < -Math.PI) da += 2 * Math.PI;
@@ -1030,9 +1030,9 @@ function drawTentacle(d) {
   }
 }
 function updTentacles() {
-  if (!P) return;
-  const pcx = P.x + P.w / 2,
-    pcy = P.y + P.h / 2;
+  if (!player) return;
+  const pcx = player.x + player.w / 2,
+    pcy = player.y + player.h / 2;
   for (const d of decos) {
     if (d.k !== 'tentacle' || d.dead) continue;
     const [bx, by] = tentBase(d),
@@ -1042,34 +1042,35 @@ function updTentacles() {
       d.grab--;
       d.held = (d.held || 0) + 1;
       if (d.held % 120 === 0) {
-        P.inv = 0;
+        player.inv = 0;
         hurt(1, 'cTentacle');
-        P.vx = 0;
-        P.vy = 0;
+        player.vx = 0;
+        player.vy = 0;
       }
       d.reach = Math.min(1, d.reach + 0.05);
       const tp = d.tip || [bx, by];
-      P.x += (tp[0] - P.w / 2 - P.x) * 0.25;
-      P.y += (tp[1] - P.h / 2 - P.y) * 0.25;
-      P.vx = 0;
-      P.vy = 0;
-      P.climb = null;
+      player.x += (tp[0] - player.w / 2 - player.x) * 0.25;
+      player.y += (tp[1] - player.h / 2 - player.y) * 0.25;
+      player.vx = 0;
+      player.vy = 0;
+      player.climb = null;
       if (frame % 20 === 0) shake = Math.max(shake, 2);
       if (hit.jump || hit.dig || hit.mdig || hit.weapon) {
         d.struggle = (d.struggle || 0) + 1;
         particle(pcx, pcy, ['#3a0a1a', '#7a1a3a'], 4, 1.2, 14, 0.1, 1);
       }
-      if (d.grab <= 0 || d.struggle >= 4 || P.dead) {
+      if (d.grab <= 0 || d.struggle >= 4 || player.dead) {
         d.grab = 0;
         d.struggle = 0;
         d.cd = 420;
-        P.vy = -2.5;
-        P.vx = (pcx < bx ? -1 : 1) * 2;
+        player.vy = -2.5;
+        player.vx = (pcx < bx ? -1 : 1) * 2;
         sfx.squish();
       }
       continue;
     }
-    const want = d.cd <= 0 && dist < d.len * 2.6 + 12 && !P.dead && state === 'play' && los(bx, by, pcx, pcy);
+    const want =
+      d.cd <= 0 && dist < d.len * 2.6 + 12 && !player.dead && state === 'play' && los(bx, by, pcx, pcy);
     d.reach = want ? Math.min(1, d.reach + 0.025) : Math.max(0, d.reach - 0.03);
     if (want && d.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper) sfx.whisper();
     const tp = d.tip;
@@ -1077,9 +1078,9 @@ function updTentacles() {
       tp &&
       !d.weak &&
       d.reach > 0.6 &&
-      !(P.inv > 0) &&
-      Math.abs(tp[0] - pcx) < P.w / 2 + 3 &&
-      Math.abs(tp[1] - pcy) < P.h / 2 + 3 &&
+      !(player.inv > 0) &&
+      Math.abs(tp[0] - pcx) < player.w / 2 + 3 &&
+      Math.abs(tp[1] - pcy) < player.h / 2 + 3 &&
       !decos.some(o => o.k === 'tentacle' && o.grab > 0)
     ) {
       d.grab = 300;
@@ -1087,7 +1088,7 @@ function updTentacles() {
       d.struggle = 0;
       shake = Math.max(shake, 3);
       sfx.chomp && sfx.chomp();
-      floatText(pcx, P.y - 10, LANG === 'fi' ? 'Rimpuile irti!' : 'Struggle free!', '#ff8a9a');
+      floatText(pcx, player.y - 10, LANG === 'fi' ? 'Rimpuile irti!' : 'Struggle free!', '#ff8a9a');
     }
     // a swing at the tentacle makes it flinch back
     if (melee && tp && d.reach > 0.2) {
@@ -1108,10 +1109,10 @@ function drawStareEye(d, x, y, big) {
     oy = d.sy < 0 ? y + 1 : d.sy > 0 ? y + 15 - 4 * s : y + 6,
     blinkP = (frame + d.tx * 53 + d.ty * 29) % (big ? 340 : 220),
     bl = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
-  const pcx = P ? P.x + P.w / 2 : ox,
-    pcy = P ? P.y + P.h / 2 : oy,
+  const pcx = player ? player.x + player.w / 2 : ox,
+    pcy = player ? player.y + player.h / 2 : oy,
     a = Math.atan2(pcy - oy, pcx - ox),
-    near = P && Math.hypot(pcx - ox, pcy - oy) < 6 * TILE_SIZE;
+    near = player && Math.hypot(pcx - ox, pcy - oy) < 6 * TILE_SIZE;
   const w = 6 * s,
     h = 4 * s;
   ctx.fillStyle = '#1a0408';
@@ -1168,9 +1169,9 @@ let horror = null,
   nextHorror = 0;
 const horrorOn = () => !!horror && horror.t > 0 && !horror.blank;
 function startHorror() {
-  if (!P) return;
-  const pcx = P.x + P.w / 2,
-    pcy = P.y + P.h / 2,
+  if (!player) return;
+  const pcx = player.x + player.w / 2,
+    pcy = player.y + player.h / 2,
     eyes = [],
     tents = [];
   const x0 = Math.floor(cam.x / TILE_SIZE),
@@ -1247,7 +1248,7 @@ function updHorror() {
     }
     return;
   }
-  if (inVoid || inDebug || !P || state !== 'play') return;
+  if (inVoid || inDebug || !player || state !== 'play') return;
   if (level >= 9) updTentacles();
   if (!nextHorror) nextHorror = frame + 3600 + Math.random() * 5400;
   if (level >= 3 && frame >= nextHorror && levelTime > 900) startHorror();
@@ -1367,7 +1368,7 @@ function drawHorror(ox, oy) {
 /* ================================================= the other side is one long, low tunnel full of things that reach */
 function buildVoidTunnel() {
   grid.fill(BEDROCK);
-  dmgA.fill(0);
+  tileDamage.fill(0);
   webA.fill(0);
   prot.fill(0);
   seen.fill(0);

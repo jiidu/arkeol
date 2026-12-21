@@ -203,12 +203,12 @@ function unlock(id) {
 }
 function checkAch() {
   const s = store.stats;
-  if (P) {
-    if (P.earned >= 5000) unlock('rich5k');
-    if (P.earned >= 25000) unlock('rich25k');
+  if (player) {
+    if (player.earned >= 5000) unlock('rich5k');
+    if (player.earned >= 25000) unlock('rich25k');
   }
-  if (P && (P.maxDepth || 0) >= 200) unlock('depth200');
-  if (P && (P.maxDepth || 0) >= 400) unlock('depth400');
+  if (player && (player.maxDepth || 0) >= 200) unlock('depth200');
+  if (player && (player.maxDepth || 0) >= 400) unlock('depth400');
   if (s.spiders >= 10) unlock('spider10');
   if (s.wolves >= 5) unlock('wolf5');
   if (s.bombs >= 20) unlock('bomb20');
@@ -399,10 +399,10 @@ const SHOP_ITEMS = [
     d: { en: '+1 life (max 8).', fi: '+1 elämä (enintään 8).' },
     p: 900,
     ic: 'heart',
-    ok: () => P.hp < 8,
+    ok: () => player.hp < 8,
     buy: () => {
-      P.hp++;
-      P.maxHp = Math.max(P.maxHp, P.hp);
+      player.hp++;
+      player.maxHp = Math.max(player.maxHp, player.hp);
     },
   },
   {
@@ -411,10 +411,10 @@ const SHOP_ITEMS = [
     d: { en: 'Fills the drill tank.', fi: 'Täyttää poran tankin.' },
     p: 350,
     ic: 'fuel',
-    ok: () => P.hasDrill && P.fuel < 100,
+    ok: () => player.hasDrill && player.fuel < 100,
     buy: () => {
-      P.fuel = 100;
-      P.fuelWarn = false;
+      player.fuel = 100;
+      player.fuelWarn = false;
     },
   },
   {
@@ -425,7 +425,7 @@ const SHOP_ITEMS = [
     ic: 'bomb',
     ok: () => true,
     buy: () => {
-      P.bombs += 3;
+      player.bombs += 3;
     },
   },
   {
@@ -436,7 +436,7 @@ const SHOP_ITEMS = [
     ic: 'rope',
     ok: () => true,
     buy: () => {
-      P.ropes += 3;
+      player.ropes += 3;
     },
   },
   {
@@ -449,9 +449,9 @@ const SHOP_ITEMS = [
     p: 1600,
     ic: 'pick2',
     once: true,
-    ok: () => P.pick < 2,
+    ok: () => player.pick < 2,
     buy: () => {
-      P.pick = 2;
+      player.pick = 2;
     },
   },
   {
@@ -464,11 +464,11 @@ const SHOP_ITEMS = [
     p: 900,
     ic: 'drill',
     once: true,
-    ok: () => !P.hasDrill,
+    ok: () => !player.hasDrill,
     buy: () => {
-      P.hasDrill = true;
-      P.fuel = 100;
-      P.slot = 0;
+      player.hasDrill = true;
+      player.fuel = 100;
+      player.slot = 0;
     },
   },
   {
@@ -478,10 +478,10 @@ const SHOP_ITEMS = [
     p: 900,
     ic: 'bow',
     once: true,
-    ok: () => !P.weapons.includes('bow'),
+    ok: () => !player.weapons.includes('bow'),
     buy: () => {
       giveWeapon('bow');
-      P.arrows += 10;
+      player.arrows += 10;
     },
   },
   {
@@ -494,9 +494,9 @@ const SHOP_ITEMS = [
     p: 2200,
     ic: 'drill2',
     once: true,
-    ok: () => P.hasDrill && P.drill < 2,
+    ok: () => player.hasDrill && player.drill < 2,
     buy: () => {
-      P.drill = 2;
+      player.drill = 2;
     },
   },
   {
@@ -509,9 +509,9 @@ const SHOP_ITEMS = [
     p: 600,
     ic: 'rod',
     once: true,
-    ok: () => !P.rod,
+    ok: () => !player.rod,
     buy: () => {
-      P.rod = true;
+      player.rod = true;
     },
   },
   {
@@ -521,7 +521,7 @@ const SHOP_ITEMS = [
     p: 700,
     ic: 'whip',
     once: true,
-    ok: () => !P.weapons.includes('whip'),
+    ok: () => !player.weapons.includes('whip'),
     buy: () => giveWeapon('whip'),
   },
   {
@@ -534,10 +534,10 @@ const SHOP_ITEMS = [
     p: 2400,
     ic: 'xbow',
     once: true,
-    ok: () => !P.weapons.includes('xbow'),
+    ok: () => !player.weapons.includes('xbow'),
     buy: () => {
       giveWeapon('xbow');
-      P.arrows += 6;
+      player.arrows += 6;
     },
   },
   {
@@ -547,10 +547,10 @@ const SHOP_ITEMS = [
     p: 1800,
     ic: 'pistol',
     once: true,
-    ok: () => !P.weapons.includes('pistol'),
+    ok: () => !player.weapons.includes('pistol'),
     buy: () => {
       giveWeapon('pistol');
-      P.ammo += 10;
+      player.ammo += 10;
     },
   },
   {
@@ -560,10 +560,10 @@ const SHOP_ITEMS = [
     p: 3200,
     ic: 'gun',
     once: true,
-    ok: () => !P.weapons.includes('gun'),
+    ok: () => !player.weapons.includes('gun'),
     buy: () => {
       giveWeapon('gun');
-      P.ammo += 8;
+      player.ammo += 8;
     },
   },
   {
@@ -574,7 +574,7 @@ const SHOP_ITEMS = [
     ic: 'arrows',
     ok: () => true,
     buy: () => {
-      P.arrows += 10;
+      player.arrows += 10;
     },
   },
   {
@@ -583,9 +583,9 @@ const SHOP_ITEMS = [
     d: { en: '+10 rounds for the pistol and shotgun.', fi: '+10 patruunaa pistooliin ja haulikkoon.' },
     p: 400,
     ic: 'ammo',
-    ok: () => P.weapons.includes('pistol') || P.weapons.includes('gun'),
+    ok: () => player.weapons.includes('pistol') || player.weapons.includes('gun'),
     buy: () => {
-      P.ammo += 10;
+      player.ammo += 10;
     },
   },
   {
@@ -595,9 +595,9 @@ const SHOP_ITEMS = [
     p: 1200,
     ic: 'lamp',
     once: true,
-    ok: () => P.lampR < 9,
+    ok: () => player.lampR < 9,
     buy: () => {
-      P.lampR = 9.6;
+      player.lampR = 9.6;
     },
   },
   {
@@ -607,9 +607,9 @@ const SHOP_ITEMS = [
     p: 1800,
     ic: 'spring',
     once: true,
-    ok: () => P.jumpV < 6,
+    ok: () => player.jumpV < 6,
     buy: () => {
-      P.jumpV = 6.25;
+      player.jumpV = 6.25;
     },
   },
   {
@@ -619,9 +619,9 @@ const SHOP_ITEMS = [
     p: 1400,
     ic: 'soft',
     once: true,
-    ok: () => !P.softBoots,
+    ok: () => !player.softBoots,
     buy: () => {
-      P.softBoots = true;
+      player.softBoots = true;
     },
   },
   {
@@ -631,10 +631,10 @@ const SHOP_ITEMS = [
     p: 900,
     ic: 'mask',
     once: true,
-    ok: () => P.maxBreath < 200,
+    ok: () => player.maxBreath < 200,
     buy: () => {
-      P.maxBreath = 200;
-      P.breath = 200;
+      player.maxBreath = 200;
+      player.breath = 200;
     },
   },
   {
@@ -678,9 +678,9 @@ const SHOP_ITEMS = [
     p: 1000,
     ic: 'compass',
     once: true,
-    ok: () => !P.compass,
+    ok: () => !player.compass,
     buy: () => {
-      P.compass = true;
+      player.compass = true;
     },
   },
 ];
@@ -733,10 +733,10 @@ function makeStock() {
     'heart',
     'bombs',
     'ropes',
-    ...(P.hasDrill ? ['fuel'] : []),
-    P.weapons.length ? 'arrows' : 'bow',
+    ...(player.hasDrill ? ['fuel'] : []),
+    player.weapons.length ? 'arrows' : 'bow',
   ];
-  if (!P.rod) base.push('rod');
+  if (!player.rod) base.push('rod');
   const extras = SHOP_ITEMS.filter(
     i => (i.once || i.id === 'ammo' || i.id === 'dye' || i.id === 'blueprint') && !base.includes(i.id)
   )
@@ -785,7 +785,7 @@ $('shopClose').addEventListener('click', closeShop);
 function renderShop() {
   const g = $('shopGrid');
   g.innerHTML = '';
-  $('shopMoney').textContent = t('wallet', formatMoney(P.money));
+  $('shopMoney').textContent = t('wallet', formatMoney(player.money));
   const pr = it => Math.round((it.p * (1 + (level - 2) * 0.06)) / 10) * 10;
   const LIST = curShop === junk ? JUNK_ITEMS : curShop.kind === 'bake' ? BAKE_ITEMS : SHOP_ITEMS;
   for (const id of curShop.stock.ids) {
@@ -801,12 +801,12 @@ function renderShop() {
     b.disabled = sold || !it.ok();
     b.addEventListener('click', () => {
       const price = pr(it);
-      if (P.money < price) {
+      if (player.money < price) {
         sfx.nope();
         shopSay(pickRandom(tr(shopTalk().no)));
         return;
       }
-      P.money -= price;
+      player.money -= price;
       it.buy();
       if (it.once) curShop.stock.sold[id] = true;
       store.stats.buys++;

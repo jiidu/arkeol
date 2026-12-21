@@ -40,7 +40,7 @@ function stepDust(p) {
       sz: 1,
     });
 }
-function drawPlayer(p = P) {
+function drawPlayer(p = player) {
   const o = look(),
     SC = sleeveC(o),
     moving = p.onGround && Math.abs(p.vx) > 0.3;
@@ -61,7 +61,7 @@ function drawPlayer(p = P) {
   else p.runPh = 0;
   if (p.onGround && !run && !p.swing && !p.drilling) p.idleT = (p.idleT || 0) + 1;
   else p.idleT = 0;
-  if (p === P) {
+  if (p === player) {
     if (!p.onGround && !climb) {
       p._air = 1;
       p._lvy = p.vy;
@@ -121,7 +121,7 @@ function drawPlayer(p = P) {
     leg(0 + f[2], f[3], o.pc);
     bob = f[4];
     lean = Math.abs(p.vx) > 1.7 ? 1 : 0;
-    if (p === P && k !== p._rk && (k === 0 || k === 3)) stepDust(p);
+    if (p === player && k !== p._rk && (k === 0 || k === 3)) stepDust(p);
     p._rk = k;
   } else {
     const tap = p.idleT > 300 && frame % 34 < 5;
@@ -137,7 +137,7 @@ function drawPlayer(p = P) {
   drawHairBack(o);
   R(-4, -15, 8, 4, o.sk);
   {
-    const blink = !p.dead && (frame + (p === P ? 0 : 50)) % 210 < 5,
+    const blink = !p.dead && (frame + (p === player ? 0 : 50)) % 210 < 5,
       look = p.idleT > 200 && frame % 300 < 90 ? -1 : 0;
     if (p.dead) R(1, -13, 3, 1, '#1a1410');
     else if (blink) R(2 + look, -13, 1, 1, '#1a1410');
@@ -1617,8 +1617,8 @@ function drawDeco(d) {
   }
 }
 function render() {
-  const pcx = P.x + P.w / 2,
-    pcy = P.y + P.h / 2;
+  const pcx = player.x + player.w / 2,
+    pcy = player.y + player.h / 2;
   let lookX = 0;
   if (mouse.seen && mouse.inside && state === 'play' && !isCoarsePointer) {
     const m = mouseWorld();
@@ -1822,7 +1822,7 @@ function render() {
           ctx.fillRect(x * TILE_SIZE + 2, y * TILE_SIZE, 12, 2);
         }
       }
-      const d = dmgA[i];
+      const d = tileDamage[i];
       if (d > 0 && isFinite(TILE_HP[tt])) {
         const st = Math.min(2, Math.floor((d / TILE_HP[tt]) * 3));
         ctx.drawImage(CRACK[st], x * TILE_SIZE, y * TILE_SIZE);
@@ -2026,8 +2026,8 @@ function render() {
   }
   if (state !== 'trans' && state !== 'menu') drawPlayer();
   drawTossed();
-  if (P.line && state !== 'trans') {
-    const L = P.line,
+  if (player.line && state !== 'trans') {
+    const L = player.line,
       tp = rodTip();
     ctx.strokeStyle = 'rgba(225,225,215,.6)';
     ctx.lineWidth = 0.5;
@@ -2167,7 +2167,7 @@ function render() {
       ? 0.5
       : inDebug
         ? 0.45
-        : Math.min(0.97, 0.87 + level * 0.012 + clamp((P.poison || 0) / 120, 0, 1) * 0.04);
+        : Math.min(0.97, 0.87 + level * 0.012 + clamp((player.poison || 0) / 120, 0, 1) * 0.04);
   lightCtx.fillStyle = `rgba(5,4,9,${dark})`;
   lightCtx.fillRect(0, 0, lightCanvas.width, lightCanvas.height);
   lightCtx.setTransform(LS, 0, 0, LS, (-ox * LS) / pixelScale, (-oy * LS) / pixelScale);
@@ -2210,7 +2210,7 @@ function render() {
     lightCtx.fill();
     hole((sx0 + sx1) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surf ? 0.8 : 0.55);
   }
-  const pk = clamp((P.poison || 0) / 120, 0, 1);
+  const pk = clamp((player.poison || 0) / 120, 0, 1);
   if (state !== 'menu') {
     const flick =
       1 +
@@ -2218,9 +2218,9 @@ function render() {
       Math.sin(frame * 0.37) * 0.01 +
       (pk ? Math.sin(frame * 0.07) * 0.06 * pk : 0);
     hole(
-      pcx + P.face * 3,
+      pcx + player.face * 3,
       pcy - 4,
-      P.lampR *
+      player.lampR *
         TILE_SIZE *
         flick *
         (1 - 0.45 * pk) *
@@ -2231,7 +2231,7 @@ function render() {
         pcy < (shop.y0 + shop.h) * TILE_SIZE
           ? 0.55
           : 1) *
-        (P.dark > 0 ? (P.dark < 60 ? 0.42 + 0.58 * (1 - P.dark / 60) : 0.42) : 1) *
+        (player.dark > 0 ? (player.dark < 60 ? 0.42 + 0.58 * (1 - player.dark / 60) : 0.42) : 1) *
         (level >= 8 ? 0.9 : 1) *
         (inVoid ? 0.62 : 1),
       1
@@ -2385,7 +2385,7 @@ function render() {
     ctx.fill();
     if (!surf) glow((sx0 + sx1) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
   }
-  if (state !== 'menu') glow(pcx + P.face * 3, pcy - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
+  if (state !== 'menu') glow(pcx + player.face * 3, pcy - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
   glow(door.x + 8, door.y + 12, 2.5 * TILE_SIZE, 'rgba(255,150,60,.16)');
   for (const g of glows) glow(g[0], g[1], g[2], g[3]);
   for (const a of acids) glow(a.x, a.y, 10, 'rgba(150,255,60,.35)');
@@ -2477,7 +2477,7 @@ function render() {
       ctx.fillRect(p.x + 6, p.y - 1, 1, 1);
       ctx.fillRect(p.x + 5, p.y, 3, 1);
     }
-  if (state === 'play' && !P.dead) {
+  if (state === 'play' && !player.dead) {
     if (mouse.seen && mouse.inside && !isCoarsePointer) {
       const a = mouseAim();
       if (a.tx !== null) {
@@ -2492,7 +2492,7 @@ function render() {
       ctx.fillRect(m.x, m.y - 3, 1, 2);
       ctx.fillRect(m.x, m.y + 2, 1, 2);
     }
-    if (P.compass) {
+    if (player.compass) {
       const dx = door.x + 8 - pcx,
         dy = door.y + 12 - pcy,
         d = Math.hypot(dx, dy);
@@ -2518,8 +2518,8 @@ function render() {
     ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
     ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
   }
-  if (P.trip > 0 && state === 'play') {
-    const tk = clamp(P.trip / 90, 0, 1);
+  if (player.trip > 0 && state === 'play') {
+    const tk = clamp(player.trip / 90, 0, 1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!shimC || shimC.width !== gameCanvas.width || shimC.height !== gameCanvas.height)
       shimC = makeCanvas(gameCanvas.width, gameCanvas.height);
@@ -2636,7 +2636,12 @@ function drawMini() {
     g.fillRect((shop.x0 + 6) * sc - 2, (shop.y0 + 2) * sc, 6, 6);
   }
   g.fillStyle = (frame >> 4) % 2 ? '#fff' : '#f2c84b';
-  g.fillRect(((P.x + P.w / 2) / TILE_SIZE) * sc - 2, ((P.y + P.h / 2) / TILE_SIZE) * sc - 2, 4, 4);
+  g.fillRect(
+    ((player.x + player.w / 2) / TILE_SIZE) * sc - 2,
+    ((player.y + player.h / 2) / TILE_SIZE) * sc - 2,
+    4,
+    4
+  );
 }
 function toggleMap() {
   mapOn = !mapOn;
@@ -2652,36 +2657,46 @@ let hudCache = '',
   hbCache = '';
 function hud() {
   const dep = curDepth(),
-    pz = P.poison > 0;
-  const key = [P.hp, P.money, Math.round(P.fuel), dep, P.maxHp, LANG, pz, level, inVoid].join('|');
+    pz = player.poison > 0;
+  const key = [
+    player.hp,
+    player.money,
+    Math.round(player.fuel),
+    dep,
+    player.maxHp,
+    LANG,
+    pz,
+    level,
+    inVoid,
+  ].join('|');
   $('lvlNum').textContent = inVoid ? '???' : inDebug ? 'DBG' : inTent ? '⌂' : level;
   if (key !== hudCache) {
     hudCache = key;
     let h = '';
-    for (let i = 0; i < Math.max(4, P.maxHp, P.hp); i++) h += heartSVG(i < P.hp, pz);
+    for (let i = 0; i < Math.max(4, player.maxHp, player.hp); i++) h += heartSVG(i < player.hp, pz);
     $('hp').innerHTML = h;
-    $('money').textContent = formatMoney(P.money);
-    $('fuel').style.width = P.fuel + '%';
+    $('money').textContent = formatMoney(player.money);
+    $('fuel').style.width = player.fuel + '%';
     $('depth').textContent = dep + ' m';
   }
-  const pk = clamp((P.poison || 0) / 120, 0, 1),
-    tk = clamp((P.trip || 0) / 90, 0, 1);
+  const pk = clamp((player.poison || 0) / 120, 0, 1),
+    tk = clamp((player.trip || 0) / 90, 0, 1);
   let flt = pk > 0 ? `blur(${(0.5 + pk * 1.3).toFixed(1)}px) saturate(${(1 - pk * 0.35).toFixed(2)})` : '';
   if (tk > 0)
     flt += ` hue-rotate(${Math.round(Math.sin(frame * 0.02) * 160 * tk)}deg) saturate(${(1 + tk * 0.6).toFixed(2)})`;
   if (frame % 15 === 0) {
     const ch = [];
-    if (P.haste > 0)
+    if (player.haste > 0)
       ch.push(
-        `<span class="chip" style="background:#ffb347">${escapeHtml(t('stHaste'))} ${Math.ceil(P.haste / 60)}</span>`
+        `<span class="chip" style="background:#ffb347">${escapeHtml(t('stHaste'))} ${Math.ceil(player.haste / 60)}</span>`
       );
-    if (P.trip > 0)
+    if (player.trip > 0)
       ch.push(
-        `<span class="chip" style="background:#d8a0ff">${escapeHtml(t('stTrip'))} ${Math.ceil(P.trip / 60)}</span>`
+        `<span class="chip" style="background:#d8a0ff">${escapeHtml(t('stTrip'))} ${Math.ceil(player.trip / 60)}</span>`
       );
-    if (P.poison > 0)
+    if (player.poison > 0)
       ch.push(
-        `<span class="chip" style="background:#9be86a">${escapeHtml(t('stPoison'))} ${Math.ceil(P.poison / 60)}</span>`
+        `<span class="chip" style="background:#9be86a">${escapeHtml(t('stPoison'))} ${Math.ceil(player.poison / 60)}</span>`
       );
     const st = $('status'),
       h = ch.join('');
@@ -2690,23 +2705,23 @@ function hud() {
   }
   if (gameCanvas.style.filter !== flt) gameCanvas.style.filter = flt;
   const hk = [
-    P.stones,
-    P.bombs,
-    P.ropes,
-    P.ammo,
-    P.arrows,
-    P.slot,
-    P.wi,
-    P.weapons.length,
-    P.rod,
-    P.pick,
-    P.drill,
-    Math.round(P.fuel),
+    player.stones,
+    player.bombs,
+    player.ropes,
+    player.ammo,
+    player.arrows,
+    player.slot,
+    player.wi,
+    player.weapons.length,
+    player.rod,
+    player.pick,
+    player.drill,
+    Math.round(player.fuel),
     LANG,
-    P.fires,
-    P.planks,
-    P.torches,
-    P.souls,
+    player.fires,
+    player.planks,
+    player.torches,
+    player.souls,
   ].join('|');
   if (hk !== hbCache) {
     hbCache = hk;
@@ -2716,7 +2731,9 @@ function hud() {
   const o = +hv.style.opacity || 0;
   if (o > 0) hv.style.opacity = Math.max(0, o - 0.03).toFixed(2);
   $('vign').style.opacity =
-    P.poison > 0 ? (Math.min(1, P.poison / 90) * (0.75 + 0.25 * Math.sin(frame * 0.12))).toFixed(2) : 0;
+    player.poison > 0
+      ? (Math.min(1, player.poison / 90) * (0.75 + 0.25 * Math.sin(frame * 0.12))).toFixed(2)
+      : 0;
   if (mapOn && frame % 15 === 0) drawMini();
 }
 let toastTimer = 0;

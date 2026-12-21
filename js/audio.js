@@ -350,7 +350,7 @@ const sfx = {
     noise(2.6, 0.09, 120);
     noise(1.8, 0.04, 260);
     shake = Math.max(shake, 2.5);
-    if (P)
+    if (player)
       for (let k = 0; k < 10; k++)
         parts.push({
           x: cam.x + Math.random() * viewWidth,

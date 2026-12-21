@@ -23,11 +23,11 @@ const JUNK_ITEMS = [
     },
     p: 450,
     ic: 'pistol',
-    ok: () => !P.weapons.includes('pistol'),
+    ok: () => !player.weapons.includes('pistol'),
     buy: () => {
       giveWeapon('pistol');
-      P.wdur.pistol = 10;
-      P.ammo += 10;
+      player.wdur.pistol = 10;
+      player.ammo += 10;
     },
   },
   {
@@ -39,11 +39,11 @@ const JUNK_ITEMS = [
     },
     p: 700,
     ic: 'gun',
-    ok: () => !P.weapons.includes('gun'),
+    ok: () => !player.weapons.includes('gun'),
     buy: () => {
       giveWeapon('gun');
-      P.wdur.gun = 6;
-      P.ammo += 6;
+      player.wdur.gun = 6;
+      player.ammo += 6;
     },
   },
   {
@@ -54,7 +54,7 @@ const JUNK_ITEMS = [
     ic: 'ammo',
     ok: () => true,
     buy: () => {
-      P.ammo += 8;
+      player.ammo += 8;
     },
   },
   {
@@ -65,8 +65,8 @@ const JUNK_ITEMS = [
     ic: 'm_scrap',
     ok: () => true,
     buy: () => {
-      P.mats.scrap = (P.mats.scrap || 0) + 3;
-      P.mats.wood = (P.mats.wood || 0) + 2;
+      player.mats.scrap = (player.mats.scrap || 0) + 3;
+      player.mats.wood = (player.mats.wood || 0) + 2;
     },
   },
   {
@@ -78,9 +78,9 @@ const JUNK_ITEMS = [
     },
     p: 180,
     ic: 'fuel',
-    ok: () => P.hasDrill && P.fuel < 100,
+    ok: () => player.hasDrill && player.fuel < 100,
     buy: () => {
-      P.fuel = Math.min(100, P.fuel + 50);
+      player.fuel = Math.min(100, player.fuel + 50);
     },
   },
   {
@@ -93,10 +93,10 @@ const JUNK_ITEMS = [
     p: 900,
     ic: 'drill',
     once: true,
-    ok: () => !P.hasDrill,
+    ok: () => !player.hasDrill,
     buy: () => {
-      P.hasDrill = true;
-      P.fuel = 100;
+      player.hasDrill = true;
+      player.fuel = 100;
       renderHotbar();
     },
   },
@@ -110,9 +110,9 @@ const JUNK_ITEMS = [
     p: 2200,
     ic: 'drill2',
     once: true,
-    ok: () => P.hasDrill && P.drill < 2,
+    ok: () => player.hasDrill && player.drill < 2,
     buy: () => {
-      P.drill = 2;
+      player.drill = 2;
     },
   },
   {
@@ -123,7 +123,7 @@ const JUNK_ITEMS = [
     ic: 'm_beans',
     ok: () => true,
     buy: () => {
-      P.mats.beans = (P.mats.beans || 0) + 3;
+      player.mats.beans = (player.mats.beans || 0) + 3;
     },
   },
   {
@@ -134,7 +134,7 @@ const JUNK_ITEMS = [
     ic: 'plank',
     ok: () => true,
     buy: () => {
-      P.planks = (P.planks || 0) + 6;
+      player.planks = (player.planks || 0) + 6;
       renderHotbar();
     },
   },
@@ -261,27 +261,28 @@ function nearJunk(cx, cy) {
 
 /* ------------------------------------------------ scrap weapons wear out and get tossed */
 function wearWeapon(w) {
-  if (!P.wdur || P.wdur[w] === undefined) return;
-  P.wdur[w]--;
-  if (P.wdur[w] <= 2 && P.wdur[w] > 0) floatText(P.x + 5, P.y - 8, t('creaks'), '#c7d3d9');
-  if (P.wdur[w] <= 0) {
-    const at = P.weapons.indexOf(w);
-    P.weapons = P.weapons.filter(x => x !== w);
-    P.wi = Math.max(0, Math.min(at, P.weapons.length - 1));
-    if (!P.weapons.length && P.slot === 1) P.slot = 5;
+  if (!player.wdur || player.wdur[w] === undefined) return;
+  player.wdur[w]--;
+  if (player.wdur[w] <= 2 && player.wdur[w] > 0)
+    floatText(player.x + 5, player.y - 8, t('creaks'), '#c7d3d9');
+  if (player.wdur[w] <= 0) {
+    const at = player.weapons.indexOf(w);
+    player.weapons = player.weapons.filter(x => x !== w);
+    player.wi = Math.max(0, Math.min(at, player.weapons.length - 1));
+    if (!player.weapons.length && player.slot === 1) player.slot = 5;
     tossed.push({
-      x: P.x + 5,
-      y: P.y + 4,
-      vx: -P.face * 2.2,
+      x: player.x + 5,
+      y: player.y + 4,
+      vx: -player.face * 2.2,
       vy: -3.2,
       rot: 0,
-      vr: -P.face * 0.3,
+      vr: -player.face * 0.3,
       life: 120,
       k: w,
     });
     sfx.knock();
     setTimeout(() => sfx.knock(), 200);
-    floatText(P.x + 5, P.y - 12, t('fellApart', tr(WPN[w].n)), '#ffb0a0');
+    floatText(player.x + 5, player.y - 12, t('fellApart', tr(WPN[w].n)), '#ffb0a0');
     renderHotbar();
     showSlotName();
   }
@@ -331,23 +332,23 @@ function spotCaught(x, y) {
   spotLeft(x, y);
   const s = fishSpots[spotKey(x, y)];
   s.n++;
-  if (s.n >= s.max) setTimeout(() => floatText(P.x + 5, P.y - 10, t('fishGone'), '#c7d3d9'), 700);
+  if (s.n >= s.max) setTimeout(() => floatText(player.x + 5, player.y - 10, t('fishGone'), '#c7d3d9'), 700);
 }
 
 /* ------------------------------------------------ opening walk: out of the tent and into the shaft */
 function startAtTent() {
   if (!surf || !shaft) return;
   const tx = shaft.x - 4;
-  P.x = tx * TILE_SIZE + 3;
-  P.y = surf.top[tx] * TILE_SIZE - P.h - 0.01;
-  P.vx = 0;
-  P.vy = 0;
-  P.face = 1;
-  P.safeFall = true;
-  P.safeShaft = true;
+  player.x = tx * TILE_SIZE + 3;
+  player.y = surf.top[tx] * TILE_SIZE - player.h - 0.01;
+  player.vx = 0;
+  player.vy = 0;
+  player.face = 1;
+  player.safeFall = true;
+  player.safeShaft = true;
   introT = 0;
-  cam.x = P.x - viewWidth / 2;
-  cam.y = P.y - viewHeight / 2;
+  cam.x = player.x - viewWidth / 2;
+  cam.y = player.y - viewHeight / 2;
 }
 function introInput() {
   if (!introT) return false;
@@ -355,21 +356,22 @@ function introInput() {
   for (const k in held) held[k] = false;
   for (const k in hit) hit[k] = false;
   const tx = (shaft.x + 1) * TILE_SIZE;
-  if (introT === 30) floatText(P.x + 5, P.y - 8, t('introSay'), '#efe4d2');
-  if (introT > 70 && P.x + P.w / 2 < tx) {
+  if (introT === 30) floatText(player.x + 5, player.y - 8, t('introSay'), '#efe4d2');
+  if (introT > 70 && player.x + player.w / 2 < tx) {
     held.right = true;
-    if (P.onGround && Math.abs(P.vx) < 0.2 && introT > 80 && introT % 20 === 0) hit.jump = held.jump = true;
+    if (player.onGround && Math.abs(player.vx) < 0.2 && introT > 80 && introT % 20 === 0)
+      hit.jump = held.jump = true;
   }
-  if (P.y > surf.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
+  if (player.y > surf.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
   return true;
 }
 function skipIntro() {
   if (!introT) return;
   introT = 0;
-  P.x = shaft.x * TILE_SIZE + TILE_SIZE - P.w / 2;
-  P.y = surf.ground * TILE_SIZE + 2;
-  P.vx = 0;
-  P.vy = 0.5;
+  player.x = shaft.x * TILE_SIZE + TILE_SIZE - player.w / 2;
+  player.y = surf.ground * TILE_SIZE + 2;
+  player.vx = 0;
+  player.vy = 0.5;
   releaseAll();
 }
 

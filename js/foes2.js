@@ -323,7 +323,7 @@ function updBat(f, dx, dy, dist, sees, fcx, fcy) {
   if (f.hitX) f.vx *= -0.6;
   if (f.hitY) f.vy *= -0.6;
   if (Math.abs(f.vx) > 0.1) f.face = Math.sign(f.vx);
-  if (f.st === 'fly' && state === 'play' && overlap(P, f)) {
+  if (f.st === 'fly' && state === 'play' && overlap(player, f)) {
     hurt(1, 'cBat', fcx);
     f.st = 'flee';
     f.t = 0;
@@ -336,7 +336,7 @@ function updMimic(f, dx, dy, dist, sees, fcx) {
     f.vx = 0;
     move(f);
     if (f.hitY) f.vy = 0;
-    if ((sees && dist < 1.7 * TILE_SIZE) || (state === 'play' && overlap(P, f))) {
+    if ((sees && dist < 1.7 * TILE_SIZE) || (state === 'play' && overlap(player, f))) {
       f.st = 'awake';
       f.vy = -3.2;
       f.hop = 30;
@@ -365,11 +365,11 @@ function updMimic(f, dx, dy, dist, sees, fcx) {
       f.lost = 0;
     }
   } else f.lost = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 7 && !P.climb) {
-      damageFoe(f, 1, P.x + P.w / 2, 'stomp');
-      P.vy = -4.6;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 7 && !player.climb) {
+      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+      player.vy = -4.6;
+      player.peak = player.y;
     } else hurt(1, 'cMimic', fcx);
   }
   return 0.6;
@@ -404,8 +404,8 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
       Math.abs(f.hx - pcx) < 2.6 * TILE_SIZE &&
       f.hy > pcy &&
       f.hy - pcy < 7 * TILE_SIZE &&
-      P.onGround &&
-      !P.dead &&
+      player.onGround &&
+      !player.dead &&
       cellSolid(f.hx, f.hy)
     ) {
       f.st = 'rumble';
@@ -460,7 +460,12 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
   if (f.st === 'lunge' && state === 'play') {
     for (let k = 0; k < f.trail.length; k += 4) {
       const [sx, sy] = f.trail[k];
-      if (sx > P.x - 3 && sx < P.x + P.w + 3 && sy > P.y - 3 && sy < P.y + P.h + 3) {
+      if (
+        sx > player.x - 3 &&
+        sx < player.x + player.w + 3 &&
+        sy > player.y - 3 &&
+        sy < player.y + player.h + 3
+      ) {
         hurt(1, 'cWorm', sx);
         break;
       }
@@ -475,7 +480,7 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
   f.vx = f.vx || 0;
   f.vy = f.vy || 0;
   if (f.fade < 1) f.fade = Math.min(1, f.fade + 0.02);
-  if (sees && dist < 7 * TILE_SIZE && !P.dead) f.chase = 90;
+  if (sees && dist < 7 * TILE_SIZE && !player.dead) f.chase = 90;
   else if (f.chase > 0) f.chase--;
   if (f.st === 'drift') {
     let tx = f.hx + Math.sin(f.t * 0.011 + f.anim) * 22,
@@ -494,8 +499,8 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
     f.vy += ((ay / d) * sp - f.vy) * 0.035;
     f.x += f.vx;
     f.y += f.vy;
-    if (state === 'play' && overlap(P, f) && f.fade >= 1) {
-      P.dark = 720;
+    if (state === 'play' && overlap(player, f) && f.fade >= 1) {
+      player.dark = 720;
       sfx.wispSteal();
       floatText(fcx, f.y - 8, t('lightStolen'), '#9fe8ff');
       f.st = 'flee';
@@ -580,11 +585,11 @@ function updFrog(f, dx, dy, dist, sees, fcx) {
     f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 6 && !P.climb) {
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 6 && !player.climb) {
       killFoe(f, 'stomp');
-      P.vy = -4.6;
-      P.peak = P.y;
+      player.vy = -4.6;
+      player.peak = player.y;
     } else {
       if (f.pz) poisonHit(1, 'cFrog', fcx, 360);
       else hurt(1, 'cFrog', fcx);
@@ -708,7 +713,7 @@ const EXTRA_KILL = {
     particle(f.x + 4, f.y + 4, ['#ffffff', '#c8fbff', '#7fe8ff'], 24, 2.4, 46, 0, 1);
     addMoney(120, f.x + 4, f.y - 6, '#c8fbff');
     dropMat('spores', f.x + 4, f.y + 4, 2);
-    if (P) P.dark = 0;
+    if (player) player.dark = 0;
     flashes.push({ x: f.x + 4, y: f.y + 4, life: 18, max: 18, r: 4 * TILE_SIZE });
   },
 };
@@ -855,8 +860,8 @@ function drawWisp(f) {
   ctx.arc(x, y, 2.8, 0, 7);
   ctx.fill();
   // eyes that watch you when you are near
-  if (P && Math.hypot(P.x - f.x, P.y - f.y) < 4 * TILE_SIZE && f.st === 'drift') {
-    const lx = clamp((P.x - f.x) / 40, -0.8, 0.8),
+  if (player && Math.hypot(player.x - f.x, player.y - f.y) < 4 * TILE_SIZE && f.st === 'drift') {
+    const lx = clamp((player.x - f.x) / 40, -0.8, 0.8),
       blink = ((frame + f.anim * 7) | 0) % 200 < 6;
     ctx.fillStyle = `rgba(20,50,80,${0.85 * a})`;
     if (blink) {

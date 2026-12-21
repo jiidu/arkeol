@@ -119,7 +119,7 @@ NPCD.soldier = {
     ],
   },
   gift() {
-    P.bombs += 3;
+    player.bombs += 3;
     renderHotbar();
     return LANG === 'fi'
       ? 'Ota nämä. En halua niitä enää. Käytä niitä kiviin, älä ihmisiin. (+3 pommia)'
@@ -210,16 +210,16 @@ function alienTalk(n) {
     n.gift = true;
     store.stats.talks++;
     save();
-    if (!(P.drill > 2)) {
-      P.hasDrill = true;
-      P.drill = 3;
-      P.fuel = 100;
+    if (!(player.drill > 2)) {
+      player.hasDrill = true;
+      player.drill = 3;
+      player.fuel = 100;
       gift = TL('Laser drill', 'Laserpora');
-    } else if (!P.weapons.includes('laser')) {
+    } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
       gift = TL('Laser pistol', 'Laserase');
     } else {
-      P.fuel = 100;
+      player.fuel = 100;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
       gift = TL('A map of this layer', 'Tämän kerroksen kartta');
@@ -332,7 +332,7 @@ sfx.laser = () => {
   tone(2600, 0.08, 'sine', 0.015, -1800);
 };
 DEMON_FIRE.laser = (a, cx) => {
-  const p = P,
+  const p = player,
     ca = Math.cos(a.ang),
     sa = Math.sin(a.ang);
   p.wcd = WPN.laser.cd;
@@ -386,9 +386,11 @@ TRACKS.peace = {
   tension: false,
 };
 const nearPeace = () =>
-  P &&
+  player &&
   npcs.some(
-    n => n.type === 'soldier' && Math.hypot(n.x - (P.x + P.w / 2), n.y - (P.y + P.h)) < 8 * TILE_SIZE
+    n =>
+      n.type === 'soldier' &&
+      Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 8 * TILE_SIZE
   );
 
 /* ================================================= a bit of their own world around each person */
@@ -567,7 +569,7 @@ function peopleLight(hole, glows) {
 }
 function updPeople() {
   for (const n of npcs) {
-    if (Math.abs(n.x - (P.x + P.w / 2)) > viewWidth) continue;
+    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
     updDog(n);
     if (n.type === 'soldier' && frame % 90 === 0) {
       const tx = Math.floor(n.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
@@ -898,9 +900,9 @@ const inViewWorld = (x, y) =>
 
 /* ================================================= sitting by a fire mends you */
 function updFireRest() {
-  if (!P || P.dead || P.hp >= P.maxHp || frame % 24) return;
-  const cx = P.x + P.w / 2,
-    cy = P.y + P.h / 2;
+  if (!player || player.dead || player.hp >= player.maxHp || frame % 24) return;
+  const cx = player.x + player.w / 2,
+    cy = player.y + player.h / 2;
   const near =
     decos.some(
       d =>
@@ -916,11 +918,11 @@ function updFireRest() {
         Math.abs(n.y - 8 - cy) < 1.6 * TILE_SIZE
     );
   if (!near) return;
-  P.hp = Math.min(P.maxHp, P.hp + 1);
-  P.poison = 0;
+  player.hp = Math.min(player.maxHp, player.hp + 1);
+  player.poison = 0;
   sfx.pickup && sfx.pickup();
-  particle(cx, P.y + 2, ['#ff8a7a', '#ffcf7a'], 6, 1, 22, -0.02, 1);
-  floatText(cx, P.y - 8, '+1 ♥', '#ff8a7a');
+  particle(cx, player.y + 2, ['#ff8a7a', '#ffcf7a'], 6, 1, 22, -0.02, 1);
+  floatText(cx, player.y - 8, '+1 ♥', '#ff8a7a');
 }
 
 /* ================================================= no enemies right next to people or old computers */

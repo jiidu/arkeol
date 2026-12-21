@@ -18,11 +18,12 @@ Done:
 - JavaScript and CSS are formatted with Prettier (see `DEVELOPING.md`).
 - `core.js`: descriptive names for its shared globals (`TILE_SIZE`, `pixelScale`, `IS_SOLID`, …),
   named constants, per-tile `TILE_PROPERTIES`, shared `readSavedStore()`.
+- The player object `P` is now `player`, and the per-tile damage array `dmgA` is `tileDamage`.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
-- Rename short global names defined in other files, e.g. `P` → `player`, `dmgA` → `tileDamage`,
-  `R()` → a descriptive drawing helper name, and short local names inside functions.
+- Rename short global names defined in other files, e.g. `R()` → a descriptive drawing helper
+  name, and short local names inside functions.
 - Replace magic numbers with named constants that explain the value.
 - Split long functions such as `breakTile()`, `genLevel()` and `render()` into smaller ones.
 - Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).

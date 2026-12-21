@@ -27,7 +27,7 @@ const RECIPES = [
     ic: 'rope',
     start: 1,
     make: () => {
-      P.ropes++;
+      player.ropes++;
     },
   },
   {
@@ -41,7 +41,7 @@ const RECIPES = [
     ic: 'torch',
     start: 1,
     make: () => {
-      P.torches = (P.torches || 0) + 1;
+      player.torches = (player.torches || 0) + 1;
     },
   },
   {
@@ -51,11 +51,11 @@ const RECIPES = [
     need: { fiber: 2, spores: 1 },
     ic: 'bandage',
     start: 1,
-    ok: () => P.hp < 8 || P.poison > 0,
+    ok: () => player.hp < 8 || player.poison > 0,
     make: () => {
-      P.hp = Math.min(8, P.hp + 1);
-      P.maxHp = Math.max(P.maxHp, P.hp);
-      P.poison = 0;
+      player.hp = Math.min(8, player.hp + 1);
+      player.maxHp = Math.max(player.maxHp, player.hp);
+      player.poison = 0;
     },
   },
   {
@@ -70,7 +70,7 @@ const RECIPES = [
     start: 1,
     station: 1,
     make: () => {
-      P.ladders = (P.ladders || 0) + 1;
+      player.ladders = (player.ladders || 0) + 1;
     },
   },
   {
@@ -90,7 +90,7 @@ const RECIPES = [
     need: { wood: 1, bone: 1 },
     ic: 'arrows',
     make: () => {
-      P.arrows += 5;
+      player.arrows += 5;
     },
   },
   {
@@ -104,7 +104,7 @@ const RECIPES = [
     ic: 'plank',
     start: 1,
     make: () => {
-      P.planks = (P.planks || 0) + 3;
+      player.planks = (player.planks || 0) + 3;
     },
   },
   {
@@ -118,7 +118,7 @@ const RECIPES = [
     ic: 'campfireI',
     start: 1,
     make: () => {
-      P.fires = (P.fires || 0) + 1;
+      player.fires = (player.fires || 0) + 1;
     },
   },
   {
@@ -179,8 +179,8 @@ const RECIPES = [
     ic: 'stew',
     station: 1,
     make: () => {
-      P.hp = Math.min(8, P.hp + 2);
-      P.maxHp = Math.max(P.maxHp, P.hp);
+      player.hp = Math.min(8, player.hp + 2);
+      player.maxHp = Math.max(player.maxHp, player.hp);
     },
   },
   {
@@ -191,7 +191,7 @@ const RECIPES = [
     ic: 'bomb',
     station: 1,
     make: () => {
-      P.bombs++;
+      player.bombs++;
     },
   },
   {
@@ -205,7 +205,7 @@ const RECIPES = [
     ic: 'souls',
     start: 1,
     make: () => {
-      P.souls = (P.souls || 0) + 8;
+      player.souls = (player.souls || 0) + 8;
     },
   },
   {
@@ -216,12 +216,12 @@ const RECIPES = [
     ic: 'ammo',
     station: 1,
     make: () => {
-      P.ammo += 4;
+      player.ammo += 4;
     },
   },
 ];
 RECIPES.find(r => r.id === 'silkrope').make = () => {
-  P.ropes++;
+  player.ropes++;
 };
 store.recipes = store.recipes || {};
 (function () {
@@ -240,16 +240,16 @@ const MEALS = {
 };
 function eatMeal(id) {
   const m = MEALS[id];
-  if (!(P.meals[id] > 0)) return;
-  P.meals[id]--;
+  if (!(player.meals[id] > 0)) return;
+  player.meals[id]--;
   sfx.eat();
-  P.hp = Math.min(8, P.hp + m.hp);
-  P.maxHp = Math.max(P.maxHp, P.hp);
-  if (m.cure) P.poison = 0;
-  if (m.haste) P.haste = 1200;
+  player.hp = Math.min(8, player.hp + m.hp);
+  player.maxHp = Math.max(player.maxHp, player.hp);
+  if (m.cure) player.poison = 0;
+  if (m.haste) player.haste = 1200;
   const r = RECIPES.find(q => q.id === id);
-  floatText(P.x + 5, P.y - 10, tr(r.n), '#ffcf7a');
-  particle(P.x + 5, P.y + 4, ['#ffcf7a', '#ff8a7a'], 12, 1.6, 24, 0, 1);
+  floatText(player.x + 5, player.y - 10, tr(r.n), '#ffcf7a');
+  particle(player.x + 5, player.y + 4, ['#ffcf7a', '#ff8a7a'], 12, 1.6, 24, 0, 1);
 }
 function learnRecipe(id, x, y) {
   if (!id || knowsRecipe(id)) return false;
@@ -282,7 +282,7 @@ function dropMat(mat, x, y, n = 1) {
     });
 }
 function gainMat(mat, n, x, y) {
-  P.mats[mat] = (P.mats[mat] || 0) + n;
+  player.mats[mat] = (player.mats[mat] || 0) + n;
   sfx.pickup();
   if (x !== undefined) floatText(x, y, `+${n} ${tr(MATS[mat].n)}`, MATS[mat].c);
 }
@@ -342,9 +342,9 @@ function harvestBox(box) {
 
 /* ------------------------------------------------ workbench = a campfire (or the coffee-boiler's fire) */
 function nearStation() {
-  if (!P) return false;
-  const cx = P.x + P.w / 2,
-    cy = P.y + P.h / 2;
+  if (!player) return false;
+  const cx = player.x + player.w / 2,
+    cy = player.y + player.h / 2;
   return (
     decos.some(
       d =>
@@ -357,35 +357,35 @@ function nearStation() {
 
 /* ------------------------------------------------ placing torches and ladders */
 function placeTorch() {
-  if (!(P.torches > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
-    ty = Math.floor((P.y + P.h / 2) / TILE_SIZE);
+  if (!(player.torches > 0)) return false;
+  const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    ty = Math.floor((player.y + player.h / 2) / TILE_SIZE);
   if (
     IS_SOLID[tileAt(tx, ty)] ||
     decos.some(d => !d.dead && d.tx === tx && d.ty === ty && (d.k === 'torch' || d.k === 'ftorch'))
   )
     return false;
   let d = null;
-  if (isSolid(tx + P.face, ty)) d = { tx, ty, k: 'torch', sx: P.face, sy: 0 };
-  else if (isSolid(tx - P.face, ty)) d = { tx, ty, k: 'torch', sx: -P.face, sy: 0 };
+  if (isSolid(tx + player.face, ty)) d = { tx, ty, k: 'torch', sx: player.face, sy: 0 };
+  else if (isSolid(tx - player.face, ty)) d = { tx, ty, k: 'torch', sx: -player.face, sy: 0 };
   else {
-    const fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
+    const fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
     if (isSolid(tx, fy + 1)) d = { tx, ty: fy, k: 'ftorch', sx: 0, sy: 1 };
   }
   if (!d) return false;
   decos.push(d);
-  P.torches--;
+  player.torches--;
   sfx.click();
   particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#ffcf7a', '#ffb347'], 8, 1, 20, -0.02, 1);
   return true;
 }
 function placeLadder() {
-  if (!(P.ladders > 0)) return false;
-  const tx = Math.floor((P.x + P.w / 2) / TILE_SIZE),
-    fy = Math.floor((P.y + P.h - 1) / TILE_SIZE);
+  if (!(player.ladders > 0)) return false;
+  const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
   let lad = null;
-  if (P.onGround) {
-    const fx = tx + P.face;
+  if (player.onGround) {
+    const fx = tx + player.face;
     if (!isSolid(fx, fy) && !isSolid(fx, fy + 1)) {
       let len = 0;
       while (len < 12 && !isSolid(fx, fy + len)) len++;
@@ -403,14 +403,14 @@ function placeLadder() {
   }
   if (!lad) return false;
   ropes.push({ tx: lad.tx, top: lad.top, len: lad.len, cur: lad.len, head: lad.top * TILE_SIZE, lad: true });
-  P.ladders--;
+  player.ladders--;
   sfx.knock();
   return true;
 }
 
 /* ------------------------------------------------ crafting screen */
 function openCraft() {
-  if (state !== 'play' || !P) return;
+  if (state !== 'play' || !player) return;
   state = 'craft';
   releaseAll();
   renderCraft();
@@ -431,14 +431,14 @@ function renderCraft() {
   mr.innerHTML = '';
   for (const k of MATKEYS) {
     const s = document.createElement('span');
-    s.className = 'mat' + (P.mats[k] || 0 ? '' : ' zero');
-    s.innerHTML = `<img alt="" src="${ICON['m_' + k]}"><b>${P.mats[k] || 0}</b><small>${escapeHtml(tr(MATS[k].n))}</small>`;
+    s.className = 'mat' + (player.mats[k] || 0 ? '' : ' zero');
+    s.innerHTML = `<img alt="" src="${ICON['m_' + k]}"><b>${player.mats[k] || 0}</b><small>${escapeHtml(tr(MATS[k].n))}</small>`;
     mr.append(s);
   }
   const pl = $('craftPlace');
   pl.innerHTML = '';
   for (const id of Object.keys(MEALS)) {
-    const n = P.meals[id] || 0;
+    const n = player.meals[id] || 0;
     if (!n) continue;
     const r = RECIPES.find(q => q.id === id),
       b = document.createElement('button');
@@ -451,7 +451,7 @@ function renderCraft() {
     });
     pl.append(b);
   }
-  for (const [id, cnt, fn] of [['ladder', P.ladders || 0, placeLadder]]) {
+  for (const [id, cnt, fn] of [['ladder', player.ladders || 0, placeLadder]]) {
     if (!cnt) continue;
     const b = document.createElement('button');
     b.type = 'button';
@@ -461,7 +461,7 @@ function renderCraft() {
       closeCraft();
       if (!fn()) {
         sfx.nope();
-        floatText(P.x + 5, P.y - 8, t('cantPlace'), '#ffb0a0');
+        floatText(player.x + 5, player.y - 8, t('cantPlace'), '#ffb0a0');
       }
     });
     pl.append(b);
@@ -483,12 +483,12 @@ function renderCraft() {
     const needs = Object.entries(r.need)
       .map(
         ([m, n]) =>
-          `<i class="${(P.mats[m] || 0) >= n ? 'ok' : 'no'}"><img alt="" src="${ICON['m_' + m]}">${P.mats[m] || 0}/${n}</i>`
+          `<i class="${(player.mats[m] || 0) >= n ? 'ok' : 'no'}"><img alt="" src="${ICON['m_' + m]}">${player.mats[m] || 0}/${n}</i>`
       )
       .join('');
     d.innerHTML = `<img alt="" src="${ICON[r.ic]}"><div><b>${escapeHtml(tr(r.n))}${r.station ? ` <em class="fireTag">${escapeHtml(t('fireTag'))}</em>` : ''}</b><span>${escapeHtml(tr(r.d))}</span><span class="needs">${needs}</span></div>`;
     const can =
-      Object.entries(r.need).every(([m, n]) => (P.mats[m] || 0) >= n) &&
+      Object.entries(r.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
       (!r.station || at) &&
       (r.meal || !r.ok || r.ok());
     const b = document.createElement('button');
@@ -496,8 +496,8 @@ function renderCraft() {
     b.textContent = t('make');
     b.disabled = !can;
     b.addEventListener('click', () => {
-      for (const [m, n] of Object.entries(r.need)) P.mats[m] -= n;
-      if (r.meal) P.meals[r.id] = (P.meals[r.id] || 0) + 1;
+      for (const [m, n] of Object.entries(r.need)) player.mats[m] -= n;
+      if (r.meal) player.meals[r.id] = (player.meals[r.id] || 0) + 1;
       else r.make();
       sfx.buy();
       store.stats.crafts = (store.stats.crafts || 0) + 1;
