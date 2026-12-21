@@ -614,154 +614,201 @@ function windAt(tx) {
     Math.sin(frame * 0.004) * 0.35
   );
 }
+// Tree heights in pixels for the four variants: two oaks, a pine and a birch.
+const TREE_HEIGHTS = [44, 54, 48, 58];
+// Leaf colours by season: dark, middle and light crown layers, then the speckle colour. Oaks come in
+// two colourings (variant 0 and 1); winter has no leaves.
+const LEAF_PALETTES = {
+  autumn: {
+    birch: ['#8a6a10', '#c8a020', '#f0c840', '#fff080'],
+    oak: [
+      ['#6a2a10', '#a84a18', '#d87a28', '#f0b040'],
+      ['#5a3a10', '#9a6a1a', '#c89a2a', '#f0d060'],
+    ],
+  },
+  spring: {
+    birch: ['#4a7a2a', '#6aa03a', '#9ac858', '#d8f0a0'],
+    oak: [
+      ['#2e5a24', '#4a7a32', '#6aa046', '#ffc8e0'],
+      ['#2e5a24', '#4a7a32', '#6aa046', '#fff0f4'],
+    ],
+  },
+  summer: {
+    birch: ['#3f5a26', '#5a7a30', '#86a648', '#b0c868'],
+    oak: [
+      ['#22381c', '#2f4a26', '#44662f', '#6a8a3e'],
+      ['#263c1e', '#36522a', '#4c6e32', '#76963f'],
+    ],
+  },
+};
+// The crown is made of these blobs: x and y offset from its centre, and radius.
+const CROWN_BLOBS = [
+  [0, -2, 10],
+  [-8, 4, 8],
+  [8, 5, 8],
+  [-4, -9, 8],
+  [5, -8, 7],
+  [0, 8, 8],
+  [-11, -2, 6],
+  [11, -1, 6],
+];
+// Bare branches drawn in winter: start x, y and end x, y relative to where they leave the trunk.
+const WINTER_BRANCHES = [
+  [0, 0, -10, -16],
+  [0, -4, 9, -18],
+  [-6, -8, -12, -20],
+  [5, -10, 10, -22],
+  [0, -12, 1, -26],
+];
+
 function drawTree(x, y, variant, tx) {
-  const H = [44, 54, 48, 58][variant],
-    w = windAt(tx),
+  const height = TREE_HEIGHTS[variant],
     base = y + 16,
-    cx = x + 8;
+    centerX = x + 8;
   const kind = variant === 2 ? 'pine' : variant === 3 ? 'birch' : 'oak';
-  const bend = w * (kind === 'pine' ? 2 : 3),
-    topY = base - H;
-  // trunk: tapered, bent slightly by the wind
-  const tc = kind === 'birch' ? '#d9d2c2' : '#4a3220',
-    th = kind === 'birch' ? '#f0ead8' : '#654330';
-  for (let yy = 0; yy < H - 8; yy++) {
-    const k = yy / (H - 8),
-      ww = Math.max(2, Math.round(6 - k * 3)),
-      ox = Math.round(bend * k * k);
-    fillRect(cx - Math.floor(ww / 2) + ox, base - yy - 1, ww, 1, tc);
-    fillRect(cx - Math.floor(ww / 2) + ox, base - yy - 1, 1, 1, th);
-    if (kind === 'birch' && (yy * 7 + tx) % 9 === 0) fillRect(cx - 1 + ox, base - yy - 1, 2, 1, '#2a2420');
+  const tree = {
+    tx,
+    variant,
+    kind,
+    height,
+    base,
+    centerX,
+    topY: base - height,
+    bend: windAt(tx) * (kind === 'pine' ? 2 : 3),
+    barkColor: kind === 'birch' ? '#d9d2c2' : '#4a3220',
+    season: surface ? skyState.season : 'summer',
+  };
+  drawTreeTrunk(tree);
+  if (tree.season === 'winter' && kind !== 'pine') drawWinterBranches(tree);
+  else if (kind === 'pine') drawPineTiers(tree);
+  else drawLeafyCrown(tree);
+}
+// Tapered and bent slightly by the wind; oaks and birches fork into two branches.
+function drawTreeTrunk(tree) {
+  const { kind, height, base, centerX, bend, barkColor, tx } = tree;
+  const highlight = kind === 'birch' ? '#f0ead8' : '#654330';
+  for (let yy = 0; yy < height - 8; yy++) {
+    const k = yy / (height - 8),
+      width = Math.max(2, Math.round(6 - k * 3)),
+      offsetX = Math.round(bend * k * k);
+    fillRect(centerX - Math.floor(width / 2) + offsetX, base - yy - 1, width, 1, barkColor);
+    fillRect(centerX - Math.floor(width / 2) + offsetX, base - yy - 1, 1, 1, highlight);
+    if (kind === 'birch' && (yy * 7 + tx) % 9 === 0)
+      fillRect(centerX - 1 + offsetX, base - yy - 1, 2, 1, '#2a2420');
   }
   if (kind !== 'pine') {
-    ctx.strokeStyle = tc;
+    ctx.strokeStyle = barkColor;
     ctx.lineWidth = 2;
-    const by = base - H * 0.55;
+    const forkY = base - height * 0.55;
     ctx.beginPath();
-    ctx.moveTo(cx + bend * 0.3, by);
-    ctx.lineTo(cx - 7 + bend * 0.6, by - 9);
-    ctx.moveTo(cx + 1 + bend * 0.35, by + 3);
-    ctx.lineTo(cx + 8 + bend * 0.6, by - 6);
+    ctx.moveTo(centerX + bend * 0.3, forkY);
+    ctx.lineTo(centerX - 7 + bend * 0.6, forkY - 9);
+    ctx.moveTo(centerX + 1 + bend * 0.35, forkY + 3);
+    ctx.lineTo(centerX + 8 + bend * 0.6, forkY - 6);
     ctx.stroke();
   }
-  fillRect(cx - 4, base - 2, 9, 2, tc);
-  fillRect(cx - 5, base - 1, 11, 1, kind === 'birch' ? '#bdb5a3' : '#3a2618'); // root flare
-  const SEA = surface ? skyState.season : 'summer';
-  if (SEA === 'winter' && kind !== 'pine') {
-    ctx.strokeStyle = tc;
-    ctx.lineWidth = 1;
-    const by = base - H * 0.55;
-    for (const [ax, ay, bx2, by2] of [
-      [0, 0, -10, -16],
-      [0, -4, 9, -18],
-      [-6, -8, -12, -20],
-      [5, -10, 10, -22],
-      [0, -12, 1, -26],
-    ]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + ax + bend * 0.5, by + ay);
-      ctx.lineTo(cx + bx2 + bend * 0.8, by + by2);
-      ctx.stroke();
-      fillRect(Math.round(cx + bx2 + bend * 0.8) - 1, Math.round(by + by2), 3, 1, '#eef2fa');
-    }
-    return;
+  fillRect(centerX - 4, base - 2, 9, 2, barkColor);
+  fillRect(centerX - 5, base - 1, 11, 1, kind === 'birch' ? '#bdb5a3' : '#3a2618'); // root flare
+}
+// Leafless twigs with snow on their tips.
+function drawWinterBranches(tree) {
+  const { height, base, centerX, bend, barkColor } = tree;
+  ctx.strokeStyle = barkColor;
+  ctx.lineWidth = 1;
+  const forkY = base - height * 0.55;
+  for (const [startX, startY, endX, endY] of WINTER_BRANCHES) {
+    ctx.beginPath();
+    ctx.moveTo(centerX + startX + bend * 0.5, forkY + startY);
+    ctx.lineTo(centerX + endX + bend * 0.8, forkY + endY);
+    ctx.stroke();
+    fillRect(Math.round(centerX + endX + bend * 0.8) - 1, Math.round(forkY + endY), 3, 1, '#eef2fa');
   }
-  if (kind === 'pine') {
-    const tiers = 5,
-      cols = SEA === 'winter' ? ['#1f3a2c', '#e8eef8', '#ffffff'] : ['#1f3a24', '#28482c', '#305634'];
-    for (let i = 0; i < tiers; i++) {
-      const k = i / (tiers - 1),
-        ty = topY + 6 + (i * (H - 14)) / tiers,
-        hw = 4 + k * 10,
-        ox = bend * (1 - k * 0.6) + Math.sin(frame * 0.05 + i + tx) * 0.4 * (1 - k);
-      ctx.fillStyle = cols[0];
-      ctx.beginPath();
-      ctx.moveTo(cx + ox, ty - 6);
-      ctx.lineTo(cx + ox + hw, ty + 8);
-      ctx.lineTo(cx + ox - hw, ty + 8);
-      ctx.fill();
-      ctx.fillStyle = cols[1];
-      ctx.beginPath();
-      ctx.moveTo(cx + ox, ty - 6);
-      ctx.lineTo(cx + ox - 1, ty + 8);
-      ctx.lineTo(cx + ox - hw, ty + 8);
-      ctx.fill();
-      ctx.fillStyle = cols[2];
-      ctx.fillRect(Math.round(cx + ox - hw * 0.6), Math.round(ty + 6), Math.round(hw * 0.5), 1);
-    }
-    return;
+}
+// Five triangular tiers, white with snow in winter.
+function drawPineTiers(tree) {
+  const { height, centerX, topY, bend, season, tx } = tree;
+  const tiers = 5,
+    colors = season === 'winter' ? ['#1f3a2c', '#e8eef8', '#ffffff'] : ['#1f3a24', '#28482c', '#305634'];
+  for (let i = 0; i < tiers; i++) {
+    const k = i / (tiers - 1),
+      tierY = topY + 6 + (i * (height - 14)) / tiers,
+      halfWidth = 4 + k * 10,
+      offsetX = bend * (1 - k * 0.6) + Math.sin(frame * 0.05 + i + tx) * 0.4 * (1 - k);
+    ctx.fillStyle = colors[0];
+    ctx.beginPath();
+    ctx.moveTo(centerX + offsetX, tierY - 6);
+    ctx.lineTo(centerX + offsetX + halfWidth, tierY + 8);
+    ctx.lineTo(centerX + offsetX - halfWidth, tierY + 8);
+    ctx.fill();
+    ctx.fillStyle = colors[1];
+    ctx.beginPath();
+    ctx.moveTo(centerX + offsetX, tierY - 6);
+    ctx.lineTo(centerX + offsetX - 1, tierY + 8);
+    ctx.lineTo(centerX + offsetX - halfWidth, tierY + 8);
+    ctx.fill();
+    ctx.fillStyle = colors[2];
+    ctx.fillRect(
+      Math.round(centerX + offsetX - halfWidth * 0.6),
+      Math.round(tierY + 6),
+      Math.round(halfWidth * 0.5),
+      1
+    );
   }
-  // leafy crown: clusters of blobs in three tones, each swaying a little on its own
-  const pal =
-    SEA === 'autumn'
-      ? kind === 'birch'
-        ? ['#8a6a10', '#c8a020', '#f0c840', '#fff080']
-        : [
-            ['#6a2a10', '#a84a18', '#d87a28', '#f0b040'],
-            ['#5a3a10', '#9a6a1a', '#c89a2a', '#f0d060'],
-          ][variant & 1]
-      : SEA === 'spring'
-        ? kind === 'birch'
-          ? ['#4a7a2a', '#6aa03a', '#9ac858', '#d8f0a0']
-          : [
-              ['#2e5a24', '#4a7a32', '#6aa046', '#ffc8e0'],
-              ['#2e5a24', '#4a7a32', '#6aa046', '#fff0f4'],
-            ][variant & 1]
-        : kind === 'birch'
-          ? ['#3f5a26', '#5a7a30', '#86a648', '#b0c868']
-          : [
-              ['#22381c', '#2f4a26', '#44662f', '#6a8a3e'],
-              ['#263c1e', '#36522a', '#4c6e32', '#76963f'],
-            ][variant & 1];
-  const blobs = [
-    [0, -2, 10],
-    [-8, 4, 8],
-    [8, 5, 8],
-    [-4, -9, 8],
-    [5, -8, 7],
-    [0, 8, 8],
-    [-11, -2, 6],
-    [11, -1, 6],
-  ];
-  const cy = topY + 12;
+}
+// Clusters of blobs in three tones, each swaying a little on its own, with speckled highlights.
+function drawLeafyCrown(tree) {
+  const { kind, variant, centerX, topY, bend, season, tx } = tree;
+  const seasonPalettes = LEAF_PALETTES[season] || LEAF_PALETTES.summer;
+  const palette = kind === 'birch' ? seasonPalettes.birch : seasonPalettes.oak[variant & 1];
+  const crownY = topY + 12;
   for (let layer = 0; layer < 3; layer++) {
-    for (let i = 0; i < blobs.length; i++) {
-      const [bx, by, br] = blobs[i],
-        sw = bend * (1 - by / 40) + Math.sin(frame * 0.06 + i * 1.7 + tx) * 0.6;
-      const lx = layer === 0 ? 1.5 : layer === 2 ? -1.5 : 0,
-        ly = layer === 0 ? 2 : layer === 2 ? -2 : 0,
-        rr = br - (layer === 2 ? 3 : layer === 1 ? 1 : 0);
-      if (rr <= 0) continue;
-      ctx.fillStyle = pal[layer];
+    for (let i = 0; i < CROWN_BLOBS.length; i++) {
+      const [blobX, blobY, blobRadius] = CROWN_BLOBS[i],
+        sway = bend * (1 - blobY / 40) + Math.sin(frame * 0.06 + i * 1.7 + tx) * 0.6;
+      // the dark layer sits low and right, the light one high and left, each smaller than the last
+      const layerX = layer === 0 ? 1.5 : layer === 2 ? -1.5 : 0,
+        layerY = layer === 0 ? 2 : layer === 2 ? -2 : 0,
+        radius = blobRadius - (layer === 2 ? 3 : layer === 1 ? 1 : 0);
+      if (radius <= 0) continue;
+      ctx.fillStyle = palette[layer];
       ctx.beginPath();
-      ctx.arc(Math.round(cx + bx + sw + lx), Math.round(cy + by + ly), rr, 0, 7);
+      ctx.arc(Math.round(centerX + blobX + sway + layerX), Math.round(crownY + blobY + layerY), radius, 0, 7);
       ctx.fill();
     }
   }
-  // speckled leaf highlights
   for (let i = 0; i < 14; i++) {
     const h = hash(tx * 31 + i, variant + 5) >>> 0,
-      px = (h % 22) - 11,
-      py = ((h >>> 5) % 20) - 12,
-      sw = bend * (1 - py / 40) + Math.sin(frame * 0.07 + i) * 0.7;
-    fillRect(Math.round(cx + px + sw), Math.round(cy + py), ((h >> 9) & 1) + 1, 1, pal[3]);
+      speckleX = (h % 22) - 11,
+      speckleY = ((h >>> 5) % 20) - 12,
+      sway = bend * (1 - speckleY / 40) + Math.sin(frame * 0.07 + i) * 0.7;
+    fillRect(
+      Math.round(centerX + speckleX + sway),
+      Math.round(crownY + speckleY),
+      ((h >> 9) & 1) + 1,
+      1,
+      palette[3]
+    );
   }
-  // falling leaves
+  maybeDropLeaf(tree, crownY, palette);
+}
+// Now and then a leaf comes loose; many more in autumn.
+function maybeDropLeaf(tree, crownY, palette) {
+  const { centerX, bend, season, tx } = tree;
   if (
     state !== 'over' &&
-    Math.random() < (SEA === 'autumn' ? 0.03 : 0.006) &&
-    leaves.length < (SEA === 'autumn' ? 90 : 40)
+    Math.random() < (season === 'autumn' ? 0.03 : 0.006) &&
+    leaves.length < (season === 'autumn' ? 90 : 40)
   ) {
-    const a = Math.random() * Math.PI * 2,
-      r = Math.random() * 12;
+    const angle = Math.random() * Math.PI * 2,
+      distance = Math.random() * 12;
     leaves.push({
-      x: cx + Math.cos(a) * r + bend,
-      y: cy + Math.sin(a) * r * 0.7,
+      x: centerX + Math.cos(angle) * distance + bend,
+      y: crownY + Math.sin(angle) * distance * 0.7,
       vy: 0.15,
       ph: Math.random() * 6,
       t: 0,
       rest: 0,
-      col: pal[2 + (Math.random() < 0.5 ? 0 : 1)],
+      col: palette[2 + (Math.random() < 0.5 ? 0 : 1)],
       tx,
     });
   }
