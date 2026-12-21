@@ -478,6 +478,16 @@ function wormBitesPlayer(foe) {
     }
   }
 }
+/* A wisp drifts around its home spot, follows the player it sees, steals the player's light on
+   touch, then flees, fades out and reappears somewhere far away. */
+const WISP_NOTICE_RANGE = 7 * TILE_SIZE;
+const WISP_CHASE_STEPS = 90;
+// How long the stolen light stays dimmed, in frames.
+const WISP_DARKNESS_STEPS = 720;
+const WISP_FADE_OUT_STEPS = 110;
+const WISP_RESPAWN_DISTANCE = 14 * TILE_SIZE;
+const WISP_TRAIL_LENGTH = 7;
+
 function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.t++;
   const pcx = fcx + dx,
@@ -485,64 +495,14 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.vx = foe.vx || 0;
   foe.vy = foe.vy || 0;
   if (foe.fade < 1) foe.fade = Math.min(1, foe.fade + 0.02);
-  if (sees && dist < 7 * TILE_SIZE && !player.dead) foe.chase = 90;
+  if (sees && dist < WISP_NOTICE_RANGE && !player.dead) foe.chase = WISP_CHASE_STEPS;
   else if (foe.chase > 0) foe.chase--;
-  if (foe.st === 'drift') {
-    let tx = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
-      ty = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
-    if (foe.chase > 0) {
-      tx = pcx;
-      ty = pcy - 4;
-    }
-    // smooth steering: ease toward a desired velocity instead of stepping straight at the target
-    const ax = tx - fcx,
-      ay = ty - fcy,
-      d = Math.hypot(ax, ay) || 1,
-      top = foe.chase > 0 ? 0.5 : 0.28,
-      sp = top * Math.min(1, d / 18);
-    foe.vx += ((ax / d) * sp - foe.vx) * 0.035;
-    foe.vy += ((ay / d) * sp - foe.vy) * 0.035;
-    foe.x += foe.vx;
-    foe.y += foe.vy;
-    if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
-      player.dark = 720;
-      sfx.wispSteal();
-      floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
-      foe.st = 'flee';
-      foe.t = 0;
-      particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
-    }
-  } else {
-    foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
-    foe.vy += (-0.45 - foe.vy) * 0.05;
-    foe.x += foe.vx;
-    foe.y += foe.vy;
-    foe.fade = Math.max(0, 1 - foe.t / 110);
-    if (foe.t > 110) {
-      for (let attempt = 0; attempt < 200; attempt++) {
-        const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
-          y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
-        if (
-          grid[tileIndex(x, y)] === AIR &&
-          Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > 14 * TILE_SIZE
-        ) {
-          foe.x = foe.hx = x * TILE_SIZE + 4;
-          foe.y = foe.hy = y * TILE_SIZE + 4;
-          break;
-        }
-      }
-      foe.st = 'drift';
-      foe.t = 0;
-      foe.fade = 0;
-      foe.vx = foe.vy = 0;
-      foe.chase = 0;
-      foe.trail = [];
-    }
-  }
+  if (foe.st === 'drift') wispDrift(foe, pcx, pcy, fcx, fcy);
+  else wispFlee(foe, dx, pcx, pcy);
   foe.trail = foe.trail || [];
   if (foe.t % 3 === 0) {
     foe.trail.unshift([foe.x + 4, foe.y + 4]);
-    if (foe.trail.length > 7) foe.trail.length = 7;
+    if (foe.trail.length > WISP_TRAIL_LENGTH) foe.trail.length = WISP_TRAIL_LENGTH;
   }
   if (frame % 14 === 0)
     parts.push({
@@ -557,6 +517,59 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
       sz: 1,
     });
   return 0;
+}
+function wispDrift(foe, pcx, pcy, fcx, fcy) {
+  let targetX = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
+    targetY = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
+  if (foe.chase > 0) {
+    targetX = pcx;
+    targetY = pcy - 4;
+  }
+  // smooth steering: ease toward a desired velocity instead of stepping straight at the target
+  const toTargetX = targetX - fcx,
+    toTargetY = targetY - fcy,
+    distance = Math.hypot(toTargetX, toTargetY) || 1,
+    topSpeed = foe.chase > 0 ? 0.5 : 0.28,
+    speed = topSpeed * Math.min(1, distance / 18);
+  foe.vx += ((toTargetX / distance) * speed - foe.vx) * 0.035;
+  foe.vy += ((toTargetY / distance) * speed - foe.vy) * 0.035;
+  foe.x += foe.vx;
+  foe.y += foe.vy;
+  if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
+    player.dark = WISP_DARKNESS_STEPS;
+    sfx.wispSteal();
+    floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
+    foe.st = 'flee';
+    foe.t = 0;
+    particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
+  }
+}
+// Rises away from the player while fading, then starts drifting again far away.
+function wispFlee(foe, dx, pcx, pcy) {
+  foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
+  foe.vy += (-0.45 - foe.vy) * 0.05;
+  foe.x += foe.vx;
+  foe.y += foe.vy;
+  foe.fade = Math.max(0, 1 - foe.t / WISP_FADE_OUT_STEPS);
+  if (foe.t <= WISP_FADE_OUT_STEPS) return;
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
+      y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
+    if (
+      grid[tileIndex(x, y)] === AIR &&
+      Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > WISP_RESPAWN_DISTANCE
+    ) {
+      foe.x = foe.hx = x * TILE_SIZE + 4;
+      foe.y = foe.hy = y * TILE_SIZE + 4;
+      break;
+    }
+  }
+  foe.st = 'drift';
+  foe.t = 0;
+  foe.fade = 0;
+  foe.vx = foe.vy = 0;
+  foe.chase = 0;
+  foe.trail = [];
 }
 
 function updateFrog(foe, dx, dy, dist, sees, fcx) {
