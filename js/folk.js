@@ -274,11 +274,16 @@ function stoicTalk(npc) {
 }
 
 /* talking replaces the old one-liner: voices, the philosopher and the bakery */
+// The first talk with most people gives a gift: sometimes a cosmetic (the knitter always knits
+// one of hers first), and the coffee seller adds some beans.
+const COFFEE_GIFT_BEANS = 2;
+const NPC_COSMETIC_GIFT_CHANCE = 0.4;
+const KNITTER_GIFTS = ['h:beanie', 'n:scarf', 't:sweater'];
+const NPC_BEANS_NOTE_DELAY_MS = 600;
+const NPC_GIFT_DELAY_MS = 900;
 function talkTo(npc) {
   if (npc.type === 'baker') {
-    if (!npc.shop.greeted) {
-      npc.shop.greeted = true;
-    }
+    npc.shop.greeted = true;
     openShop(npc.shop);
     return;
   }
@@ -294,18 +299,27 @@ function talkTo(npc) {
     npc.gift = true;
     line = npcType.gift();
     if (npc.type === 'coffee') {
-      player.mats.beans = (player.mats.beans || 0) + 2;
-      setTimeout(() => floatText(player.x + 5, player.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
+      player.mats.beans = (player.mats.beans || 0) + COFFEE_GIFT_BEANS;
+      setTimeout(
+        () =>
+          floatText(
+            player.x + 5,
+            player.y - 14,
+            '+' + COFFEE_GIFT_BEANS + ' ' + tr(MATS.beans.n),
+            MATS.beans.c
+          ),
+        NPC_BEANS_NOTE_DELAY_MS
+      );
     }
     store.stats.talks++;
     save();
     const gift =
       npc.type === 'knitter'
-        ? ['h:beanie', 'n:scarf', 't:sweater'].find(item => !ownsWardrobeItem(item)) || randomCosmetic()
-        : Math.random() < 0.4
+        ? KNITTER_GIFTS.find(item => !ownsWardrobeItem(item)) || randomCosmetic()
+        : Math.random() < NPC_COSMETIC_GIFT_CHANCE
           ? randomCosmetic()
           : null;
-    if (gift) setTimeout(() => gainCosmetic(gift, npc.x, npc.y - 24), 900);
+    if (gift) setTimeout(() => gainCosmetic(gift, npc.x, npc.y - 24), NPC_GIFT_DELAY_MS);
   } else {
     line = extraLine(npc);
     if (!line) {
@@ -590,30 +604,48 @@ function drawBakerPortrait(canvas) {
   paint(22, 12, 2, 2, '#fff');
 }
 
+// From the second layer a bakery appears this often: a room of BAKERY_WIDTH by BAKERY_HEIGHT tiles,
+// kept this far from the shop and the junk stall, with doorways opened BAKERY_PATH tiles out to
+// both sides.
+const BAKERY_CHANCE = 0.4;
+const BAKERY_FIRST_LAYER = 2;
+const BAKERY_TRIES = 300;
+const BAKERY_WIDTH = 9;
+const BAKERY_HEIGHT = 5;
+const BAKERY_SHOP_GAP_X = 18;
+const BAKERY_JUNK_GAP_X = 16;
+const BAKERY_STALL_GAP_Y = 10;
+const BAKERY_PATH = 3;
 function spawnBakery(layer, gen) {
   const { randomInt, random, isFreeRect, protectRect } = gen;
-  if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || random() > 0.4))) return;
-  for (let attempt = 0; attempt < 300; attempt++) {
-    const w = 9,
-      h = 5,
+  if (
+    inVoid ||
+    (!(debugOptions && debugOptions.bake) && (layer < BAKERY_FIRST_LAYER || random() > BAKERY_CHANCE))
+  )
+    return;
+  for (let attempt = 0; attempt < BAKERY_TRIES; attempt++) {
+    const w = BAKERY_WIDTH,
+      h = BAKERY_HEIGHT,
       x0 = randomInt(3, MAP_WIDTH - w - 3),
       y0 = randomInt(9, MAP_HEIGHT - h - 6);
     if (!isFreeRect(x0, y0, w, h)) continue;
-    if (shop && Math.abs(x0 - shop.x0) < 18 && Math.abs(y0 - shop.y0) < 10) continue;
-    if (junk && Math.abs(x0 - junk.x0) < 16 && Math.abs(y0 - junk.y0) < 10) continue;
+    if (shop && Math.abs(x0 - shop.x0) < BAKERY_SHOP_GAP_X && Math.abs(y0 - shop.y0) < BAKERY_STALL_GAP_Y)
+      continue;
+    if (junk && Math.abs(x0 - junk.x0) < BAKERY_JUNK_GAP_X && Math.abs(y0 - junk.y0) < BAKERY_STALL_GAP_Y)
+      continue;
     for (let y = y0; y < y0 + h; y++)
       for (let x = x0; x < x0 + w; x++) {
         const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
         grid[tileIndex(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
       }
     for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
-    for (let step = 1; step <= 3; step++)
+    for (let step = 1; step <= BAKERY_PATH; step++)
       for (const dy of [h - 3, h - 2]) {
         for (const column of [x0 - step, x0 + w - 1 + step])
           if (grid[tileIndex(column, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(column, y0 + dy)])
             grid[tileIndex(column, y0 + dy)] = AIR;
       }
-    for (let step = 1; step <= 3; step++) {
+    for (let step = 1; step <= BAKERY_PATH; step++) {
       for (const column of [x0 - step, x0 + w - 1 + step]) {
         const floorRow = y0 + h - 1;
         if (grid[tileIndex(column, floorRow)] === AIR) grid[tileIndex(column, floorRow)] = STONE;
@@ -858,22 +890,43 @@ function folkOverlay() {
 }
 
 /* ================================================= fish you can see in the water */
+// Pools get one fish per FISH_WATER_PER_FISH water tiles, at most MAX_FISH; tiny pools none. Kinds by
+// roll: gold, then glowing (from layer GLOWFISH_FIRST_LAYER), perch, else silver.
+const FISH_MIN_WATER = 4;
+const FISH_WATER_PER_FISH = 6;
+const MAX_FISH = 18;
+const GOLDFISH_BELOW = 0.06;
+const GLOWFISH_BELOW = 0.16;
+const GLOWFISH_FIRST_LAYER = 3;
+const PERCH_BELOW = 0.5;
+const FISH_MIN_SPEED = 0.25;
+const FISH_SPEED_SPREAD = 0.3;
 function spawnAmbientFish() {
   fishes = [];
   const cells = [];
   for (let y = 1; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++)
       if (grid[tileIndex(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
-  const fishCount = cells.length < 4 ? 0 : Math.min(18, Math.max(1, Math.floor(cells.length / 6)));
+  const fishCount =
+    cells.length < FISH_MIN_WATER
+      ? 0
+      : Math.min(MAX_FISH, Math.max(1, Math.floor(cells.length / FISH_WATER_PER_FISH)));
   for (let k = 0; k < fishCount; k++) {
     const [x, y] = cells[(Math.random() * cells.length) | 0];
     const roll = Math.random();
-    const kind = roll < 0.06 ? 'gold' : roll < 0.16 && level >= 3 ? 'glow' : roll < 0.5 ? 'perch' : 'silver';
+    const kind =
+      roll < GOLDFISH_BELOW
+        ? 'gold'
+        : roll < GLOWFISH_BELOW && level >= GLOWFISH_FIRST_LAYER
+          ? 'glow'
+          : roll < PERCH_BELOW
+            ? 'perch'
+            : 'silver';
     fishes.push({
       x: x * TILE_SIZE + 8,
       y: y * TILE_SIZE + 8,
       dir: Math.random() < 0.5 ? -1 : 1,
-      sp: 0.25 + Math.random() * 0.3,
+      sp: FISH_MIN_SPEED + Math.random() * FISH_SPEED_SPREAD,
       ty: y * TILE_SIZE + 8,
       t: Math.random() * 99,
       kind,
@@ -883,6 +936,19 @@ function spawnAmbientFish() {
     });
   }
 }
+// A fish out of water sinks back if there is water just below, else it dies. A swimmer within
+// FISH_SCARE_RANGE scares it: it darts away at FISH_DART_BOOST times its speed for a while. Every so
+// often it picks a new depth nearby and drifts towards it.
+const FISH_SINK_SPEED = 1.5;
+const FISH_SCARE_RANGE = 2.6 * TILE_SIZE;
+const FISH_DART_STEPS = 30;
+const FISH_DART_BOOST = 3;
+const FISH_LOOK_AHEAD = 3;
+const FISH_NEW_DEPTH_INTERVAL = 90;
+const FISH_NEW_DEPTH_CHANCE = 0.01;
+const FISH_DEPTH_RANGE = 12;
+const FISH_DEPTH_FOLLOW = 0.02;
+const FISH_TURN_CHANCE = 0.002;
 function updateFish() {
   if (!fishes.length) return;
   const playerCenterX = player.x + player.w / 2,
@@ -893,7 +959,7 @@ function updateFish() {
       ty = Math.floor(fish.y / TILE_SIZE);
     if (!isWater(tx, ty)) {
       if (isWater(tx, ty + 1)) {
-        fish.y += 1.5;
+        fish.y += FISH_SINK_SPEED;
         continue;
       }
       fish.dead = true;
@@ -901,23 +967,26 @@ function updateFish() {
       continue;
     }
     const distance = Math.hypot(playerCenterX - fish.x, playerCenterY - fish.y),
-      scared = distance < 2.6 * TILE_SIZE && player.inWater;
+      scared = distance < FISH_SCARE_RANGE && player.inWater;
     if (scared) {
       fish.dir = fish.x < playerCenterX ? -1 : 1;
-      fish.fast = 30;
+      fish.fast = FISH_DART_STEPS;
     }
-    const speed = fish.sp * (fish.fast > 0 ? 3 : 1);
+    const speed = fish.sp * (fish.fast > 0 ? FISH_DART_BOOST : 1);
     if (fish.fast > 0) fish.fast--;
-    const nextX = fish.x + fish.dir * (speed + 3);
+    const nextX = fish.x + fish.dir * (speed + FISH_LOOK_AHEAD);
     if (!isWater(Math.floor(nextX / TILE_SIZE), ty)) {
       fish.dir *= -1;
     } else fish.x += fish.dir * speed;
-    if (fish.t % 90 === 0 || (Math.abs(fish.ty - fish.y) < 0.5 && Math.random() < 0.01)) {
-      const cand = fish.y + rand(-12, 12);
-      if (isWater(tx, Math.floor(cand / TILE_SIZE))) fish.ty = cand;
+    if (
+      fish.t % FISH_NEW_DEPTH_INTERVAL === 0 ||
+      (Math.abs(fish.ty - fish.y) < 0.5 && Math.random() < FISH_NEW_DEPTH_CHANCE)
+    ) {
+      const newDepth = fish.y + rand(-FISH_DEPTH_RANGE, FISH_DEPTH_RANGE);
+      if (isWater(tx, Math.floor(newDepth / TILE_SIZE))) fish.ty = newDepth;
     }
-    fish.y += (fish.ty - fish.y) * 0.02 + Math.sin(fish.t * 0.08) * 0.05;
-    if (Math.random() < 0.002) fish.dir *= -1;
+    fish.y += (fish.ty - fish.y) * FISH_DEPTH_FOLLOW + Math.sin(fish.t * 0.08) * 0.05;
+    if (Math.random() < FISH_TURN_CHANCE) fish.dir *= -1;
   }
   fishes = fishes.filter(fish => !fish.dead);
 }
@@ -970,7 +1039,7 @@ function updateFolk() {
       const face = npc.face,
         sipping = npc.anim % 420 < 50;
       parts.push({
-        x: npc.x + face * (sipping ? 6 : 6),
+        x: npc.x + face * 6,
         y: npc.y - (sipping ? 18 : 12),
         vx: rand(-0.1, 0.1),
         vy: -0.3,
