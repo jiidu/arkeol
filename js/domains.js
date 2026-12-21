@@ -248,7 +248,7 @@ function buildBottom() {
   for (let x = ex - 2; x <= ex + 2; x++) {
     if (!isSolid(x, ey + 1) && x !== ex) grid[idx(x, ey + 1)] = GRANITE;
   }
-  decos = decos.filter(d => Math.abs(d.tx - ex) > 1 || d.ty < ey);
+  decos = decos.filter(deco => Math.abs(deco.tx - ex) > 1 || deco.ty < ey);
   decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
   bottom = { tx: ex, cx: ex * TILE_SIZE + 8, y0: (ey + 1) * TILE_SIZE, ybot: MAP_HEIGHT * TILE_SIZE };
 }

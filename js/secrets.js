@@ -104,7 +104,7 @@ const DISCS = {
   unlock: 'WARDROBE.ISO',
 };
 function pickDb() {
-  const v = vaults.find(q => !q.open),
+  const v = vaults.find(vault => !vault.open),
     w = [];
   if (lockedRecipes().length) w.push(['recipe', 3]);
   if (v) w.push(['vault', 2]);
@@ -264,7 +264,7 @@ function spawnSecrets(lv, H) {
       isWater(x, y)
     )
       continue;
-    if (decos.some(d => Math.abs(d.tx - x) < 2 && d.ty === y)) continue;
+    if (decos.some(deco => Math.abs(deco.tx - x) < 2 && deco.ty === y)) continue;
     terms.push({ tx: x, ty: y, solved: false, tries: 3, locked: false, puz: null });
     decos.push({ tx: x, ty: y, k: 'terminal', sx: 0, sy: 1 });
   }
@@ -273,33 +273,33 @@ function spawnSecrets(lv, H) {
 /* ------------------------------------------------ interaction */
 function secretsHint(p, cx) {
   const cy = p.y + p.h / 2;
-  for (const tm of terms) {
+  for (const terminal of terms) {
     if (
-      Math.abs(tm.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
-      Math.abs(tm.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+      Math.abs(terminal.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
+      Math.abs(terminal.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
     ) {
-      if (hit.act) openTerm(tm);
-      return tm.locked
+      if (hit.act) openTerm(terminal);
+      return terminal.locked
         ? t('termDead')
-        : tm.solved
+        : terminal.solved
           ? t('termDone')
           : isCoarsePointer
             ? t('hintTermT')
             : t('hintTerm');
     }
   }
-  for (const v of vaults) {
-    const L = v.lever;
+  for (const vault of vaults) {
+    const L = vault.lever;
     if (
       L &&
       Math.abs(L.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
       Math.abs(L.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
     ) {
-      if (hit.act) pullLever(v);
-      return v.open ? t('leverDone') : L.k === 'lever' ? t('hintLever') : t('hintButton');
+      if (hit.act) pullLever(vault);
+      return vault.open ? t('leverDone') : L.k === 'lever' ? t('hintLever') : t('hintButton');
     }
-    if (!v.open) {
-      for (const [x, y] of v.door)
+    if (!vault.open) {
+      for (const [x, y] of vault.door)
         if (
           Math.abs(x * TILE_SIZE + 8 - cx) < 2 * TILE_SIZE &&
           Math.abs(y * TILE_SIZE + 8 - cy) < 1.5 * TILE_SIZE
@@ -310,26 +310,26 @@ function secretsHint(p, cx) {
   return '';
 }
 function secretsClick(m, cx) {
-  for (const tm of terms)
+  for (const terminal of terms)
     if (
-      m.x > tm.tx * TILE_SIZE &&
-      m.x < tm.tx * TILE_SIZE + 2 * TILE_SIZE &&
-      m.y > tm.ty * TILE_SIZE - 4 &&
-      m.y < tm.ty * TILE_SIZE + TILE_SIZE &&
-      Math.hypot(tm.tx * TILE_SIZE + 16 - cx, tm.ty * TILE_SIZE - player.y) < 4 * TILE_SIZE
+      m.x > terminal.tx * TILE_SIZE &&
+      m.x < terminal.tx * TILE_SIZE + 2 * TILE_SIZE &&
+      m.y > terminal.ty * TILE_SIZE - 4 &&
+      m.y < terminal.ty * TILE_SIZE + TILE_SIZE &&
+      Math.hypot(terminal.tx * TILE_SIZE + 16 - cx, terminal.ty * TILE_SIZE - player.y) < 4 * TILE_SIZE
     ) {
-      openTerm(tm);
+      openTerm(terminal);
       return true;
     }
-  for (const v of vaults) {
-    const L = v.lever;
+  for (const vault of vaults) {
+    const L = vault.lever;
     if (
       L &&
       Math.abs(m.x - (L.tx * TILE_SIZE + 8)) < 10 &&
       Math.abs(m.y - (L.ty * TILE_SIZE + 8)) < 10 &&
       Math.hypot(L.tx * TILE_SIZE + 8 - cx, L.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
     ) {
-      pullLever(v);
+      pullLever(vault);
       return true;
     }
   }
@@ -338,7 +338,7 @@ function secretsClick(m, cx) {
 function pullLever(v) {
   if (v.open || v.opening) return;
   const d = decos.find(
-    q => q.tx === v.lever.tx && q.ty === v.lever.ty && (q.k === 'lever' || q.k === 'wbutton')
+    deco => deco.tx === v.lever.tx && deco.ty === v.lever.ty && (deco.k === 'lever' || deco.k === 'wbutton')
   );
   if (d) d.on = 1;
   sfx.knock();
@@ -353,11 +353,11 @@ function pullLever(v) {
   unlock('vault1');
 }
 function updSecrets() {
-  for (const v of vaults) {
-    if (!v.opening || v.open) continue;
-    v.opening++;
-    if (v.opening % 14 === 0) {
-      const c = v.door.find(([x, y]) => grid[idx(x, y)] === VAULT_DOOR);
+  for (const vault of vaults) {
+    if (!vault.opening || vault.open) continue;
+    vault.opening++;
+    if (vault.opening % 14 === 0) {
+      const c = vault.door.find(([x, y]) => grid[idx(x, y)] === VAULT_DOOR);
       if (c) {
         grid[idx(c[0], c[1])] = AIR;
         particle(
@@ -373,7 +373,7 @@ function updSecrets() {
         sfx.knock();
         shake = Math.max(shake, 2);
       } else {
-        v.open = true;
+        vault.open = true;
         sfx.relic();
       }
     }
@@ -520,7 +520,7 @@ function dbLines(db, first) {
     }
     L.push(t('dbMap'));
   } else if (db.kind === 'vault') {
-    const v = vaults.find(q => !q.open) || vaults[0];
+    const v = vaults.find(vault => !vault.open) || vaults[0];
     if (v && v.lever) {
       if (first) {
         const { tx, ty } = v.lever;
@@ -597,7 +597,7 @@ $('termInput').addEventListener('keydown', e => {
 function drawTerminal(d) {
   const x = d.tx * TILE_SIZE,
     y = d.ty * TILE_SIZE,
-    tm = terms.find(q => q.tx === d.tx && q.ty === d.ty);
+    tm = terms.find(terminal => terminal.tx === d.tx && terminal.ty === d.ty);
   fillRect(x, y + 9, 30, 2, '#6b4426');
   fillRect(x + 1, y + 11, 2, 5, '#4b2e18');
   fillRect(x + 27, y + 11, 2, 5, '#4b2e18');
@@ -644,10 +644,10 @@ function drawWButton(d) {
   if (!d.on && (frame >> 5) % 2) fillRect(x + (d.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
 }
 function secretsLight(hole, glows) {
-  for (const tm of terms) {
-    if (tm.locked) continue;
-    const x = tm.tx * TILE_SIZE + 13,
-      y = tm.ty * TILE_SIZE + 1;
+  for (const terminal of terms) {
+    if (terminal.locked) continue;
+    const x = terminal.tx * TILE_SIZE + 13,
+      y = terminal.ty * TILE_SIZE + 1;
     hole(x, y, 2.4 * TILE_SIZE, 0.75);
     glows.push([x, y, 1.6 * TILE_SIZE, 'rgba(60,255,120,.14)']);
   }

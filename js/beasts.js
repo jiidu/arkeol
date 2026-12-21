@@ -147,7 +147,7 @@ function spawnEraFoes(lv, H) {
   } else if (era === 'medieval') {
     placeOnFloor(H, 10, 18, 9, 2 + (lv >= 6 ? 1 : 0), mkKnight);
     placeOnFloor(H, 32, 24, 12, 1, mkMammoth);
-    if (!foes.some(f => f.type === 'dragon') && (lv >= 5 || r() < 0.5))
+    if (!foes.some(foe => foe.type === 'dragon') && (lv >= 5 || r() < 0.5))
       placeOnFloor(H, 34, 20, 16, 1, mkDragon);
   }
 }

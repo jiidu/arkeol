@@ -220,7 +220,7 @@ function enterVoid(d) {
     player.line = null;
     door = { x: -999, y: -999, w: 0, h: 0 };
     placeDemonChest(sx);
-    foes = foes.filter(f => !(f.type === 'spider' || f.type === 'wolf') || Math.random() < 0.4);
+    foes = foes.filter(foe => !(foe.type === 'spider' || foe.type === 'wolf') || Math.random() < 0.4);
     cam.x = player.x - viewWidth / 2;
     cam.y = player.y - viewHeight / 2;
     clampCam();
@@ -315,31 +315,31 @@ function openDemon() {
 }
 function voidHint(p, cx) {
   const cy = p.y + p.h / 2;
-  for (const d of decos) {
-    if (d.dead) continue;
+  for (const deco of decos) {
+    if (deco.dead) continue;
     if (
-      d.k === 'rift' &&
+      deco.k === 'rift' &&
       !inVoid &&
-      Math.abs(d.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
+      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
     ) {
-      if (hit.act || hit.up) enterVoid(d);
+      if (hit.act || hit.up) enterVoid(deco);
       return isCoarsePointer ? t('hintRiftT') : t('hintRift');
     }
     if (
-      d.k === 'vportal' &&
-      Math.abs(d.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
+      deco.k === 'vportal' &&
+      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
     ) {
       if (hit.act || hit.up) exitVoid();
       return isCoarsePointer ? t('hintBackT') : t('hintBack');
     }
     if (
-      d.k === 'demonchest' &&
+      deco.k === 'demonchest' &&
       demon &&
       !demon.open &&
-      Math.abs(d.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+      Math.abs(deco.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
     ) {
       if (hit.act) openDemon();
       return isCoarsePointer ? t('hintDemonT') : t('hintDemon');
@@ -522,9 +522,9 @@ const DEMON_FIRE = {
 function hellBurst(x, y) {
   particle(x, y, ['#ff3a2a', '#ff8a3a', '#2a0008'], 18, 2.4, 30, 0.05, 1.5);
   sfx.knock();
-  for (const f of foes)
-    if (!f.dead && Math.hypot(f.x + f.w / 2 - x, f.y + f.h / 2 - y) < 2.3 * TILE_SIZE)
-      damageFoe(f, 3, x, 'ranged');
+  for (const foe of foes)
+    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < 2.3 * TILE_SIZE)
+      damageFoe(foe, 3, x, 'ranged');
 }
 const DEMON_DRAW = {
   scythe: p => {
@@ -648,7 +648,7 @@ function placePlank(src, cx) {
   )
     return false;
   const box = { x: tx * TILE_SIZE, y: ty * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
-  if (overlap(box, p) || foes.some(f => !f.dead && overlap(box, f))) return false;
+  if (overlap(box, p) || foes.some(foe => !foe.dead && overlap(box, foe))) return false;
   grid[idx(tx, ty)] = PLANK;
   tileDamage[idx(tx, ty)] = 0;
   p.planks--;
@@ -902,29 +902,29 @@ function drawVoidDeco(d) {
   return true;
 }
 function voidLight(hole, glows) {
-  for (const d of decos) {
-    if (d.dead) continue;
-    const x = d.tx * TILE_SIZE + 8,
-      y = d.ty * TILE_SIZE + 8;
-    if (d.k === 'skullcandle') {
-      const f = 1 + Math.sin(frame * 0.3 + d.tx) * 0.08;
+  for (const deco of decos) {
+    if (deco.dead) continue;
+    const x = deco.tx * TILE_SIZE + 8,
+      y = deco.ty * TILE_SIZE + 8;
+    if (deco.k === 'skullcandle') {
+      const f = 1 + Math.sin(frame * 0.3 + deco.tx) * 0.08;
       hole(x, y - 4, 2 * TILE_SIZE * f, 0.8);
       glows.push([x, y - 4, 1.5 * TILE_SIZE, 'rgba(255,150,60,.22)']);
-    } else if (d.k === 'incense') {
+    } else if (deco.k === 'incense') {
       hole(x, y - 2, 0.9 * TILE_SIZE, 0.4);
-    } else if (d.k === 'crystals') {
+    } else if (deco.k === 'crystals') {
       hole(x, y + 2, 1.4 * TILE_SIZE, 0.5);
       glows.push([x, y + 2, TILE_SIZE, 'rgba(200,130,255,.18)']);
-    } else if (d.k === 'mask' && (frame >> 5) % 5 !== 0) {
+    } else if (deco.k === 'mask' && (frame >> 5) % 5 !== 0) {
       glows.push([x, y - 2, 0.8 * TILE_SIZE, 'rgba(255,200,90,.2)']);
-    } else if (d.k === 'demonchest') {
+    } else if (deco.k === 'demonchest') {
       hole(x + 8, y, 3 * TILE_SIZE, 0.75);
       glows.push([x + 8, y, 2.4 * TILE_SIZE, 'rgba(255,40,60,.25)']);
-    } else if (d.k === 'vportal') {
+    } else if (deco.k === 'vportal') {
       hole(x, y - 6, 3.2 * TILE_SIZE, 0.85);
       glows.push([x, y - 6, 2.4 * TILE_SIZE, 'rgba(200,120,255,.3)']);
-    } else if (d.k === 'eyes' || d.k === 'bigeye') {
-      glows.push([x, y - 2, (d.k === 'bigeye' ? 1 : 0.5) * TILE_SIZE, 'rgba(255,60,40,.12)']);
+    } else if (deco.k === 'eyes' || deco.k === 'bigeye') {
+      glows.push([x, y - 2, (deco.k === 'bigeye' ? 1 : 0.5) * TILE_SIZE, 'rgba(255,60,40,.12)']);
     }
   }
 }
@@ -947,7 +947,8 @@ function spawnTentacles(ri) {
     else if (isSolid(x, y - 1)) sy = -1;
     else if (isSolid(x, y + 1)) sy = 1;
     else continue;
-    if (decos.some(d => d.k === 'tentacle' && Math.abs(d.tx - x) + Math.abs(d.ty - y) < 3)) continue;
+    if (decos.some(deco => deco.k === 'tentacle' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 3))
+      continue;
     decos.push({
       tx: x,
       ty: y,
@@ -1033,22 +1034,22 @@ function updTentacles() {
   if (!player) return;
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
-  for (const d of decos) {
-    if (d.k !== 'tentacle' || d.dead) continue;
-    const [bx, by] = tentBase(d),
+  for (const deco of decos) {
+    if (deco.k !== 'tentacle' || deco.dead) continue;
+    const [bx, by] = tentBase(deco),
       dist = Math.hypot(pcx - bx, pcy - by);
-    if (d.cd > 0) d.cd--;
-    if (d.grab > 0) {
-      d.grab--;
-      d.held = (d.held || 0) + 1;
-      if (d.held % 120 === 0) {
+    if (deco.cd > 0) deco.cd--;
+    if (deco.grab > 0) {
+      deco.grab--;
+      deco.held = (deco.held || 0) + 1;
+      if (deco.held % 120 === 0) {
         player.inv = 0;
         hurt(1, 'cTentacle');
         player.vx = 0;
         player.vy = 0;
       }
-      d.reach = Math.min(1, d.reach + 0.05);
-      const tp = d.tip || [bx, by];
+      deco.reach = Math.min(1, deco.reach + 0.05);
+      const tp = deco.tip || [bx, by];
       player.x += (tp[0] - player.w / 2 - player.x) * 0.25;
       player.y += (tp[1] - player.h / 2 - player.y) * 0.25;
       player.vx = 0;
@@ -1056,13 +1057,13 @@ function updTentacles() {
       player.climb = null;
       if (frame % 20 === 0) shake = Math.max(shake, 2);
       if (hit.jump || hit.dig || hit.mdig || hit.weapon) {
-        d.struggle = (d.struggle || 0) + 1;
+        deco.struggle = (deco.struggle || 0) + 1;
         particle(pcx, pcy, ['#3a0a1a', '#7a1a3a'], 4, 1.2, 14, 0.1, 1);
       }
-      if (d.grab <= 0 || d.struggle >= 4 || player.dead) {
-        d.grab = 0;
-        d.struggle = 0;
-        d.cd = 420;
+      if (deco.grab <= 0 || deco.struggle >= 4 || player.dead) {
+        deco.grab = 0;
+        deco.struggle = 0;
+        deco.cd = 420;
         player.vy = -2.5;
         player.vx = (pcx < bx ? -1 : 1) * 2;
         sfx.squish();
@@ -1070,33 +1071,33 @@ function updTentacles() {
       continue;
     }
     const want =
-      d.cd <= 0 && dist < d.len * 2.6 + 12 && !player.dead && state === 'play' && los(bx, by, pcx, pcy);
-    d.reach = want ? Math.min(1, d.reach + 0.025) : Math.max(0, d.reach - 0.03);
-    if (want && d.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper) sfx.whisper();
-    const tp = d.tip;
+      deco.cd <= 0 && dist < deco.len * 2.6 + 12 && !player.dead && state === 'play' && los(bx, by, pcx, pcy);
+    deco.reach = want ? Math.min(1, deco.reach + 0.025) : Math.max(0, deco.reach - 0.03);
+    if (want && deco.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper) sfx.whisper();
+    const tp = deco.tip;
     if (
       tp &&
-      !d.weak &&
-      d.reach > 0.6 &&
+      !deco.weak &&
+      deco.reach > 0.6 &&
       !(player.inv > 0) &&
       Math.abs(tp[0] - pcx) < player.w / 2 + 3 &&
       Math.abs(tp[1] - pcy) < player.h / 2 + 3 &&
       !decos.some(o => o.k === 'tentacle' && o.grab > 0)
     ) {
-      d.grab = 300;
-      d.held = 0;
-      d.struggle = 0;
+      deco.grab = 300;
+      deco.held = 0;
+      deco.struggle = 0;
       shake = Math.max(shake, 3);
       sfx.chomp && sfx.chomp();
       floatText(pcx, player.y - 10, LANG === 'fi' ? 'Rimpuile irti!' : 'Struggle free!', '#ff8a9a');
     }
     // a swing at the tentacle makes it flinch back
-    if (melee && tp && d.reach > 0.2) {
+    if (melee && tp && deco.reach > 0.2) {
       const b = meleeBox(melee.side, melee.reach);
       if (tp[0] > b.x && tp[0] < b.x + b.w && tp[1] > b.y && tp[1] < b.y + b.h) {
-        d.reach = 0;
-        d.cd = 300;
-        d.grab = 0;
+        deco.reach = 0;
+        deco.cd = 300;
+        deco.grab = 0;
         particle(tp[0], tp[1], ['#3a0a1a', '#7a1a3a', '#c86a8a'], 10, 1.6, 20, 0.1, 1);
         sfx.squish();
       }
@@ -1201,7 +1202,10 @@ function startHorror() {
     eyes.push({ tx: x, ty: y, sx: o === -1 ? 1 : -1, big: Math.random() < 0.3 });
   // tentacles reach out of the walls nearest to you
   const near = cand
-    .map(c => ({ c, d: Math.hypot(c[0] * TILE_SIZE + 8 - pcx, c[1] * TILE_SIZE + 8 - pcy) }))
+    .map(candidate => ({
+      c: candidate,
+      d: Math.hypot(candidate[0] * TILE_SIZE + 8 - pcx, candidate[1] * TILE_SIZE + 8 - pcy),
+    }))
     .filter(q => q.d > 1.5 * TILE_SIZE)
     .sort((a, b) => a.d - b.d)
     .slice(0, 14);

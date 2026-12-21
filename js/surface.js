@@ -200,12 +200,12 @@ function drawSky() {
   const cc =
     SKY.weather === 'storm' ? '#4a4e58' : SKY.weather === 'rain' || SKY.weather === 'snow' ? '#8a909a' : null;
   const cloudC = rgbS(cc ? mixA(o.cloudA, hx(cc), SKY.wint) : o.cloudA);
-  for (const c of clouds) {
+  for (const cloud of clouds) {
     ctx.fillStyle = cloudC;
     ctx.globalAlpha = 0.55 + o.gray * 0.35;
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y, c.w * (1 + o.gray * 0.5), 7 + o.gray * 4, 0, 0, 7);
-    ctx.ellipse(c.x + c.w * 0.3, c.y - 5, c.w * 0.45, 7 + o.gray * 3, 0, 0, 7);
+    ctx.ellipse(cloud.x, cloud.y, cloud.w * (1 + o.gray * 0.5), 7 + o.gray * 4, 0, 0, 7);
+    ctx.ellipse(cloud.x + cloud.w * 0.3, cloud.y - 5, cloud.w * 0.45, 7 + o.gray * 3, 0, 0, 7);
     ctx.fill();
     ctx.globalAlpha = 1;
   }

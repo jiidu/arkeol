@@ -108,7 +108,7 @@ function dropTileLoot(tile, tx, ty, cx, cy) {
 // Things that were attached to or resting on the tile: trap links, acid puddles, stuck arrows, springs.
 function releaseAttachedToTile(tile, tx, ty, cx, cy) {
   if (tile === TRAP_LEFT || tile === TRAP_RIGHT || tile === PRESSURE_PLATE)
-    links = links.filter(l => !((l.tx === tx && l.ty === ty) || (l.px === tx && l.py === ty)));
+    links = links.filter(link => !((link.tx === tx && link.ty === ty) || (link.px === tx && link.py === ty)));
   for (const puddle of puddles)
     if (puddle.tx === tx && puddle.ty === ty) {
       puddle.life = 0;
@@ -395,10 +395,10 @@ function meleeTick() {
   const box = meleeBox(melee.side, melee.reach),
     cx = player.x + player.w / 2;
   let any = false;
-  for (const f of foes)
-    if (!f.dead && !melee.done.has(f) && overlap(box, f)) {
-      melee.done.add(f);
-      damageFoe(f, melee.dmg, cx, melee.how);
+  for (const foe of foes)
+    if (!foe.dead && !melee.done.has(foe) && overlap(box, foe)) {
+      melee.done.add(foe);
+      damageFoe(foe, melee.dmg, cx, melee.how);
       any = true;
     }
   return any;
@@ -413,15 +413,15 @@ function updateMelee() {
 }
 function hitStuff(box, dmg, fromX, how) {
   let any = false;
-  for (const f of foes)
-    if (!f.dead && overlap(box, f) && !(melee && melee.done.has(f))) {
-      if (melee && how !== 'ranged') melee.done.add(f);
-      damageFoe(f, dmg, fromX, how);
+  for (const foe of foes)
+    if (!foe.dead && overlap(box, foe) && !(melee && melee.done.has(foe))) {
+      if (melee && how !== 'ranged') melee.done.add(foe);
+      damageFoe(foe, dmg, fromX, how);
       any = true;
     }
-  for (const p of pots)
-    if (!p.broken && overlap(box, p)) {
-      breakPot(p);
+  for (const pot of pots)
+    if (!pot.broken && overlap(box, pot)) {
+      breakPot(pot);
       any = true;
     }
   if (how !== 'ranged' && harvestBox(box)) any = true;
@@ -530,15 +530,15 @@ function throwRope(down) {
 }
 function ropeAt() {
   const cx = player.x + player.w / 2;
-  for (const r of ropes) {
-    if (r.cur < 1) continue;
+  for (const rope of ropes) {
+    if (rope.cur < 1) continue;
     if (
-      cx >= r.tx * TILE_SIZE + 1 &&
-      cx < r.tx * TILE_SIZE + TILE_SIZE - 1 &&
-      player.y < (r.top + r.cur) * TILE_SIZE &&
-      player.y + player.h > r.top * TILE_SIZE
+      cx >= rope.tx * TILE_SIZE + 1 &&
+      cx < rope.tx * TILE_SIZE + TILE_SIZE - 1 &&
+      player.y < (rope.top + rope.cur) * TILE_SIZE &&
+      player.y + player.h > rope.top * TILE_SIZE
     )
-      return r;
+      return rope;
   }
   return null;
 }
@@ -562,22 +562,23 @@ function explode(x, y) {
     hurt(2, 'cBomb', x);
     player.vy = -5;
   }
-  for (const f of foes)
-    if (!f.dead && Math.hypot(f.x + f.w / 2 - x, f.y + f.h / 2 - y) < R * 1.4) killFoe(f, 'bomb');
-  for (const b of bombs) if (b.fuse > 6 && Math.hypot(b.x - x, b.y - y) < R * 1.3) b.fuse = 6;
-  for (const p of pickups) {
-    if (p.still && Math.hypot(p.x - x, p.y - y) < R) p.still = false;
-    if (p.still) continue;
-    const dx = p.x - x,
-      dy = p.y - y,
+  for (const foe of foes)
+    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < R * 1.4) killFoe(foe, 'bomb');
+  for (const bomb of bombs) if (bomb.fuse > 6 && Math.hypot(bomb.x - x, bomb.y - y) < R * 1.3) bomb.fuse = 6;
+  for (const pickup of pickups) {
+    if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < R) pickup.still = false;
+    if (pickup.still) continue;
+    const dx = pickup.x - x,
+      dy = pickup.y - y,
       dd = Math.hypot(dx, dy) || 1;
     if (dd < R * 1.5) {
-      p.vx += (dx / dd) * 3;
-      p.vy += (dy / dd) * 3 - 2;
+      pickup.vx += (dx / dd) * 3;
+      pickup.vy += (dy / dd) * 3 - 2;
     }
   }
-  for (const c of crates) if (!c.open && Math.hypot(c.x + 6 - x, c.y + 5 - y) < R) openCrate(c);
-  for (const p of pots) if (!p.broken && Math.hypot(p.x + 5 - x, p.y + 5 - y) < R) breakPot(p);
+  for (const crate of crates)
+    if (!crate.open && Math.hypot(crate.x + 6 - x, crate.y + 5 - y) < R) openCrate(crate);
+  for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < R) breakPot(pot);
   save();
 }
 function openCrate(c) {
@@ -1375,8 +1376,10 @@ function puffNearbySporeMushrooms(cx) {
 }
 function interactWithFood(cx) {
   const food = foods.find(
-    f =>
-      f.kind !== 'mushP' && Math.abs(f.x + 5 - cx) < 12 && Math.abs(f.y + 5 - (player.y + player.h - 4)) < 14
+    food =>
+      food.kind !== 'mushP' &&
+      Math.abs(food.x + 5 - cx) < 12 &&
+      Math.abs(food.y + 5 - (player.y + player.h - 4)) < 14
   );
   if (!food) return '';
   const hintText = hintFor('hintEat', tr(FOOD[food.kind]));
@@ -1388,7 +1391,8 @@ function interactWithFood(cx) {
 }
 function interactWithRocks(cx) {
   const rock = rocks.find(
-    r => !r.thrown && Math.abs(r.x + 3 - cx) < 12 && Math.abs(r.y - (player.y + player.h - 3)) < 14
+    rock =>
+      !rock.thrown && Math.abs(rock.x + 3 - cx) < 12 && Math.abs(rock.y - (player.y + player.h - 3)) < 14
   );
   if (!rock) return '';
   if (hit.act) pickRock(rock);
@@ -1526,7 +1530,7 @@ function puffSpores(f) {
   floatText(x, y - 10, t('fxTrip'), '#d8a0ff');
 }
 function eatFood(f) {
-  foods = foods.filter(x => x !== f);
+  foods = foods.filter(food => food !== f);
   const cx = player.x + player.w / 2;
   sfx.eat();
   if (f.kind === 'mushR') {
@@ -1642,35 +1646,35 @@ function clickInteract() {
     enterDoor();
     return true;
   }
-  for (const f of foods)
+  for (const food of foods)
     if (
-      f.kind !== 'mushP' &&
-      Math.abs(m.x - (f.x + 5)) < 9 &&
-      Math.abs(m.y - (f.y + 5)) < 9 &&
-      Math.hypot(f.x - cx, f.y - player.y) < 3 * TILE_SIZE
+      food.kind !== 'mushP' &&
+      Math.abs(m.x - (food.x + 5)) < 9 &&
+      Math.abs(m.y - (food.y + 5)) < 9 &&
+      Math.hypot(food.x - cx, food.y - player.y) < 3 * TILE_SIZE
     ) {
-      eatFood(f);
+      eatFood(food);
       return true;
     }
-  for (const r of rocks)
+  for (const rock of rocks)
     if (
-      !r.thrown &&
+      !rock.thrown &&
       player.stones < MAX_CARRIED_STONES &&
-      Math.abs(m.x - (r.x + 3)) < 8 &&
-      Math.abs(m.y - (r.y + 2)) < 8 &&
-      Math.hypot(r.x - cx, r.y - player.y) < 3 * TILE_SIZE
+      Math.abs(m.x - (rock.x + 3)) < 8 &&
+      Math.abs(m.y - (rock.y + 2)) < 8 &&
+      Math.hypot(rock.x - cx, rock.y - player.y) < 3 * TILE_SIZE
     ) {
-      pickRock(r);
+      pickRock(rock);
       return true;
     }
-  for (const n of npcs)
+  for (const npc of npcs)
     if (
-      Math.abs(m.x - n.x) < 10 &&
-      m.y > n.y - 24 &&
-      m.y < n.y + 2 &&
-      Math.hypot(n.x - cx, n.y - (player.y + player.h)) < 3 * TILE_SIZE
+      Math.abs(m.x - npc.x) < 10 &&
+      m.y > npc.y - 24 &&
+      m.y < npc.y + 2 &&
+      Math.hypot(npc.x - cx, npc.y - (player.y + player.h)) < 3 * TILE_SIZE
     ) {
-      talkTo(n);
+      talkTo(npc);
       return true;
     }
   return false;
@@ -2152,22 +2156,22 @@ function updateFireballs() {
       }
     }
   }
-  for (const f of fireballs) {
-    f.life++;
-    f.vy = Math.min(f.vy + 0.22, 7);
-    const vy0 = f.vy,
-      vx0 = f.vx;
-    move(f);
-    if (f.hitY > 0) {
-      f.vy = -Math.abs(vy0) * 0.72;
-      f.b++;
-      particle(f.x + 3, f.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
-    } else if (f.hitY < 0) f.vy = 0;
-    if (f.hitX) f.vx = -vx0;
+  for (const fireball of fireballs) {
+    fireball.life++;
+    fireball.vy = Math.min(fireball.vy + 0.22, 7);
+    const vy0 = fireball.vy,
+      vx0 = fireball.vx;
+    move(fireball);
+    if (fireball.hitY > 0) {
+      fireball.vy = -Math.abs(vy0) * 0.72;
+      fireball.b++;
+      particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
+    } else if (fireball.hitY < 0) fireball.vy = 0;
+    if (fireball.hitX) fireball.vx = -vx0;
     if (frame % 2 === 0)
       parts.push({
-        x: f.x + 3 + rand(-1, 1),
-        y: f.y + 3,
+        x: fireball.x + 3 + rand(-1, 1),
+        y: fireball.y + 3,
         vx: rand(-0.2, 0.2),
         vy: -0.2,
         life: 16,
@@ -2177,18 +2181,18 @@ function updateFireballs() {
         sz: 1,
       });
     if (
-      tileAt(Math.floor((f.x + 3) / TILE_SIZE), Math.floor((f.y + 3) / TILE_SIZE)) === LAVA &&
-      f.vy > 0 &&
-      f.life > 10
+      tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
+      fireball.vy > 0 &&
+      fireball.life > 10
     )
-      f.dead = true;
-    if (f.b > 4 || f.life > 420) f.dead = true;
-    if (state === 'play' && !player.dead && overlap(player, f)) {
-      hurt(1, 'cFire', f.x + 3);
-      f.dead = true;
+      fireball.dead = true;
+    if (fireball.b > 4 || fireball.life > 420) fireball.dead = true;
+    if (state === 'play' && !player.dead && overlap(player, fireball)) {
+      hurt(1, 'cFire', fireball.x + 3);
+      fireball.dead = true;
     }
   }
-  fireballs = fireballs.filter(f => !f.dead);
+  fireballs = fireballs.filter(fireball => !fireball.dead);
 }
 function updateMummy(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
@@ -2245,49 +2249,49 @@ function updateMummy(f, dx, dy, dist, sees, fcx) {
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
 function updateDrips() {
   const pcx = player.x + player.w / 2;
-  for (const d of drips) {
-    if (d.dead) continue;
-    const tx = Math.floor((d.x + 4) / TILE_SIZE);
-    if (d.st === 'hang') {
-      if (!isSolid(tx, Math.floor((d.y - 2) / TILE_SIZE))) d.st = 'fall';
+  for (const drip of drips) {
+    if (drip.dead) continue;
+    const tx = Math.floor((drip.x + 4) / TILE_SIZE);
+    if (drip.st === 'hang') {
+      if (!isSolid(tx, Math.floor((drip.y - 2) / TILE_SIZE))) drip.st = 'fall';
       else if (
         state === 'play' &&
         !player.dead &&
-        pcx > d.x - 8 &&
-        pcx < d.x + 16 &&
-        player.y > d.y &&
-        player.y - d.y < 9 * TILE_SIZE &&
-        onScreen(d.x + 4, d.y + 4) &&
-        los(d.x + 4, d.y + 12, pcx, player.y + 4)
+        pcx > drip.x - 8 &&
+        pcx < drip.x + 16 &&
+        player.y > drip.y &&
+        player.y - drip.y < 9 * TILE_SIZE &&
+        onScreen(drip.x + 4, drip.y + 4) &&
+        los(drip.x + 4, drip.y + 12, pcx, player.y + 4)
       ) {
-        d.st = 'shake';
-        d.t = 26;
+        drip.st = 'shake';
+        drip.t = 26;
         sfx.creak();
       }
-    } else if (d.st === 'shake') {
-      if (--d.t <= 0) {
-        d.st = 'fall';
-        d.vy = 1;
+    } else if (drip.st === 'shake') {
+      if (--drip.t <= 0) {
+        drip.st = 'fall';
+        drip.vy = 1;
       }
     } else {
-      d.vy = Math.min(d.vy + 0.42, 9);
-      d.y += d.vy;
-      const box = { x: d.x + 1, y: d.y, w: 6, h: 12 };
+      drip.vy = Math.min(drip.vy + 0.42, 9);
+      drip.y += drip.vy;
+      const box = { x: drip.x + 1, y: drip.y, w: 6, h: 12 };
       if (state === 'play' && !player.dead && overlap(player, box)) {
-        hurt(2, 'cStal', d.x + 4);
-        shatter(d);
+        hurt(2, 'cStal', drip.x + 4);
+        shatter(drip);
         continue;
       }
-      for (const f of foes)
-        if (!f.dead && overlap(f, box)) {
-          damageFoe(f, 3, d.x + 4, 'drip');
-          shatter(d);
+      for (const foe of foes)
+        if (!foe.dead && overlap(foe, box)) {
+          damageFoe(foe, 3, drip.x + 4, 'drip');
+          shatter(drip);
           break;
         }
-      if (!d.dead && isSolid(tx, Math.floor((d.y + 12) / TILE_SIZE))) shatter(d);
+      if (!drip.dead && isSolid(tx, Math.floor((drip.y + 12) / TILE_SIZE))) shatter(drip);
     }
   }
-  drips = drips.filter(d => !d.dead);
+  drips = drips.filter(drip => !drip.dead);
 }
 function shatter(d) {
   d.dead = true;
@@ -2306,7 +2310,7 @@ function shatter(d) {
 }
 /* stones: pick them up, throw them; a thrown stone can set off a pressure plate */
 function pickRock(r) {
-  rocks = rocks.filter(x => x !== r);
+  rocks = rocks.filter(rock => rock !== r);
   player.stones++;
   sfx.pickup();
   floatText(r.x + 3, r.y - 4, t('plusStone'), '#d8d0c4');
@@ -2336,43 +2340,44 @@ function throwStone(src, cx) {
   renderHotbar();
 }
 function updateRocks() {
-  for (const r of rocks) {
-    r.t++;
-    const wet = inWaterAt(r.x + 3, r.y + 3);
-    r.vy = Math.min(r.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
-    const vx0 = r.vx,
-      vy0 = r.vy,
+  for (const rock of rocks) {
+    rock.t++;
+    const wet = inWaterAt(rock.x + 3, rock.y + 3);
+    rock.vy = Math.min(rock.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
+    const vx0 = rock.vx,
+      vy0 = rock.vy,
       sp = Math.hypot(vx0, vy0);
-    move(r);
-    if (r.hitX) {
-      r.vx = -vx0 * 0.4;
+    move(rock);
+    if (rock.hitX) {
+      rock.vx = -vx0 * 0.4;
       if (sp > 2) sfx.knock();
     }
-    if (r.hitY > 0) {
-      r.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
-      r.vx *= 0.7;
+    if (rock.hitY > 0) {
+      rock.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
+      rock.vx *= 0.7;
       if (Math.abs(vy0) > 2) sfx.knock();
-    } else if (r.hitY < 0) r.vy = 0;
-    if (r.onGround) r.vx *= 0.85;
-    if (Math.abs(r.vx) < 0.03) r.vx = 0;
-    if (r.thrown) {
+    } else if (rock.hitY < 0) rock.vy = 0;
+    if (rock.onGround) rock.vx *= 0.85;
+    if (Math.abs(rock.vx) < 0.03) rock.vx = 0;
+    if (rock.thrown) {
       if (sp > 2.5) {
-        const box = { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 };
-        for (const f of foes)
-          if (!f.dead && overlap(f, box)) {
-            damageFoe(f, 1.2, r.x - r.vx, 'ranged');
-            r.vx *= -0.3;
-            r.vy = -1.5;
+        const box = { x: rock.x - 1, y: rock.y - 1, w: rock.w + 2, h: rock.h + 2 };
+        for (const foe of foes)
+          if (!foe.dead && overlap(foe, box)) {
+            damageFoe(foe, 1.2, rock.x - rock.vx, 'ranged');
+            rock.vx *= -0.3;
+            rock.vy = -1.5;
             sfx.knock();
             break;
           }
-        for (const pt of pots) if (!pt.broken && overlap(pt, box)) breakPot(pt);
+        for (const pot of pots) if (!pot.broken && overlap(pot, box)) breakPot(pot);
       }
-      if (r.onGround && sp < 0.4 && r.t > 10) r.thrown = false;
+      if (rock.onGround && sp < 0.4 && rock.t > 10) rock.thrown = false;
     }
-    if (tileAt(Math.floor((r.x + 3) / TILE_SIZE), Math.floor((r.y + 3) / TILE_SIZE)) === LAVA) r.gone = true;
+    if (tileAt(Math.floor((rock.x + 3) / TILE_SIZE), Math.floor((rock.y + 3) / TILE_SIZE)) === LAVA)
+      rock.gone = true;
   }
-  rocks = rocks.filter(r => !r.gone && r.y < MAP_HEIGHT * TILE_SIZE);
+  rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
 function spit(s) {
   const scx = s.x + s.w / 2,
@@ -2401,10 +2406,11 @@ function sandStep() {
       for (let xx = Math.floor(e.x / TILE_SIZE); xx <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE); xx++)
         occ.add(xx + yy * MAP_WIDTH);
   };
-  for (const n of npcs) mark({ x: n.x - 6, y: n.y - 16, w: 12, h: 16 });
-  for (const f of foes) if (!f.dead && f.type !== 'bat' && f.type !== 'wisp' && f.type !== 'worm') mark(f);
-  for (const c of crates) mark(c);
-  for (const q of pots) if (!q.broken) mark(q);
+  for (const npc of npcs) mark({ x: npc.x - 6, y: npc.y - 16, w: 12, h: 16 });
+  for (const foe of foes)
+    if (!foe.dead && foe.type !== 'bat' && foe.type !== 'wisp' && foe.type !== 'worm') mark(foe);
+  for (const crate of crates) mark(crate);
+  for (const pot of pots) if (!pot.broken) mark(pot);
   const px0 = Math.floor(player.x / TILE_SIZE),
     px1 = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
     py0 = Math.floor(player.y / TILE_SIZE),
@@ -3058,7 +3064,7 @@ function collect(p) {
     addMoney(p.value, cx, cy);
     unlock('first_gold');
   } else if (p.kind === 'relic') {
-    const rel = RELICS.find(r => r.id === p.rid);
+    const rel = RELICS.find(relic => relic.id === p.rid);
     sfx.relic();
     addMoney(rel.value, cx, cy, '#ffd27a');
     relicsRun++;
@@ -3173,43 +3179,53 @@ function fireWeapon(a, cx) {
   renderHotbar();
 }
 function updateShots() {
-  for (const s of shots) {
-    s.life--;
-    s.vy += s.g;
-    s.x += s.vx;
-    s.y += s.vy;
-    if (inWaterAt(s.x, s.y)) {
-      s.vx *= 0.9;
-      s.vy *= 0.9;
+  for (const shot of shots) {
+    shot.life--;
+    shot.vy += shot.g;
+    shot.x += shot.vx;
+    shot.y += shot.vy;
+    if (inWaterAt(shot.x, shot.y)) {
+      shot.vx *= 0.9;
+      shot.vy *= 0.9;
     }
-    if (hitStuff({ x: s.x - 2, y: s.y - 2, w: 4, h: 4 }, s.dmg, s.x - s.vx, 'ranged')) {
-      s.life = 0;
-      if (s.k === 'hell') hellBurst(s.x, s.y);
-      if ((s.k === 'arrow' || s.k === 'bolt') && Math.random() < 0.5)
-        pickups.push({ x: s.x - 4, y: s.y - 2, w: 8, h: 3, vx: 0, vy: -1, kind: 'parrow', ang: 0, t: 0 });
+    if (hitStuff({ x: shot.x - 2, y: shot.y - 2, w: 4, h: 4 }, shot.dmg, shot.x - shot.vx, 'ranged')) {
+      shot.life = 0;
+      if (shot.k === 'hell') hellBurst(shot.x, shot.y);
+      if ((shot.k === 'arrow' || shot.k === 'bolt') && Math.random() < 0.5)
+        pickups.push({
+          x: shot.x - 4,
+          y: shot.y - 2,
+          w: 8,
+          h: 3,
+          vx: 0,
+          vy: -1,
+          kind: 'parrow',
+          ang: 0,
+          t: 0,
+        });
       continue;
     }
-    if (isSolid(Math.floor(s.x / TILE_SIZE), Math.floor(s.y / TILE_SIZE))) {
-      s.life = 0;
-      if (s.k === 'hell') hellBurst(s.x, s.y);
-      if (s.k === 'arrow' || s.k === 'bolt') {
+    if (isSolid(Math.floor(shot.x / TILE_SIZE), Math.floor(shot.y / TILE_SIZE))) {
+      shot.life = 0;
+      if (shot.k === 'hell') hellBurst(shot.x, shot.y);
+      if (shot.k === 'arrow' || shot.k === 'bolt') {
         sfx.thunk();
         pickups.push({
-          x: s.x - s.vx * 0.35 - 4,
-          y: s.y - s.vy * 0.35 - 2,
+          x: shot.x - shot.vx * 0.35 - 4,
+          y: shot.y - shot.vy * 0.35 - 2,
           w: 8,
           h: 4,
           vx: 0,
           vy: 0,
           kind: 'parrow',
-          ang: Math.atan2(s.vy, s.vx),
+          ang: Math.atan2(shot.vy, shot.vx),
           still: true,
           t: 0,
         });
-      } else particle(s.x, s.y, '#ffd27a', 2, 1, 8, 0, 1);
+      } else particle(shot.x, shot.y, '#ffd27a', 2, 1, 8, 0, 1);
     }
   }
-  shots = shots.filter(s => s.life > 0);
+  shots = shots.filter(shot => shot.life > 0);
 }
 
 /* =========================================================== fishing */
@@ -3335,10 +3351,10 @@ function catchFish(L) {
   const tot = FISH.reduce((s, f) => s + f.w, 0);
   let r = Math.random() * tot,
     f = FISH[0];
-  for (const x of FISH) {
-    r -= x.w;
+  for (const fishKind of FISH) {
+    r -= fishKind.w;
     if (r <= 0) {
-      f = x;
+      f = fishKind;
       break;
     }
   }
@@ -3542,15 +3558,15 @@ let talkHideTimer = 0;
 /* showTalk and talkTo live in folk.js (voices, tea, bakery) */
 function updateNpcs() {
   updFolk();
-  for (const n of npcs) {
-    n.anim++;
-    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
-    const fx = n.x + n.face * 13;
-    if (n.type === 'coffee') {
+  for (const npc of npcs) {
+    npc.anim++;
+    if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
+    const fx = npc.x + npc.face * 13;
+    if (npc.type === 'coffee') {
       if (frame % 4 === 0)
         parts.push({
           x: fx + rand(-3, 3),
-          y: n.y - 5,
+          y: npc.y - 5,
           vx: rand(-0.2, 0.2),
           vy: -rand(0.4, 0.9),
           life: 22,
@@ -3562,7 +3578,7 @@ function updateNpcs() {
       if (frame % 9 === 0)
         parts.push({
           x: fx + 3,
-          y: n.y - 14,
+          y: npc.y - 14,
           vx: rand(-0.1, 0.2),
           vy: -0.35,
           life: 60,
@@ -3572,9 +3588,15 @@ function updateNpcs() {
           sz: 2,
         });
     }
-    if (n.type === 'harmonica' && frame % 40 === 0)
-      texts.push({ x: n.x + n.face * 6, y: n.y - 20, txt: pickRandom(['♪', '♫']), col: '#f3dfb0', life: 60 });
-    if (n.type === 'fisher' && n.wy && ((frame + n.anim) | 0) % 240 === 0)
-      particle(n.wx, n.wy, '#cfeaff', 3, 0.8, 14, 0.1, 1);
+    if (npc.type === 'harmonica' && frame % 40 === 0)
+      texts.push({
+        x: npc.x + npc.face * 6,
+        y: npc.y - 20,
+        txt: pickRandom(['♪', '♫']),
+        col: '#f3dfb0',
+        life: 60,
+      });
+    if (npc.type === 'fisher' && npc.wy && ((frame + npc.anim) | 0) % 240 === 0)
+      particle(npc.wx, npc.wy, '#cfeaff', 3, 0.8, 14, 0.1, 1);
   }
 }

@@ -1106,11 +1106,11 @@ const Music = {
     f.connect(g);
     g.connect(this.bus);
     g.connect(this.rev);
-    for (const n of notes)
+    for (const note of notes)
       for (const d of [-7, 7]) {
         const o = AC.createOscillator();
         o.type = type;
-        o.frequency.value = mtof(n);
+        o.frequency.value = mtof(note);
         o.detune.value = d;
         o.connect(f);
         o.start(t);

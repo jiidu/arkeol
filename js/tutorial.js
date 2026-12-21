@@ -227,10 +227,10 @@ let tutCrafted = false;
     return _oc.apply(this, arguments);
   };
 }
-TUT.find(s => s.id === 'craft').init = () => {
+TUT.find(tutorialStep => tutorialStep.id === 'craft').init = () => {
   tutCrafted = false;
 };
-TUT.find(s => s.id === 'craft').done = () => tutCrafted;
+TUT.find(tutorialStep => tutorialStep.id === 'craft').done = () => tutCrafted;
 setInterval(() => {
   const el = $('tut');
   if (el) el.classList.toggle('hide', !tut || !(state === 'play' || state === 'trans'));

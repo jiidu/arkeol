@@ -782,7 +782,8 @@ function placeDwellers(gen) {
     for (let a = 0; a < 900; a++) {
       const x = randomInt(3, MAP_WIDTH - 4),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-      if (npcs.some(n => Math.abs(n.x / TILE_SIZE - x) < 8 && Math.abs(n.y / TILE_SIZE - y) < 6)) continue;
+      if (npcs.some(npc => Math.abs(npc.x / TILE_SIZE - x) < 8 && Math.abs(npc.y / TILE_SIZE - y) < 6))
+        continue;
       let ok = true;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 0; dy++) {
@@ -856,7 +857,7 @@ function placeArrowTraps(gen) {
     }
     if (!ok) continue;
     const tx = x + dir * k;
-    if (links.some(l => Math.abs(l.px - x) < 3 && Math.abs(l.py - (y + 1)) < 2)) continue;
+    if (links.some(link => Math.abs(link.px - x) < 3 && Math.abs(link.py - (y + 1)) < 2)) continue;
     grid[idx(tx, y)] = dir > 0 ? TRAP_LEFT : TRAP_RIGHT;
     grid[idx(x, y + 1)] = PRESSURE_PLATE;
     links.push({ tx, ty: y, dir: -dir, px: x, py: y + 1, pressed: false, anim: 0 });
@@ -877,7 +878,8 @@ function placeSpiders(gen) {
       !farFromStart(x, y, 13)
     )
       continue;
-    if (foes.some(s => Math.abs(s.x / TILE_SIZE - x) < 4 && Math.abs(s.y / TILE_SIZE - y) < 4)) continue;
+    if (foes.some(foe => Math.abs(foe.x / TILE_SIZE - x) < 4 && Math.abs(foe.y / TILE_SIZE - y) < 4))
+      continue;
     foes.push(mkSpider(x * TILE_SIZE + 2, y * TILE_SIZE + 0.01, 'hang'));
     for (const dx of [-1, 1])
       if (grid[idx(x + dx, y)] === AIR && isSolid(x + dx, y - 1) && !prot[idx(x + dx, y)] && random() < 0.6)
@@ -992,7 +994,8 @@ function placeDrips(gen) {
       !farFromStart(x, y, 6)
     )
       continue;
-    if (drips.some(d => Math.abs(d.x / TILE_SIZE - x) < 3 && Math.abs(d.y / TILE_SIZE - y) < 3)) continue;
+    if (drips.some(drip => Math.abs(drip.x / TILE_SIZE - x) < 3 && Math.abs(drip.y / TILE_SIZE - y) < 3))
+      continue;
     drips.push({
       x: x * TILE_SIZE + 4,
       y: y * TILE_SIZE,
@@ -1017,7 +1020,7 @@ function placeFood(gen) {
       !isAirOverFloor(x, y) ||
       isWater(x, y) ||
       tileAt(x, y + 1) === PRESSURE_PLATE ||
-      foods.some(f => Math.abs(f.x / TILE_SIZE - x) < 3 && Math.abs(f.y / TILE_SIZE - y) < 2)
+      foods.some(food => Math.abs(food.x / TILE_SIZE - x) < 3 && Math.abs(food.y / TILE_SIZE - y) < 2)
     )
       continue;
     const q = random(),
@@ -1086,7 +1089,7 @@ function placeCrates(gen) {
       isWater(x, y)
     )
       continue;
-    if (crates.some(c => Math.abs(c.x / TILE_SIZE - x) < 5)) continue;
+    if (crates.some(crate => Math.abs(crate.x / TILE_SIZE - x) < 5)) continue;
     crates.push({ x: x * TILE_SIZE + 2, y: (y + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
   }
 }
@@ -1097,7 +1100,8 @@ function placePots(gen) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (!isAirOverFloor(x, y) || !farFromStart(x, y, 5) || isWater(x, y)) continue;
-    if (pots.some(c => Math.abs(c.x / TILE_SIZE - x) < 3 && Math.abs(c.y / TILE_SIZE - y) < 2)) continue;
+    if (pots.some(pot => Math.abs(pot.x / TILE_SIZE - x) < 3 && Math.abs(pot.y / TILE_SIZE - y) < 2))
+      continue;
     pots.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 10.001, w: 10, h: 10 });
   }
 }
@@ -1176,7 +1180,7 @@ function decorateBiomePlants(gen) {
 function addExtraLife(gen) {
   const { layer, random, shaftBottom } = gen;
   // ---- extra life: ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss
-  const taken = new Set(decos.map(d => d.tx + ',' + d.ty));
+  const taken = new Set(decos.map(deco => deco.tx + ',' + deco.ty));
   motes = [];
   for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
@@ -1256,7 +1260,8 @@ function placeSupportBeams(gen) {
       h2 = ceilH(x + 2, y),
       hm = ceilH(x + 1, y);
     if (h1 < 2 || h1 !== h2 || hm < h1 - 0 || h1 > 4) continue;
-    if (decos.some(d => d.k === 'beam' && Math.abs(d.tx - x) < 5 && Math.abs(d.ty - y) < 3)) continue;
+    if (decos.some(deco => deco.k === 'beam' && Math.abs(deco.tx - x) < 5 && Math.abs(deco.ty - y) < 3))
+      continue;
     decos.push({ tx: x, ty: y, k: 'beam', sx: 0, sy: 1, v: h1 });
     bc++;
   }
@@ -1275,14 +1280,15 @@ function placeRemnants(gen) {
         grid[idx(x, y)] === AIR &&
         !prot[idx(x, y)] &&
         isSolid(x, y + 1) === false &&
-        !decos.some(d => d.tx === x && d.ty === y)
+        !decos.some(deco => deco.tx === x && deco.ty === y)
       ) {
         decos.push({ tx: x, ty: y, k, sx: 0, sy: 0, v: randomInt(0, 4) });
         rc++;
       }
       continue;
     }
-    if (!isAirOverFloor(x, y) || isWater(x, y) || decos.some(d => d.tx === x && d.ty === y)) continue;
+    if (!isAirOverFloor(x, y) || isWater(x, y) || decos.some(deco => deco.tx === x && deco.ty === y))
+      continue;
     decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 1) });
     rc++;
   }
@@ -1301,7 +1307,7 @@ function placeWallMarkings(gen) {
         prot[idx(x, y)] ||
         isWater(x, y) ||
         !(isSolid(x - 1, y) || isSolid(x + 1, y)) ||
-        decos.some(d => d.tx === x && d.ty === y)
+        decos.some(deco => deco.tx === x && deco.ty === y)
       )
         continue;
       decos.push({ tx: x, ty: y, k: 'mark', sx: 0, sy: 0, v: random() < 0.7 ? 2 : randomInt(0, 4) });
@@ -1318,7 +1324,7 @@ function placeWallMarkings(gen) {
           isWater(x, y) ||
           !isSolid(x, y - 1) ||
           isSolid(x, y + 1) ||
-          decos.some(d => d.tx === x && d.ty === y)
+          decos.some(deco => deco.tx === x && deco.ty === y)
         )
           continue;
         decos.push({ tx: x, ty: y, k: 'cavepaint', sx: 0, sy: 0, v: randomInt(0, 5) });
@@ -1378,18 +1384,24 @@ function placeAbandonedCamps(gen) {
       )
         continue;
       if (
-        decos.some(d => d.tx === x && d.ty === y && !['grass', 'mosscarpet', 'fern', 'sprout'].includes(d.k))
+        decos.some(
+          deco =>
+            deco.tx === x && deco.ty === y && !['grass', 'mosscarpet', 'fern', 'sprout'].includes(deco.k)
+        )
       )
         continue;
       decos = decos.filter(
-        d =>
+        deco =>
           !(
-            Math.abs(d.tx - x) <= 1 &&
-            d.ty === y &&
-            ['grass', 'mosscarpet', 'fern', 'sprout', 'mush'].includes(d.k)
+            Math.abs(deco.tx - x) <= 1 &&
+            deco.ty === y &&
+            ['grass', 'mosscarpet', 'fern', 'sprout', 'mush'].includes(deco.k)
           )
       );
-      if (decos.some(d => d.k === 'campfire' && Math.abs(d.tx - x) < 14 && Math.abs(d.ty - y) < 10)) continue;
+      if (
+        decos.some(deco => deco.k === 'campfire' && Math.abs(deco.tx - x) < 14 && Math.abs(deco.ty - y) < 10)
+      )
+        continue;
       decos.push({ tx: x, ty: y, k: 'campfire', sx: 0, sy: 1 });
       if (isAirOverFloor(x + 2, y)) decos.push({ tx: x + 2, ty: y, k: 'bedroll', sx: 0, sy: 1, v: 0 });
       cc++;
@@ -1455,7 +1467,7 @@ function finishLevel(gen) {
     let len = 0;
     while (len < 13 && !isSolid(x, y + len) && !isWater(x, y + len)) len++;
     if (len < 5 || len > 12 || !isSolid(x, y + len)) continue;
-    if (natRopes.some(o => Math.abs(o.tx - x) < 7 && Math.abs(o.top - y) < 10)) continue;
+    if (natRopes.some(rope => Math.abs(rope.tx - x) < 7 && Math.abs(rope.top - y) < 10)) continue;
     let wall = 0;
     for (let k = 1; k < len; k++) if (isSolid(x - side, y + k) || isSolid(x + side, y + k)) wall++;
     const lad = wall >= len * 0.7 && random() < 0.75;
@@ -1585,21 +1597,21 @@ function mkSpider(x, y, st) {
 }
 function chooseRelic(r) {
   const rr = r || Math.random;
-  const un = RELICS.filter(x => !store.relics[x.id]);
+  const un = RELICS.filter(relic => !store.relics[relic.id]);
   const pool = un.length && rr() < 0.8 ? un : RELICS;
   return pool[Math.floor(rr() * pool.length)];
 }
 let placedLore = new Set();
 function chooseLore() {
   const pool = [];
-  PAPERS.forEach((pp, i) => {
+  PAPERS.forEach((paper, i) => {
     const k = 'p' + i;
-    if (!store.lore[k] && !placedLore.has(k) && (pp.minLv || 0) <= level)
+    if (!store.lore[k] && !placedLore.has(k) && (paper.minLv || 0) <= level)
       pool.push({ cat: 'paper', id: i, k });
   });
-  PHOTOS.forEach((ph, i) => {
+  PHOTOS.forEach((photo, i) => {
     const k = 'f' + i;
-    if (!store.lore[k] && !placedLore.has(k) && (ph.minLv || 0) <= level)
+    if (!store.lore[k] && !placedLore.has(k) && (photo.minLv || 0) <= level)
       pool.push({ cat: 'photo', id: i, k });
   });
   if (!pool.length) return null;
@@ -1644,9 +1656,9 @@ function buildLevel() {
   cam.y = player.y - viewHeight / 2;
   clampCam();
   if (shop) shop.stock = makeStock();
-  const sp = foes.filter(f => f.type === 'spider').length,
-    wo = foes.filter(f => f.type === 'wolf').length;
-  const mu = foes.filter(f => f.type === 'mummy').length;
+  const sp = foes.filter(foe => foe.type === 'spider').length,
+    wo = foes.filter(foe => foe.type === 'wolf').length;
+  const mu = foes.filter(foe => foe.type === 'mummy').length;
   fireballs = [];
   flies = [];
   levelTime = 0;

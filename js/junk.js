@@ -288,28 +288,28 @@ function wearWeapon(w) {
   }
 }
 function updTossed() {
-  for (const o of tossed) {
-    o.vy = Math.min(o.vy + 0.25, 6);
-    o.x += o.vx;
-    o.y += o.vy;
-    o.rot += o.vr;
-    o.life--;
-    if (isSolid(Math.floor(o.x / TILE_SIZE), Math.floor((o.y + 2) / TILE_SIZE))) {
-      o.vy *= -0.35;
-      o.vx *= 0.6;
-      o.vr *= 0.5;
-      o.y -= 2;
+  for (const thrown of tossed) {
+    thrown.vy = Math.min(thrown.vy + 0.25, 6);
+    thrown.x += thrown.vx;
+    thrown.y += thrown.vy;
+    thrown.rot += thrown.vr;
+    thrown.life--;
+    if (isSolid(Math.floor(thrown.x / TILE_SIZE), Math.floor((thrown.y + 2) / TILE_SIZE))) {
+      thrown.vy *= -0.35;
+      thrown.vx *= 0.6;
+      thrown.vr *= 0.5;
+      thrown.y -= 2;
     }
   }
-  tossed = tossed.filter(o => o.life > 0);
+  tossed = tossed.filter(thrown => thrown.life > 0);
 }
 function drawTossed() {
-  for (const o of tossed) {
+  for (const thrown of tossed) {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, o.life / 30);
-    ctx.translate(o.x, o.y);
-    ctx.rotate(o.rot);
-    if (o.k === 'pistol') {
+    ctx.globalAlpha = Math.min(1, thrown.life / 30);
+    ctx.translate(thrown.x, thrown.y);
+    ctx.rotate(thrown.rot);
+    if (thrown.k === 'pistol') {
       fillRect(-3, -1, 7, 2, '#5e6670');
       fillRect(-3, 0, 2, 3, '#6b4426');
     } else {

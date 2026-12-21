@@ -52,7 +52,7 @@ function spawnVents(lv, H) {
       room++;
     }
     if (room < 3) continue;
-    if (decos.some(o => o.k === 'vent' && Math.abs(o.tx - x) + Math.abs(o.ty - y) < 6)) continue;
+    if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6)) continue;
     d.strong = r() < 0.35;
     d.t = ri(60, 400);
     d.st = 'rest';
@@ -76,18 +76,18 @@ function updVents() {
   if (!player) return;
   const near = d =>
     Math.abs(d.tx * TILE_SIZE - player.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - player.y) < viewHeight;
-  for (const d of decos) {
-    if (d.k !== 'vent' || d.dead) continue;
-    d.t--;
-    const [mx, my] = ventMouth(d),
-      [dx, dy] = ventDir(d);
-    if (d.st === 'rest') {
-      if (d.t <= 0) {
-        d.st = 'warn';
-        d.t = 50;
-        if (near(d)) sfx.ventHiss();
+  for (const deco of decos) {
+    if (deco.k !== 'vent' || deco.dead) continue;
+    deco.t--;
+    const [mx, my] = ventMouth(deco),
+      [dx, dy] = ventDir(deco);
+    if (deco.st === 'rest') {
+      if (deco.t <= 0) {
+        deco.st = 'warn';
+        deco.t = 50;
+        if (near(deco)) sfx.ventHiss();
       }
-    } else if (d.st === 'warn') {
+    } else if (deco.st === 'warn') {
       if (frame % 5 === 0)
         parts.push({
           x: mx + rand(-2, 2),
@@ -100,19 +100,19 @@ function updVents() {
           g: -0.003,
           sz: 1,
         });
-      if (d.t <= 0) {
-        d.st = 'blast';
-        d.t = d.strong ? 46 : 70;
-        d.hit = false;
-        if (near(d)) {
-          d.strong ? sfx.ventBoom() : sfx.ventBlast();
-          if (d.strong) shake = Math.max(shake, 3);
+      if (deco.t <= 0) {
+        deco.st = 'blast';
+        deco.t = deco.strong ? 46 : 70;
+        deco.hit = false;
+        if (near(deco)) {
+          deco.strong ? sfx.ventBoom() : sfx.ventBlast();
+          if (deco.strong) shake = Math.max(shake, 3);
         }
       }
     } else {
-      const k = d.t / (d.strong ? 46 : 70);
-      for (let i = 0; i < (d.strong ? 4 : 2); i++) {
-        const sp = (d.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
+      const k = deco.t / (deco.strong ? 46 : 70);
+      for (let i = 0; i < (deco.strong ? 4 : 2); i++) {
+        const sp = (deco.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
         parts.push({
           x: mx + rand(-3, 3) * (dy ? 1 : 0.3),
           y: my + rand(-3, 3) * (dx ? 1 : 0.3),
@@ -125,11 +125,11 @@ function updVents() {
           sz: 2,
         });
       }
-      const box = ventBox(d);
+      const box = ventBox(deco);
       if (state === 'play' && !player.dead && overlap(player, box)) {
-        if (d.strong) {
-          if (!d.hit) {
-            d.hit = true;
+        if (deco.strong) {
+          if (!deco.hit) {
+            deco.hit = true;
             player.climb = null;
             player.vx = dx * 6.5 + (dy ? player.vx * 0.3 : 0);
             player.vy = dy ? dy * 9.5 : -3.4;
@@ -146,14 +146,14 @@ function updVents() {
         }
       }
       // loose things get blown about too
-      for (const r of rocks)
-        if (overlap(r, box)) {
-          r.vx = (r.vx || 0) + dx * 0.3;
-          r.vy = (r.vy || 0) + dy * 0.3;
+      for (const rock of rocks)
+        if (overlap(rock, box)) {
+          rock.vx = (rock.vx || 0) + dx * 0.3;
+          rock.vy = (rock.vy || 0) + dy * 0.3;
         }
-      if (d.t <= 0) {
-        d.st = 'rest';
-        d.t = d.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
+      if (deco.t <= 0) {
+        deco.st = 'rest';
+        deco.t = deco.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
       }
     }
   }

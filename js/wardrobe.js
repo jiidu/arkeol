@@ -46,10 +46,10 @@ const NECKS = [
 ];
 const WCATS = { d: DYES, h: HATS, t: TOPS, n: NECKS };
 const WALL = [
-  ...DYES.map(x => 'd:' + x.id),
-  ...HATS.map(x => 'h:' + x.id),
-  ...TOPS.map(x => 't:' + x.id),
-  ...NECKS.map(x => 'n:' + x.id),
+  ...DYES.map(dye => 'd:' + dye.id),
+  ...HATS.map(hat => 'h:' + hat.id),
+  ...TOPS.map(top => 't:' + top.id),
+  ...NECKS.map(neck => 'n:' + neck.id),
 ];
 const HAIRS = [
   { id: 'brown', c: '#4a3020' },
@@ -58,7 +58,7 @@ const HAIRS = [
   { id: 'red', c: '#8a3a1a' },
   { id: 'grey', c: '#9a948a' },
 ];
-const hairC = id => (HAIRS.find(h => h.id === id) || HAIRS[0]).c;
+const hairC = id => (HAIRS.find(hair => hair.id === id) || HAIRS[0]).c;
 const WDEF = {
   body: 'm',
   skin: '#e2b48a',
@@ -85,7 +85,7 @@ const wItem = key => {
   const [k, id] = key.split(':');
   return WCATS[k].find(x => x.id === id);
 };
-const dyeC = id => (DYES.find(d => d.id === id) || DYES[0]).c;
+const dyeC = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   let r = n >> 16,
@@ -444,15 +444,15 @@ function renderWardrobe() {
     r.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
-    for (const c of SKINS) {
+    for (const skin of SKINS) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'sw';
-      b.style.setProperty('--c', c);
-      b.setAttribute('aria-label', c);
-      b.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === c));
+      b.style.setProperty('--c', skin);
+      b.setAttribute('aria-label', skin);
+      b.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === skin));
       b.addEventListener('click', () => {
-        L.skin = c;
+        L.skin = skin;
         save();
         renderWardrobe();
       });
@@ -482,15 +482,15 @@ function renderWardrobe() {
     r.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
-    for (const hh of HAIRS) {
+    for (const hair of HAIRS) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'sw';
-      b.style.setProperty('--c', hh.c);
-      b.setAttribute('aria-label', hh.id);
-      b.setAttribute('aria-pressed', String((L.hair || 'brown') === hh.id));
+      b.style.setProperty('--c', hair.c);
+      b.setAttribute('aria-label', hair.id);
+      b.setAttribute('aria-pressed', String((L.hair || 'brown') === hair.id));
       b.addEventListener('click', () => {
-        L.hair = hh.id;
+        L.hair = hair.id;
         save();
         renderWardrobe();
       });

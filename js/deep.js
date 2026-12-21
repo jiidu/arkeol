@@ -94,18 +94,18 @@ const GEMS = [
   },
 ];
 const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-TEX[DIAMOND] = GEMS.map((g, i) =>
+TEX[DIAMOND] = GEMS.map((gem, i) =>
   tex(
     (px, r) => {
       stoneFill(px, r, [92, 94, 106]);
-      cluster(px, r, g.c, 3);
+      cluster(px, r, gem.c, 3);
     },
     400 + i * 7
   )
 );
 function gemTypeAt(x, y) {
   const L = Math.min(level, 12),
-    ws = GEMS.map(g => Math.max(0.2, g.b + g.k * L)),
+    ws = GEMS.map(gem => Math.max(0.2, gem.b + gem.k * L)),
     sum = ws.reduce((a, b) => a + b, 0);
   let r = ((hash(x * 7 + level * 131, y * 13 + level) % 10000) / 10000) * sum;
   for (let i = 0; i < ws.length; i++) {
@@ -207,7 +207,7 @@ function rollKeepsake(x, y) {
       break;
     }
   }
-  const pool = ITEMS.filter(i => i.r === rar);
+  const pool = ITEMS.filter(item => item.r === rar);
   const it = pickRandom(pool);
   setTimeout(() => giveKeepsake(it, x, y), 450);
 }
@@ -255,8 +255,11 @@ function placeFire() {
     IS_SOLID[tileAt(tx, fy)] ||
     !isSolid(tx, fy + 1) ||
     decos.some(
-      d =>
-        !d.dead && d.tx === tx && d.ty === fy && (d.k === 'campfire' || d.k === 'torch' || d.k === 'ftorch')
+      deco =>
+        !deco.dead &&
+        deco.tx === tx &&
+        deco.ty === fy &&
+        (deco.k === 'campfire' || deco.k === 'torch' || deco.k === 'ftorch')
     )
   )
     return false;
@@ -355,7 +358,7 @@ function spawnDeep(lv, H) {
         grid[idx(x, y)] !== AIR ||
         prot[idx(x, y)] ||
         isWater(x, y) ||
-        decos.some(d => d.tx === x && d.ty === y)
+        decos.some(deco => deco.tx === x && deco.ty === y)
       )
         continue;
       if (where === 'floor') {
@@ -888,25 +891,25 @@ function drawDeepDeco(d) {
   return true;
 }
 function deepLight(hole, glows) {
-  for (const d of decos) {
-    if (d.dead) continue;
-    const x = d.tx * TILE_SIZE + 8,
-      y = d.ty * TILE_SIZE + 8;
-    if (d.k === 'rift') {
+  for (const deco of decos) {
+    if (deco.dead) continue;
+    const x = deco.tx * TILE_SIZE + 8,
+      y = deco.ty * TILE_SIZE + 8;
+    if (deco.k === 'rift') {
       hole(x, y - 4, 2.6 * TILE_SIZE, 0.7);
       glows.push([x, y - 4, 2 * TILE_SIZE, 'rgba(180,110,255,.22)']);
-    } else if (d.k === 'neon' && (frame + d.tx * 13) % 97 > 3) {
+    } else if (deco.k === 'neon' && (frame + deco.tx * 13) % 97 > 3) {
       hole(x, y, 1.8 * TILE_SIZE, 0.55);
-      glows.push([x, y, 1.4 * TILE_SIZE, d.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
-    } else if (d.k === 'holo') {
+      glows.push([x, y, 1.4 * TILE_SIZE, deco.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
+    } else if (deco.k === 'holo') {
       hole(x, y - 2, 1.6 * TILE_SIZE, 0.5);
       glows.push([x, y - 2, 1.3 * TILE_SIZE, 'rgba(100,240,255,.15)']);
     }
   }
-  for (const f of foes)
-    if (!f.dead && f.type === 'dragon' && f.st === 'breath') {
-      const mx = f.x + f.w / 2 + f.face * 17,
-        my = f.y + 6;
+  for (const foe of foes)
+    if (!foe.dead && foe.type === 'dragon' && foe.st === 'breath') {
+      const mx = foe.x + foe.w / 2 + foe.face * 17,
+        my = foe.y + 6;
       hole(mx, my, 3 * TILE_SIZE, 0.85);
       glows.push([mx, my, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
     }

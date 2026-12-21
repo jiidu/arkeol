@@ -1206,15 +1206,15 @@ function alienImg(text) {
     maxW = 24,
     lines = [[]];
   let w = 0;
-  for (const wd of words) {
-    if (w + wd.length > maxW && w > 0) {
+  for (const word of words) {
+    if (w + word.length > maxW && w > 0) {
       lines.push([]);
       w = 0;
     }
-    lines[lines.length - 1].push(wd);
-    w += wd.length + 1;
+    lines[lines.length - 1].push(word);
+    w += word.length + 1;
   }
-  const cw = (Math.max(...lines.map(l => l.join(' ').length)) + 1) * G,
+  const cw = (Math.max(...lines.map(line => line.join(' ').length)) + 1) * G,
     c = document.createElement('canvas');
   c.width = cw * 2;
   c.height = (lines.length * LH + 6) * 2;
@@ -1274,9 +1274,9 @@ function alienImg(text) {
   };
   g.shadowColor = 'rgba(120,255,200,.8)';
   g.shadowBlur = 3;
-  lines.forEach((l, i) => {
+  lines.forEach((line, i) => {
     let x = 4;
-    for (const ch of l.join(' ')) {
+    for (const ch of line.join(' ')) {
       if (ch !== ' ') glyph(ch, x, 4 + i * LH);
       x += G;
     }

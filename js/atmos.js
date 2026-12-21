@@ -28,7 +28,7 @@ function spawnDesertDecor(H) {
       prot[idx(x, y)] ||
       !isSolid(x, y + 1) ||
       isWater(x, y) ||
-      decos.some(d => d.tx === x && d.ty === y)
+      decos.some(deco => deco.tx === x && deco.ty === y)
     )
       continue;
     decos.push({
@@ -128,10 +128,10 @@ function drawAtmosDeco(d) {
   return false;
 }
 function atmosLight(hole, glows) {
-  for (const d of decos) {
-    if (d.k === 'lanternpost') {
-      hole(d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 2.6 * TILE_SIZE, 0.7);
-      glows.push([d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
+  for (const deco of decos) {
+    if (deco.k === 'lanternpost') {
+      hole(deco.tx * TILE_SIZE + 5, deco.ty * TILE_SIZE - 5, 2.6 * TILE_SIZE, 0.7);
+      glows.push([deco.tx * TILE_SIZE + 5, deco.ty * TILE_SIZE - 5, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
     }
   }
 }
@@ -176,28 +176,28 @@ function drawAtmos(x0, x1, y0, y1) {
     pcx = player ? player.x + player.w / 2 : 0,
     pcy = player ? player.y + player.h / 2 : 0;
   // drifting fog banks
-  for (const f of fogs) {
-    f.x += f.vx;
-    if (f.x < -f.r) f.x = MAP_WIDTH * TILE_SIZE + f.r;
-    if (f.x > MAP_WIDTH * TILE_SIZE + f.r) f.x = -f.r;
-    const fy = f.y + Math.sin(frame * 0.004 + f.ph) * 10;
+  for (const fog of fogs) {
+    fog.x += fog.vx;
+    if (fog.x < -fog.r) fog.x = MAP_WIDTH * TILE_SIZE + fog.r;
+    if (fog.x > MAP_WIDTH * TILE_SIZE + fog.r) fog.x = -fog.r;
+    const fy = fog.y + Math.sin(frame * 0.004 + fog.ph) * 10;
     if (
-      f.x + f.r < cam.x ||
-      f.x - f.r > cam.x + viewWidth ||
-      fy + f.r < cam.y ||
-      fy - f.r > cam.y + viewHeight
+      fog.x + fog.r < cam.x ||
+      fog.x - fog.r > cam.x + viewWidth ||
+      fy + fog.r < cam.y ||
+      fy - fog.r > cam.y + viewHeight
     )
       continue;
     const a =
-      f.a *
+      fog.a *
       (0.6 + deep * 0.6) *
-      (0.8 + 0.2 * Math.sin(frame * 0.01 + f.ph)) *
+      (0.8 + 0.2 * Math.sin(frame * 0.01 + fog.ph)) *
       (biome === 'desert' || biome === 'cold' ? 0.6 : 1);
-    const g = ctx.createRadialGradient(f.x, fy, 0, f.x, fy, f.r);
+    const g = ctx.createRadialGradient(fog.x, fy, 0, fog.x, fy, fog.r);
     g.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
     g.addColorStop(1, `rgba(${C},0)`);
     ctx.fillStyle = g;
-    ctx.fillRect(f.x - f.r, fy - f.r * 0.6, f.r * 2, f.r * 1.2);
+    ctx.fillRect(fog.x - fog.r, fy - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
   }
   // low mist that hugs the floors
   if (!inTent) {

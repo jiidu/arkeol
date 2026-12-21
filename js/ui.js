@@ -190,7 +190,7 @@ const ACH = [
 ];
 function unlock(id) {
   if (store.ach[id]) return;
-  const a = ACH.find(a => a.id === id);
+  const a = ACH.find(achievement => achievement.id === id);
   if (!a) return;
   store.ach[id] = Date.now();
   save();
@@ -221,7 +221,8 @@ function checkAch() {
   if (s.talks >= 5) unlock('talk5');
   if (papers >= 5) unlock('paper5');
   if (photos >= PHOTOS.length) unlock('photos');
-  if (Object.keys(store.relics).filter(k => RELICS.some(r => r.id === k)).length >= 3) unlock('relic3');
+  if (Object.keys(store.relics).filter(k => RELICS.some(relic => relic.id === k)).length >= 3)
+    unlock('relic3');
 }
 
 /* =========================================================== screens */
@@ -316,7 +317,7 @@ function renderArchive(tab) {
     PAPERS.length,
     loreCount('f'),
     PHOTOS.length,
-    RELICS.filter(r => store.relics[r.id]).length,
+    RELICS.filter(relic => store.relics[relic.id]).length,
     RELICS.length
   );
   const mkItem = (found, title, sub, onOpen, canvasFn) => {
@@ -338,37 +339,39 @@ function renderArchive(tab) {
     g.appendChild(b);
   };
   if (tab === 'papers')
-    PAPERS.forEach((p, i) =>
-      mkItem(store.lore['p' + i], tr(p.who), tr(p.body).split('\n')[0].slice(0, 40) + '…', () => showPaper(i))
+    PAPERS.forEach((paper, i) =>
+      mkItem(store.lore['p' + i], tr(paper.who), tr(paper.body).split('\n')[0].slice(0, 40) + '…', () =>
+        showPaper(i)
+      )
     );
   if (tab === 'photos')
-    PHOTOS.forEach((p, i) =>
+    PHOTOS.forEach((photo, i) =>
       mkItem(
         store.lore['f' + i],
-        tr(p.cap),
+        tr(photo.cap),
         t('photo'),
         () => showPhoto(i),
-        c => drawPhoto(p.draw, c)
+        c => drawPhoto(photo.draw, c)
       )
     );
   if (tab === 'items')
-    ITEMS.forEach(it => {
-      const n = store.items[it.id] || 0;
-      mkItem(n > 0, tr(it.n), `${tr(RARITY[it.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
+    ITEMS.forEach(item => {
+      const n = store.items[item.id] || 0;
+      mkItem(n > 0, tr(item.n), `${tr(RARITY[item.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
       const last = $('archGrid').lastChild;
       if (n > 0) {
-        last.style.setProperty('--rc', RARITY[it.r].c);
+        last.style.setProperty('--rc', RARITY[item.r].c);
         last.classList.add('rar');
       }
     });
   if (tab === 'relics')
-    RELICS.forEach(r =>
+    RELICS.forEach(relic =>
       mkItem(
-        store.relics[r.id],
-        tr(r.name),
-        `${tr(ERA)} · ${formatMoney(r.value)}`,
-        () => showRelic(r),
-        c => drawRelic(r.id, c)
+        store.relics[relic.id],
+        tr(relic.name),
+        `${tr(ERA)} · ${formatMoney(relic.value)}`,
+        () => showRelic(relic),
+        c => drawRelic(relic.id, c)
       )
     );
 }
@@ -738,7 +741,9 @@ function makeStock() {
   ];
   if (!player.rod) base.push('rod');
   const extras = SHOP_ITEMS.filter(
-    i => (i.once || i.id === 'ammo' || i.id === 'dye' || i.id === 'blueprint') && !base.includes(i.id)
+    item =>
+      (item.once || item.id === 'ammo' || item.id === 'dye' || item.id === 'blueprint') &&
+      !base.includes(item.id)
   )
     .map(i => i.id)
     .sort(() => Math.random() - 0.5)
@@ -746,7 +751,7 @@ function makeStock() {
   return { ids: [...base, ...extras], sold: {} };
 }
 for (const id of ['pistol', 'gun', 'ammo', 'drill0', 'drill']) {
-  const i = SHOP_ITEMS.findIndex(x => x.id === id);
+  const i = SHOP_ITEMS.findIndex(item => item.id === id);
   if (i >= 0) SHOP_ITEMS.splice(i, 1);
 }
 const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : SABU);
@@ -757,9 +762,9 @@ function openShop(which) {
   if (!S.stock)
     S.stock =
       S === junk
-        ? { ids: JUNK_ITEMS.map(i => i.id), sold: {} }
+        ? { ids: JUNK_ITEMS.map(item => item.id), sold: {} }
         : S.kind === 'bake'
-          ? { ids: BAKE_ITEMS.map(i => i.id), sold: {} }
+          ? { ids: BAKE_ITEMS.map(item => item.id), sold: {} }
           : makeStock();
   state = 'shop';
   releaseAll();

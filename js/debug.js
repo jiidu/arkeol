@@ -190,23 +190,23 @@ function nearTent() {
   if (!player || level !== 1 || !surf) return false;
   const cx = player.x + player.w / 2;
   return decos.some(
-    d =>
-      d.k === 'tent' &&
-      Math.abs(d.tx * TILE_SIZE + 8 - cx) < 2.5 * TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
+    deco =>
+      deco.k === 'tent' &&
+      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 2.5 * TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
   );
 }
 function debugHint(p, cx) {
   if (!inDebug) return '';
   const cy = p.y + p.h / 2;
-  for (const d of decos) {
-    if (d.k !== 'ddoor') continue;
+  for (const deco of decos) {
+    if (deco.k !== 'ddoor') continue;
     if (
-      Math.abs(d.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE - cy) < 1.6 * TILE_SIZE
+      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE - cy) < 1.6 * TILE_SIZE
     ) {
-      if (hit.act || hit.up) d.dd.go();
-      return (isCoarsePointer ? '' : 'E / W: ') + d.dd.label();
+      if (hit.act || hit.up) deco.dd.go();
+      return (isCoarsePointer ? '' : 'E / W: ') + deco.dd.label();
     }
   }
   return '';

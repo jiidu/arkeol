@@ -241,11 +241,11 @@ function wakeBat(f) {
   f.t = 0;
   f.vy = 1;
   sfx.batScreech();
-  for (const o of foes)
-    if (o.type === 'bat' && o.st === 'sleep' && Math.hypot(o.x - f.x, o.y - f.y) < 3 * TILE_SIZE) {
-      o.st = 'fly';
-      o.t = Math.random() * 40;
-      o.vy = 1;
+  for (const foe of foes)
+    if (foe.type === 'bat' && foe.st === 'sleep' && Math.hypot(foe.x - f.x, foe.y - f.y) < 3 * TILE_SIZE) {
+      foe.st = 'fly';
+      foe.t = Math.random() * 40;
+      foe.vy = 1;
     }
 }
 function updBat(f, dx, dy, dist, sees, fcx, fcy) {
@@ -875,11 +875,11 @@ function drawWisp(f) {
 }
 const EXTRA_DRAW = { frog: drawFrog, bat: drawBat, mimic: drawMimic, worm: drawWorm, wisp: drawWisp };
 function extraLight(hole, glows) {
-  for (const f of foes) {
-    if (f.dead) continue;
-    if (f.type === 'wisp') {
-      hole(f.x + 4, f.y + 4, 2.6 * TILE_SIZE * f.fade, 0.8);
-      glows.push([f.x + 4, f.y + 4, 2 * TILE_SIZE, `rgba(120,220,255,${0.25 * f.fade})`]);
+  for (const foe of foes) {
+    if (foe.dead) continue;
+    if (foe.type === 'wisp') {
+      hole(foe.x + 4, foe.y + 4, 2.6 * TILE_SIZE * foe.fade, 0.8);
+      glows.push([foe.x + 4, foe.y + 4, 2 * TILE_SIZE, `rgba(120,220,255,${0.25 * foe.fade})`]);
     }
   }
 }

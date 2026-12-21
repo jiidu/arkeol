@@ -808,13 +808,13 @@ function folkLight(hole, glows) {
   atmosLight(hole, glows);
   bottomLight(hole, glows);
   peopleLight(hole, glows);
-  for (const d of decos)
-    if (d.k === 'oven') {
+  for (const deco of decos)
+    if (deco.k === 'oven') {
       const fl = 1 + Math.sin(frame * 0.25) * 0.06;
-      hole(d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * fl, 0.9);
-      glows.push([d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
+      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * fl, 0.9);
+      glows.push([deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
     }
-  for (const f of fishes) if (f.glow) glows.push([f.x, f.y, 10, 'rgba(120,240,220,.35)']);
+  for (const fish of fishes) if (fish.glow) glows.push([fish.x, fish.y, 10, 'rgba(120,240,220,.35)']);
   if (player && player.cozy > 0) {
     const k = Math.min(1, player.cozy / 120);
     hole(player.x + player.w / 2, player.y, (player.lampR + 3) * TILE_SIZE * k, 0.55 * k);
@@ -874,65 +874,65 @@ function updFish() {
   if (!fishes.length) return;
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
-  for (const f of fishes) {
-    f.t++;
-    const tx = Math.floor(f.x / TILE_SIZE),
-      ty = Math.floor(f.y / TILE_SIZE);
+  for (const fish of fishes) {
+    fish.t++;
+    const tx = Math.floor(fish.x / TILE_SIZE),
+      ty = Math.floor(fish.y / TILE_SIZE);
     if (!isWater(tx, ty)) {
       if (isWater(tx, ty + 1)) {
-        f.y += 1.5;
+        fish.y += 1.5;
         continue;
       }
-      f.dead = true;
-      particle(f.x, f.y, f.c, 4, 1.2, 18, 0.2, 1);
+      fish.dead = true;
+      particle(fish.x, fish.y, fish.c, 4, 1.2, 18, 0.2, 1);
       continue;
     }
-    const d = Math.hypot(pcx - f.x, pcy - f.y),
+    const d = Math.hypot(pcx - fish.x, pcy - fish.y),
       scared = d < 2.6 * TILE_SIZE && player.inWater;
     if (scared) {
-      f.dir = f.x < pcx ? -1 : 1;
-      f.fast = 30;
+      fish.dir = fish.x < pcx ? -1 : 1;
+      fish.fast = 30;
     }
-    const sp = f.sp * (f.fast > 0 ? 3 : 1);
-    if (f.fast > 0) f.fast--;
-    const nx = f.x + f.dir * (sp + 3);
+    const sp = fish.sp * (fish.fast > 0 ? 3 : 1);
+    if (fish.fast > 0) fish.fast--;
+    const nx = fish.x + fish.dir * (sp + 3);
     if (!isWater(Math.floor(nx / TILE_SIZE), ty)) {
-      f.dir *= -1;
-    } else f.x += f.dir * sp;
-    if (f.t % 90 === 0 || (Math.abs(f.ty - f.y) < 0.5 && Math.random() < 0.01)) {
-      const cand = f.y + rand(-12, 12);
-      if (isWater(tx, Math.floor(cand / TILE_SIZE))) f.ty = cand;
+      fish.dir *= -1;
+    } else fish.x += fish.dir * sp;
+    if (fish.t % 90 === 0 || (Math.abs(fish.ty - fish.y) < 0.5 && Math.random() < 0.01)) {
+      const cand = fish.y + rand(-12, 12);
+      if (isWater(tx, Math.floor(cand / TILE_SIZE))) fish.ty = cand;
     }
-    f.y += (f.ty - f.y) * 0.02 + Math.sin(f.t * 0.08) * 0.05;
-    if (Math.random() < 0.002) f.dir *= -1;
+    fish.y += (fish.ty - fish.y) * 0.02 + Math.sin(fish.t * 0.08) * 0.05;
+    if (Math.random() < 0.002) fish.dir *= -1;
   }
-  fishes = fishes.filter(f => !f.dead);
+  fishes = fishes.filter(fish => !fish.dead);
 }
 function drawFish() {
-  for (const f of fishes) {
+  for (const fish of fishes) {
     if (
-      Math.abs(f.x - cam.x - viewWidth / 2) > viewWidth ||
-      Math.abs(f.y - cam.y - viewHeight / 2) > viewHeight
+      Math.abs(fish.x - cam.x - viewWidth / 2) > viewWidth ||
+      Math.abs(fish.y - cam.y - viewHeight / 2) > viewHeight
     )
       continue;
-    const x = Math.round(f.x),
-      y = Math.round(f.y),
-      w = Math.sin(f.t * (f.fast > 0 ? 0.6 : 0.25)),
-      L = f.len;
+    const x = Math.round(fish.x),
+      y = Math.round(fish.y),
+      w = Math.sin(fish.t * (fish.fast > 0 ? 0.6 : 0.25)),
+      L = fish.len;
     ctx.save();
     ctx.translate(x, y);
-    if (f.dir < 0) ctx.scale(-1, 1);
+    if (fish.dir < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = 0.85;
-    ctx.fillStyle = f.c;
+    ctx.fillStyle = fish.c;
     ctx.beginPath();
-    ctx.ellipse(0, 0, L * 0.6, f.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
+    ctx.ellipse(0, 0, L * 0.6, fish.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(-L * 0.5, 0);
     ctx.lineTo(-L * 0.5 - 3, -1.6 + w);
     ctx.lineTo(-L * 0.5 - 3, 1.6 + w);
     ctx.fill();
-    if (f.kind === 'perch') {
+    if (fish.kind === 'perch') {
       ctx.fillStyle = '#4a6a3a';
       ctx.fillRect(-1, -1.5, 1, 3);
       ctx.fillRect(1, -1.5, 1, 3);
@@ -951,14 +951,14 @@ function updFolk() {
   if (!player) return;
   if (player.cozy > 0) player.cozy--;
   if (frame % 20 === 0) updCraftTip();
-  for (const n of npcs) {
-    if (n.type !== 'stoic' || Math.abs(n.x - player.x) > viewWidth) continue;
+  for (const npc of npcs) {
+    if (npc.type !== 'stoic' || Math.abs(npc.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
-      const f = n.face,
-        sip = n.anim % 420 < 50;
+      const f = npc.face,
+        sip = npc.anim % 420 < 50;
       parts.push({
-        x: n.x + f * (sip ? 6 : 6),
-        y: n.y - (sip ? 18 : 12),
+        x: npc.x + f * (sip ? 6 : 6),
+        y: npc.y - (sip ? 18 : 12),
         vx: rand(-0.1, 0.1),
         vy: -0.3,
         life: 45,
@@ -970,9 +970,9 @@ function updFolk() {
     }
     if (frame % 13 === 0)
       parts.push({
-        x: n.x - n.face * 12,
-        y: n.y - 12,
-        vx: -n.face * 0.15,
+        x: npc.x - npc.face * 12,
+        y: npc.y - 12,
+        vx: -npc.face * 0.15,
         vy: -0.25,
         life: 40,
         max: 40,
@@ -1029,11 +1029,11 @@ function updCraftTip() {
   el.hidden = false;
   const at = nearStation(),
     ready = RECIPES.filter(
-      r =>
-        knowsRecipe(r.id) &&
-        Object.entries(r.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
-        (!r.station || at) &&
-        (r.meal || !r.ok || r.ok())
+      recipe =>
+        knowsRecipe(recipe.id) &&
+        Object.entries(recipe.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
+        (!recipe.station || at) &&
+        (recipe.meal || !recipe.ok || recipe.ok())
     ).length;
   if (!ready) {
     el.hidden = true;

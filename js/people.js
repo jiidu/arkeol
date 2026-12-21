@@ -388,9 +388,9 @@ TRACKS.peace = {
 const nearPeace = () =>
   player &&
   npcs.some(
-    n =>
-      n.type === 'soldier' &&
-      Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 8 * TILE_SIZE
+    npc =>
+      npc.type === 'soldier' &&
+      Math.hypot(npc.x - (player.x + player.w / 2), npc.y - (player.y + player.h)) < 8 * TILE_SIZE
   );
 
 /* ================================================= a bit of their own world around each person */
@@ -419,14 +419,18 @@ function decorateNpc(n) {
     if (i >= kinds.length) break;
     const x = tx + dx;
     if (x < 1 || x >= MAP_WIDTH - 1) continue;
-    if (grid[idx(x, ty)] !== AIR || !isSolid(x, ty + 1) || decos.some(d => d.tx === x && d.ty === ty))
+    if (
+      grid[idx(x, ty)] !== AIR ||
+      !isSolid(x, ty + 1) ||
+      decos.some(deco => deco.tx === x && deco.ty === ty)
+    )
       continue;
     decos.push({ tx: x, ty, k: kinds[i], sx: 0, sy: 1, v: (x * 7 + ty) % 4, born: frame });
     i++;
   }
 }
 function decorateAllNpcs() {
-  for (const n of npcs) decorateNpc(n);
+  for (const npc of npcs) decorateNpc(npc);
 }
 function drawPeopleDeco(d) {
   const x = d.tx * TILE_SIZE,
@@ -555,39 +559,39 @@ function drawPeopleDeco(d) {
   return false;
 }
 function peopleLight(hole, glows) {
-  for (const d of decos) {
-    if (d.k === 'crystal') {
-      hole(d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, 1.6 * TILE_SIZE, 0.5);
-      glows.push([d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, TILE_SIZE, 'rgba(127,240,255,.2)']);
-    } else if (d.k === 'candle') {
-      hole(d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE + 9, 1.4 * TILE_SIZE, 0.6);
+  for (const deco of decos) {
+    if (deco.k === 'crystal') {
+      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, 1.6 * TILE_SIZE, 0.5);
+      glows.push([deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, TILE_SIZE, 'rgba(127,240,255,.2)']);
+    } else if (deco.k === 'candle') {
+      hole(deco.tx * TILE_SIZE + 8, deco.ty * TILE_SIZE + 9, 1.4 * TILE_SIZE, 0.6);
     }
   }
-  for (const n of npcs)
-    if (n.type === 'alien') {
-      hole(n.x, n.y - 12, 2.6 * TILE_SIZE, 0.7);
-      glows.push([n.x, n.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
+  for (const npc of npcs)
+    if (npc.type === 'alien') {
+      hole(npc.x, npc.y - 12, 2.6 * TILE_SIZE, 0.7);
+      glows.push([npc.x, npc.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
     }
 }
 function updPeople() {
-  for (const n of npcs) {
-    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
-    updDog(n);
-    if (n.type === 'soldier' && frame % 90 === 0) {
-      const tx = Math.floor(n.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
-        ty = Math.round(n.y / TILE_SIZE) - 1;
+  for (const npc of npcs) {
+    if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
+    updDog(npc);
+    if (npc.type === 'soldier' && frame % 90 === 0) {
+      const tx = Math.floor(npc.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
+        ty = Math.round(npc.y / TILE_SIZE) - 1;
       if (
         grid[idx(tx, ty)] === AIR &&
         isSolid(tx, ty + 1) &&
-        !decos.some(d => d.tx === tx && d.ty === ty) &&
-        decos.filter(d => d.k === 'flowers').length < 40
+        !decos.some(deco => deco.tx === tx && deco.ty === ty) &&
+        decos.filter(deco => deco.k === 'flowers').length < 40
       )
         decos.push({ tx, ty, k: 'flowers', sx: 0, sy: 1, v: (tx * 3) % 4, born: frame });
     }
-    if (n.type === 'alien' && frame % 6 === 0)
+    if (npc.type === 'alien' && frame % 6 === 0)
       parts.push({
-        x: n.x + rand(-4, 4),
-        y: n.y - 2,
+        x: npc.x + rand(-4, 4),
+        y: npc.y - 2,
         vx: 0,
         vy: -0.3,
         life: 30,
@@ -895,7 +899,7 @@ function drawDog(d) {
   ctx.restore();
 }
 function drawDogs() {
-  for (const n of npcs) if (n.dog && inViewWorld(n.dog.x, n.dog.y)) drawDog(n.dog);
+  for (const npc of npcs) if (npc.dog && inViewWorld(npc.dog.x, npc.dog.y)) drawDog(npc.dog);
 }
 const inViewWorld = (x, y) =>
   x > cam.x - 30 && x < cam.x + viewWidth + 30 && y > cam.y - 30 && y < cam.y + viewHeight + 30;
@@ -907,17 +911,17 @@ function updFireRest() {
     cy = player.y + player.h / 2;
   const near =
     decos.some(
-      d =>
-        !d.dead &&
-        d.k === 'campfire' &&
-        Math.abs(d.tx * TILE_SIZE + 8 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(d.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
+      deco =>
+        !deco.dead &&
+        deco.k === 'campfire' &&
+        Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.8 * TILE_SIZE &&
+        Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
     ) ||
     npcs.some(
-      n =>
-        n.type === 'coffee' &&
-        Math.abs(n.x + n.face * 13 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(n.y - 8 - cy) < 1.6 * TILE_SIZE
+      npc =>
+        npc.type === 'coffee' &&
+        Math.abs(npc.x + npc.face * 13 - cx) < 1.8 * TILE_SIZE &&
+        Math.abs(npc.y - 8 - cy) < 1.6 * TILE_SIZE
     );
   if (!near) return;
   player.hp = Math.min(player.maxHp, player.hp + 1);
@@ -930,12 +934,12 @@ function updFireRest() {
 /* ================================================= no enemies right next to people or old computers */
 function clearFriendsArea() {
   const safe = [
-    ...npcs.map(n => [n.x, n.y - 8]),
-    ...terms.map(t => [t.tx * TILE_SIZE + 16, t.ty * TILE_SIZE + 8]),
+    ...npcs.map(npc => [npc.x, npc.y - 8]),
+    ...terms.map(terminal => [terminal.tx * TILE_SIZE + 16, terminal.ty * TILE_SIZE + 8]),
   ];
   for (const s of [shop, junk]) if (s && s.merchant) safe.push([s.merchant.x + 7, s.merchant.y + 9]);
   if (!safe.length) return;
   foes = foes.filter(
-    f => !safe.some(([x, y]) => Math.hypot(f.x + f.w / 2 - x, f.y + f.h / 2 - y) < 7 * TILE_SIZE)
+    foe => !safe.some(([x, y]) => Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < 7 * TILE_SIZE)
   );
 }

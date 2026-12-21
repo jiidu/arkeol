@@ -347,14 +347,14 @@ function tentHint(p, cx) {
     return '';
   }
   const cy = p.y + p.h / 2;
-  for (const d of decos) {
-    const A = TENT_ACTS[d.k];
+  for (const deco of decos) {
+    const A = TENT_ACTS[deco.k];
     if (!A) continue;
     if (
-      Math.abs(d.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
+      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
+      Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
     ) {
-      if (hit.act || (d.k === 'tflap' && hit.up)) A.go();
+      if (hit.act || (deco.k === 'tflap' && hit.up)) A.go();
       return A.h();
     }
   }
@@ -382,7 +382,7 @@ function drawTentDeco(d) {
       fillRect(x - 4, y - 14, 24, 30, '#5a3a22');
       fillRect(x - 3, y - 13, 22, 28, '#3a2416');
       for (const yy of [-4, 6, 15]) fillRect(x - 4, y + yy, 24, 2, '#7a5230');
-      const got = RELICS.filter(r => store.relics[r.id]);
+      const got = RELICS.filter(relic => store.relics[relic.id]);
       got.slice(0, 9).forEach((r, i) => {
         const sx = x - 1 + (i % 3) * 7,
           sy = y - 10 + Math.floor(i / 3) * 10,
@@ -477,7 +477,12 @@ function tentLight(hole, glows) {
     f = 1 + Math.sin(frame * 0.07) * 0.03;
   hole(lx, ly, 9 * TILE_SIZE * f, 0.95);
   glows.push([lx, ly, 5 * TILE_SIZE, 'rgba(255,190,110,.28)']);
-  for (const d of decos)
-    if (d.k === 'relicshelf')
-      glows.push([d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE - 2, 1.6 * TILE_SIZE, 'rgba(255,220,140,.12)']);
+  for (const deco of decos)
+    if (deco.k === 'relicshelf')
+      glows.push([
+        deco.tx * TILE_SIZE + 8,
+        deco.ty * TILE_SIZE - 2,
+        1.6 * TILE_SIZE,
+        'rgba(255,220,140,.12)',
+      ]);
 }
