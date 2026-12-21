@@ -424,89 +424,106 @@ function closeCraft() {
   releaseAll();
   renderHotbar();
 }
+// The crafting view: whether a campfire is near, the materials carried, meals and ladders ready to
+// use, and every recipe (known ones with what they need and a Make button).
 function renderCraft() {
-  const at = nearStation();
-  $('craftStation').textContent = at ? t('atFire') : t('noFire');
-  $('craftStation').className = 'craftStation' + (at ? ' on' : '');
+  const atFire = nearStation();
+  $('craftStation').textContent = atFire ? t('atFire') : t('noFire');
+  $('craftStation').className = 'craftStation' + (atFire ? ' on' : '');
+  renderCraftMaterials();
+  renderReadyToUse();
+  renderRecipes(atFire);
+}
+const materialCount = materialKey => player.mats[materialKey] || 0;
+function renderCraftMaterials() {
   const element = $('craftMats');
   element.innerHTML = '';
   for (const materialKey of MATKEYS) {
-    const s = document.createElement('span');
-    s.className = 'mat' + (player.mats[materialKey] || 0 ? '' : ' zero');
-    s.innerHTML = `<img alt="" src="${ICON['m_' + materialKey]}"><b>${player.mats[materialKey] || 0}</b><small>${escapeHtml(tr(MATS[materialKey].n))}</small>`;
-    element.append(s);
+    const count = materialCount(materialKey);
+    const item = document.createElement('span');
+    item.className = 'mat' + (count ? '' : ' zero');
+    item.innerHTML = `<img alt="" src="${ICON['m_' + materialKey]}"><b>${count}</b><small>${escapeHtml(tr(MATS[materialKey].n))}</small>`;
+    element.append(item);
   }
-  const pl = $('craftPlace');
-  pl.innerHTML = '';
+}
+// A button for each cooked meal to eat, and one to place a ladder if the player carries any.
+function renderReadyToUse() {
+  const element = $('craftPlace');
+  element.innerHTML = '';
   for (const id of Object.keys(MEALS)) {
-    const n = player.meals[id] || 0;
-    if (!n) continue;
-    const r = RECIPES.find(recipe => recipe.id === id),
-      button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn2 eatBtn';
-    button.textContent = t('eatMeal', tr(r.n), n);
-    button.addEventListener('click', () => {
-      eatMeal(id);
-      renderCraft();
-    });
-    pl.append(button);
+    const mealCount = player.meals[id] || 0;
+    if (!mealCount) continue;
+    const recipe = RECIPES.find(candidate => candidate.id === id);
+    element.append(
+      craftViewButton('btn2 eatBtn', t('eatMeal', tr(recipe.n), mealCount), () => {
+        eatMeal(id);
+        renderCraft();
+      })
+    );
   }
-  for (const [id, cnt, fn] of [['ladder', player.ladders || 0, placeLadder]]) {
-    if (!cnt) continue;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn2';
-    button.textContent = t('place_' + id, cnt);
-    button.addEventListener('click', () => {
-      closeCraft();
-      if (!fn()) {
-        sfx.nope();
-        floatText(player.x + 5, player.y - 8, t('cantPlace'), '#ffb0a0');
-      }
-    });
-    pl.append(button);
+  const ladders = player.ladders || 0;
+  if (ladders)
+    element.append(
+      craftViewButton('btn2', t('place_ladder', ladders), () => {
+        closeCraft();
+        if (!placeLadder()) {
+          sfx.nope();
+          floatText(player.x + 5, player.y - 8, t('cantPlace'), '#ffb0a0');
+        }
+      })
+    );
+  element.hidden = !element.children.length;
+}
+function craftViewButton(className, text, onClick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  if (className) button.className = className;
+  button.textContent = text;
+  button.addEventListener('click', onClick);
+  return button;
+}
+function renderRecipes(atFire) {
+  const grid = $('craftGrid');
+  grid.innerHTML = '';
+  const knownCount = RECIPES.filter(recipe => knowsRecipe(recipe.id)).length;
+  $('craftProg').textContent = t('recipesKnown', knownCount, RECIPES.length);
+  for (const recipe of RECIPES) grid.append(recipeItem(recipe, atFire));
+}
+// A locked recipe shows only question marks; a known one shows what it needs and can be made when
+// the player has the materials, a campfire if it needs one, and room for the result.
+function recipeItem(recipe, atFire) {
+  const known = knowsRecipe(recipe.id),
+    item = document.createElement('div');
+  item.className = 'sitem craftItem' + (known ? '' : ' sold');
+  if (!known) {
+    item.innerHTML = `<img alt="" src="${ICON.none}"><div><b>???</b><span>${escapeHtml(t('recipeLocked'))}</span></div>`;
+    return item;
   }
-  pl.hidden = !pl.children.length;
-  const g = $('craftGrid');
-  g.innerHTML = '';
-  const known = RECIPES.filter(recipe => knowsRecipe(recipe.id)).length;
-  $('craftProg').textContent = t('recipesKnown', known, RECIPES.length);
-  for (const recipe of RECIPES) {
-    const kn = knowsRecipe(recipe.id),
-      d = document.createElement('div');
-    d.className = 'sitem craftItem' + (kn ? '' : ' sold');
-    if (!kn) {
-      d.innerHTML = `<img alt="" src="${ICON.none}"><div><b>???</b><span>${escapeHtml(t('recipeLocked'))}</span></div>`;
-      g.append(d);
-      continue;
-    }
-    const needs = Object.entries(recipe.need)
-      .map(
-        ([m, n]) =>
-          `<i class="${(player.mats[m] || 0) >= n ? 'ok' : 'no'}"><img alt="" src="${ICON['m_' + m]}">${player.mats[m] || 0}/${n}</i>`
-      )
-      .join('');
-    d.innerHTML = `<img alt="" src="${ICON[recipe.ic]}"><div><b>${escapeHtml(tr(recipe.n))}${recipe.station ? ` <em class="fireTag">${escapeHtml(t('fireTag'))}</em>` : ''}</b><span>${escapeHtml(tr(recipe.d))}</span><span class="needs">${needs}</span></div>`;
-    const can =
-      Object.entries(recipe.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
-      (!recipe.station || at) &&
-      (recipe.meal || !recipe.ok || recipe.ok());
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = t('make');
-    button.disabled = !can;
-    button.addEventListener('click', () => {
-      for (const [m, n] of Object.entries(recipe.need)) player.mats[m] -= n;
-      if (recipe.meal) player.meals[recipe.id] = (player.meals[recipe.id] || 0) + 1;
-      else recipe.make();
-      sfx.buy();
-      store.stats.crafts = (store.stats.crafts || 0) + 1;
-      save();
-      renderCraft();
-      renderHotbar();
-    });
-    d.append(button);
-    g.append(d);
-  }
+  const needs = Object.entries(recipe.need)
+    .map(
+      ([materialKey, needed]) =>
+        `<i class="${materialCount(materialKey) >= needed ? 'ok' : 'no'}"><img alt="" src="${ICON['m_' + materialKey]}">${materialCount(materialKey)}/${needed}</i>`
+    )
+    .join('');
+  const fireTag = recipe.station ? ` <em class="fireTag">${escapeHtml(t('fireTag'))}</em>` : '';
+  item.innerHTML = `<img alt="" src="${ICON[recipe.ic]}"><div><b>${escapeHtml(tr(recipe.n))}${fireTag}</b><span>${escapeHtml(tr(recipe.d))}</span><span class="needs">${needs}</span></div>`;
+  const canMake =
+    Object.entries(recipe.need).every(([materialKey, needed]) => materialCount(materialKey) >= needed) &&
+    (!recipe.station || atFire) &&
+    (recipe.meal || !recipe.ok || recipe.ok());
+  const button = craftViewButton('', t('make'), () => makeRecipe(recipe));
+  button.disabled = !canMake;
+  item.append(button);
+  return item;
+}
+// Uses up the materials and makes the thing; a meal is kept to be eaten later.
+function makeRecipe(recipe) {
+  for (const [materialKey, needed] of Object.entries(recipe.need)) player.mats[materialKey] -= needed;
+  if (recipe.meal) player.meals[recipe.id] = (player.meals[recipe.id] || 0) + 1;
+  else recipe.make();
+  sfx.buy();
+  store.stats.crafts = (store.stats.crafts || 0) + 1;
+  save();
+  renderCraft();
+  renderHotbar();
 }
