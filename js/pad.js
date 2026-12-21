@@ -18,7 +18,7 @@ addEventListener('gamepadconnected', () => {
 });
 addEventListener('gamepaddisconnected', () => {
   gamepad.on = false;
-  for (const a in gamepad.held) if (gamepad.held[a]) release(a);
+  for (const action in gamepad.held) if (gamepad.held[action]) release(action);
   gamepad.held = {};
   gamepad.aim = null;
   padToast(t('padOff'));
@@ -27,7 +27,7 @@ function padFocusables() {
   const scr = [...document.querySelectorAll('.screen:not([hidden])')].pop();
   if (!scr) return [];
   return [...scr.querySelectorAll('button,input,[tabindex]')].filter(
-    el => !el.disabled && el.offsetParent !== null && !el.closest('[hidden]')
+    element => !element.disabled && element.offsetParent !== null && !element.closest('[hidden]')
   );
 }
 function padNav(direction) {
