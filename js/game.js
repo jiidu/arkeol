@@ -211,10 +211,17 @@ function hurt(damage, why, fromX) {
     setTimeout(gameOver, GAME_OVER_DELAY_MS);
   }
 }
+// A hit creature flashes for this many steps and is knocked away from the hit and a little up;
+// wolves fly farther. A hit wolf or mummy starts hunting the player.
+const FOE_HURT_FLASH_STEPS = 10;
+const FOE_KNOCK_BACK_SPEED = 1.8;
+const WOLF_KNOCK_BACK_SPEED = 2.4;
+const FOE_KNOCK_UP_SPEED = 1.8;
+const MUMMY_HURT_GROAN = 200;
 function damageFoe(foe, dmg, fromX, how) {
   if (foe.dead) return;
   foe.hp -= dmg;
-  foe.hurt = 10;
+  foe.hurt = FOE_HURT_FLASH_STEPS;
   if (player) {
     foe.mx = player.x + player.w / 2;
     foe.my = player.y + player.h / 2;
@@ -222,14 +229,14 @@ function damageFoe(foe, dmg, fromX, how) {
   }
   if (fromX !== undefined) {
     const pushDirection = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
-    foe.vx = pushDirection * (foe.type === 'wolf' ? 2.4 : 1.8);
+    foe.vx = pushDirection * (foe.type === 'wolf' ? WOLF_KNOCK_BACK_SPEED : FOE_KNOCK_BACK_SPEED);
     if (foe.st === 'hang') foe.st = 'fall';
-    else foe.vy = Math.min(foe.vy, -1.8);
+    else foe.vy = Math.min(foe.vy, -FOE_KNOCK_UP_SPEED);
   }
   if (foe.type === 'wolf' && foe.st !== 'chase') foe.st = 'chase';
   if (foe.type === 'mummy' && foe.st !== 'chase') {
     foe.st = 'chase';
-    foe.groan = 200;
+    foe.groan = MUMMY_HURT_GROAN;
     sfx.groan();
   }
   onExtraHurt(foe);
@@ -1443,6 +1450,11 @@ function interactWithSurroundings(cx) {
   if (!hintText && player.stones < MAX_CARRIED_STONES) hintText = interactWithRocks(cx);
   return hintText;
 }
+// The player can trade with the merchant and talk to people within this reach.
+const MERCHANT_REACH_X = 3 * TILE_SIZE;
+const MERCHANT_REACH_Y = 2 * TILE_SIZE;
+const TALK_REACH_X = 1.8 * TILE_SIZE;
+const TALK_REACH_Y = 1.2 * TILE_SIZE;
 // The door, the traders and the people; when several are close, the last one's hint is shown.
 function interactWithDoorTradersAndPeople(cx) {
   let hintText = '';
@@ -1452,8 +1464,8 @@ function interactWithDoorTradersAndPeople(cx) {
   }
   if (
     shop &&
-    Math.abs(shop.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
-    Math.abs(shop.merchant.y + 9 - (player.y + player.h / 2)) < 2 * TILE_SIZE
+    Math.abs(shop.merchant.x + 7 - cx) < MERCHANT_REACH_X &&
+    Math.abs(shop.merchant.y + 9 - (player.y + player.h / 2)) < MERCHANT_REACH_Y
   ) {
     hintText = hintFor('hintShop');
     if (!shop.greeted) {
@@ -1471,7 +1483,7 @@ function interactWithDoorTradersAndPeople(cx) {
     if (hit.act) openShop(junk);
   }
   const nearbyNpc = npcs.find(
-    npc => Math.abs(npc.x - cx) < 1.8 * TILE_SIZE && Math.abs(npc.y - (player.y + player.h)) < 1.2 * TILE_SIZE
+    npc => Math.abs(npc.x - cx) < TALK_REACH_X && Math.abs(npc.y - (player.y + player.h)) < TALK_REACH_Y
   );
   if (nearbyNpc) {
     hintText = hintFor('hintTalk', npcTitle(nearbyNpc));
@@ -1491,12 +1503,15 @@ function puffNearbySporeMushrooms(cx) {
         puffSpores(food);
     }
 }
+// Food within this reach of the player's middle and feet can be eaten.
+const EAT_REACH_X = 12;
+const EAT_REACH_Y = 14;
 function interactWithFood(cx) {
   const food = foods.find(
     food =>
       food.kind !== 'mushP' &&
-      Math.abs(food.x + 5 - cx) < 12 &&
-      Math.abs(food.y + 5 - (player.y + player.h - 4)) < 14
+      Math.abs(food.x + 5 - cx) < EAT_REACH_X &&
+      Math.abs(food.y + 5 - (player.y + player.h - 4)) < EAT_REACH_Y
   );
   if (!food) return '';
   const hintText = hintFor('hintEat', tr(FOOD[food.kind]));
@@ -3428,7 +3443,7 @@ function collectGem(pickup, x, y) {
   addMoney(pickup.value, x, y, hexOf(gem.c[0]));
   floatText(x, y + 6, tr(gem.n), hexOf(gem.c[0]));
   unlock('first_gem');
-  if (rarest) rareFx({ r: 4, n: gem.n, v: pickup.value });
+  if (rarest) rareFx({ r: RARE_FX_BIG_RARITY, n: gem.n, v: pickup.value });
   checkAch();
 }
 // A relic is sold at once and stays in the collection for good.
