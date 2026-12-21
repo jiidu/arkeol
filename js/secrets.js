@@ -138,13 +138,17 @@ const VAULT_HEIGHT = 5;
 // Treasure placed with the level can be taken at once and does not fall (see addPickup()).
 const PLACED_PICKUP = { t: 99, still: true };
 
+// From the second layer a sealed vault appears this often.
+const VAULT_FIRST_LAYER = 2;
+const VAULT_CHANCE = 0.5;
 function spawnSecrets(layer, gen) {
   terms = [];
   vaults = [];
-  if (layer >= 2 && gen.random() < 0.5) placeSealedVault(gen);
+  if (layer >= VAULT_FIRST_LAYER && gen.random() < VAULT_CHANCE) placeSealedVault(gen);
   placeOldComputers(layer, gen);
 }
 // A walled room with a door on one side that only a lever or button elsewhere in the layer opens.
+const VAULT_TRIES = 400;
 function placeSealedVault(gen) {
   const { random, shaftBottom, isFreeRect, protectRect } = gen;
   const w = VAULT_WIDTH,
@@ -153,7 +157,7 @@ function placeSealedVault(gen) {
     gen,
     {
       count: 1,
-      attempts: 400,
+      attempts: VAULT_TRIES,
       columns: [4, MAP_WIDTH - w - 4],
       rows: [Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4],
     },
@@ -196,6 +200,15 @@ function buildVaultWalls(x0, y0, side, doorX) {
   return door;
 }
 // A crate, gold, and maybe a relic, a diamond and a recipe on the vault floor.
+// Inside: a crate, three gold piles worth 120 to 240 in steps of 20, maybe a relic and a gem, and a
+// recipe the player has not learned yet.
+const VAULT_GOLD_PILES = 3;
+const VAULT_GOLD = 120;
+const VAULT_GOLD_STEP = 20;
+const VAULT_GOLD_STEPS = 6;
+const VAULT_RELIC_CHANCE = 0.6;
+const VAULT_GEM_CHANCE = 0.5;
+const VAULT_GEM_VALUE = 500;
 function fillVault(vault, gen) {
   const { randomInt, random } = gen;
   const { x0, y0, w, h } = vault;
@@ -203,12 +216,12 @@ function fillVault(vault, gen) {
     centerX = x0 + Math.floor(w / 2),
     floorY = (floorRow + 1) * TILE_SIZE;
   crates.push({ x: centerX * TILE_SIZE + 2, y: floorY - 11.001, w: 12, h: 11 });
-  for (let k = 0; k < 3; k++)
+  for (let k = 0; k < VAULT_GOLD_PILES; k++)
     addPickup('gold', (x0 + 2 + k * 2) * TILE_SIZE + 5, floorY - 5.001, {
-      value: 120 + randomInt(0, 6) * 20,
+      value: VAULT_GOLD + randomInt(0, VAULT_GOLD_STEPS) * VAULT_GOLD_STEP,
       ...PLACED_PICKUP,
     });
-  if (random() < 0.6) {
+  if (random() < VAULT_RELIC_CHANCE) {
     const relic = chooseRelic();
     addPickup('relic', (centerX + 2) * TILE_SIZE + 4, floorY - 8.001, {
       rid: relic.id,
@@ -216,8 +229,11 @@ function fillVault(vault, gen) {
       ...PLACED_PICKUP,
     });
   }
-  if (random() < 0.5)
-    addPickup('gem', (centerX - 2) * TILE_SIZE + 4, floorY - 6.001, { value: 500, ...PLACED_PICKUP });
+  if (random() < VAULT_GEM_CHANCE)
+    addPickup('gem', (centerX - 2) * TILE_SIZE + 4, floorY - 6.001, {
+      value: VAULT_GEM_VALUE,
+      ...PLACED_PICKUP,
+    });
   const locked = lockedRecipes();
   if (locked.length)
     addPickup('recipe', (x0 + 1) * TILE_SIZE + 4, floorY - 6.001, {
@@ -226,8 +242,17 @@ function fillVault(vault, gen) {
       ...PLACED_PICKUP,
     });
 }
-// The lever (on a floor) or wall button that opens the vault: within 8 tiles of the door if
-// possible, then within 12, and as a last resort just outside the door. Null if none fits.
+// The lever (on a floor) or wall button that opens the vault: at least LEVER_MIN_DISTANCE tiles from
+// the door and within LEVER_NEAR tiles if possible, then within LEVER_FAR, and as a last resort
+// LEVER_BESIDE_DOOR tiles outside the door. A floor spot gets a lever with LEVER_CHANCE. Null if
+// none fits.
+const LEVER_TRIES = 3000;
+const LEVER_NEAR_TRIES = 2000;
+const LEVER_MIN_DISTANCE = 3;
+const LEVER_NEAR = 8;
+const LEVER_FAR = 12;
+const LEVER_BESIDE_DOOR = 3;
+const LEVER_CHANCE = 0.6;
 function placeVaultLever(vault, doorX, gen) {
   const { randomInt, random, isAirOverFloor, shaftBottom } = gen;
   const { y0, h, side } = vault;
@@ -236,31 +261,44 @@ function placeVaultLever(vault, doorX, gen) {
     decos.push({ tx: x, ty: y, k: kind, sx: supportX, sy: supportY, on: 0 });
     return { tx: x, ty: y, k: kind };
   };
-  for (let attempt = 0; attempt < 3000; attempt++) {
+  for (let attempt = 0; attempt < LEVER_TRIES; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     const distance = Math.hypot(x - doorX, y - floorRow);
-    if (distance < 3 || distance > (attempt < 2000 ? 8 : 12)) continue;
+    if (distance < LEVER_MIN_DISTANCE || distance > (attempt < LEVER_NEAR_TRIES ? LEVER_NEAR : LEVER_FAR))
+      continue;
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-    if (isAirOverFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && random() < 0.6)
+    if (isAirOverFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && random() < LEVER_CHANCE)
       return addSwitch(x, y, 'lever', 0, 1);
     const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
     if (wallSide && isSolid(x, y + 1)) return addSwitch(x, y, 'wbutton', wallSide, 0);
   }
-  const besideDoorX = doorX + side * 3;
+  const besideDoorX = doorX + side * LEVER_BESIDE_DOOR;
   if (grid[tileIndex(besideDoorX, floorRow)] === AIR && isSolid(besideDoorX, floorRow + 1))
     return addSwitch(besideDoorX, floorRow, 'lever', 0, 1);
   return null;
 }
-// One old computer from layer 2, sometimes a second from layer 5, on a two-tile floor away from the start.
+// Often one old computer from layer 2, sometimes a second from layer 5, on a two-tile floor away
+// from the start. Each allows a few wrong answers before it locks.
+const COMPUTER_FIRST_LAYER = 2;
+const SECOND_COMPUTER_FIRST_LAYER = 5;
+const COMPUTER_CHANCE = 0.65;
+const SECOND_COMPUTER_CHANCE = 0.35;
+const COMPUTER_TRIES = 1500;
+const COMPUTER_MIN_START_DISTANCE = 8;
+const COMPUTER_TRIES_TO_ANSWER = 3;
 function placeOldComputers(layer, gen) {
   const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
-  const computerCount = layer >= 2 ? (random() < 0.65 ? 1 : 0) + (layer >= 5 && random() < 0.35 ? 1 : 0) : 0;
+  const computerCount =
+    layer >= COMPUTER_FIRST_LAYER
+      ? (random() < COMPUTER_CHANCE ? 1 : 0) +
+        (layer >= SECOND_COMPUTER_FIRST_LAYER && random() < SECOND_COMPUTER_CHANCE ? 1 : 0)
+      : 0;
   placeAtRandomTiles(
     gen,
     {
       count: computerCount,
-      attempts: 1500,
+      attempts: COMPUTER_TRIES,
       columns: [3, MAP_WIDTH - 4],
       rows: [shaftBottom + 2, MAP_HEIGHT - 3],
     },
@@ -270,12 +308,12 @@ function placeOldComputers(layer, gen) {
         !isAirOverFloor(x + 1, y) ||
         grid[tileIndex(x, y - 1)] !== AIR ||
         grid[tileIndex(x + 1, y - 1)] !== AIR ||
-        !farFromStart(x, y, 8) ||
+        !farFromStart(x, y, COMPUTER_MIN_START_DISTANCE) ||
         isWater(x, y)
       )
         return false;
       if (decos.some(deco => Math.abs(deco.tx - x) < 2 && deco.ty === y)) return false;
-      terms.push({ tx: x, ty: y, solved: false, tries: 3, locked: false, puz: null });
+      terms.push({ tx: x, ty: y, solved: false, tries: COMPUTER_TRIES_TO_ANSWER, locked: false, puz: null });
       decos.push({ tx: x, ty: y, k: 'terminal', sx: 0, sy: 1 });
       return true;
     }
@@ -283,13 +321,16 @@ function placeOldComputers(layer, gen) {
 }
 
 /* ------------------------------------------------ interaction */
+// Reach for using a (two-tile-wide) computer or a lever, and for the "locked" note at the vault door.
+const COMPUTER_REACH_X = 1.6 * TILE_SIZE;
+const COMPUTER_REACH_Y = 1.3 * TILE_SIZE;
+const LEVER_REACH = 1.3 * TILE_SIZE;
+const VAULT_DOOR_REACH_X = 2 * TILE_SIZE;
+const VAULT_DOOR_REACH_Y = 1.5 * TILE_SIZE;
 function secretsHint(figure, cx) {
   const cy = figure.y + figure.h / 2;
   for (const terminal of terms) {
-    if (
-      Math.abs(terminal.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
-      Math.abs(terminal.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
-    ) {
+    if (isNearDeco(terminal, 16, 8, cx, cy, COMPUTER_REACH_X, COMPUTER_REACH_Y)) {
       if (hit.act) openTerm(terminal);
       return terminal.locked
         ? t('termDead')
@@ -302,19 +343,15 @@ function secretsHint(figure, cx) {
   }
   for (const vault of vaults) {
     const lever = vault.lever;
-    if (
-      lever &&
-      Math.abs(lever.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
-      Math.abs(lever.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
-    ) {
+    if (lever && isNearDeco(lever, 8, 8, cx, cy, LEVER_REACH, LEVER_REACH)) {
       if (hit.act) pullLever(vault);
       return vault.open ? t('leverDone') : lever.k === 'lever' ? t('hintLever') : t('hintButton');
     }
     if (!vault.open) {
       for (const [x, y] of vault.door)
         if (
-          Math.abs(x * TILE_SIZE + 8 - cx) < 2 * TILE_SIZE &&
-          Math.abs(y * TILE_SIZE + 8 - cy) < 1.5 * TILE_SIZE
+          Math.abs(x * TILE_SIZE + 8 - cx) < VAULT_DOOR_REACH_X &&
+          Math.abs(y * TILE_SIZE + 8 - cy) < VAULT_DOOR_REACH_Y
         )
           return t('vaultLocked');
     }
@@ -347,6 +384,13 @@ function secretsClick(point, cx) {
   }
   return false;
 }
+// A pulled lever rumbles after a moment; the door then crumbles one tile every
+// VAULT_DOOR_TILE_STEPS. The note says whether the door is near or far away.
+const LEVER_RUMBLE_DELAY_MS = 250;
+const LEVER_RUMBLE_SHAKE = 5;
+const VAULT_DOOR_FAR = 8 * TILE_SIZE;
+const VAULT_DOOR_TILE_STEPS = 14;
+const VAULT_DOOR_TILE_SHAKE = 2;
 function pullLever(vault) {
   if (vault.open || vault.opening) return;
   const leverDeco = decos.find(
@@ -357,19 +401,19 @@ function pullLever(vault) {
   sfx.knock();
   setTimeout(() => {
     sfx.rumble();
-    shake = Math.max(shake, 5);
-  }, 250);
+    shake = Math.max(shake, LEVER_RUMBLE_SHAKE);
+  }, LEVER_RUMBLE_DELAY_MS);
   vault.opening = 1;
   const [x, y] = vault.door[0],
-    far2 = Math.hypot(x * TILE_SIZE - player.x, y * TILE_SIZE - player.y) > 8 * TILE_SIZE;
-  floatText(player.x + 5, player.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
+    doorIsFar = Math.hypot(x * TILE_SIZE - player.x, y * TILE_SIZE - player.y) > VAULT_DOOR_FAR;
+  floatText(player.x + 5, player.y - 10, doorIsFar ? t('doorFar') : t('doorNear'), '#ffe7a8');
   unlock('vault1');
 }
 function updateSecrets() {
   for (const vault of vaults) {
     if (!vault.opening || vault.open) continue;
     vault.opening++;
-    if (vault.opening % 14 === 0) {
+    if (vault.opening % VAULT_DOOR_TILE_STEPS === 0) {
       const doorTile = vault.door.find(([x, y]) => grid[tileIndex(x, y)] === VAULT_DOOR);
       if (doorTile) {
         grid[tileIndex(doorTile[0], doorTile[1])] = AIR;
@@ -384,7 +428,7 @@ function updateSecrets() {
           1.5
         );
         sfx.knock();
-        shake = Math.max(shake, 2);
+        shake = Math.max(shake, VAULT_DOOR_TILE_SHAKE);
       } else {
         vault.open = true;
         sfx.relic();
@@ -457,6 +501,8 @@ function showAnswer(terminal) {
   input.disabled = false;
   setTimeout(() => input.focus(), 20);
 }
+// Solving this many computers unlocks the hacker achievement.
+const HACKER_SOLVES = 5;
 function answerTerm(answer) {
   const terminal = curTerm;
   if (!terminal || termBusy || terminal.solved || terminal.locked) return;
@@ -467,7 +513,7 @@ function answerTerm(answer) {
     terminal.db = pickDb();
     store.stats.hacks = (store.stats.hacks || 0) + 1;
     save();
-    if (store.stats.hacks >= 5) unlock('hacker');
+    if (store.stats.hacks >= HACKER_SOLVES) unlock('hacker');
     sfx.relic();
     termPrint(
       [
