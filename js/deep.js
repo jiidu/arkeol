@@ -343,77 +343,83 @@ const SCRAWL = {
     'LASKE ASKELEET',
   ],
 };
+// Decorations that stand on the floor and need head room above them.
+const TALL_DEEP_DECOS = ['column', 'armor', 'holo'];
+
 function spawnDeep(layer, gen) {
-  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   era = null;
   if (inVoid) {
     spawnVoidDecor(gen);
     return;
   }
-  const put = (where, k, extra) => {
-    for (let attempt = 0; attempt < 600; attempt++) {
-      const x = randomInt(2, MAP_WIDTH - 3),
-        y = randomInt(shaftBottom + 1, MAP_HEIGHT - 3);
+  const forcedEra = debugOptions && debugOptions.era;
+  if (forcedEra || (layer >= 3 && gen.random() < 0.4)) placeLostEra(gen, forcedEra);
+  if (layer >= 5) placeDreadMarks(layer, gen);
+  const dragonChance = layer >= 10 ? 0.45 : 0.28;
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && gen.random() < dragonChance))
+    placeSleepingDragon(gen);
+}
+// Puts one decoration of `kind` on a free floor tile, or on a wall when `where` is 'wall'.
+function placeDeepDeco(gen, where, kind, extra) {
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 600, columns: [2, MAP_WIDTH - 3], rows: [gen.shaftBottom + 1, MAP_HEIGHT - 3] },
+    (x, y) => {
       if (
         grid[tileIndex(x, y)] !== AIR ||
         protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
         decos.some(deco => deco.tx === x && deco.ty === y)
       )
-        continue;
+        return false;
       if (where === 'floor') {
-        if (!isAirOverFloor(x, y)) continue;
-        if (k === 'column' || k === 'armor' || k === 'holo') {
-          if (grid[tileIndex(x, y - 1)] !== AIR) continue;
-        }
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), ...extra });
+        if (!gen.isAirOverFloor(x, y)) return false;
+        if (TALL_DEEP_DECOS.includes(kind) && grid[tileIndex(x, y - 1)] !== AIR) return false;
+        decos.push({ tx: x, ty: y, k: kind, sx: 0, sy: 1, v: gen.randomInt(0, 3), ...extra });
         return true;
       }
-      const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-      if (!s) continue;
-      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), ...extra });
+      const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+      if (!wallSide) return false;
+      decos.push({ tx: x, ty: y, k: kind, sx: wallSide, sy: 0, v: gen.randomInt(0, 3), ...extra });
       return true;
     }
-    return false;
-  };
-  // a layer that has slipped out of its own time
-  if ((debugOptions && debugOptions.era) || (layer >= 3 && random() < 0.4)) {
-    era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
-    const n = 8 + randomInt(0, 6);
-    for (let i = 0; i < n; i++) {
-      const [k, w] = pickRandom(ERADECO[era]);
-      put(w, k);
+  );
+}
+// A layer that has slipped out of its own time: things from another era, and a rift or two.
+function placeLostEra(gen, forcedEra) {
+  era = forcedEra || pickRandom(ERAS);
+  const decoCount = 8 + gen.randomInt(0, 6);
+  for (let i = 0; i < decoCount; i++) {
+    const [kind, where] = pickRandom(ERADECO[era]);
+    placeDeepDeco(gen, where, kind);
+  }
+  // one rift, sometimes two; the limit is drawn again before every rift, which keeps the
+  // generated layers the same as before
+  for (let rifts = 0; rifts < 1 + (gen.random() < 0.5 ? 1 : 0); rifts++) placeDeepDeco(gen, 'floor', 'rift');
+}
+// The deeper you go, the worse it gets: blood, hand prints and scrawls on the walls.
+function placeDreadMarks(layer, gen) {
+  const markCount = layer === 5 ? 3 : layer === 6 ? 6 : 9 + gen.randomInt(0, 4);
+  const marks =
+    layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl'];
+  for (let i = 0; i < markCount; i++)
+    placeDeepDeco(gen, 'wall', pickRandom(marks), { txt: gen.randomInt(0, 8) });
+}
+// The dragon sleeps only far below, far from the start, in a hollow five tiles wide and four high.
+function placeSleepingDragon(gen) {
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [gen.shaftBottom + 4, MAP_HEIGHT - 4] },
+    (x, y) => {
+      if (!gen.farFromStart(x, y, 18)) return false;
+      for (let row = y - 3; row <= y; row++)
+        for (let column = x - 1; column <= x + 3; column++)
+          if (grid[tileIndex(column, row)] !== AIR || protectedTiles[tileIndex(column, row)]) return false;
+      for (let column = x - 1; column <= x + 3; column++) if (!isSolid(column, y + 1)) return false;
+      foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
+      return true;
     }
-    for (let i = 0; i < 1 + (random() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
-  }
-  // the deeper you go, the worse it gets
-  if (layer >= 5) {
-    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + randomInt(0, 4);
-    for (let i = 0; i < n; i++) {
-      const k = pickRandom(
-        layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
-      );
-      put('wall', k, { txt: randomInt(0, 8) });
-    }
-  }
-  // the dragon sleeps only far below
-  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && random() < (layer >= 10 ? 0.45 : 0.28))) {
-    placeAtRandomTiles(
-      gen,
-      { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [shaftBottom + 4, MAP_HEIGHT - 4] },
-      (x, y) => {
-        if (!farFromStart(x, y, 18)) return false;
-        let ok = true;
-        for (let yy = y - 3; yy <= y && ok; yy++)
-          for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-            if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
-        for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-        if (!ok) return false;
-        foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
-        return true;
-      }
-    );
-  }
+  );
 }
 
 /* ================================================= the dragon */
