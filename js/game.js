@@ -1682,231 +1682,319 @@ function fallBottom(s) {
   return y * TILE_SIZE;
 }
 
+// Updates every enemy and sets the music's danger level from how threatening they are right now.
 function updateFoes() {
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
   let threat = 0;
   if (player.dark > 0) player.dark--;
-  for (const f of foes) {
-    if (f.dead) continue;
-    f.anim++;
-    f.cd--;
-    if (f.hurt > 0) f.hurt--;
-    const fcx = f.x + f.w / 2,
-      fcy = f.y + f.h / 2,
-      rdx = pcx - fcx,
-      rdy = pcy - fcy,
-      dist = Math.hypot(rdx, rdy);
-    const sees =
-      !player.dead &&
-      dist < 9 * TILE_SIZE &&
-      los(fcx, fcy - 2, pcx, pcy - 2) &&
-      los(fcx, fcy + 2, pcx, pcy + 2);
-    // enemies only know what they have seen, felt or heard: a remembered position, never the live one
-    if (sees) {
-      f.mx = pcx;
-      f.my = pcy;
-      f.mt = frame;
-    } else if (frame - lastNoise.f < 3 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE) {
-      f.mx = lastNoise.x;
-      f.my = lastNoise.y;
-      f.mt = frame;
-    }
-    const feel = f.type === 'worm' && dist < 7 * TILE_SIZE && player.onGround,
-      mem = f.mt !== undefined && frame - f.mt < 240;
-    const dx = sees || feel ? rdx : mem ? f.mx - fcx : 0,
-      dy = sees || feel ? rdy : mem ? f.my - fcy : 0;
-    if (f.type === 'spider') {
-      if (dx) f.face = Math.sign(dx);
-      if (f.st === 'hang') {
-        if (!isSolid(Math.floor(fcx / TILE_SIZE), Math.floor((f.y - 2) / TILE_SIZE))) f.st = 'fall';
-        else if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * TILE_SIZE) {
-          f.dropT = (f.dropT || 0) + 1;
-          if (f.dropT > 55) f.st = 'fall';
-        } else {
-          if (f.dropT > 0) f.dropT--;
-          if (sees) f.aware = (f.aware || 0) + 1;
-          else f.aware = 0;
-          if (
-            !f.wind &&
-            sees &&
-            f.aware > 45 &&
-            dist < 5 * TILE_SIZE &&
-            f.cd <= 0 &&
-            onScreen(fcx, fcy) &&
-            frame - lastEnemyShot > 120
-          ) {
-            f.wind = 80;
-            lastEnemyShot = frame;
-            sfx.spiderCharge();
-          }
-        }
-      } else {
-        const wet = inWaterAt(fcx, fcy);
-        f.vy = Math.min(f.vy + (wet ? 0.1 : 0.3), wet ? 1.5 : 7);
-        if (f.onGround) {
-          f.vx *= 0.8;
-          f.hop--;
-          if (sees) f.aware = (f.aware || 0) + 1;
-          else f.aware = 0;
-          if (
-            !f.wind &&
-            sees &&
-            f.aware > 45 &&
-            f.cd <= 0 &&
-            dist > 2.5 * TILE_SIZE &&
-            dist < 5 * TILE_SIZE &&
-            onScreen(fcx, fcy) &&
-            frame - lastEnemyShot > 120
-          ) {
-            f.wind = 80;
-            lastEnemyShot = frame;
-            sfx.spiderCharge();
-          } else if (!f.wind && sees && f.aware > 30 && f.hop <= 0) {
-            f.vx = Math.sign(dx) * 1.5;
-            f.vy = -3.6;
-            f.hop = 95 + Math.random() * 70;
-          } else if (!sees && f.hop <= -120) {
-            f.vx = (Math.random() < 0.5 ? -1 : 1) * 1.4;
-            f.vy = -3;
-            f.hop = 60;
-          }
-        }
-        move(f);
-        if (f.hitX) f.vx *= -0.5;
-        if (f.hitY) f.vy = 0;
-      }
-      if (f.wind > 0) {
-        f.wind--;
-        f.vx *= 0.7;
-        if (f.wind === 0) {
-          if (sees && onScreen(fcx, fcy)) spit(f);
-          else f.cd = 80;
-        }
-      }
-      f.charge = f.wind > 0 ? 1 : 0;
-      if (sees && dist < 7 * TILE_SIZE) threat += 0.35;
-      if (state === 'play' && overlap(player, f)) {
-        if (player.vy > 1 && player.y + player.h - f.y < 9 && !player.climb) {
-          killFoe(f, 'stomp');
-          player.vy = -4.6;
-          player.peak = player.y;
-        } else poisonHit(1, 'cBite', fcx, 420);
-      }
-    } else if (EXTRA_UPD[f.type]) {
-      threat += EXTRA_UPD[f.type](f, dx, dy, dist, sees, fcx, fcy) || 0;
-    } else if (f.type === 'snake') {
-      updateSnake(f, dx, dy, dist, sees, fcx);
-      if (f.st !== 'slither') threat += 0.4;
-    } else if (f.type === 'mummy') {
-      updateMummy(f, dx, dy, dist, sees, fcx);
-      if (f.st === 'chase') threat += 0.7;
-    } else {
-      const wet = inWaterAt(fcx, fcy);
-      f.vy = Math.min(f.vy + (wet ? 0.1 : 0.33), wet ? 1.6 : 7.5);
-      f.jcd--;
-      if (f.st === 'watch') {
-        // a wolf first stands its ground and growls
-        f.vx *= 0.8;
-        if (Math.abs(dx) > 2) f.face = Math.sign(dx);
-        f.watch--;
-        if (!sees) f.lost++;
-        else f.lost = 0;
-        if (f.watch % 60 === 0) {
-          sfx.growl();
-          floatText(fcx, f.y - 6, t('growl'), '#d9dbe2');
-        }
-        if (f.lost > 120) {
-          f.st = 'idle';
-          f.lost = 0;
-        } else if (dist < 3 * TILE_SIZE || f.watch <= 0) {
-          f.st = 'chase';
-          if (!f.howled) {
-            f.howled = true;
-            sfx.howl();
-            floatText(fcx, f.y - 10, t('howl'), '#d9dbe2');
-          }
-        }
-      } else if (f.st === 'idle') {
-        if (sees && dist < 8 * TILE_SIZE) {
-          f.st = 'watch';
-          f.watch = 150 + Math.floor(Math.random() * 90);
-          f.lost = 0;
-          f.vx = 0;
-          sfx.growl();
-          floatText(fcx, f.y - 6, t('growl'), '#d9dbe2');
-        } else if (f.onGround) {
-          f.vx = f.face * 0.55;
-          f.turn--;
-          const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / TILE_SIZE),
-            row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
-          if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || f.turn <= 0) {
-            f.face *= -1;
-            f.turn = 90 + Math.random() * 120;
-          }
-        }
-      } else {
-        if (!sees) {
-          f.lost++;
-          if (f.lost > 180) {
-            f.st = 'idle';
-            f.lost = 0;
-          }
-        } else f.lost = 0;
-        const tg = Math.abs(dx) > 4 ? Math.sign(dx) : f.face;
-        f.face = tg;
-        threat += sees ? 0.6 : 0.25;
-        if (f.onGround) {
-          if (f.cd <= 0 && sees && Math.abs(dx) < 2.2 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2) {
-            f.vx = tg * 2.4;
-            f.vy = -1.5;
-            f.cd = 160;
-            sfx.growl();
-          } else {
-            const back = f.cd > 100;
-            f.vx = clamp(f.vx + (back ? -tg * 0.12 : tg * 0.14), -1.2, 1.2);
-            const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / TILE_SIZE),
-              row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
-            if (isSolid(ahead, row) && f.jcd <= 0 && !isSolid(ahead, row - 1)) {
-              f.vy = -4.4;
-              f.jcd = 40;
-            } else if (
-              dy < -TILE_SIZE * 1.2 &&
-              dy > -TILE_SIZE * 2.2 &&
-              Math.abs(dx) < 2.5 * TILE_SIZE &&
-              f.jcd <= 0
-            ) {
-              f.vy = -4.8;
-              f.jcd = 70;
-            }
-          }
-        }
-      }
-      move(f);
-      if (f.hitX) {
-        f.vx = 0;
-        if (f.st === 'idle') f.face *= -1;
-      }
-      if (f.hitY) f.vy = 0;
-      if (state === 'play' && overlap(player, f)) {
-        if (player.vy > 1 && player.y + player.h - f.y < 8 && !player.climb) {
-          damageFoe(f, 1.5, pcx, 'stomp');
-          player.vy = -5;
-          player.peak = player.y;
-        } else {
-          hurt(1, 'cWolf', fcx);
-          f.cd = Math.max(f.cd, 170);
-          f.vx = -Math.sign(dx || 1) * 1.6;
-        }
-      }
-    }
-    if (f.y > MAP_HEIGHT * TILE_SIZE) f.dead = true;
-    if (!f.dead && tileAt(Math.floor(fcx / TILE_SIZE), Math.floor((f.y + f.h - 3) / TILE_SIZE)) === LAVA) {
-      sfx.sizzle();
-      killFoe(f, 'lava');
-    }
+  for (const foe of foes) {
+    if (foe.dead) continue;
+    threat += updateFoe(foe, pcx, pcy);
   }
   Music.target = clamp(threat, 0, 1);
+}
+
+/* ----------------------------------------------------------- what an enemy knows */
+// An enemy sees the player within this distance when nothing blocks the view.
+const FOE_SIGHT_RANGE = 9 * TILE_SIZE;
+// A noise (a broken tile, an explosion) is heard this far, for this many steps after it was made.
+const FOE_HEARING_RANGE = 5 * TILE_SIZE;
+const NOISE_FRESH_STEPS = 3;
+// How long an enemy keeps going for the place where it last noticed the player.
+const FOE_MEMORY_STEPS = 240;
+// Worms feel footsteps through the ground.
+const WORM_FEEL_RANGE = 7 * TILE_SIZE;
+
+// Updates one enemy and returns how much it adds to the music's danger level.
+// cx/cy pairs are centres: pcx/pcy the player's, fcx/fcy the enemy's at the start of the step.
+function updateFoe(foe, pcx, pcy) {
+  foe.anim++;
+  foe.cd--;
+  if (foe.hurt > 0) foe.hurt--;
+  const fcx = foe.x + foe.w / 2,
+    fcy = foe.y + foe.h / 2,
+    realDx = pcx - fcx,
+    realDy = pcy - fcy,
+    dist = Math.hypot(realDx, realDy);
+  const sees = foeSeesPlayer(fcx, fcy, pcx, pcy, dist);
+  rememberPlayer(foe, sees, pcx, pcy, fcx, fcy);
+  const { dx, dy } = directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy);
+  let threat = 0;
+  if (foe.type === 'spider') threat = updateSpider(foe, dx, dy, dist, sees, fcx, fcy);
+  else if (EXTRA_UPD[foe.type]) threat = EXTRA_UPD[foe.type](foe, dx, dy, dist, sees, fcx, fcy) || 0;
+  else if (foe.type === 'snake') {
+    updateSnake(foe, dx, dy, dist, sees, fcx);
+    if (foe.st !== 'slither') threat = 0.4;
+  } else if (foe.type === 'mummy') {
+    updateMummy(foe, dx, dy, dist, sees, fcx);
+    if (foe.st === 'chase') threat = 0.7;
+  } else threat = updateWolf(foe, dx, dy, dist, sees, fcx, fcy, pcx);
+  if (foe.y > MAP_HEIGHT * TILE_SIZE) foe.dead = true;
+  if (
+    !foe.dead &&
+    tileAt(Math.floor(fcx / TILE_SIZE), Math.floor((foe.y + foe.h - 3) / TILE_SIZE)) === LAVA
+  ) {
+    sfx.sizzle();
+    killFoe(foe, 'lava');
+  }
+  return threat;
+}
+// Two sight lines, slightly above and below the centres, so a thin ledge does not hide the player.
+function foeSeesPlayer(fcx, fcy, pcx, pcy, dist) {
+  return (
+    !player.dead &&
+    dist < FOE_SIGHT_RANGE &&
+    los(fcx, fcy - 2, pcx, pcy - 2) &&
+    los(fcx, fcy + 2, pcx, pcy + 2)
+  );
+}
+// Enemies only know what they have seen or heard: a remembered position, never the live one.
+function rememberPlayer(foe, sees, pcx, pcy, fcx, fcy) {
+  if (sees) {
+    foe.mx = pcx;
+    foe.my = pcy;
+    foe.mt = frame;
+  } else if (
+    frame - lastNoise.f < NOISE_FRESH_STEPS &&
+    Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < FOE_HEARING_RANGE
+  ) {
+    foe.mx = lastNoise.x;
+    foe.my = lastNoise.y;
+    foe.mt = frame;
+  }
+}
+// The live direction when the enemy sees (or feels) the player, else towards the remembered spot, else none.
+function directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy) {
+  const feels = foe.type === 'worm' && dist < WORM_FEEL_RANGE && player.onGround,
+    remembers = foe.mt !== undefined && frame - foe.mt < FOE_MEMORY_STEPS;
+  if (sees || feels) return { dx: realDx, dy: realDy };
+  if (remembers) return { dx: foe.mx - fcx, dy: foe.my - fcy };
+  return { dx: 0, dy: 0 };
+}
+// The player lands on the enemy from above (falling, feet near its top) rather than walking into it.
+function isStomping(foe, maxDepth) {
+  return player.vy > 1 && player.y + player.h - foe.y < maxDepth && !player.climb;
+}
+
+/* ----------------------------------------------------------- spider */
+// A spider hangs from the ceiling until the player is right below it, then drops and hops around.
+// It can wind up and spit venom; only one enemy shot is started per ENEMY_SHOT_GAP steps.
+const ENEMY_SHOT_GAP = 120;
+const SPIDER_SPIT_WINDUP = 80;
+const SPIDER_SPIT_RANGE = 5 * TILE_SIZE;
+const SPIDER_MIN_SPIT_RANGE = 2.5 * TILE_SIZE;
+// Steps the spider must have watched the player before it spits or hops at them.
+const SPIDER_AWARE_BEFORE_SPIT = 45;
+const SPIDER_AWARE_BEFORE_HOP = 30;
+// Steps the player must stand below a hanging spider before it drops.
+const SPIDER_DROP_DELAY = 55;
+const SPIDER_THREAT = 0.35;
+function updateSpider(spider, dx, dy, dist, sees, fcx, fcy) {
+  if (dx) spider.face = Math.sign(dx);
+  if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy);
+  else updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy);
+  if (spider.wind > 0) {
+    spider.wind--;
+    spider.vx *= 0.7;
+    if (spider.wind === 0) {
+      // the player got out of sight during the wind-up: try again a little later
+      if (sees && onScreen(fcx, fcy)) spit(spider);
+      else spider.cd = SPIDER_SPIT_WINDUP;
+    }
+  }
+  spider.charge = spider.wind > 0 ? 1 : 0;
+  if (state === 'play' && overlap(player, spider)) {
+    if (isStomping(spider, 9)) {
+      killFoe(spider, 'stomp');
+      player.vy = -4.6;
+      player.peak = player.y;
+    } else poisonHit(1, 'cBite', fcx, 420);
+  }
+  return sees && dist < 7 * TILE_SIZE ? SPIDER_THREAT : 0;
+}
+function updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy) {
+  if (!isSolid(Math.floor(fcx / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
+    // the ceiling it hung from is gone
+    spider.st = 'fall';
+    return;
+  }
+  if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * TILE_SIZE) {
+    spider.dropT = (spider.dropT || 0) + 1;
+    if (spider.dropT > SPIDER_DROP_DELAY) spider.st = 'fall';
+    return;
+  }
+  if (spider.dropT > 0) spider.dropT--;
+  watchPlayer(spider, sees);
+  if (spiderCanSpit(spider, sees, fcx, fcy) && dist < SPIDER_SPIT_RANGE) startSpiderSpit(spider);
+}
+function updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy) {
+  const wet = inWaterAt(fcx, fcy);
+  spider.vy = Math.min(spider.vy + (wet ? 0.1 : 0.3), wet ? 1.5 : 7);
+  if (spider.onGround) {
+    spider.vx *= 0.8;
+    spider.hop--;
+    watchPlayer(spider, sees);
+    const inSpitRange = dist > SPIDER_MIN_SPIT_RANGE && dist < SPIDER_SPIT_RANGE;
+    if (spiderCanSpit(spider, sees, fcx, fcy) && inSpitRange) startSpiderSpit(spider);
+    else if (!spider.wind && sees && spider.aware > SPIDER_AWARE_BEFORE_HOP && spider.hop <= 0) {
+      // hop towards the player
+      spider.vx = Math.sign(dx) * 1.5;
+      spider.vy = -3.6;
+      spider.hop = 95 + Math.random() * 70;
+    } else if (!sees && spider.hop <= -120) {
+      // wander with a random hop when nothing is in sight
+      spider.vx = (Math.random() < 0.5 ? -1 : 1) * 1.4;
+      spider.vy = -3;
+      spider.hop = 60;
+    }
+  }
+  move(spider);
+  if (spider.hitX) spider.vx *= -0.5;
+  if (spider.hitY) spider.vy = 0;
+}
+// Counts the steps the spider has had the player in sight without a break.
+function watchPlayer(spider, sees) {
+  if (sees) spider.aware = (spider.aware || 0) + 1;
+  else spider.aware = 0;
+}
+function spiderCanSpit(spider, sees, fcx, fcy) {
+  return (
+    !spider.wind &&
+    sees &&
+    spider.aware > SPIDER_AWARE_BEFORE_SPIT &&
+    spider.cd <= 0 &&
+    onScreen(fcx, fcy) &&
+    frame - lastEnemyShot > ENEMY_SHOT_GAP
+  );
+}
+function startSpiderSpit(spider) {
+  spider.wind = SPIDER_SPIT_WINDUP;
+  lastEnemyShot = frame;
+  sfx.spiderCharge();
+}
+
+/* ----------------------------------------------------------- wolf */
+// A wolf wanders ('idle'), stops to growl when it sees the player ('watch'), then hunts ('chase').
+const WOLF_GRAVITY = 0.33;
+const WOLF_MAX_FALL_SPEED = 7.5;
+function updateWolf(wolf, dx, dy, dist, sees, fcx, fcy, pcx) {
+  const wet = inWaterAt(fcx, fcy);
+  wolf.vy = Math.min(wolf.vy + (wet ? 0.1 : WOLF_GRAVITY), wet ? 1.6 : WOLF_MAX_FALL_SPEED);
+  wolf.jcd--;
+  let threat = 0;
+  if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, fcx);
+  else if (wolf.st === 'idle') wolfWander(wolf, dist, sees, fcx);
+  else threat = wolfChase(wolf, dx, dy, sees);
+  move(wolf);
+  if (wolf.hitX) {
+    wolf.vx = 0;
+    if (wolf.st === 'idle') wolf.face *= -1;
+  }
+  if (wolf.hitY) wolf.vy = 0;
+  if (state === 'play' && overlap(player, wolf)) {
+    if (isStomping(wolf, 8)) {
+      damageFoe(wolf, 1.5, pcx, 'stomp');
+      player.vy = -5;
+      player.peak = player.y;
+    } else {
+      // bite, then back off for a while
+      hurt(1, 'cWolf', fcx);
+      wolf.cd = Math.max(wolf.cd, 170);
+      wolf.vx = -Math.sign(dx || 1) * 1.6;
+    }
+  }
+  return threat;
+}
+function wolfGrowl(wolf, fcx) {
+  sfx.growl();
+  floatText(fcx, wolf.y - 6, t('growl'), '#d9dbe2');
+}
+const WOLF_GROWL_INTERVAL = 60;
+// Steps out of sight before a wolf gives up: while watching, and while chasing.
+const WOLF_WATCH_GIVE_UP = 120;
+const WOLF_CHASE_GIVE_UP = 180;
+// A wolf stands its ground and growls, and attacks when the player comes close or waits too long.
+function wolfWatch(wolf, dx, dist, sees, fcx) {
+  wolf.vx *= 0.8;
+  if (Math.abs(dx) > 2) wolf.face = Math.sign(dx);
+  wolf.watch--;
+  if (!sees) wolf.lost++;
+  else wolf.lost = 0;
+  if (wolf.watch % WOLF_GROWL_INTERVAL === 0) wolfGrowl(wolf, fcx);
+  if (wolf.lost > WOLF_WATCH_GIVE_UP) {
+    wolf.st = 'idle';
+    wolf.lost = 0;
+  } else if (dist < 3 * TILE_SIZE || wolf.watch <= 0) {
+    wolf.st = 'chase';
+    if (!wolf.howled) {
+      wolf.howled = true;
+      sfx.howl();
+      floatText(fcx, wolf.y - 10, t('howl'), '#d9dbe2');
+    }
+  }
+}
+// Walks back and forth, turning at walls, ledges and now and then; starts watching on seeing the player.
+function wolfWander(wolf, dist, sees, fcx) {
+  if (sees && dist < 8 * TILE_SIZE) {
+    wolf.st = 'watch';
+    wolf.watch = 150 + Math.floor(Math.random() * 90);
+    wolf.lost = 0;
+    wolf.vx = 0;
+    wolfGrowl(wolf, fcx);
+  } else if (wolf.onGround) {
+    wolf.vx = wolf.face * 0.55;
+    wolf.turn--;
+    const ahead = Math.floor((wolf.face > 0 ? wolf.x + wolf.w + 1 : wolf.x - 1) / TILE_SIZE),
+      row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
+    if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || wolf.turn <= 0) {
+      wolf.face *= -1;
+      wolf.turn = 90 + Math.random() * 120;
+    }
+  }
+}
+const WOLF_LUNGE_COOLDOWN = 160;
+// After a lunge the wolf backs off while its cooldown is above this.
+const WOLF_BACK_OFF_UNTIL = 100;
+// Runs at the player, lunges when close, and jumps up steps and ledges. Returns the threat level.
+function wolfChase(wolf, dx, dy, sees) {
+  if (!sees) {
+    wolf.lost++;
+    if (wolf.lost > WOLF_CHASE_GIVE_UP) {
+      wolf.st = 'idle';
+      wolf.lost = 0;
+    }
+  } else wolf.lost = 0;
+  const towards = Math.abs(dx) > 4 ? Math.sign(dx) : wolf.face;
+  wolf.face = towards;
+  const threat = sees ? 0.6 : 0.25;
+  if (!wolf.onGround) return threat;
+  if (wolf.cd <= 0 && sees && Math.abs(dx) < 2.2 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2) {
+    wolf.vx = towards * 2.4;
+    wolf.vy = -1.5;
+    wolf.cd = WOLF_LUNGE_COOLDOWN;
+    sfx.growl();
+    return threat;
+  }
+  const backOff = wolf.cd > WOLF_BACK_OFF_UNTIL;
+  wolf.vx = clamp(wolf.vx + (backOff ? -towards * 0.12 : towards * 0.14), -1.2, 1.2);
+  const ahead = Math.floor((towards > 0 ? wolf.x + wolf.w + 2 : wolf.x - 2) / TILE_SIZE),
+    row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
+  if (isSolid(ahead, row) && wolf.jcd <= 0 && !isSolid(ahead, row - 1)) {
+    // a one-tile step in the way
+    wolf.vy = -4.4;
+    wolf.jcd = 40;
+  } else if (
+    dy < -TILE_SIZE * 1.2 &&
+    dy > -TILE_SIZE * 2.2 &&
+    Math.abs(dx) < 2.5 * TILE_SIZE &&
+    wolf.jcd <= 0
+  ) {
+    // the player is on a ledge just above
+    wolf.vy = -4.8;
+    wolf.jcd = 70;
+  }
+  return threat;
 }
 function updateSnake(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
