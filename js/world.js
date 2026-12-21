@@ -315,14 +315,25 @@ function chooseBiome(layer, randomInt) {
   }
 }
 // The surface line (layer 1) or a flat ceiling, the shaft position, and the cave shape grown with a
-// cellular automaton from random noise.
+// cellular automaton from random noise: each tile starts as rock with ROCK_SEED_CHANCE, then for
+// CAVE_SMOOTHING_PASSES a rock tile stays rock with at least ROCK_KEEP_NEIGHBOURS rock neighbours and
+// an open tile fills in with at least ROCK_GROW_NEIGHBOURS.
+const SURFACE_HEIGHT = 8;
+const SURFACE_HILL_HEIGHT = 4;
+const SHAFT_DEPTH = 6;
+const DEEP_SHAFT_BOTTOM = 5;
+const ROCK_SEED_CHANCE = 0.535;
+const CAVE_SMOOTHING_PASSES = 5;
+const ROCK_KEEP_NEIGHBOURS = 4;
+const ROCK_GROW_NEIGHBOURS = 5;
 function shapeSurfaceAndCaves(gen) {
   const { layer, random, graniteNoise, randomInt, isMapEdge } = gen;
   // the surface (layer 1) or a ceiling with a light shaft (deeper layers)
   const shaftX = randomInt(6, MAP_WIDTH - 7);
   const surfaceTop = new Int16Array(MAP_WIDTH);
   if (layer === 1) {
-    for (let x = 0; x < MAP_WIDTH; x++) surfaceTop[x] = 8 + Math.round((graniteNoise(x / 10, 3.3) - 0.5) * 4);
+    for (let x = 0; x < MAP_WIDTH; x++)
+      surfaceTop[x] = SURFACE_HEIGHT + Math.round((graniteNoise(x / 10, 3.3) - 0.5) * SURFACE_HILL_HEIGHT);
     const flatStart = shaftX - 4;
     if (flatStart > 4) {
       const h = surfaceTop[flatStart];
@@ -332,12 +343,12 @@ function shapeSurfaceAndCaves(gen) {
     }
   } else surfaceTop.fill(1);
   const groundLevel = Math.max(surfaceTop[shaftX], surfaceTop[shaftX + 1]);
-  const shaftBottom = layer === 1 ? groundLevel + 6 : 5;
+  const shaftBottom = layer === 1 ? groundLevel + SHAFT_DEPTH : DEEP_SHAFT_BOTTOM;
   let caveMap = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++)
-      caveMap[tileIndex(x, y)] = isMapEdge(x, y) ? 1 : random() < 0.535 ? 1 : 0;
-  for (let pass = 0; pass < 5; pass++) {
+      caveMap[tileIndex(x, y)] = isMapEdge(x, y) ? 1 : random() < ROCK_SEED_CHANCE ? 1 : 0;
+  for (let pass = 0; pass < CAVE_SMOOTHING_PASSES; pass++) {
     const nextMap = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
     for (let y = 0; y < MAP_HEIGHT; y++)
       for (let x = 0; x < MAP_WIDTH; x++) {
@@ -351,13 +362,8 @@ function shapeSurfaceAndCaves(gen) {
             if (!i && !j) continue;
             rockNeighbours += caveMap[tileIndex(x + i, y + j)];
           }
-        nextMap[tileIndex(x, y)] = caveMap[tileIndex(x, y)]
-          ? rockNeighbours >= 4
-            ? 1
-            : 0
-          : rockNeighbours >= 5
-            ? 1
-            : 0;
+        const neededNeighbours = caveMap[tileIndex(x, y)] ? ROCK_KEEP_NEIGHBOURS : ROCK_GROW_NEIGHBOURS;
+        nextMap[tileIndex(x, y)] = rockNeighbours >= neededNeighbours ? 1 : 0;
       }
     caveMap = nextMap;
   }
@@ -365,11 +371,29 @@ function shapeSurfaceAndCaves(gen) {
 }
 // A solid crust under the surface, a winding tunnel from the start to the exit door, two short
 // side tunnels, and open rooms at the start and the exit.
+// The main tunnel's walker carves on most steps (sometimes wider), and half the time steps toward the
+// exit, mostly downward; otherwise it wanders. The exit is at least EXIT_MIN_SHAFT_DISTANCE columns
+// from the shaft.
+const CRUST_DEPTH = 3;
+const EXIT_MIN_SHAFT_DISTANCE = 16;
+const EXIT_ABOVE_BOTTOM = 5;
+const TUNNEL_STEPS = 900;
+const TUNNEL_CARVE_CHANCE = 0.62;
+const TUNNEL_WIDE_CHANCE = 0.15;
+const TUNNEL_TOWARD_EXIT_CHANCE = 0.5;
+const TUNNEL_DOWN_CHANCE = 0.65;
+const SIDE_TUNNELS = 2;
+const SIDE_TUNNEL_STEPS = 70;
+const SIDE_TUNNEL_WIDE_CHANCE = 0.25;
+// one step right, left, down or up
+const STEP_X = [1, -1, 0, 0];
+const STEP_Y = [0, 0, 1, -1];
 function carveTunnels(gen) {
   const { random, randomInt, isMapEdge, shaftX, surfaceTop, shaftBottom, caveMap } = gen;
   // solid crust right under the surface
   for (let x = 0; x < MAP_WIDTH; x++)
-    for (let y = surfaceTop[x]; y < surfaceTop[x] + 3 && y < MAP_HEIGHT; y++) caveMap[tileIndex(x, y)] = 1;
+    for (let y = surfaceTop[x]; y < surfaceTop[x] + CRUST_DEPTH && y < MAP_HEIGHT; y++)
+      caveMap[tileIndex(x, y)] = 1;
   const carve = (x, y, radius) => {
     for (let j = -radius; j <= radius; j++)
       for (let i = -radius; i <= radius; i++) {
@@ -382,31 +406,35 @@ function carveTunnels(gen) {
   let exitX;
   do {
     exitX = randomInt(5, MAP_WIDTH - 6);
-  } while (Math.abs(exitX - shaftX) < 16);
-  const exitY = MAP_HEIGHT - 5;
+  } while (Math.abs(exitX - shaftX) < EXIT_MIN_SHAFT_DISTANCE);
+  const exitY = MAP_HEIGHT - EXIT_ABOVE_BOTTOM;
   let walkerX = shaftX + 2,
     walkerY = shaftBottom + 1;
-  for (let k = 0; k < 900 && !(Math.abs(walkerX - exitX) < 2 && Math.abs(walkerY - exitY) < 2); k++) {
-    if (random() < 0.62) carve(walkerX, walkerY, random() < 0.15 ? 1 : 0);
-    if (random() < 0.5) {
-      if (random() < 0.65) walkerY += Math.sign(exitY - walkerY);
+  for (
+    let step = 0;
+    step < TUNNEL_STEPS && !(Math.abs(walkerX - exitX) < 2 && Math.abs(walkerY - exitY) < 2);
+    step++
+  ) {
+    if (random() < TUNNEL_CARVE_CHANCE) carve(walkerX, walkerY, random() < TUNNEL_WIDE_CHANCE ? 1 : 0);
+    if (random() < TUNNEL_TOWARD_EXIT_CHANCE) {
+      if (random() < TUNNEL_DOWN_CHANCE) walkerY += Math.sign(exitY - walkerY);
       else walkerX += Math.sign(exitX - walkerX);
     } else {
       const direction = randomInt(0, 3);
-      walkerX += [1, -1, 0, 0][direction];
-      walkerY += [0, 0, 1, -1][direction];
+      walkerX += STEP_X[direction];
+      walkerY += STEP_Y[direction];
     }
     walkerX = clamp(walkerX, 2, MAP_WIDTH - 3);
     walkerY = clamp(walkerY, shaftBottom, MAP_HEIGHT - 3);
   }
-  for (let w = 0; w < 2; w++) {
+  for (let tunnel = 0; tunnel < SIDE_TUNNELS; tunnel++) {
     let x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(shaftBottom + 6, MAP_HEIGHT - 8);
-    for (let k = 0; k < 70; k++) {
-      carve(x, y, random() < 0.25 ? 1 : 0);
+    for (let step = 0; step < SIDE_TUNNEL_STEPS; step++) {
+      carve(x, y, random() < SIDE_TUNNEL_WIDE_CHANCE ? 1 : 0);
       const direction = randomInt(0, 3);
-      x = clamp(x + [1, -1, 0, 0][direction], 2, MAP_WIDTH - 3);
-      y = clamp(y + [0, 0, 1, -1][direction], shaftBottom + 3, MAP_HEIGHT - 3);
+      x = clamp(x + STEP_X[direction], 2, MAP_WIDTH - 3);
+      y = clamp(y + STEP_Y[direction], shaftBottom + 3, MAP_HEIGHT - 3);
     }
   }
   for (let y = shaftBottom - 1; y <= shaftBottom + 1; y++)
@@ -417,7 +445,16 @@ function carveTunnels(gen) {
   Object.assign(gen, { exitX, exitY });
 }
 // Turns the cave shape into tiles: sky, bedrock edges, air, and dirt, stone, granite or sand by depth
-// and noise.
+// and noise. Hardness grows with depth and layer: below STONE_HARDNESS it is dirt, above it stone.
+// Granite veins start below GRANITE_TOP of the map and grow with depth and layer; sand patches (never
+// in the cold biome) are where the sand noise is above SAND_NOISE_LIMIT.
+const STONE_HARDNESS = 0.6;
+const GRANITE_TOP = 0.3;
+const GRANITE_NOISE_LIMIT = 0.66;
+const SAND_NOISE_LIMIT = 0.74;
+// the surface layer's ground stays dirt this deep, and sand-free a tile deeper
+const SURFACE_DIRT_DEPTH = 3;
+const SURFACE_SANDLESS_DEPTH = 4;
 function fillTiles(gen) {
   const { layer, random, rockNoise, graniteNoise, sandNoise, surfaceTop, caveMap } = gen;
   createTileArrays(AIR, false);
@@ -439,11 +476,18 @@ function fillTiles(gen) {
       }
       const hardness =
         rockNoise(x / 6, y / 6) * 0.75 + (y / MAP_HEIGHT) * 0.6 + layer * 0.03 + random() * 0.04;
-      let tile = hardness < 0.6 ? DIRT : STONE;
-      if (layer === 1 && y < surfaceTop[x] + 3) tile = DIRT;
-      if (y > MAP_HEIGHT * 0.3 && graniteNoise(x / 5, y / 5) > 0.66 - layer * 0.015 - (y / MAP_HEIGHT) * 0.08)
+      let tile = hardness < STONE_HARDNESS ? DIRT : STONE;
+      if (layer === 1 && y < surfaceTop[x] + SURFACE_DIRT_DEPTH) tile = DIRT;
+      if (
+        y > MAP_HEIGHT * GRANITE_TOP &&
+        graniteNoise(x / 5, y / 5) > GRANITE_NOISE_LIMIT - layer * 0.015 - (y / MAP_HEIGHT) * 0.08
+      )
         tile = GRANITE;
-      else if (sandNoise(x / 4, y / 3) > 0.74 && !(layer === 1 && y < surfaceTop[x] + 4) && biome !== 'cold')
+      else if (
+        sandNoise(x / 4, y / 3) > SAND_NOISE_LIMIT &&
+        !(layer === 1 && y < surfaceTop[x] + SURFACE_SANDLESS_DEPTH) &&
+        biome !== 'cold'
+      )
         tile = SAND;
       grid[i] = tile;
     }
@@ -1356,7 +1400,11 @@ function placeLore(gen) {
     );
   }
 }
-// Stalactites, roots, mushrooms, sprouts, bones and crystals on free cave surfaces.
+// Stalactites, roots, mushrooms, sprouts, bones and crystals on free cave surfaces. Every check
+// compares the same per-tile roll, so a later kind only gets the part of its chance that the earlier
+// ones on the same tile left over. Crystals grow only below CRYSTAL_TOP of the map.
+const CAVE_DECO_CHANCE = { stal: 0.1, roots: 0.16, mush: 0.03, sprout: 0.09, bones: 0.105, crystal: 0.125 };
+const CRYSTAL_TOP = 0.45;
 function decorateCaveSurfaces(gen) {
   const { layer } = gen;
   for (let y = 2; y < MAP_HEIGHT - 1; y++)
@@ -1367,17 +1415,21 @@ function decorateCaveSurfaces(gen) {
         below = tileAt(x, y + 1);
       const hashed = hash(x + layer * 131, y);
       const chance = (hashed % 1000) / 1000;
-      if ((tile === STONE || tile === GRANITE) && !isSolid(x, y + 1) && chance < 0.1)
+      if ((tile === STONE || tile === GRANITE) && !isSolid(x, y + 1) && chance < CAVE_DECO_CHANCE.stal)
         decos.push({ tx: x, ty: y, k: 'stal', sx: 0, sy: -1, v: (hashed >> 12) & 3 });
-      else if (tile === DIRT && chance < 0.16)
+      else if (tile === DIRT && chance < CAVE_DECO_CHANCE.roots)
         decos.push({ tx: x, ty: y, k: 'roots', sx: 0, sy: -1, v: (hashed >> 12) & 3 });
-      else if ((below === DIRT || below === STONE) && chance < 0.03)
+      else if ((below === DIRT || below === STONE) && chance < CAVE_DECO_CHANCE.mush)
         decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
-      else if (below === DIRT && chance < 0.09)
+      else if (below === DIRT && chance < CAVE_DECO_CHANCE.sprout)
         decos.push({ tx: x, ty: y, k: 'sprout', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
-      else if (IS_SOLID[below] && chance < 0.105)
+      else if (IS_SOLID[below] && chance < CAVE_DECO_CHANCE.bones)
         decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
-      else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[below] || IS_SOLID[tile]) && chance < 0.125)
+      else if (
+        y > MAP_HEIGHT * CRYSTAL_TOP &&
+        (IS_SOLID[below] || IS_SOLID[tile]) &&
+        chance < CAVE_DECO_CHANCE.crystal
+      )
         decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[below] ? 1 : -1, v: (hashed >> 12) & 3 });
     }
 }
@@ -1431,30 +1483,39 @@ function addExtraLife(gen) {
     }
 }
 // The plant growing on this air tile: on the floor below, from the ceiling above, or on a wall
-// beside it; null if nothing grows here.
+// beside it; null if nothing grows here. As with the cave decorations, the checks share one roll.
+// Glowing plants grow only below DEEP_PLANT_TOP of the map; moss caves are the most overgrown.
+const DEEP_PLANT_TOP = 0.4;
+const FERN_CHANCE = 0.055;
+const GRASS_CHANCE = 0.12;
+const GLOWFLOWER_CHANCE = 0.145;
+const MOSS_GRASS_CHANCE = 0.2;
+const GLOWWORM_CHANCE = 0.05;
+const VINE_CHANCE = { moss: 0.32, lush: 0.24, other: 0.07 };
+const WALL_MOSS_CHANCE = { moss: 0.32, lush: 0.13 };
 function chooseCavePlant(x, y, layer) {
   const above = tileAt(x, y - 1),
     below = tileAt(x, y + 1),
     tileHash = hash(x * 13 + layer * 7, y * 29) >>> 0,
     chance = (tileHash % 1000) / 1000,
-    deep = y > MAP_HEIGHT * 0.4,
+    deep = y > MAP_HEIGHT * DEEP_PLANT_TOP,
     lush = biome === 'moss' || biome === 'normal';
   let kind = null,
     supportX = 0,
     supportY = 0,
     variant = (tileHash >>> 10) & 7;
   if (IS_SOLID[below] && below !== SAND) {
-    if (lush && (below === DIRT || below === STONE) && chance < 0.055) kind = 'fern';
-    else if (lush && chance < 0.12 && (below === DIRT || below === STONE)) kind = 'grass';
-    else if (deep && biome !== 'hot' && chance < 0.145) kind = 'glowflower';
-    else if (biome === 'moss' && chance < 0.2) kind = 'grass';
+    if (lush && (below === DIRT || below === STONE) && chance < FERN_CHANCE) kind = 'fern';
+    else if (lush && chance < GRASS_CHANCE && (below === DIRT || below === STONE)) kind = 'grass';
+    else if (deep && biome !== 'hot' && chance < GLOWFLOWER_CHANCE) kind = 'glowflower';
+    else if (biome === 'moss' && chance < MOSS_GRASS_CHANCE) kind = 'grass';
     supportY = 1;
   } else if (IS_SOLID[above] && !isSolid(x, y + 1)) {
-    if (deep && biome !== 'hot' && chance < 0.05) kind = 'glowworm';
+    if (deep && biome !== 'hot' && chance < GLOWWORM_CHANCE) kind = 'glowworm';
     else if (
       biome !== 'hot' &&
       biome !== 'cold' &&
-      chance < (biome === 'moss' ? 0.32 : lush ? 0.24 : 0.07) &&
+      chance < (biome === 'moss' ? VINE_CHANCE.moss : lush ? VINE_CHANCE.lush : VINE_CHANCE.other) &&
       !isSolid(x, y + 2)
     ) {
       kind = 'hangvine';
@@ -1462,7 +1523,11 @@ function chooseCavePlant(x, y, layer) {
       variant = 1 + ((tileHash >>> 12) % (isSolid(x, y + 3) ? 2 : 4));
     }
     supportY = -1;
-  } else if ((isSolid(x - 1, y) || isSolid(x + 1, y)) && lush && chance < (biome === 'moss' ? 0.32 : 0.13)) {
+  } else if (
+    (isSolid(x - 1, y) || isSolid(x + 1, y)) &&
+    lush &&
+    chance < (biome === 'moss' ? WALL_MOSS_CHANCE.moss : WALL_MOSS_CHANCE.lush)
+  ) {
     kind = 'wallmoss';
     supportX = isSolid(x - 1, y) ? -1 : 1;
   }
