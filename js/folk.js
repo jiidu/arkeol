@@ -24,19 +24,26 @@ sfx.tea = () => {
   setTimeout(() => tone(880, 0.35, 'sine', 0.035, 120), 140);
   setTimeout(() => noise(0.5, 0.03, 1800, 'bandpass'), 60);
 };
-function speechBlip(v) {
-  const f = v.p * (0.8 + Math.random() * 0.6);
-  tone(f, 0.055, v.w, v.w === 'sawtooth' ? 0.014 : 0.024, (Math.random() - 0.45) * f * 0.7);
+function speechBlip(voice) {
+  const frequency = voice.p * (0.8 + Math.random() * 0.6);
+  tone(
+    frequency,
+    0.055,
+    voice.w,
+    voice.w === 'sawtooth' ? 0.014 : 0.024,
+    (Math.random() - 0.45) * frequency * 0.7
+  );
 }
 function typeInto(element, text, voiceKey, done) {
   if (element._tw) clearInterval(element._tw);
-  const v = VOICE[voiceKey] || VOICE.coffee;
+  const voice = VOICE[voiceKey] || VOICE.coffee;
   let i = 0;
   element.textContent = '';
   element._tw = setInterval(() => {
-    const n = Math.min(text.length, i + 2);
-    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(text[k]) && k % 3 === 0) speechBlip(v);
-    i = n;
+    const shownLength = Math.min(text.length, i + 2);
+    for (let charIndex = i; charIndex < shownLength; charIndex++)
+      if (/[\p{L}\p{N}]/u.test(text[charIndex]) && charIndex % 3 === 0) speechBlip(voice);
+    i = shownLength;
     element.textContent = text.slice(0, i);
     if (i >= text.length) {
       clearInterval(element._tw);
@@ -136,10 +143,10 @@ const EXTRA_DIALOGUE = {
     ],
   },
 };
-for (const k in EXTRA_DIALOGUE) {
-  if (!NPC_TYPES[k]) continue;
-  NPC_TYPES[k].lines.en.push(...EXTRA_DIALOGUE[k].en);
-  NPC_TYPES[k].lines.fi.push(...EXTRA_DIALOGUE[k].fi);
+for (const npcType in EXTRA_DIALOGUE) {
+  if (!NPC_TYPES[npcType]) continue;
+  NPC_TYPES[npcType].lines.en.push(...EXTRA_DIALOGUE[npcType].en);
+  NPC_TYPES[npcType].lines.fi.push(...EXTRA_DIALOGUE[npcType].fi);
 }
 REIJO.hi.en.push(
   "This one's from an Egyptian merchant. Well, from his bin.",
@@ -252,18 +259,18 @@ function stoicTalk(npc) {
       save();
       store.stats.teas = (store.stats.teas || 0) + 1;
     }
-    const L = tr(NPC_TYPES[npc.type].tea);
-    const tl = L[(npc.ti = (npc.ti || 0) + 1) % L.length];
+    const teaLines = tr(NPC_TYPES[npc.type].tea);
+    const teaLine = teaLines[(npc.ti = (npc.ti || 0) + 1) % teaLines.length];
     if (npc.domain && !npc.welcomed) {
       npc.welcomed = true;
-      return pickRandom(tr(DOMAIN_HELLO)) + ' ' + tl;
+      return pickRandom(tr(DOMAIN_HELLO)) + ' ' + teaLine;
     }
-    return tl;
+    return teaLine;
   }
-  const ls = tr(NPC_TYPES[npc.type].lines);
-  const l = ls[npc.li % ls.length];
+  const lines = tr(NPC_TYPES[npc.type].lines);
+  const line = lines[npc.li % lines.length];
   npc.li++;
-  return l;
+  return line;
 }
 
 /* talking replaces the old one-liner: voices, the philosopher and the bakery */
@@ -280,30 +287,30 @@ function talkTo(npc) {
     checkAch();
     return;
   }
-  const D = NPC_TYPES[npc.type];
+  const npcType = NPC_TYPES[npc.type];
   let line;
   if (npc.type === 'stoic' || npc.type === 'hippie') line = stoicTalk(npc);
   else if (!npc.gift) {
     npc.gift = true;
-    line = D.gift();
+    line = npcType.gift();
     if (npc.type === 'coffee') {
       player.mats.beans = (player.mats.beans || 0) + 2;
       setTimeout(() => floatText(player.x + 5, player.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
     }
     store.stats.talks++;
     save();
-    const k =
+    const gift =
       npc.type === 'knitter'
-        ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !ownsWardrobeItem(k)) || randomCosmetic()
+        ? ['h:beanie', 'n:scarf', 't:sweater'].find(item => !ownsWardrobeItem(item)) || randomCosmetic()
         : Math.random() < 0.4
           ? randomCosmetic()
           : null;
-    if (k) setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 900);
+    if (gift) setTimeout(() => gainCosmetic(gift, npc.x, npc.y - 24), 900);
   } else {
     line = extraLine(npc);
     if (!line) {
-      const ls = tr(D.lines);
-      line = ls[npc.li % ls.length];
+      const lines = tr(npcType.lines);
+      line = lines[npc.li % lines.length];
       npc.li++;
     }
   }
@@ -474,113 +481,113 @@ const BAKE_ITEMS = [
   },
 ];
 (function bakeIcons() {
-  ICON.b_bun = pixIcon(p => {
-    p(3, 6, 10, 7, '#b8743a');
-    p(4, 5, 8, 1, '#c8844a');
-    p(5, 7, 6, 4, '#8a4a1e');
-    p(6, 8, 4, 2, '#c8844a');
-    p(7, 8, 2, 1, '#6a3410');
+  ICON.b_bun = pixIcon(paint => {
+    paint(3, 6, 10, 7, '#b8743a');
+    paint(4, 5, 8, 1, '#c8844a');
+    paint(5, 7, 6, 4, '#8a4a1e');
+    paint(6, 8, 4, 2, '#c8844a');
+    paint(7, 8, 2, 1, '#6a3410');
     for (const [x, y] of [
       [4, 6],
       [9, 5],
       [11, 8],
       [5, 11],
     ])
-      p(x, y, 1, 1, '#fff6e0');
+      paint(x, y, 1, 1, '#fff6e0');
   });
-  ICON.b_donut = pixIcon(p => {
-    p(3, 5, 10, 7, '#c8884a');
-    p(4, 4, 8, 1, '#c8884a');
-    p(4, 4, 8, 5, '#ff8ab0');
-    p(3, 6, 10, 2, '#ff8ab0');
-    p(7, 7, 2, 2, '#2a2026');
-    p(5, 5, 1, 1, '#fff');
-    p(10, 6, 1, 1, '#7fe8ff');
-    p(6, 8, 1, 1, '#ffe08a');
-    p(4, 11, 8, 1, '#a86a30');
+  ICON.b_donut = pixIcon(paint => {
+    paint(3, 5, 10, 7, '#c8884a');
+    paint(4, 4, 8, 1, '#c8884a');
+    paint(4, 4, 8, 5, '#ff8ab0');
+    paint(3, 6, 10, 2, '#ff8ab0');
+    paint(7, 7, 2, 2, '#2a2026');
+    paint(5, 5, 1, 1, '#fff');
+    paint(10, 6, 1, 1, '#7fe8ff');
+    paint(6, 8, 1, 1, '#ffe08a');
+    paint(4, 11, 8, 1, '#a86a30');
   });
-  ICON.b_butter = pixIcon(p => {
-    p(3, 6, 10, 7, '#c8884a');
-    p(4, 5, 8, 1, '#d8985a');
-    p(6, 7, 4, 3, '#ffe08a');
-    p(7, 7, 2, 1, '#fff6c0');
+  ICON.b_butter = pixIcon(paint => {
+    paint(3, 6, 10, 7, '#c8884a');
+    paint(4, 5, 8, 1, '#d8985a');
+    paint(6, 7, 4, 3, '#ffe08a');
+    paint(7, 7, 2, 1, '#fff6c0');
     for (const [x, y] of [
       [4, 7],
       [11, 9],
       [5, 11],
       [10, 6],
     ])
-      p(x, y, 1, 1, '#fff');
+      paint(x, y, 1, 1, '#fff');
   });
-  ICON.b_crois = pixIcon(p => {
-    p(2, 9, 3, 3, '#c07a34');
-    p(4, 7, 3, 5, '#d8944a');
-    p(7, 6, 3, 6, '#e0a454');
-    p(10, 7, 3, 5, '#d8944a');
-    p(12, 9, 2, 3, '#c07a34');
-    p(5, 8, 1, 3, '#a86020');
-    p(9, 7, 1, 4, '#a86020');
-    p(8, 6, 2, 1, '#f0c070');
+  ICON.b_crois = pixIcon(paint => {
+    paint(2, 9, 3, 3, '#c07a34');
+    paint(4, 7, 3, 5, '#d8944a');
+    paint(7, 6, 3, 6, '#e0a454');
+    paint(10, 7, 3, 5, '#d8944a');
+    paint(12, 9, 2, 3, '#c07a34');
+    paint(5, 8, 1, 3, '#a86020');
+    paint(9, 7, 1, 4, '#a86020');
+    paint(8, 6, 2, 1, '#f0c070');
   });
-  ICON.b_pie = pixIcon(p => {
-    p(2, 6, 12, 6, '#8a5a34');
-    p(3, 5, 10, 1, '#8a5a34');
-    p(4, 6, 8, 4, '#ffd060');
-    p(5, 7, 3, 2, '#fff0a0');
-    for (let i = 0; i < 5; i++) p(2 + i * 3, 11, 2, 1, '#6a3a1a');
+  ICON.b_pie = pixIcon(paint => {
+    paint(2, 6, 12, 6, '#8a5a34');
+    paint(3, 5, 10, 1, '#8a5a34');
+    paint(4, 6, 8, 4, '#ffd060');
+    paint(5, 7, 3, 2, '#fff0a0');
+    for (let i = 0; i < 5; i++) paint(2 + i * 3, 11, 2, 1, '#6a3a1a');
   });
-  ICON.b_bakl = pixIcon(p => {
-    p(3, 5, 10, 8, '#d8a040');
-    for (let k = 0; k < 4; k++) p(3, 6 + k * 2, 10, 1, '#b07a20');
-    p(6, 4, 4, 1, '#5a8a3a');
-    p(7, 3, 2, 1, '#7aaa4a');
-    p(4, 5, 8, 1, '#f0c860');
+  ICON.b_bakl = pixIcon(paint => {
+    paint(3, 5, 10, 8, '#d8a040');
+    for (let k = 0; k < 4; k++) paint(3, 6 + k * 2, 10, 1, '#b07a20');
+    paint(6, 4, 4, 1, '#5a8a3a');
+    paint(7, 3, 2, 1, '#7aaa4a');
+    paint(4, 5, 8, 1, '#f0c860');
   });
-  ICON.b_mac = pixIcon(p => {
-    p(4, 4, 8, 3, '#b08ad8');
-    p(3, 5, 10, 1, '#b08ad8');
-    p(4, 7, 8, 2, '#f3ead8');
-    p(4, 9, 8, 3, '#b08ad8');
-    p(3, 10, 10, 1, '#b08ad8');
-    p(5, 4, 2, 1, '#d0b0f0');
+  ICON.b_mac = pixIcon(paint => {
+    paint(4, 4, 8, 3, '#b08ad8');
+    paint(3, 5, 10, 1, '#b08ad8');
+    paint(4, 7, 8, 2, '#f3ead8');
+    paint(4, 9, 8, 3, '#b08ad8');
+    paint(3, 10, 10, 1, '#b08ad8');
+    paint(5, 4, 2, 1, '#d0b0f0');
   });
-  ICON.b_blue = pixIcon(p => {
-    p(2, 7, 12, 6, '#c8884a');
-    p(3, 6, 10, 1, '#d8985a');
-    p(4, 7, 8, 4, '#3a4aa8');
+  ICON.b_blue = pixIcon(paint => {
+    paint(2, 7, 12, 6, '#c8884a');
+    paint(3, 6, 10, 1, '#d8985a');
+    paint(4, 7, 8, 4, '#3a4aa8');
     for (const [x, y] of [
       [5, 8],
       [8, 7],
       [10, 9],
       [6, 10],
     ])
-      p(x, y, 1, 1, '#7a8aff');
-    p(2, 12, 12, 1, '#a86a30');
+      paint(x, y, 1, 1, '#7a8aff');
+    paint(2, 12, 12, 1, '#a86a30');
   });
 })();
-function drawBakerPortrait(c) {
-  const context = c.getContext('2d');
-  c.width = 32;
-  c.height = 32;
-  const p = (x, y, w, h, col) => {
+function drawBakerPortrait(canvas) {
+  const context = canvas.getContext('2d');
+  canvas.width = 32;
+  canvas.height = 32;
+  const paint = (x, y, w, h, col) => {
     context.fillStyle = col;
     context.fillRect(x, y, w, h);
   };
-  p(0, 0, 32, 32, '#3a2418');
-  p(4, 25, 24, 7, '#f3ead8');
-  p(12, 25, 8, 7, '#e8d8c0');
-  p(8, 9, 16, 15, '#ecc49a');
-  p(9, 18, 4, 3, '#f0a0a0');
-  p(19, 18, 4, 3, '#f0a0a0');
-  p(11, 14, 3, 2, '#2a1a10');
-  p(18, 14, 3, 2, '#2a1a10');
-  p(14, 20, 4, 1, '#a04a3a');
-  p(7, 8, 18, 3, '#8a4a2a');
-  p(8, 1, 16, 8, '#ffffff');
-  p(6, 6, 20, 3, '#f3ead8');
-  p(10, 2, 3, 2, '#e8e2d0');
-  p(19, 3, 2, 2, '#e8e2d0');
-  p(22, 12, 2, 2, '#fff');
+  paint(0, 0, 32, 32, '#3a2418');
+  paint(4, 25, 24, 7, '#f3ead8');
+  paint(12, 25, 8, 7, '#e8d8c0');
+  paint(8, 9, 16, 15, '#ecc49a');
+  paint(9, 18, 4, 3, '#f0a0a0');
+  paint(19, 18, 4, 3, '#f0a0a0');
+  paint(11, 14, 3, 2, '#2a1a10');
+  paint(18, 14, 3, 2, '#2a1a10');
+  paint(14, 20, 4, 1, '#a04a3a');
+  paint(7, 8, 18, 3, '#8a4a2a');
+  paint(8, 1, 16, 8, '#ffffff');
+  paint(6, 6, 20, 3, '#f3ead8');
+  paint(10, 2, 3, 2, '#e8e2d0');
+  paint(19, 3, 2, 2, '#e8e2d0');
+  paint(22, 12, 2, 2, '#fff');
 }
 
 function spawnBakery(layer, gen) {
@@ -600,26 +607,26 @@ function spawnBakery(layer, gen) {
         grid[tileIndex(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
       }
     for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
-    for (let k = 1; k <= 3; k++)
+    for (let step = 1; step <= 3; step++)
       for (const dy of [h - 3, h - 2]) {
-        for (const xx of [x0 - k, x0 + w - 1 + k])
-          if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(xx, y0 + dy)])
-            grid[tileIndex(xx, y0 + dy)] = AIR;
+        for (const column of [x0 - step, x0 + w - 1 + step])
+          if (grid[tileIndex(column, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(column, y0 + dy)])
+            grid[tileIndex(column, y0 + dy)] = AIR;
       }
-    for (let k = 1; k <= 3; k++) {
-      for (const xx of [x0 - k, x0 + w - 1 + k]) {
-        const yy = y0 + h - 1;
-        if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
+    for (let step = 1; step <= 3; step++) {
+      for (const column of [x0 - step, x0 + w - 1 + step]) {
+        const floorRow = y0 + h - 1;
+        if (grid[tileIndex(column, floorRow)] === AIR) grid[tileIndex(column, floorRow)] = STONE;
       }
     }
     protectRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
-    const bx = x0 + 3,
-      fy = y0 + h - 1;
+    const bakerX = x0 + 3,
+      floorRow = y0 + h - 1;
     npcs.push({
       type: 'baker',
       name: 'Hilda',
-      x: bx * TILE_SIZE + 8,
-      y: fy * TILE_SIZE,
+      x: bakerX * TILE_SIZE + 8,
+      y: floorRow * TILE_SIZE,
       face: 1,
       gift: true,
       li: 0,
@@ -629,9 +636,9 @@ function spawnBakery(layer, gen) {
       shop: { kind: 'bake', stock: null, greeted: false, x0, y0 },
     });
     decos.push(
-      { tx: x0 + 5, ty: fy - 1, k: 'oven', sx: 0, sy: 1 },
+      { tx: x0 + 5, ty: floorRow - 1, k: 'oven', sx: 0, sy: 1 },
       { tx: x0 + 1, ty: y0 + 1, k: 'breadshelf', sx: 0, sy: -1 },
-      { tx: x0 + 2, ty: fy - 1, k: 'flourbag', sx: 0, sy: 1 }
+      { tx: x0 + 2, ty: floorRow - 1, k: 'flourbag', sx: 0, sy: 1 }
     );
     break;
   }
@@ -639,56 +646,56 @@ function spawnBakery(layer, gen) {
 
 /* ================================================= drawing: the philosopher, the baker, the oven */
 const FOLK_DRAW = {
-  stoic(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y),
-      f = n.face,
-      b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0,
-      sip = n.anim % 420 < 50;
+  stoic(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y),
+      face = npc.face,
+      bob = Math.sin(npc.anim * 0.03) > 0.95 ? 1 : 0,
+      sip = npc.anim % 420 < 50;
     // a flat stone seat and the teapot beside it
     fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
     fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
-    const tx = x - f * 12;
+    const tx = x - face * 12;
     fillRect(tx - 3, y - 5, 7, 5, '#c8d8d0');
     fillRect(tx - 2, y - 6, 5, 1, '#a8c0b8');
     fillRect(tx - 1, y - 7, 3, 1, '#5a7a70');
-    fillRect(tx + (f > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
-    fillRect(tx + (f > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
+    fillRect(tx + (face > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
+    fillRect(tx + (face > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
     fillRect(tx - 3, y - 3, 7, 1, '#7a9a90');
     ctx.save();
     ctx.translate(x, y - 4);
-    if (f < 0) ctx.scale(-1, 1);
+    if (face < 0) ctx.scale(-1, 1);
     // robe, folded legs, sash
     fillRect(-5, -3, 11, 3, '#e8e0cc');
     fillRect(4, -3, 3, 3, '#d8d0bc');
     fillRect(5, 0, 3, 1, '#6b4426');
-    fillRect(-4, -11 - b, 8, 8, '#efe8d6');
-    fillRect(-4, -11 - b, 1, 8, '#d8d0bc');
-    fillRect(-3, -10 - b, 2, 7, '#5a7aa8');
-    fillRect(-1, -6 - b, 3, 1, '#5a7aa8');
+    fillRect(-4, -11 - bob, 8, 8, '#efe8d6');
+    fillRect(-4, -11 - bob, 1, 8, '#d8d0bc');
+    fillRect(-3, -10 - bob, 2, 7, '#5a7aa8');
+    fillRect(-1, -6 - bob, 3, 1, '#5a7aa8');
     // head: bald, laurel, long grey beard, closed calm eyes
-    fillRect(-3, -16 - b, 7, 5, '#d8a47a');
-    fillRect(-3, -17 - b, 6, 1, '#d8a47a');
-    fillRect(-4, -16 - b, 1, 2, '#5a8a3a');
-    fillRect(3, -16 - b, 2, 1, '#5a8a3a');
-    fillRect(-3, -17 - b, 1, 1, '#7aaa4a');
-    fillRect(1, -17 - b, 2, 1, '#7aaa4a');
-    fillRect(1, -14 - b, 2, 1, '#3a2a20');
-    fillRect(-1, -12 - b, 6, 4, '#d8d4cc');
-    fillRect(0, -8 - b, 4, 2, '#c8c4bc');
-    fillRect(1, -6 - b, 2, 1, '#c8c4bc');
+    fillRect(-3, -16 - bob, 7, 5, '#d8a47a');
+    fillRect(-3, -17 - bob, 6, 1, '#d8a47a');
+    fillRect(-4, -16 - bob, 1, 2, '#5a8a3a');
+    fillRect(3, -16 - bob, 2, 1, '#5a8a3a');
+    fillRect(-3, -17 - bob, 1, 1, '#7aaa4a');
+    fillRect(1, -17 - bob, 2, 1, '#7aaa4a');
+    fillRect(1, -14 - bob, 2, 1, '#3a2a20');
+    fillRect(-1, -12 - bob, 6, 4, '#d8d4cc');
+    fillRect(0, -8 - bob, 4, 2, '#c8c4bc');
+    fillRect(1, -6 - bob, 2, 1, '#c8c4bc');
     // the cup: lifted to the lips now and then
     const cy = sip ? -13 : -7;
-    fillRect(4, cy - b, 3, 3, '#f3ead8');
-    fillRect(4, cy - b, 3, 1, '#c08a4a');
-    fillRect(7, cy + 1 - b, 1, 1, '#f3ead8');
-    fillRect(3, cy + 2 - b, 2, 2, '#d8a47a');
+    fillRect(4, cy - bob, 3, 3, '#f3ead8');
+    fillRect(4, cy - bob, 3, 1, '#c08a4a');
+    fillRect(7, cy + 1 - bob, 1, 1, '#f3ead8');
+    fillRect(3, cy + 2 - bob, 2, 2, '#d8a47a');
     ctx.restore();
   },
-  baker(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y),
-      b = Math.sin(n.anim * 0.05) > 0.92 ? 1 : 0,
+  baker(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y),
+      bob = Math.sin(npc.anim * 0.05) > 0.92 ? 1 : 0,
       roll = Math.sin(frame * 0.12) * 2;
     // counter with bread
     fillRect(x + 6, y - 8, 14, 8, '#8a5a34');
@@ -703,22 +710,22 @@ const FOLK_DRAW = {
     fillRect(1, -3, 3, 3, '#4a3a48');
     fillRect(-4, 0, 4, 1, '#2a1e16');
     fillRect(1, 0, 4, 1, '#2a1e16');
-    fillRect(-5, -11 - b, 10, 8, '#c86a6a');
-    fillRect(-4, -11 - b, 8, 8, '#f3ead8');
-    fillRect(-4, -11 - b, 8, 1, '#fff');
-    fillRect(-3, -16 - b, 7, 5, '#ecc49a');
-    fillRect(2, -14 - b, 1, 1, '#2a1a10');
-    fillRect(-1, -14 - b, 1, 1, '#2a1a10');
-    fillRect(-2, -13 - b, 1, 1, '#f0a0a0');
-    fillRect(3, -13 - b, 1, 1, '#f0a0a0');
-    fillRect(0, -12 - b, 2, 1, '#a04a3a');
-    fillRect(-4, -17 - b, 9, 2, '#f3ead8');
-    fillRect(-3, -22 - b, 7, 5, '#ffffff');
-    fillRect(-4, -21 - b, 1, 3, '#f3ead8');
-    fillRect(4, -21 - b, 1, 3, '#f3ead8');
-    fillRect(4, -8 + roll * 0.3 - b, 7, 2, '#c8a070');
-    fillRect(4, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
-    fillRect(10, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
+    fillRect(-5, -11 - bob, 10, 8, '#c86a6a');
+    fillRect(-4, -11 - bob, 8, 8, '#f3ead8');
+    fillRect(-4, -11 - bob, 8, 1, '#fff');
+    fillRect(-3, -16 - bob, 7, 5, '#ecc49a');
+    fillRect(2, -14 - bob, 1, 1, '#2a1a10');
+    fillRect(-1, -14 - bob, 1, 1, '#2a1a10');
+    fillRect(-2, -13 - bob, 1, 1, '#f0a0a0');
+    fillRect(3, -13 - bob, 1, 1, '#f0a0a0');
+    fillRect(0, -12 - bob, 2, 1, '#a04a3a');
+    fillRect(-4, -17 - bob, 9, 2, '#f3ead8');
+    fillRect(-3, -22 - bob, 7, 5, '#ffffff');
+    fillRect(-4, -21 - bob, 1, 3, '#f3ead8');
+    fillRect(4, -21 - bob, 1, 3, '#f3ead8');
+    fillRect(4, -8 + roll * 0.3 - bob, 7, 2, '#c8a070');
+    fillRect(4, -8 + roll * 0.3 - bob, 1, 2, '#8a6a40');
+    fillRect(10, -8 + roll * 0.3 - bob, 1, 2, '#8a6a40');
     ctx.restore();
     if (frame % 30 === 0)
       parts.push({
@@ -757,10 +764,10 @@ function drawFolkDeco(deco) {
     for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
     for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
     fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
-    const fl = Math.sin(frame * 0.25) * 0.6 + 0.8;
-    ctx.fillStyle = `rgba(255,140,40,${0.7 * fl})`;
+    const flicker = Math.sin(frame * 0.25) * 0.6 + 0.8;
+    ctx.fillStyle = `rgba(255,140,40,${0.7 * flicker})`;
     ctx.fillRect(x + 4, y + 10, 10, 4);
-    ctx.fillStyle = `rgba(255,220,120,${0.8 * fl})`;
+    ctx.fillStyle = `rgba(255,220,120,${0.8 * flicker})`;
     ctx.fillRect(x + 6, y + 12, 6, 2);
     fillRect(x + 5, y + 7, 8, 2, '#c8884a');
     fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
@@ -811,23 +818,28 @@ function folkLight(hole, glows) {
   peopleLight(hole, glows);
   for (const deco of decos)
     if (deco.k === 'oven') {
-      const fl = 1 + Math.sin(frame * 0.25) * 0.06;
-      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * fl, 0.9);
+      const flicker = 1 + Math.sin(frame * 0.25) * 0.06;
+      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * flicker, 0.9);
       glows.push([deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
     }
   for (const fish of fishes) if (fish.glow) glows.push([fish.x, fish.y, 10, 'rgba(120,240,220,.35)']);
   if (player && player.cozy > 0) {
-    const k = Math.min(1, player.cozy / 120);
-    hole(player.x + player.w / 2, player.y, (player.lampR + 3) * TILE_SIZE * k, 0.55 * k);
-    glows.push([player.x + player.w / 2, player.y, 6 * TILE_SIZE * k, `rgba(255,180,110,${0.18 * k})`]);
+    const warmth = Math.min(1, player.cozy / 120);
+    hole(player.x + player.w / 2, player.y, (player.lampR + 3) * TILE_SIZE * warmth, 0.55 * warmth);
+    glows.push([
+      player.x + player.w / 2,
+      player.y,
+      6 * TILE_SIZE * warmth,
+      `rgba(255,180,110,${0.18 * warmth})`,
+    ]);
   }
 }
 function folkOverlay() {
   if (!player || !(player.cozy > 0)) return;
-  const k = Math.min(1, player.cozy / 120);
+  const warmth = Math.min(1, player.cozy / 120);
   ctx.save();
   ctx.globalCompositeOperation = 'soft-light';
-  ctx.fillStyle = `rgba(255,170,90,${0.55 * k})`;
+  ctx.fillStyle = `rgba(255,170,90,${0.55 * warmth})`;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.globalCompositeOperation = 'screen';
   const gradient = ctx.createRadialGradient(
@@ -838,8 +850,8 @@ function folkOverlay() {
     gameCanvas.height / 2,
     gameCanvas.height * 0.8
   );
-  gradient.addColorStop(0, `rgba(255,200,140,${0.16 * k})`);
-  gradient.addColorStop(1, `rgba(255,120,90,${0.05 * k})`);
+  gradient.addColorStop(0, `rgba(255,200,140,${0.16 * warmth})`);
+  gradient.addColorStop(1, `rgba(255,120,90,${0.05 * warmth})`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.restore();
@@ -852,11 +864,11 @@ function spawnAmbientFish() {
   for (let y = 1; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++)
       if (grid[tileIndex(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
-  const n = cells.length < 4 ? 0 : Math.min(18, Math.max(1, Math.floor(cells.length / 6)));
-  for (let k = 0; k < n; k++) {
+  const fishCount = cells.length < 4 ? 0 : Math.min(18, Math.max(1, Math.floor(cells.length / 6)));
+  for (let k = 0; k < fishCount; k++) {
     const [x, y] = cells[(Math.random() * cells.length) | 0];
-    const r = Math.random();
-    const kind = r < 0.06 ? 'gold' : r < 0.16 && level >= 3 ? 'glow' : r < 0.5 ? 'perch' : 'silver';
+    const roll = Math.random();
+    const kind = roll < 0.06 ? 'gold' : roll < 0.16 && level >= 3 ? 'glow' : roll < 0.5 ? 'perch' : 'silver';
     fishes.push({
       x: x * TILE_SIZE + 8,
       y: y * TILE_SIZE + 8,
@@ -894,12 +906,12 @@ function updateFish() {
       fish.dir = fish.x < pcx ? -1 : 1;
       fish.fast = 30;
     }
-    const sp = fish.sp * (fish.fast > 0 ? 3 : 1);
+    const speed = fish.sp * (fish.fast > 0 ? 3 : 1);
     if (fish.fast > 0) fish.fast--;
-    const nx = fish.x + fish.dir * (sp + 3);
-    if (!isWater(Math.floor(nx / TILE_SIZE), ty)) {
+    const nextX = fish.x + fish.dir * (speed + 3);
+    if (!isWater(Math.floor(nextX / TILE_SIZE), ty)) {
       fish.dir *= -1;
-    } else fish.x += fish.dir * sp;
+    } else fish.x += fish.dir * speed;
     if (fish.t % 90 === 0 || (Math.abs(fish.ty - fish.y) < 0.5 && Math.random() < 0.01)) {
       const cand = fish.y + rand(-12, 12);
       if (isWater(tx, Math.floor(cand / TILE_SIZE))) fish.ty = cand;
@@ -919,19 +931,19 @@ function drawFish() {
     const x = Math.round(fish.x),
       y = Math.round(fish.y),
       w = Math.sin(fish.t * (fish.fast > 0 ? 0.6 : 0.25)),
-      L = fish.len;
+      length = fish.len;
     ctx.save();
     ctx.translate(x, y);
     if (fish.dir < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = fish.c;
     ctx.beginPath();
-    ctx.ellipse(0, 0, L * 0.6, fish.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
+    ctx.ellipse(0, 0, length * 0.6, fish.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(-L * 0.5, 0);
-    ctx.lineTo(-L * 0.5 - 3, -1.6 + w);
-    ctx.lineTo(-L * 0.5 - 3, 1.6 + w);
+    ctx.moveTo(-length * 0.5, 0);
+    ctx.lineTo(-length * 0.5 - 3, -1.6 + w);
+    ctx.lineTo(-length * 0.5 - 3, 1.6 + w);
     ctx.fill();
     if (fish.kind === 'perch') {
       ctx.fillStyle = '#4a6a3a';
@@ -941,7 +953,7 @@ function drawFish() {
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     ctx.fillRect(-1, -1, 3, 1);
     ctx.fillStyle = '#101418';
-    ctx.fillRect(Math.round(L * 0.35), -1, 1, 1);
+    ctx.fillRect(Math.round(length * 0.35), -1, 1, 1);
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -955,10 +967,10 @@ function updateFolk() {
   for (const npc of npcs) {
     if (npc.type !== 'stoic' || Math.abs(npc.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
-      const f = npc.face,
+      const face = npc.face,
         sip = npc.anim % 420 < 50;
       parts.push({
-        x: npc.x + f * (sip ? 6 : 6),
+        x: npc.x + face * (sip ? 6 : 6),
         y: npc.y - (sip ? 18 : 12),
         vx: rand(-0.1, 0.1),
         vy: -0.3,
@@ -1022,18 +1034,18 @@ function updateCraftTip() {
     });
     $('hud').appendChild(element);
   }
-  const hb = $('hotbar');
-  if (!player || state !== 'play' || !hb || !hb.offsetParent) {
+  const hotbar = $('hotbar');
+  if (!player || state !== 'play' || !hotbar || !hotbar.offsetParent) {
     element.hidden = true;
     return;
   }
   element.hidden = false;
-  const at = nearStation(),
+  const station = nearStation(),
     ready = RECIPES.filter(
       recipe =>
         knowsRecipe(recipe.id) &&
-        Object.entries(recipe.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
-        (!recipe.station || at) &&
+        Object.entries(recipe.need).every(([material, amount]) => (player.mats[material] || 0) >= amount) &&
+        (!recipe.station || station) &&
         (recipe.meal || !recipe.ok || recipe.ok())
     ).length;
   if (!ready) {
@@ -1046,8 +1058,9 @@ function updateCraftTip() {
     element.innerHTML = html;
   }
   element.classList.toggle('ready', ready > 0);
-  const r = hb.getBoundingClientRect(),
-    hr = $('hud').getBoundingClientRect();
-  element.style.left = r.right - hr.left + (hb.children.length && r.width > 4 ? 40 : -60) + 'px';
-  element.style.top = r.bottom - hr.top - element.offsetHeight + 'px';
+  const hotbarBox = hotbar.getBoundingClientRect(),
+    hudBox = $('hud').getBoundingClientRect();
+  element.style.left =
+    hotbarBox.right - hudBox.left + (hotbar.children.length && hotbarBox.width > 4 ? 40 : -60) + 'px';
+  element.style.top = hotbarBox.bottom - hudBox.top - element.offsetHeight + 'px';
 }
