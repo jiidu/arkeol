@@ -333,112 +333,133 @@ Object.assign(sfx, {
 });
 
 /* ------------------------------------------------ update: clock, weather, precipitation */
+// A game hour passes every 25 s on the menu and every 40 s in play (60 steps a second).
+const MENU_HOUR_STEPS = 60 * 25;
+const PLAY_HOUR_STEPS = 60 * 40;
+// The rain and snow drops kept at most, oldest dropped first.
+const MAX_SKY_DROPS = 500;
+
 function updateSurface() {
   if (!surface) return;
-  skyState.hour = (skyState.hour + (state === 'menu' ? 1 / (60 * 25) : 1 / (60 * 40))) % 24; // a game hour every 25 s on the menu, 40 s in play
-  if (frame > skyState.nextWx) {
-    skyState.nextWx = frame + 4800 + Math.random() * 7200;
-    const old = skyState.weather;
-    const q = Math.random();
-    if (skyState.wint > 0.5 && q < 0.55) skyState.target = 0;
-    else {
-      skyState.weather =
-        skyState.season === 'winter'
-          ? pickRandom(['snow', 'snow', 'fog', 'cloudy'])
-          : pickRandom(
-              skyState.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']
-            );
-      if (old !== skyState.weather) skyState.wint = 0;
-      skyState.target = 1;
-    }
+  skyState.hour = (skyState.hour + 1 / (state === 'menu' ? MENU_HOUR_STEPS : PLAY_HOUR_STEPS)) % 24;
+  if (frame > skyState.nextWx) changeWeather();
+  fadeWeather();
+  if (skyState.flash > 0) skyState.flash--;
+  if (skyState.weather === 'storm' && skyState.wint > 0.6 && frame > skyState.nextFlash) strikeLightning();
+  addPrecipitation();
+  moveSkyDrops();
+  if (onSurface() && frame > skyState.nextAmb) playSurfaceAmbience();
+  if (frame % 20 === 0) setWeatherAudio();
+}
+// Every 80 to 200 seconds the weather either starts to clear or turns into something the season allows.
+function changeWeather() {
+  skyState.nextWx = frame + 4800 + Math.random() * 7200;
+  const oldWeather = skyState.weather;
+  // drawn every time, so the order of random numbers stays the same
+  const clearChance = Math.random();
+  if (skyState.wint > 0.5 && clearChance < 0.55) {
+    skyState.target = 0;
+    return;
   }
+  skyState.weather =
+    skyState.season === 'winter'
+      ? pickRandom(['snow', 'snow', 'fog', 'cloudy'])
+      : pickRandom(skyState.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']);
+  if (oldWeather !== skyState.weather) skyState.wint = 0;
+  skyState.target = 1;
+}
+// The weather's strength eases towards its target; faded right out, it is clear.
+function fadeWeather() {
   skyState.wint += (skyState.target - skyState.wint) * 0.004;
   if (skyState.target === 0 && skyState.wint < 0.02) {
     skyState.wint = 0;
     skyState.weather = 'clear';
   }
-  if (skyState.flash > 0) skyState.flash--;
-  if (skyState.weather === 'storm' && skyState.wint > 0.6 && frame > skyState.nextFlash) {
-    skyState.nextFlash = frame + 240 + Math.random() * 420;
-    skyState.flash = 10;
-    if (onSurface()) sfx.thunder(400 + Math.random() * 1400);
-  }
-  // precipitation over the visible part of the sky
+}
+function strikeLightning() {
+  skyState.nextFlash = frame + 240 + Math.random() * 420;
+  skyState.flash = 10;
+  if (onSurface()) sfx.thunder(400 + Math.random() * 1400);
+}
+// New rain or snow just above the visible part of the sky.
+function addPrecipitation() {
   const rain = skyState.weather === 'rain' || skyState.weather === 'storm',
     snow = skyState.weather === 'snow';
-  if ((rain || snow) && skyState.wint > 0.05 && onSurface()) {
-    const n = Math.round((rain ? (skyState.weather === 'storm' ? 7 : 4) : 2) * skyState.wint);
-    for (let i = 0; i < n; i++) {
-      const x = cam.x + Math.random() * (viewWidth + 80) - 40,
-        y = cam.y - 10;
-      if (rain)
-        skyState.drops.push({
-          x,
-          y,
-          vx: skyState.weather === 'storm' ? -2.2 : -0.8,
-          vy: 7 + Math.random() * 2,
-          snow: false,
-        });
-      else
-        skyState.drops.push({
-          x,
-          y,
-          vx: 0,
-          vy: 0.5 + Math.random() * 0.5,
-          snow: true,
-          s: Math.random() < 0.3 ? 2 : 1,
-          p: Math.random() * 7,
-        });
-    }
+  if (!(rain || snow) || skyState.wint <= 0.05 || !onSurface()) return;
+  const dropCount = Math.round((rain ? (skyState.weather === 'storm' ? 7 : 4) : 2) * skyState.wint);
+  for (let i = 0; i < dropCount; i++) {
+    const x = cam.x + Math.random() * (viewWidth + 80) - 40,
+      y = cam.y - 10;
+    if (rain)
+      skyState.drops.push({
+        x,
+        y,
+        vx: skyState.weather === 'storm' ? -2.2 : -0.8,
+        vy: 7 + Math.random() * 2,
+        snow: false,
+      });
+    else
+      skyState.drops.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0.5 + Math.random() * 0.5,
+        snow: true,
+        s: Math.random() < 0.3 ? 2 : 1,
+        p: Math.random() * 7,
+      });
   }
-  for (const d of skyState.drops) {
-    if (d.snow) {
-      d.x += Math.sin(frame * 0.03 + d.p) * 0.35 + (skyState.weather === 'storm' ? -0.6 : -0.1);
-      d.y += d.vy;
+}
+// Drops fall until they hit the ground, water or a roof, or leave the view; rain splashes.
+function moveSkyDrops() {
+  for (const drop of skyState.drops) {
+    if (drop.snow) {
+      drop.x += Math.sin(frame * 0.03 + drop.p) * 0.35 + (skyState.weather === 'storm' ? -0.6 : -0.1);
+      drop.y += drop.vy;
     } else {
-      d.x += d.vx;
-      d.y += d.vy;
+      drop.x += drop.vx;
+      drop.y += drop.vy;
     }
-    const tx = Math.floor(d.x / TILE_SIZE),
-      ty = Math.floor(d.y / TILE_SIZE);
+    const tileX = Math.floor(drop.x / TILE_SIZE),
+      tileY = Math.floor(drop.y / TILE_SIZE);
     if (
-      ty >= 0 &&
-      ty < MAP_HEIGHT &&
-      tx >= 0 &&
-      tx < MAP_WIDTH &&
-      (isSolid(tx, ty) || isWater(tx, ty) || !openSkyTiles[tileIndex(tx, ty)])
+      tileY >= 0 &&
+      tileY < MAP_HEIGHT &&
+      tileX >= 0 &&
+      tileX < MAP_WIDTH &&
+      (isSolid(tileX, tileY) || isWater(tileX, tileY) || !openSkyTiles[tileIndex(tileX, tileY)])
     ) {
-      d.dead = true;
-      if (!d.snow && Math.random() < 0.35)
-        parts.push({
-          x: d.x,
-          y: ty * TILE_SIZE - 1,
-          vx: rand(-0.4, 0.4),
-          vy: -rand(0.3, 0.8),
-          life: 10,
-          max: 10,
-          col: 'rgba(190,210,235,.7)',
-          g: 0.08,
-          sz: 1,
-        });
+      drop.dead = true;
+      if (!drop.snow && Math.random() < 0.35) addRainSplash(drop.x, tileY * TILE_SIZE - 1);
     }
-    if (d.y > cam.y + viewHeight + 20 || d.x < cam.x - 60) d.dead = true;
+    if (drop.y > cam.y + viewHeight + 20 || drop.x < cam.x - 60) drop.dead = true;
   }
-  skyState.drops = skyState.drops.filter(d => !d.dead);
-  if (skyState.drops.length > 500) skyState.drops.splice(0, skyState.drops.length - 500);
-  // the living surface: birds by day, crickets and owls by night
-  if (onSurface() && frame > skyState.nextAmb) {
-    skyState.nextAmb = frame + 300 + Math.random() * 700;
-    const o = skyNow();
-    if (skyState.weather === 'clear' || skyState.weather === 'cloudy') {
-      if (o.dl > 0.7 && skyState.season !== 'winter') sfx.bird();
-      else if (o.dl < 0.4) {
-        if (skyState.season === 'summer' || skyState.season === 'autumn') sfx.chirp();
-        if (Math.random() < 0.3) sfx.owl();
-      }
-    }
+  skyState.drops = skyState.drops.filter(drop => !drop.dead);
+  if (skyState.drops.length > MAX_SKY_DROPS) skyState.drops.splice(0, skyState.drops.length - MAX_SKY_DROPS);
+}
+function addRainSplash(x, y) {
+  parts.push({
+    x,
+    y,
+    vx: rand(-0.4, 0.4),
+    vy: -rand(0.3, 0.8),
+    life: 10,
+    max: 10,
+    col: 'rgba(190,210,235,.7)',
+    g: 0.08,
+    sz: 1,
+  });
+}
+// The living surface in fair weather: birds by day, crickets and owls by night.
+function playSurfaceAmbience() {
+  skyState.nextAmb = frame + 300 + Math.random() * 700;
+  const daylight = skyNow().dl;
+  if (skyState.weather !== 'clear' && skyState.weather !== 'cloudy') return;
+  if (daylight > 0.7 && skyState.season !== 'winter') sfx.bird();
+  else if (daylight < 0.4) {
+    if (skyState.season === 'summer' || skyState.season === 'autumn') sfx.chirp();
+    if (Math.random() < 0.3) sfx.owl();
   }
-  if (frame % 20 === 0) setWeatherAudio();
 }
 function skyLabel() {
   const tod =
