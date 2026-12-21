@@ -2390,127 +2390,13 @@ function waterStep() {
     }
   if (!moved) waterAwake = false;
 }
+// One simulation step for everything except the player, in a fixed order (the order matters for
+// particles and for which effect sees the world first).
 function updateWorld() {
   updateFoes();
-  for (const a of acids) {
-    a.life++;
-    a.vy += 0.18;
-    a.x += a.vx;
-    a.y += a.vy;
-    if (frame % 2 === 0)
-      parts.push({ x: a.x, y: a.y, vx: 0, vy: 0, life: 10, max: 10, col: '#7fd12a', g: 0, sz: 1 });
-    if (inWaterAt(a.x, a.y)) {
-      a.life = 999;
-      particle(a.x, a.y, '#b7e88a', 5, 1, 14, -0.02, 1);
-      continue;
-    }
-    if (
-      state === 'play' &&
-      !player.dead &&
-      a.x > player.x - 2 &&
-      a.x < player.x + player.w + 2 &&
-      a.y > player.y - 2 &&
-      a.y < player.y + player.h + 2
-    ) {
-      poisonHit(1, 'cAcid', a.x, 480);
-      a.life = 999;
-      particle(a.x, a.y, ['#a6f03a', '#d8ff8a'], 10, 2, 24, 0.15, 1);
-      sfx.hiss();
-      continue;
-    }
-    const tx = Math.floor(a.x / TILE_SIZE),
-      ty = Math.floor(a.y / TILE_SIZE);
-    if (isSolid(tx, ty)) {
-      a.life = 999;
-      particle(a.x, a.y, ['#a6f03a', '#6fb42a'], 8, 1.6, 20, 0.15, 1);
-      let px = tx,
-        py = ty;
-      if (isSolid(px, py - 1)) {
-        px = Math.floor((a.x - a.vx) / TILE_SIZE);
-        py = Math.floor(a.y / TILE_SIZE) + 1;
-        let k = 0;
-        while (k < 6 && !isSolid(px, py)) {
-          py++;
-          k++;
-        }
-      }
-      const pt = tileAt(px, py);
-      if (
-        IS_SOLID[pt] &&
-        !isSolid(px, py - 1) &&
-        !isWater(px, py - 1) &&
-        pt !== BEDROCK &&
-        pt !== SHOP_WALL
-      ) {
-        const ex = puddles.find(q => q.tx === px && q.ty === py);
-        if (ex) ex.life = 420;
-        else puddles.push({ tx: px, ty: py, life: 420, bub: 0 });
-      }
-      sfx.hiss();
-    }
-  }
-  acids = acids.filter(a => a.life < 300);
-  for (const q of puddles) {
-    q.life--;
-    q.bub++;
-    const tt = tileAt(q.tx, q.ty);
-    if (!IS_SOLID[tt] || isWater(q.tx, q.ty - 1)) {
-      q.life = 0;
-      continue;
-    }
-    const i = idx(q.tx, q.ty);
-    tileDamage[i] += tt === DIRT ? 0.011 : tt === STONE ? 0.0035 : 0.002;
-    if (tileDamage[i] >= TILE_HP[tt]) {
-      breakTile(q.tx, q.ty, true, true);
-      sfx.hiss();
-      continue;
-    }
-    if (
-      player.onGround &&
-      player.x + player.w > q.tx * TILE_SIZE + 2 &&
-      player.x < q.tx * TILE_SIZE + TILE_SIZE - 2 &&
-      Math.abs(player.y + player.h - q.ty * TILE_SIZE) < 2
-    )
-      hurt(1, 'cAcid');
-  }
-  puddles = puddles.filter(q => q.life > 0);
-  for (const a of arrows) {
-    if (a.stuck) {
-      a.life--;
-      continue;
-    }
-    a.x += a.vx;
-    if (
-      state === 'play' &&
-      !player.dead &&
-      a.y > player.y &&
-      a.y < player.y + player.h &&
-      a.x > player.x - 3 &&
-      a.x < player.x + player.w + 3
-    ) {
-      hurt(2, 'cTrap', a.x - a.vx * 3);
-      a.life = 0;
-      continue;
-    }
-    for (const f of foes)
-      if (!f.dead && a.x > f.x && a.x < f.x + f.w && a.y > f.y - 2 && a.y < f.y + f.h + 2) {
-        killFoe(f, 'arrow');
-        a.life = 0;
-      }
-    for (const p of pots)
-      if (!p.broken && a.x > p.x && a.x < p.x + p.w && a.y > p.y && a.y < p.y + p.h) breakPot(p);
-    const tx = Math.floor((a.x + Math.sign(a.vx) * 5) / TILE_SIZE),
-      ty = Math.floor(a.y / TILE_SIZE);
-    if (isSolid(tx, ty)) {
-      a.stuck = true;
-      a.sx = a.x + Math.sign(a.vx) * 5;
-      a.sy = a.y;
-      sfx.thunk();
-      particle(a.x, a.y, '#999', 3, 1, 10, 0.1, 1);
-      if (a.trap && state === 'play' && !player.dead && player.hp >= a.hp0) unlock('dodge');
-    }
-  }
-  arrows = arrows.filter(a => a.life > 0);
+  updateAcidDrops();
+  updateAcidPuddles();
+  updateArrows();
   updateShots();
   updateNpcs();
   updateDrips();
@@ -2518,55 +2404,274 @@ function updateWorld() {
   updateFireballs();
   if (state === 'play') {
     levelTime++;
-    if (frame >= nextAmbient) {
-      nextAmbient = frame + 480 + Math.floor(Math.random() * 720);
-      const ev = ['ambRumble', 'ambPebbles', 'ambGust'];
-      if (biome !== 'hot') ev.push('ambDrip', 'ambDrip');
-      if (biome === 'hot') ev.push('ambLava', 'ambLava');
-      if (biome === 'cold') ev.push('ambIce', 'ambIce');
-      if (biome === 'shroom') ev.push('ambWhisper');
-      if (level >= 3 && Math.random() < 0.4) ev.push('ambWhisper');
-      if (foes.some(f => f.type === 'wolf' && !f.dead)) ev.push('distHowl');
-      if (foes.some(f => f.type === 'mummy' && !f.dead)) ev.push('distGroan');
-      const e = pickRandom(ev);
-      if (e === 'distHowl') {
-        const v = sfxVol;
-        sfxVol = v * 0.35;
-        sfx.howl();
-        sfxVol = v;
-      } else if (e === 'distGroan') sfx.groan(0.28);
-      else sfx[e]();
-    }
-    if (player.hp === 1 && !player.dead && frame % 55 === 0) sfx.heartbeat();
-    if (frame % 30 === 0)
-      Echo.wet(
-        isSky(Math.floor((player.x + player.w / 2) / TILE_SIZE), Math.floor(player.y / TILE_SIZE))
-          ? 0.08
-          : 0.4
-      );
+    playAmbientSounds();
   }
-  if (
+  if (state === 'play' && frame % GNAT_BUZZ_INTERVAL === 0 && gnatsNearPlayer()) sfx.buzz();
+  updateBiomeAmbience();
+  if (frame % MUSIC_CHECK_INTERVAL === 0 && state === 'play') Music.play(chooseMusicTrack());
+  updateBombs();
+  updatePickups();
+  updateRopes();
+  sprayFromSprings();
+  driftShaftDust();
+  updateParticlesAndTexts();
+  if (clouds.length)
+    for (const cloud of clouds) {
+      cloud.x += cloud.s;
+      if (cloud.x > MAP_WIDTH * TILE_SIZE + 60) cloud.x = -80;
+    }
+  if (frame % WATER_STEP_INTERVAL === 0) waterStep();
+  if (frame % SAND_STEP_INTERVAL === 0) sandStep();
+  settlePots();
+  settleCrates();
+  if (frame % 6 === 0 && player) markSeen();
+}
+// How often (in steps) slower world processes run.
+const GNAT_BUZZ_INTERVAL = 90;
+const MUSIC_CHECK_INTERVAL = 30;
+const WATER_STEP_INTERVAL = 8;
+const SAND_STEP_INTERVAL = 5;
+
+/* ----------------------------------------------------------- acid */
+const ACID_GRAVITY = 0.18;
+// An acid drop is removed by setting its life past this limit.
+const ACID_DROP_DONE = 999;
+const ACID_DROP_MAX_LIFE = 300;
+function updateAcidDrops() {
+  for (const drop of acids) {
+    drop.life++;
+    drop.vy += ACID_GRAVITY;
+    drop.x += drop.vx;
+    drop.y += drop.vy;
+    if (frame % 2 === 0)
+      parts.push({ x: drop.x, y: drop.y, vx: 0, vy: 0, life: 10, max: 10, col: '#7fd12a', g: 0, sz: 1 });
+    if (inWaterAt(drop.x, drop.y)) {
+      // water dilutes the drop
+      drop.life = ACID_DROP_DONE;
+      particle(drop.x, drop.y, '#b7e88a', 5, 1, 14, -0.02, 1);
+      continue;
+    }
+    if (acidDropHitsPlayer(drop)) {
+      poisonHit(1, 'cAcid', drop.x, 480);
+      drop.life = ACID_DROP_DONE;
+      particle(drop.x, drop.y, ['#a6f03a', '#d8ff8a'], 10, 2, 24, 0.15, 1);
+      sfx.hiss();
+      continue;
+    }
+    const tx = Math.floor(drop.x / TILE_SIZE),
+      ty = Math.floor(drop.y / TILE_SIZE);
+    if (isSolid(tx, ty)) splashAcidDrop(drop, tx, ty);
+  }
+  acids = acids.filter(drop => drop.life < ACID_DROP_MAX_LIFE);
+}
+function acidDropHitsPlayer(drop) {
+  return (
     state === 'play' &&
-    frame % 90 === 0 &&
-    gnats.some(
-      g => Math.hypot(g.x - (player.x + player.w / 2), g.y - (player.y + player.h / 2)) < 3 * TILE_SIZE
-    )
-  )
-    sfx.buzz();
-  if (biome === 'moss' && frame % 14 === 0 && flies.length < 26)
+    !player.dead &&
+    drop.x > player.x - 2 &&
+    drop.x < player.x + player.w + 2 &&
+    drop.y > player.y - 2 &&
+    drop.y < player.y + player.h + 2
+  );
+}
+const ACID_PUDDLE_LIFE = 420;
+// How far down a drop that hit a wall can run to find a floor for its puddle.
+const ACID_RUN_DOWN_TILES = 6;
+// A drop that lands on a floor leaves a puddle on it (or refreshes the one already there).
+function splashAcidDrop(drop, tx, ty) {
+  drop.life = ACID_DROP_DONE;
+  particle(drop.x, drop.y, ['#a6f03a', '#6fb42a'], 8, 1.6, 20, 0.15, 1);
+  let floorX = tx,
+    floorY = ty;
+  if (isSolid(floorX, floorY - 1)) {
+    // it hit a wall: run down along the wall to the floor
+    floorX = Math.floor((drop.x - drop.vx) / TILE_SIZE);
+    floorY = Math.floor(drop.y / TILE_SIZE) + 1;
+    let steps = 0;
+    while (steps < ACID_RUN_DOWN_TILES && !isSolid(floorX, floorY)) {
+      floorY++;
+      steps++;
+    }
+  }
+  const floorTile = tileAt(floorX, floorY);
+  if (
+    IS_SOLID[floorTile] &&
+    !isSolid(floorX, floorY - 1) &&
+    !isWater(floorX, floorY - 1) &&
+    floorTile !== BEDROCK &&
+    floorTile !== SHOP_WALL
+  ) {
+    const existing = puddles.find(puddle => puddle.tx === floorX && puddle.ty === floorY);
+    if (existing) existing.life = ACID_PUDDLE_LIFE;
+    else puddles.push({ tx: floorX, ty: floorY, life: ACID_PUDDLE_LIFE, bub: 0 });
+  }
+  sfx.hiss();
+}
+// Damage an acid puddle does to the tile under it each step: dirt goes fast, stone slowly.
+function acidEatRate(tile) {
+  if (tile === DIRT) return 0.011;
+  if (tile === STONE) return 0.0035;
+  return 0.002;
+}
+function updateAcidPuddles() {
+  for (const puddle of puddles) {
+    puddle.life--;
+    puddle.bub++;
+    const tile = tileAt(puddle.tx, puddle.ty);
+    if (!IS_SOLID[tile] || isWater(puddle.tx, puddle.ty - 1)) {
+      puddle.life = 0;
+      continue;
+    }
+    const index = idx(puddle.tx, puddle.ty);
+    tileDamage[index] += acidEatRate(tile);
+    if (tileDamage[index] >= TILE_HP[tile]) {
+      breakTile(puddle.tx, puddle.ty, true, true);
+      sfx.hiss();
+      continue;
+    }
+    if (playerStandsInPuddle(puddle)) hurt(1, 'cAcid');
+  }
+  puddles = puddles.filter(puddle => puddle.life > 0);
+}
+function playerStandsInPuddle(puddle) {
+  return (
+    player.onGround &&
+    player.x + player.w > puddle.tx * TILE_SIZE + 2 &&
+    player.x < puddle.tx * TILE_SIZE + TILE_SIZE - 2 &&
+    Math.abs(player.y + player.h - puddle.ty * TILE_SIZE) < 2
+  );
+}
+
+/* ----------------------------------------------------------- trap arrows */
+const TRAP_ARROW_DAMAGE = 2;
+// Trap arrows fly straight; they hurt the player, kill enemies, break pots and stick in walls.
+function updateArrows() {
+  for (const arrow of arrows) {
+    if (arrow.stuck) {
+      arrow.life--;
+      continue;
+    }
+    arrow.x += arrow.vx;
+    if (arrowHitsPlayer(arrow)) {
+      hurt(TRAP_ARROW_DAMAGE, 'cTrap', arrow.x - arrow.vx * 3);
+      arrow.life = 0;
+      continue;
+    }
+    for (const foe of foes)
+      if (
+        !foe.dead &&
+        arrow.x > foe.x &&
+        arrow.x < foe.x + foe.w &&
+        arrow.y > foe.y - 2 &&
+        arrow.y < foe.y + foe.h + 2
+      ) {
+        killFoe(foe, 'arrow');
+        arrow.life = 0;
+      }
+    for (const pot of pots)
+      if (
+        !pot.broken &&
+        arrow.x > pot.x &&
+        arrow.x < pot.x + pot.w &&
+        arrow.y > pot.y &&
+        arrow.y < pot.y + pot.h
+      )
+        breakPot(pot);
+    const tipX = arrow.x + Math.sign(arrow.vx) * 5;
+    if (isSolid(Math.floor(tipX / TILE_SIZE), Math.floor(arrow.y / TILE_SIZE))) stickArrowInWall(arrow, tipX);
+  }
+  arrows = arrows.filter(arrow => arrow.life > 0);
+}
+function arrowHitsPlayer(arrow) {
+  return (
+    state === 'play' &&
+    !player.dead &&
+    arrow.y > player.y &&
+    arrow.y < player.y + player.h &&
+    arrow.x > player.x - 3 &&
+    arrow.x < player.x + player.w + 3
+  );
+}
+function stickArrowInWall(arrow, tipX) {
+  arrow.stuck = true;
+  arrow.sx = tipX;
+  arrow.sy = arrow.y;
+  sfx.thunk();
+  particle(arrow.x, arrow.y, '#999', 3, 1, 10, 0.1, 1);
+  // a trap the player set off and got through without losing health
+  if (arrow.trap && state === 'play' && !player.dead && player.hp >= arrow.hp0) unlock('dodge');
+}
+
+/* ----------------------------------------------------------- ambience */
+// Ambient sounds come every 8–20 seconds (60 steps a second).
+const AMBIENT_MIN_GAP = 480;
+const AMBIENT_GAP_SPREAD = 720;
+const HEARTBEAT_INTERVAL = 55;
+// Echo amount: little under the open sky, a lot in the caves.
+const ECHO_UNDER_SKY = 0.08;
+const ECHO_IN_CAVES = 0.4;
+function playAmbientSounds() {
+  if (frame >= nextAmbient) {
+    nextAmbient = frame + AMBIENT_MIN_GAP + Math.floor(Math.random() * AMBIENT_GAP_SPREAD);
+    playAmbientSound(pickRandom(ambientSoundChoices()));
+  }
+  if (player.hp === 1 && !player.dead && frame % HEARTBEAT_INTERVAL === 0) sfx.heartbeat();
+  if (frame % 30 === 0) {
+    const underSky = isSky(
+      Math.floor((player.x + player.w / 2) / TILE_SIZE),
+      Math.floor(player.y / TILE_SIZE)
+    );
+    Echo.wet(underSky ? ECHO_UNDER_SKY : ECHO_IN_CAVES);
+  }
+}
+// Every layer rumbles; the biome and the enemies present add their own sounds (listed twice = twice as likely).
+function ambientSoundChoices() {
+  const choices = ['ambRumble', 'ambPebbles', 'ambGust'];
+  if (biome !== 'hot') choices.push('ambDrip', 'ambDrip');
+  if (biome === 'hot') choices.push('ambLava', 'ambLava');
+  if (biome === 'cold') choices.push('ambIce', 'ambIce');
+  if (biome === 'shroom') choices.push('ambWhisper');
+  if (level >= 3 && Math.random() < 0.4) choices.push('ambWhisper');
+  if (foes.some(foe => foe.type === 'wolf' && !foe.dead)) choices.push('distHowl');
+  if (foes.some(foe => foe.type === 'mummy' && !foe.dead)) choices.push('distGroan');
+  return choices;
+}
+// A wolf howl or a mummy groan heard from far away is played quietly.
+const DISTANT_HOWL_VOLUME = 0.35;
+const DISTANT_GROAN_VOLUME = 0.28;
+function playAmbientSound(name) {
+  if (name === 'distHowl') {
+    const normalVolume = sfxVol;
+    sfxVol = normalVolume * DISTANT_HOWL_VOLUME;
+    sfx.howl();
+    sfxVol = normalVolume;
+  } else if (name === 'distGroan') sfx.groan(DISTANT_GROAN_VOLUME);
+  else sfx[name]();
+}
+function gnatsNearPlayer() {
+  return gnats.some(
+    gnat => Math.hypot(gnat.x - (player.x + player.w / 2), gnat.y - (player.y + player.h / 2)) < 3 * TILE_SIZE
+  );
+}
+// Fireflies in moss caves, drifting spores in mushroom caves, embers and lava sparks in hot caves.
+const MAX_FIREFLIES = 26;
+function updateBiomeAmbience() {
+  if (biome === 'moss' && frame % 14 === 0 && flies.length < MAX_FIREFLIES)
     flies.push({
       x: cam.x + Math.random() * viewWidth,
       y: cam.y + Math.random() * viewHeight,
       ph: Math.random() * 7,
       life: 600,
     });
-  for (const f of flies) {
-    f.life--;
-    f.ph += 0.05;
-    f.x += Math.cos(f.ph * 0.7) * 0.3;
-    f.y += Math.sin(f.ph) * 0.25;
+  for (const fly of flies) {
+    fly.life--;
+    fly.ph += 0.05;
+    fly.x += Math.cos(fly.ph * 0.7) * 0.3;
+    fly.y += Math.sin(fly.ph) * 0.25;
   }
-  flies = flies.filter(f => f.life > 0 && !isSolid(Math.floor(f.x / TILE_SIZE), Math.floor(f.y / TILE_SIZE)));
+  flies = flies.filter(
+    fly => fly.life > 0 && !isSolid(Math.floor(fly.x / TILE_SIZE), Math.floor(fly.y / TILE_SIZE))
+  );
   if (biome === 'shroom' && frame % 6 === 0)
     parts.push({
       x: cam.x + Math.random() * viewWidth,
@@ -2591,114 +2696,147 @@ function updateWorld() {
       g: -0.001,
       sz: 1,
     });
-  if (biome === 'hot' && frame % 7 === 0) {
-    const x = Math.floor((cam.x + Math.random() * viewWidth) / TILE_SIZE),
-      y = Math.floor((cam.y + Math.random() * viewHeight) / TILE_SIZE);
-    if (tileAt(x, y) === LAVA && !IS_LIQUID[tileAt(x, y - 1)])
-      particle(x * TILE_SIZE + 8, y * TILE_SIZE + 2, ['#ffd27a', '#ff8a3a'], 3, 1.2, 20, 0.08, 1);
-  }
-  if (frame % 30 === 0 && state === 'play') {
-    const near = npcs.some(
-      n => Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 7 * TILE_SIZE
-    );
-    const inShop =
-      shop &&
-      player.x > shop.x0 * TILE_SIZE &&
-      player.x < (shop.x0 + shop.w) * TILE_SIZE &&
-      player.y > shop.y0 * TILE_SIZE &&
-      player.y < (shop.y0 + shop.h) * TILE_SIZE;
-    Music.play(
-      inTent
-        ? 'tent'
-        : inVoid
-          ? 'void'
-          : nearPeace()
-            ? 'peace'
-            : domain
-              ? 'camp'
-              : inShop
-                ? 'crypt'
-                : near || nearJunk(player.x + 5, player.y + 8)
-                  ? 'campfire'
-                  : levelTrack()
-    );
-  }
-  for (const b of bombs) {
-    b.fuse--;
-    const wet = inWaterAt(b.x + 3, b.y + 3);
-    b.vy = Math.min(b.vy + (wet ? 0.1 : 0.3), wet ? 1.2 : 7);
-    if (wet) b.vx *= 0.92;
-    const vx0 = b.vx,
-      vy0 = b.vy;
-    move(b);
-    if (b.hitX) b.vx = -vx0 * 0.45;
-    if (b.hitY > 0) {
-      b.vy = Math.abs(vy0) > 1.2 ? -vy0 * 0.35 : 0;
-      b.vx *= 0.75;
-    } else if (b.hitY < 0) b.vy = 0;
-    if (b.onGround) b.vx *= 0.9;
+  if (biome === 'hot' && frame % 7 === 0) sparkFromRandomLava();
+}
+// Picks a random tile on screen; if it is a lava surface, it throws a few sparks.
+function sparkFromRandomLava() {
+  const x = Math.floor((cam.x + Math.random() * viewWidth) / TILE_SIZE),
+    y = Math.floor((cam.y + Math.random() * viewHeight) / TILE_SIZE);
+  if (tileAt(x, y) === LAVA && !IS_LIQUID[tileAt(x, y - 1)])
+    particle(x * TILE_SIZE + 8, y * TILE_SIZE + 2, ['#ffd27a', '#ff8a3a'], 3, 1.2, 20, 0.08, 1);
+}
+// The first matching place decides the music; otherwise the layer's own track plays.
+function chooseMusicTrack() {
+  const nearPeople = npcs.some(
+    npc => Math.hypot(npc.x - (player.x + player.w / 2), npc.y - (player.y + player.h)) < 7 * TILE_SIZE
+  );
+  const inShop =
+    shop &&
+    player.x > shop.x0 * TILE_SIZE &&
+    player.x < (shop.x0 + shop.w) * TILE_SIZE &&
+    player.y > shop.y0 * TILE_SIZE &&
+    player.y < (shop.y0 + shop.h) * TILE_SIZE;
+  if (inTent) return 'tent';
+  if (inVoid) return 'void';
+  if (nearPeace()) return 'peace';
+  if (domain) return 'camp';
+  if (inShop) return 'crypt';
+  if (nearPeople || nearJunk(player.x + 5, player.y + 8)) return 'campfire';
+  return levelTrack();
+}
+
+/* ----------------------------------------------------------- bombs, pickups, ropes */
+// How loose things fall and bounce. Water slows the fall and caps the sinking speed.
+const BOMB_PHYSICS = {
+  gravity: 0.3,
+  gravityInWater: 0.1,
+  maxFallSpeed: 7,
+  maxSinkSpeed: 1.2,
+  waterDrag: 0.92,
+  wallBounce: 0.45,
+  minFloorBounceSpeed: 1.2,
+  floorBounce: 0.35,
+  floorFriction: 0.75,
+  groundFriction: 0.9,
+};
+const PICKUP_PHYSICS = {
+  gravity: 0.3,
+  gravityInWater: 0.08,
+  maxFallSpeed: 7,
+  maxSinkSpeed: 1,
+  waterDrag: 1,
+  wallBounce: 0.4,
+  minFloorBounceSpeed: 1.5,
+  floorBounce: 0.3,
+  floorFriction: 0.6,
+  groundFriction: 0.85,
+};
+function fallAndBounce(thing, physics) {
+  const wet = inWaterAt(thing.x + 3, thing.y + 3);
+  thing.vy = Math.min(
+    thing.vy + (wet ? physics.gravityInWater : physics.gravity),
+    wet ? physics.maxSinkSpeed : physics.maxFallSpeed
+  );
+  if (wet) thing.vx *= physics.waterDrag;
+  const vxBefore = thing.vx,
+    vyBefore = thing.vy;
+  move(thing);
+  if (thing.hitX) thing.vx = -vxBefore * physics.wallBounce;
+  if (thing.hitY > 0) {
+    thing.vy = Math.abs(vyBefore) > physics.minFloorBounceSpeed ? -vyBefore * physics.floorBounce : 0;
+    thing.vx *= physics.floorFriction;
+  } else if (thing.hitY < 0) thing.vy = 0;
+  if (thing.onGround) thing.vx *= physics.groundFriction;
+}
+// The fuse spark turns red in the last steps before the bang.
+const BOMB_FUSE_WARNING = 40;
+const BOMB_FUSE_TICK_INTERVAL = 20;
+function updateBombs() {
+  for (const bomb of bombs) {
+    bomb.fuse--;
+    fallAndBounce(bomb, BOMB_PHYSICS);
     if (frame % 3 === 0)
       parts.push({
-        x: b.x + 5,
-        y: b.y - 1,
+        x: bomb.x + 5,
+        y: bomb.y - 1,
         vx: rand(-0.3, 0.3),
         vy: -0.5,
         life: 12,
         max: 12,
-        col: b.fuse < 40 ? '#ff6b4a' : '#ffd27a',
+        col: bomb.fuse < BOMB_FUSE_WARNING ? '#ff6b4a' : '#ffd27a',
         g: 0,
         sz: 1,
       });
-    if (b.fuse % 20 === 0) sfx.fuse();
-    if (b.fuse <= 0) {
-      b.dead = true;
-      explode(b.x + 3, b.y + 3);
+    if (bomb.fuse % BOMB_FUSE_TICK_INTERVAL === 0) sfx.fuse();
+    if (bomb.fuse <= 0) {
+      bomb.dead = true;
+      explode(bomb.x + 3, bomb.y + 3);
     }
   }
-  bombs = bombs.filter(b => !b.dead);
-  for (const p of pickups) {
-    p.t++;
-    if (!p.still) {
-      const wet = inWaterAt(p.x + 3, p.y + 3);
-      p.vy = Math.min(p.vy + (wet ? 0.08 : 0.3), wet ? 1 : 7);
-      const vx0 = p.vx,
-        vy0 = p.vy;
-      move(p);
-      if (p.hitX) p.vx = -vx0 * 0.4;
-      if (p.hitY > 0) {
-        p.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
-        p.vx *= 0.6;
-      } else if (p.hitY < 0) p.vy = 0;
-      if (p.onGround) p.vx *= 0.85;
-    }
-    if (state === 'play' && p.t > 12 && overlap(player, { x: p.x - 2, y: p.y - 2, w: p.w + 4, h: p.h + 4 }))
-      collect(p);
+  bombs = bombs.filter(bomb => !bomb.dead);
+}
+// A fresh pickup can't be collected at once, so it is seen flying out first.
+const PICKUP_COLLECT_DELAY = 12;
+function updatePickups() {
+  for (const pickup of pickups) {
+    pickup.t++;
+    if (!pickup.still) fallAndBounce(pickup, PICKUP_PHYSICS);
+    const reach = { x: pickup.x - 2, y: pickup.y - 2, w: pickup.w + 4, h: pickup.h + 4 };
+    if (state === 'play' && pickup.t > PICKUP_COLLECT_DELAY && overlap(player, reach)) collect(pickup);
   }
-  pickups = pickups.filter(p => !p.got && p.y < MAP_HEIGHT * TILE_SIZE);
-  for (const r of ropes) {
-    const topY = r.top * TILE_SIZE;
-    if (r.head > topY) {
-      r.head = Math.max(topY, r.head - 12);
-    } else if (r.cur < r.len) {
-      r.cur = Math.min(r.len, r.cur + 0.5);
-    }
+  pickups = pickups.filter(pickup => !pickup.got && pickup.y < MAP_HEIGHT * TILE_SIZE);
+}
+// A thrown rope first flies up to its anchor, then unrolls downwards.
+const ROPE_RISE_SPEED = 12;
+const ROPE_UNROLL_SPEED = 0.5;
+function updateRopes() {
+  for (const rope of ropes) {
+    const topY = rope.top * TILE_SIZE;
+    if (rope.head > topY) rope.head = Math.max(topY, rope.head - ROPE_RISE_SPEED);
+    else if (rope.cur < rope.len) rope.cur = Math.min(rope.len, rope.cur + ROPE_UNROLL_SPEED);
   }
-  for (const s of springs) {
-    if (frame % 3 === 0) {
-      const b = fallBottom(s);
-      parts.push({
-        x: s.tx * TILE_SIZE + 5 + Math.random() * 6,
-        y: b - 1,
-        vx: rand(-0.8, 0.8),
-        vy: rand(-1.4, -0.4),
-        life: 20,
-        max: 20,
-        col: Math.random() < 0.5 ? '#d8efff' : '#8fc8f0',
-        g: 0.08,
-        sz: 1,
-      });
-    }
+}
+
+/* ----------------------------------------------------------- particles */
+function sprayFromSprings() {
+  if (frame % 3 !== 0) return;
+  for (const spring of springs) {
+    const splashY = fallBottom(spring);
+    parts.push({
+      x: spring.tx * TILE_SIZE + 5 + Math.random() * 6,
+      y: splashY - 1,
+      vx: rand(-0.8, 0.8),
+      vy: rand(-1.4, -0.4),
+      life: 20,
+      max: 20,
+      col: Math.random() < 0.5 ? '#d8efff' : '#8fc8f0',
+      g: 0.08,
+      sz: 1,
+    });
   }
+}
+// Dust floating in the light of the drop shaft: sunlit on the surface layer, dimmer below.
+function driftShaftDust() {
   if (surf && frame % 5 === 0)
     parts.push({
       x: shaft.x * TILE_SIZE + rand(0, 32),
@@ -2723,69 +2861,65 @@ function updateWorld() {
       g: 0,
       sz: 1,
     });
-  for (const q of parts) {
-    q.life--;
-    q.vy += q.g;
-    q.x += q.vx;
-    q.y += q.vy;
-    q.vx *= 0.97;
-    if (q.g > 0 && isSolid(Math.floor(q.x / TILE_SIZE), Math.floor(q.y / TILE_SIZE))) {
-      q.vy *= -0.3;
-      q.vx *= 0.5;
-      q.y -= q.vy * 2;
+}
+// Oldest particles are dropped beyond this many, to keep heavy scenes fast.
+const MAX_PARTICLES = 1000;
+const FLOATING_TEXT_RISE = 0.32;
+function updateParticlesAndTexts() {
+  for (const part of parts) {
+    part.life--;
+    part.vy += part.g;
+    part.x += part.vx;
+    part.y += part.vy;
+    part.vx *= 0.97;
+    // particles with gravity bounce softly off the ground
+    if (part.g > 0 && isSolid(Math.floor(part.x / TILE_SIZE), Math.floor(part.y / TILE_SIZE))) {
+      part.vy *= -0.3;
+      part.vx *= 0.5;
+      part.y -= part.vy * 2;
     }
   }
-  parts = parts.filter(q => q.life > 0);
-  if (parts.length > 1000) parts.splice(0, parts.length - 1000);
-  for (const tx of texts) {
-    tx.life--;
-    tx.y -= 0.32;
+  parts = parts.filter(part => part.life > 0);
+  if (parts.length > MAX_PARTICLES) parts.splice(0, parts.length - MAX_PARTICLES);
+  for (const text of texts) {
+    text.life--;
+    text.y -= FLOATING_TEXT_RISE;
   }
-  texts = texts.filter(tx => tx.life > 0);
-  for (const f of flashes) f.life--;
-  flashes = flashes.filter(f => f.life > 0);
-  if (clouds.length)
-    for (const c of clouds) {
-      c.x += c.s;
-      if (c.x > MAP_WIDTH * TILE_SIZE + 60) c.x = -80;
-    }
-  if (frame % 8 === 0) waterStep();
-  if (frame % 5 === 0) sandStep();
-  for (const pt of pots) {
-    if (pt.broken) continue;
-    pt.vx = 0;
-    pt.vy = Math.min((pt.vy || 0) + 0.3, 7);
-    const vy0 = pt.vy;
-    move(pt);
-    if (pt.hitY > 0 || pt.onGround) {
-      if (vy0 > 2.2) breakPot(pt);
-      pt.vy = 0;
-    }
+  texts = texts.filter(text => text.life > 0);
+  for (const flash of flashes) flash.life--;
+  flashes = flashes.filter(flash => flash.life > 0);
+}
+
+/* ----------------------------------------------------------- pots and crates */
+const FALLING_GRAVITY = 0.3;
+const FALLING_MAX_SPEED = 7;
+// Falls straight down; returns the speed it had just before it landed, or 0 if still in the air.
+function fallStraightDown(thing) {
+  thing.vx = 0;
+  thing.vy = Math.min((thing.vy || 0) + FALLING_GRAVITY, FALLING_MAX_SPEED);
+  const speedBefore = thing.vy;
+  move(thing);
+  if (thing.hitY > 0 || thing.onGround) {
+    thing.vy = 0;
+    return speedBefore;
   }
-  for (const c of crates) {
-    c.vx = 0;
-    c.vy = Math.min((c.vy || 0) + 0.3, 7);
-    const vy0 = c.vy;
-    move(c);
-    if (c.hitY > 0 || c.onGround) {
-      if (vy0 > 2.5) {
-        sfx.knock();
-        particle(c.x + 6, c.y + 11, '#6b5a4c', 6, 1, 16, 0.05, 1);
-      }
-      c.vy = 0;
-    }
+  return 0;
+}
+// A pot breaks if it falls hard; a crate only thumps.
+const POT_BREAK_SPEED = 2.2;
+const CRATE_THUMP_SPEED = 2.5;
+function settlePots() {
+  for (const pot of pots) {
+    if (pot.broken) continue;
+    if (fallStraightDown(pot) > POT_BREAK_SPEED) breakPot(pot);
   }
-  if (frame % 6 === 0 && player) markSeen();
-  if (frame % 10 === 0 && AC && player) {
-    let best = 0;
-    const pcx = player.x + player.w / 2,
-      pcy = player.y + player.h / 2;
-    for (const s of springs) {
-      const d = Math.hypot(s.tx * TILE_SIZE + 8 - pcx, (s.ty * TILE_SIZE + fallBottom(s)) / 2 - pcy);
-      best = Math.max(best, clamp(1 - d / (9 * TILE_SIZE), 0, 1));
+}
+function settleCrates() {
+  for (const crate of crates)
+    if (fallStraightDown(crate) > CRATE_THUMP_SPEED) {
+      sfx.knock();
+      particle(crate.x + 6, crate.y + 11, '#6b5a4c', 6, 1, 16, 0.05, 1);
     }
-    Ambient.set(state === 'play' ? best * 0.09 : 0);
-  }
 }
 function collect(p) {
   p.got = true;
