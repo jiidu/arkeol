@@ -78,7 +78,7 @@ store.wardrobe = store.wardrobe || { own: {}, look: {} };
   const w = store.wardrobe;
   w.own = w.own || {};
   w.look = Object.assign({}, DEFAULT_LOOK, w.look || {});
-  for (const k in WCATS) for (const it of WCATS[k]) if (it.start) w.own[k + ':' + it.id] = 1;
+  for (const k in WCATS) for (const item of WCATS[k]) if (item.start) w.own[k + ':' + item.id] = 1;
 })();
 const ownsWardrobeItem = key => !!store.wardrobe.own[key];
 const wItem = key => {
@@ -86,21 +86,21 @@ const wItem = key => {
   return WCATS[k].find(x => x.id === id);
 };
 const dyeColor = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  let r = n >> 16,
-    g = (n >> 8) & 255,
-    b = n & 255;
-  if (f > 0) {
-    r += (255 - r) * f;
-    g += (255 - g) * f;
-    b += (255 - b) * f;
+function shade(hex, amount) {
+  const rgb = parseInt(hex.slice(1), 16);
+  let red = rgb >> 16,
+    green = (rgb >> 8) & 255,
+    blue = rgb & 255;
+  if (amount > 0) {
+    red += (255 - red) * amount;
+    green += (255 - green) * amount;
+    blue += (255 - blue) * amount;
   } else {
-    r *= 1 + f;
-    g *= 1 + f;
-    b *= 1 + f;
+    red *= 1 + amount;
+    green *= 1 + amount;
+    blue *= 1 + amount;
   }
-  return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  return '#' + [red, green, blue].map(channel => Math.round(channel).toString(16).padStart(2, '0')).join('');
 }
 /* resolved colours for the current look */
 const SKINS = [
@@ -117,18 +117,18 @@ const SKINS = [
 Object.assign(STR.en, { wSkin: 'Skin', wSkinPick: 'Any colour' });
 Object.assign(STR.fi, { wSkin: 'Iho', wSkinPick: 'Mikä tahansa väri' });
 function currentLook() {
-  const L = store.wardrobe.look;
+  const look = store.wardrobe.look;
   return {
-    sk: /^#[0-9a-f]{6}$/i.test(L.skin || '') ? L.skin : '#e2b48a',
-    body: L.body || 'm',
-    hc2: hairColor(L.hair),
-    hat: L.hat,
-    hc: dyeColor(L.hatC),
-    top: L.top,
-    tc: dyeColor(L.topC),
-    pc: dyeColor(L.pants),
-    neck: L.neck,
-    nc: dyeColor(L.neckC),
+    sk: /^#[0-9a-f]{6}$/i.test(look.skin || '') ? look.skin : '#e2b48a',
+    body: look.body || 'm',
+    hc2: hairColor(look.hair),
+    hat: look.hat,
+    hc: dyeColor(look.hatC),
+    top: look.top,
+    tc: dyeColor(look.topC),
+    pc: dyeColor(look.pants),
+    neck: look.neck,
+    nc: dyeColor(look.neckC),
   };
 }
 /* pick something not yet found; dyes are the most common find */
@@ -138,11 +138,11 @@ function randomCosmetic(only) {
   );
   if (!pool.length) return null;
   const w = pool.map(k => (k[0] === 'd' ? 3 : 1)),
-    sum = w.reduce((a, b) => a + b, 0);
-  let r = Math.random() * sum;
+    sum = w.reduce((total, weight) => total + weight, 0);
+  let roll = Math.random() * sum;
   for (let i = 0; i < pool.length; i++) {
-    r -= w[i];
-    if (r <= 0) return pool[i];
+    roll -= w[i];
+    if (roll <= 0) return pool[i];
   }
   return pool[0];
 }
@@ -150,10 +150,10 @@ function gainCosmetic(key, x, y) {
   if (!key || ownsWardrobeItem(key)) return false;
   store.wardrobe.own[key] = 1;
   save();
-  const it = wItem(key),
-    name = tr(it.n) + (key[0] === 'd' ? ' ' + t('wDyeSuffix') : '');
+  const item = wItem(key),
+    name = tr(item.n) + (key[0] === 'd' ? ' ' + t('wDyeSuffix') : '');
   sfx.relic();
-  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeColor(it.id) : '#ffe7a8');
+  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeColor(item.id) : '#ffe7a8');
   const element = document.createElement('div');
   element.className = 'achT clothesT';
   element.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
@@ -163,57 +163,57 @@ function gainCosmetic(key, x, y) {
 }
 
 /* ------------------------------------------------ drawing the outfit (origin at the feet, facing right) */
-function drawHat(o) {
-  const c = o.hc,
-    d = shade(c, -0.25),
-    l = shade(c, 0.22);
-  switch (o.hat) {
+function drawHat(outfit) {
+  const color = outfit.hc,
+    dark = shade(color, -0.25),
+    light = shade(color, 0.22);
+  switch (outfit.hat) {
     case 'none': {
-      const h = o.hc2;
+      const h = outfit.hc2;
       fillRect(-4, -16, 8, 2, h);
       fillRect(-4, -14, 2, 2, h);
       fillRect(-3, -17, 5, 1, shade(h, 0.15));
-      if (o.body === 'f') {
+      if (outfit.body === 'f') {
         fillRect(-5, -16, 2, 5, h);
         fillRect(2, -16, 2, 1, h);
       }
       break;
     }
     case 'fedora':
-      fillRect(-6, -16, 12, 1, d);
-      fillRect(-4, -19, 8, 3, c);
-      fillRect(-4, -19, 8, 1, l);
-      fillRect(-1, -19, 2, 1, d);
+      fillRect(-6, -16, 12, 1, dark);
+      fillRect(-4, -19, 8, 3, color);
+      fillRect(-4, -19, 8, 1, light);
+      fillRect(-1, -19, 2, 1, dark);
       fillRect(-4, -17, 8, 1, '#2a1e16');
       break;
     case 'cap':
-      fillRect(-4, -18, 8, 3, c);
-      fillRect(-3, -19, 6, 1, c);
-      fillRect(-3, -19, 6, 1, l);
-      fillRect(3, -16, 4, 1, d);
-      fillRect(-1, -20, 2, 1, l);
+      fillRect(-4, -18, 8, 3, color);
+      fillRect(-3, -19, 6, 1, color);
+      fillRect(-3, -19, 6, 1, light);
+      fillRect(3, -16, 4, 1, dark);
+      fillRect(-1, -20, 2, 1, light);
       break;
     case 'hardhat':
-      fillRect(-5, -16, 10, 1, d);
-      fillRect(-4, -19, 8, 3, c);
-      fillRect(-3, -20, 6, 1, c);
-      fillRect(-1, -20, 2, 4, l);
+      fillRect(-5, -16, 10, 1, dark);
+      fillRect(-4, -19, 8, 3, color);
+      fillRect(-3, -20, 6, 1, color);
+      fillRect(-1, -20, 2, 4, light);
       fillRect(3, -18, 2, 2, '#fff6c0');
       break;
     case 'beanie':
-      fillRect(-4, -19, 8, 4, c);
-      fillRect(-3, -20, 6, 1, c);
-      fillRect(-4, -16, 8, 1, d);
-      fillRect(-4, -18, 8, 1, l);
-      fillRect(-1, -22, 2, 2, l);
+      fillRect(-4, -19, 8, 4, color);
+      fillRect(-3, -20, 6, 1, color);
+      fillRect(-4, -16, 8, 1, dark);
+      fillRect(-4, -18, 8, 1, light);
+      fillRect(-1, -22, 2, 2, light);
       break;
     case 'cowboy':
-      fillRect(-7, -16, 14, 1, d);
-      fillRect(-7, -17, 1, 1, d);
-      fillRect(6, -17, 1, 1, d);
-      fillRect(-3, -20, 6, 4, c);
-      fillRect(-3, -20, 6, 1, l);
-      fillRect(-1, -20, 2, 1, d);
+      fillRect(-7, -16, 14, 1, dark);
+      fillRect(-7, -17, 1, 1, dark);
+      fillRect(6, -17, 1, 1, dark);
+      fillRect(-3, -20, 6, 4, color);
+      fillRect(-3, -20, 6, 1, light);
+      fillRect(-1, -20, 2, 1, dark);
       fillRect(-3, -17, 6, 1, '#2a1e16');
       break;
     case 'straw':
@@ -222,107 +222,107 @@ function drawHat(o) {
       fillRect(4, -16, 1, 1, '#b89a4a');
       fillRect(-3, -19, 6, 3, '#e0c47a');
       fillRect(-3, -19, 6, 1, '#f0dc9a');
-      fillRect(-3, -17, 6, 1, c);
+      fillRect(-3, -17, 6, 1, color);
       break;
     case 'fez': {
-      fillRect(-3, -20, 6, 5, c);
-      fillRect(-2, -21, 4, 1, c);
-      fillRect(-3, -20, 1, 5, d);
-      fillRect(2, -20, 1, 5, l);
-      const sw = Math.round(Math.sin(frame * 0.12) * 0.6);
-      fillRect(-4 + sw, -20, 1, 4, '#1a1410');
-      fillRect(-4 + sw, -17, 1, 1, '#d6b04a');
+      fillRect(-3, -20, 6, 5, color);
+      fillRect(-2, -21, 4, 1, color);
+      fillRect(-3, -20, 1, 5, dark);
+      fillRect(2, -20, 1, 5, light);
+      const sway = Math.round(Math.sin(frame * 0.12) * 0.6);
+      fillRect(-4 + sway, -20, 1, 4, '#1a1410');
+      fillRect(-4 + sway, -17, 1, 1, '#d6b04a');
       break;
     }
     default:
-      fillRect(-6, -16, 12, 1, shade(c, -0.15));
-      fillRect(-4, -18, 8, 2, c);
-      fillRect(-3, -19, 6, 1, c);
-      fillRect(-4, -18, 8, 1, l);
+      fillRect(-6, -16, 12, 1, shade(color, -0.15));
+      fillRect(-4, -18, 8, 2, color);
+      fillRect(-3, -19, 6, 1, color);
+      fillRect(-4, -18, 8, 1, light);
       fillRect(-4, -16, 8, 1, '#5a3a22');
       fillRect(3, -18, 2, 2, '#fff6c0');
   }
 }
-function drawHairBack(o) {
-  const h = o.hc2;
-  if (o.body === 'f') {
-    const sw = Math.round(Math.sin(frame * 0.12) * 0.6);
+function drawHairBack(outfit) {
+  const h = outfit.hc2;
+  if (outfit.body === 'f') {
+    const sway = Math.round(Math.sin(frame * 0.12) * 0.6);
     fillRect(-6, -15, 2, 3, h);
-    fillRect(-7 + sw, -12, 2, 4, h);
-    fillRect(-7 + sw, -9, 2, 1, shade(h, -0.2));
+    fillRect(-7 + sway, -12, 2, 4, h);
+    fillRect(-7 + sway, -9, 2, 1, shade(h, -0.2));
     fillRect(-6, -13, 1, 1, '#b84a32');
   } else fillRect(-5, -15, 1, 3, h);
 }
-function drawTop(o, moving) {
-  const c = o.tc,
-    d = shade(c, -0.2),
-    l = shade(c, 0.2);
-  switch (o.top) {
+function drawTop(outfit, moving) {
+  const color = outfit.tc,
+    dark = shade(color, -0.2),
+    light = shade(color, 0.2);
+  switch (outfit.top) {
     case 'vest':
       fillRect(-5, -11, 10, 6, '#e6dcc4');
       fillRect(-5, -11, 10, 1, '#f4ecda');
-      fillRect(-5, -11, 4, 6, c);
-      fillRect(1, -11, 4, 6, c);
-      fillRect(-5, -11, 4, 1, l);
-      fillRect(1, -11, 4, 1, l);
-      fillRect(-1, -9, 1, 1, d);
-      fillRect(-1, -7, 1, 1, d);
+      fillRect(-5, -11, 4, 6, color);
+      fillRect(1, -11, 4, 6, color);
+      fillRect(-5, -11, 4, 1, light);
+      fillRect(1, -11, 4, 1, light);
+      fillRect(-1, -9, 1, 1, dark);
+      fillRect(-1, -7, 1, 1, dark);
       fillRect(-5, -6, 10, 1, '#5a3a22');
       fillRect(-1, -6, 2, 1, '#c9a043');
       break;
     case 'coat': {
-      fillRect(-5, -11, 10, 6, c);
-      fillRect(-5, -11, 10, 1, l);
-      fillRect(0, -11, 1, 6, d);
-      fillRect(-5, -11, 2, 2, d);
-      fillRect(3, -11, 2, 2, d);
-      const fl = moving ? Math.round(Math.sin(frame * 0.3)) : 0;
-      fillRect(-6 - fl, -6, 4, 4, c);
-      fillRect(-6 - fl, -3, 4, 1, d);
-      fillRect(2, -6, 3, 3, c);
-      fillRect(2, -4, 3, 1, d);
+      fillRect(-5, -11, 10, 6, color);
+      fillRect(-5, -11, 10, 1, light);
+      fillRect(0, -11, 1, 6, dark);
+      fillRect(-5, -11, 2, 2, dark);
+      fillRect(3, -11, 2, 2, dark);
+      const flap = moving ? Math.round(Math.sin(frame * 0.3)) : 0;
+      fillRect(-6 - flap, -6, 4, 4, color);
+      fillRect(-6 - flap, -3, 4, 1, dark);
+      fillRect(2, -6, 3, 3, color);
+      fillRect(2, -4, 3, 1, dark);
       break;
     }
     case 'sweater':
-      fillRect(-5, -11, 10, 6, c);
-      fillRect(-5, -11, 10, 1, l);
-      for (let i = 0; i < 5; i++) fillRect(-5 + i * 2, -9, 1, 1, l);
-      for (let i = 0; i < 5; i++) fillRect(-4 + i * 2, -8, 1, 1, d);
-      fillRect(-5, -6, 10, 1, d);
+      fillRect(-5, -11, 10, 6, color);
+      fillRect(-5, -11, 10, 1, light);
+      for (let i = 0; i < 5; i++) fillRect(-5 + i * 2, -9, 1, 1, light);
+      for (let i = 0; i < 5; i++) fillRect(-4 + i * 2, -8, 1, 1, dark);
+      fillRect(-5, -6, 10, 1, dark);
       break;
     default:
-      fillRect(-5, -11, 10, 6, c);
-      fillRect(-5, -11, 10, 1, l);
+      fillRect(-5, -11, 10, 6, color);
+      fillRect(-5, -11, 10, 1, light);
       fillRect(-5, -6, 10, 1, '#5a3a22');
       fillRect(-1, -6, 2, 1, '#c9a043');
-      fillRect(-2, -11, 1, 5, d);
+      fillRect(-2, -11, 1, 5, dark);
   }
 }
-function sleeveC(o) {
-  return o.top === 'vest' ? '#e6dcc4' : o.tc;
+function sleeveC(outfit) {
+  return outfit.top === 'vest' ? '#e6dcc4' : outfit.tc;
 }
-function drawNeck(o, moving) {
-  const c = o.nc,
-    d = shade(c, -0.25);
-  switch (o.neck) {
+function drawNeck(outfit, moving) {
+  const color = outfit.nc,
+    dark = shade(color, -0.25);
+  switch (outfit.neck) {
     case 'bandana':
-      fillRect(-3, -11, 6, 1, c);
-      fillRect(-4, -11, 2, 2, c);
-      fillRect(-5, -10, 1, 1, d);
+      fillRect(-3, -11, 6, 1, color);
+      fillRect(-4, -11, 2, 2, color);
+      fillRect(-5, -10, 1, 1, dark);
       break;
     case 'scarf': {
-      fillRect(-4, -12, 8, 2, c);
-      fillRect(-4, -12, 8, 1, shade(c, 0.2));
-      const fl = moving ? Math.round(Math.sin(frame * 0.35) * 1.5) : 0;
-      fillRect(-6, -11, 2, 3, c);
-      fillRect(-7, -9 + fl, 2, 2, c);
-      fillRect(-7, -8 + fl, 2, 1, d);
+      fillRect(-4, -12, 8, 2, color);
+      fillRect(-4, -12, 8, 1, shade(color, 0.2));
+      const flap = moving ? Math.round(Math.sin(frame * 0.35) * 1.5) : 0;
+      fillRect(-6, -11, 2, 3, color);
+      fillRect(-7, -9 + flap, 2, 2, color);
+      fillRect(-7, -8 + flap, 2, 1, dark);
       break;
     }
     case 'tie':
-      fillRect(1, -11, 2, 1, c);
-      fillRect(1, -10, 2, 3, c);
-      fillRect(2, -8, 1, 1, d);
+      fillRect(1, -11, 2, 1, color);
+      fillRect(1, -10, 2, 3, color);
+      fillRect(2, -8, 1, 1, dark);
       break;
   }
 }
