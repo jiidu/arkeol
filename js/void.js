@@ -184,8 +184,6 @@ Object.assign(sfx, {
 // Arriving in or leaving the void, the player cannot be hurt for this many steps.
 const VOID_ARRIVAL_INVULNERABLE_STEPS = 60;
 const VOID_ENTER_SHAKE = 5;
-// Share of the layer's spiders and wolves that follow into the void.
-const VOID_FOE_KEEP_CHANCE = 0.4;
 function enterVoid(returnDirection) {
   if (inVoid || state !== 'play') return;
   state = 'trans';
@@ -215,9 +213,6 @@ function enterVoid(returnDirection) {
     player.line = null;
     door = { x: -999, y: -999, w: 0, h: 0 };
     placeDemonChest(sx);
-    foes = foes.filter(
-      foe => !(foe.type === 'spider' || foe.type === 'wolf') || Math.random() < VOID_FOE_KEEP_CHANCE
-    );
     cam.x = player.x - viewWidth / 2;
     cam.y = player.y - viewHeight / 2;
     clampCam();
