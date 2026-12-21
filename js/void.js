@@ -1291,62 +1291,73 @@ function resetAtmosphere() {
 
 /* ================================================= below the eighth layer the other side starts seeping through */
 let corruptedTiles = null;
+// From layer 9 down the other side seeps in, more on every layer until it is full at layer 13.
+const CORRUPTION_FIRST_LAYER = 9;
+const CORRUPTION_FULL_AFTER_LAYERS = 5;
+
 function spawnCorruption(layer, gen) {
   corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  if (inVoid || layer < 9) return;
-  const { randomInt } = gen,
-    k = Math.min(1, (layer - 8) / 5);
-  // creeping patches of the other side's rock
-  const blobs = 2 + Math.round(k * 7);
-  for (let b = 0; b < blobs; b++) {
-    const cx = randomInt(3, MAP_WIDTH - 4),
-      cy = randomInt(6, MAP_HEIGHT - 4),
-      r = 2 + randomInt(0, 2) + Math.round(k * 3);
-    for (let y = cy - r; y <= cy + r; y++)
-      for (let x = cx - r; x <= cx + r; x++) {
+  if (inVoid || layer < CORRUPTION_FIRST_LAYER) return;
+  const strength = Math.min(1, (layer - (CORRUPTION_FIRST_LAYER - 1)) / CORRUPTION_FULL_AFTER_LAYERS);
+  spreadCorruptedPatches(gen, strength);
+  placeOnWalls(gen, 'eyes', 4 + Math.round(strength * 18));
+  placeOnWalls(gen, 'bigeye', 1 + Math.round(strength * 5));
+  placeOnWalls(gen, 'vein', 6 + Math.round(strength * 16));
+  placeCorruptionTentacles(gen, Math.round(strength * 12) + 1, layer);
+}
+// Creeping, ragged round patches of the other side's rock.
+function spreadCorruptedPatches({ randomInt }, strength) {
+  const patchCount = 2 + Math.round(strength * 7);
+  for (let i = 0; i < patchCount; i++) {
+    const centerX = randomInt(3, MAP_WIDTH - 4),
+      centerY = randomInt(6, MAP_HEIGHT - 4),
+      radius = 2 + randomInt(0, 2) + Math.round(strength * 3);
+    for (let y = centerY - radius; y <= centerY + radius; y++)
+      for (let x = centerX - radius; x <= centerX + radius; x++) {
         if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1) continue;
-        const d = Math.hypot(x - cx, y - cy) + (hash(x, y) % 100) / 60;
-        if (d < r) corruptedTiles[tileIndex(x, y)] = 1;
+        // a fixed per-tile wobble of up to 1.65 tiles roughens the edge
+        const distance = Math.hypot(x - centerX, y - centerY) + (hash(x, y) % 100) / 60;
+        if (distance < radius) corruptedTiles[tileIndex(x, y)] = 1;
       }
   }
-  const put = (kind, n, extra) => {
-    placeAtRandomTiles(
-      gen,
-      { count: n, attempts: 1500, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
-      (x, y) => {
-        if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
-        const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-        if (!s) return false;
-        decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
-        return true;
-      }
-    );
-  };
-  put('eyes', 4 + Math.round(k * 18));
-  put('bigeye', 1 + Math.round(k * 5));
-  put('vein', 6 + Math.round(k * 16));
-  const nT = Math.round(k * 12) + 1;
+}
+// Up to `count` decorations of `kind` on free air tiles next to a wall.
+function placeOnWalls(gen, kind, count) {
   placeAtRandomTiles(
     gen,
-    { count: nT, attempts: 2000, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    { count, attempts: 1500, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
     (x, y) => {
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
-      let sx = 0,
-        sy = 0;
-      if (isSolid(x - 1, y)) sx = -1;
-      else if (isSolid(x + 1, y)) sx = 1;
-      else if (isSolid(x, y - 1)) sy = -1;
+      const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+      if (!wallSide) return false;
+      decos.push({ tx: x, ty: y, k: kind, sx: wallSide, sy: 0, v: 0 });
+      return true;
+    }
+  );
+}
+// Tentacles from walls or ceilings; they are weak on the first corrupted layer.
+function placeCorruptionTentacles(gen, count, layer) {
+  placeAtRandomTiles(
+    gen,
+    { count, attempts: 2000, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    (x, y) => {
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+      let supportX = 0,
+        supportY = 0;
+      if (isSolid(x - 1, y)) supportX = -1;
+      else if (isSolid(x + 1, y)) supportX = 1;
+      else if (isSolid(x, y - 1)) supportY = -1;
       else return false;
       decos.push({
         tx: x,
         ty: y,
         k: 'tentacle',
-        sx,
-        sy,
-        len: 14 + randomInt(0, 14),
+        sx: supportX,
+        sy: supportY,
+        len: 14 + gen.randomInt(0, 14),
         ph: Math.random() * 99,
         reach: 0,
-        cd: randomInt(0, 300),
+        cd: gen.randomInt(0, 300),
         grab: 0,
         weak: layer < 10,
       });
