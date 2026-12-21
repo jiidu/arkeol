@@ -1737,6 +1737,11 @@ function directionToPlayer(foe, sees, realDx, realDy, dist, foeCenterX, foeCente
   if (remembers) return { dx: foe.mx - foeCenterX, dy: foe.my - foeCenterY };
   return { dx: 0, dy: 0 };
 }
+// The enemy hunts while it sees the player within `sightRange`, and keeps going for `memorySteps`
+// after it last saw or heard them, as long as it still has somewhere to go.
+function isHuntingPlayer(foe, sees, dist, dx, dy, sightRange, memorySteps) {
+  return (sees && dist < sightRange) || (foe.mt !== undefined && frame - foe.mt < memorySteps && (dx || dy));
+}
 // The player lands on the enemy from above (falling, feet near its top) rather than walking into it.
 function isStomping(foe, maxDepth) {
   return player.vy > 1 && player.y + player.h - foe.y < maxDepth && !player.climb;

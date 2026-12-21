@@ -128,200 +128,318 @@ function spawnEraFoes(layer, gen) {
 }
 
 /* ------------------------------------------------ behaviour */
+// Raptors and knights are light; the rex and the mammoth are heavy and fall a little faster.
+const LIGHT_BEAST_GRAVITY = 0.32;
+const HEAVY_BEAST_GRAVITY = 0.35;
+const BEAST_MAX_FALL_SPEED = 7;
+const BEAST_STOMP_BOUNCE = 4.6;
 const edgeAhead = foe => {
   const aheadX = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
     aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
   return !isSolid(aheadX, aheadY);
 };
-function stompable(foe, stomper, foeCenterX, h, dmg) {
-  if (stomper.vy > 1 && stomper.y + stomper.h - foe.y < h && !stomper.climb) {
-    damageFoe(foe, dmg, stomper.x + stomper.w / 2, 'stomp');
-    stomper.vy = -4.6;
-    stomper.peak = stomper.y;
-    return true;
-  }
-  return false;
+// The player lands on a beast: it takes `damage` and the player bounces off.
+function stompBeast(foe, maxDepth, damage) {
+  if (!isStomping(foe, maxDepth)) return false;
+  damageFoe(foe, damage, player.x + player.w / 2, 'stomp');
+  player.vy = -BEAST_STOMP_BOUNCE;
+  player.peak = player.y;
+  return true;
 }
+
+// Raptors run you down and leap at you from close by.
+const RAPTOR_SIGHT_RANGE = 8 * TILE_SIZE;
+const RAPTOR_MEMORY = 150;
+// The player must be this many pixels to one side before a beast turns to face them.
+const RAPTOR_TURN_DEAD_ZONE = 3;
+const RAPTOR_RUN_SPEED = 2.1;
+const RAPTOR_RUN_STEER = 0.15;
+// The leap starts when the player is within this distance sideways and up or down.
+const RAPTOR_LEAP_RANGE_X = 3 * TILE_SIZE;
+const RAPTOR_LEAP_RANGE_Y = 2 * TILE_SIZE;
+const RAPTOR_LEAP_UP_SPEED = 3.8;
+const RAPTOR_LEAP_SPEED = 3.3;
+const RAPTOR_LEAP_COOLDOWN = 70;
+// While wandering, a raptor may turn round every this many steps.
+const RAPTOR_TURN_INTERVAL = 120;
+const RAPTOR_WANDER_SPEED = 0.6;
+const RAPTOR_WANDER_STEER = 0.1;
+const RAPTOR_HOP_SPEED = 3.6;
+const RAPTOR_STOMP_DEPTH = 6;
+const RAPTOR_STOMP_DAMAGE = 2;
+const RAPTOR_THREAT = 0.45;
 function updateRaptor(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe, 0.32, 7);
+  applyGravity(foe, LIGHT_BEAST_GRAVITY, BEAST_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
-  const hunt = (sees && dist < 8 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 150 && (dx || dy));
+  const hunt = isHuntingPlayer(foe, sees, dist, dx, dy, RAPTOR_SIGHT_RANGE, RAPTOR_MEMORY);
   if (foe.onGround) {
     if (hunt) {
-      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
-      foe.vx += (foe.face * 2.1 - foe.vx) * 0.15;
-      if (foe.cd <= 0 && Math.abs(dx) < 3 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
-        foe.vy = -3.8;
-        foe.vx = foe.face * 3.3;
-        foe.cd = 70;
+      if (Math.abs(dx) > RAPTOR_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * RAPTOR_RUN_SPEED - foe.vx) * RAPTOR_RUN_STEER;
+      if (foe.cd <= 0 && Math.abs(dx) < RAPTOR_LEAP_RANGE_X && Math.abs(dy) < RAPTOR_LEAP_RANGE_Y) {
+        foe.vy = -RAPTOR_LEAP_UP_SPEED;
+        foe.vx = foe.face * RAPTOR_LEAP_SPEED;
+        foe.cd = RAPTOR_LEAP_COOLDOWN;
         sfx.raptor();
       }
     } else {
-      if (foe.t % 120 === 0 && Math.random() < 0.5) foe.face *= -1;
+      if (foe.t % RAPTOR_TURN_INTERVAL === 0 && Math.random() < 0.5) foe.face *= -1;
       if (edgeAhead(foe)) foe.face *= -1;
-      foe.vx += (foe.face * 0.6 - foe.vx) * 0.1;
+      foe.vx += (foe.face * RAPTOR_WANDER_SPEED - foe.vx) * RAPTOR_WANDER_STEER;
     }
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.onGround && hunt) foe.vy = -3.6;
+    if (foe.onGround && hunt) foe.vy = -RAPTOR_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, foeCenterX, 6, 2))
+  if (state === 'play' && overlap(player, foe) && !stompBeast(foe, RAPTOR_STOMP_DEPTH, RAPTOR_STOMP_DAMAGE))
     hurt(1, 'cRaptor', foeCenterX);
-  return hunt ? 0.45 : 0;
+  return hunt ? RAPTOR_THREAT : 0;
+}
+// The rex roars when it first notices you, then stomps after you and bites.
+const REX_SIGHT_RANGE = 10 * TILE_SIZE;
+const REX_MEMORY = 240;
+const REX_ROAR_SHAKE = 8;
+const REX_ROAR_STEPS = 60;
+// While roaring and while biting the rex keeps this share of its speed each step.
+const REX_ROAR_SLOWDOWN = 0.8;
+const REX_BITE_SLOWDOWN = 0.7;
+// The jaws close this many steps into the bite, which lasts until the second value.
+const REX_BITE_CLOSES_AT = 26;
+const REX_BITE_STEPS = 40;
+const REX_BITE_DAMAGE = 2;
+const REX_BITE_COOLDOWN = 50;
+const REX_TURN_DEAD_ZONE = 6;
+const REX_HUNT_SPEED = 1.05;
+const REX_HUNT_STEER = 0.06;
+const REX_BITE_RANGE_X = 2.6 * TILE_SIZE;
+const REX_BITE_RANGE_Y = 2 * TILE_SIZE;
+const REX_TURN_INTERVAL = 200;
+const REX_WANDER_SPEED = 0.35;
+const REX_WANDER_STEER = 0.05;
+// Footfalls: while moving faster than this, every this many steps, heard this far away; the screen
+// shakes harder when the rex is close.
+const REX_FOOTFALL_MIN_SPEED = 0.3;
+const REX_FOOTFALL_INTERVAL = 28;
+const REX_FOOTFALL_RANGE = 12 * TILE_SIZE;
+const REX_FOOTFALL_NEAR = 6 * TILE_SIZE;
+const REX_FOOTFALL_SHAKE_NEAR = 3;
+const REX_FOOTFALL_SHAKE_FAR = 1.5;
+const REX_HOP_SPEED = 4;
+// The rex is tall: a stomp counts with the feet up to 8 px into it, even while climbing.
+const REX_STOMP_DEPTH = 8;
+const REX_STOMP_BOUNCE = 5;
+const REX_THREAT = 1;
+// The jaws reach 14 px in front of the snout.
+function rexBiteBox(foe) {
+  return { x: foe.face > 0 ? foe.x + foe.w - 4 : foe.x - 14, y: foe.y - 2, w: 18, h: 16 };
 }
 function updateRex(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  applyGravity(foe, 0.35, 7);
+  applyGravity(foe, HEAVY_BEAST_GRAVITY, BEAST_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
-  const hunt =
-    (sees && dist < 10 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 240 && (dx || dy));
+  const hunt = isHuntingPlayer(foe, sees, dist, dx, dy, REX_SIGHT_RANGE, REX_MEMORY);
   if (hunt && !foe.roared) {
     foe.roared = true;
     foe.st = 'roar';
     foe.t = 0;
     sfx.rexRoar();
-    shake = Math.max(shake, 8);
+    shake = Math.max(shake, REX_ROAR_SHAKE);
   }
   if (foe.st === 'roar') {
-    foe.vx *= 0.8;
-    if (foe.t > 60) foe.st = 'hunt';
+    foe.vx *= REX_ROAR_SLOWDOWN;
+    if (foe.t > REX_ROAR_STEPS) foe.st = 'hunt';
   } else if (foe.st === 'bite') {
-    foe.vx *= 0.7;
-    if (foe.t === 26) {
-      const box = { x: foe.face > 0 ? foe.x + foe.w - 4 : foe.x - 14, y: foe.y - 2, w: 18, h: 16 };
-      if (state === 'play' && overlap(player, box)) hurt(2, 'cRex', foeCenterX);
-    }
-    if (foe.t > 40) {
+    foe.vx *= REX_BITE_SLOWDOWN;
+    if (foe.t === REX_BITE_CLOSES_AT && state === 'play' && overlap(player, rexBiteBox(foe)))
+      hurt(REX_BITE_DAMAGE, 'cRex', foeCenterX);
+    if (foe.t > REX_BITE_STEPS) {
       foe.st = 'hunt';
-      foe.cd = 50;
+      foe.cd = REX_BITE_COOLDOWN;
     }
   } else {
     if (hunt) {
-      if (Math.abs(dx) > 6) foe.face = Math.sign(dx);
-      foe.vx += (foe.face * 1.05 - foe.vx) * 0.06;
-      if (foe.cd <= 0 && Math.abs(dx) < 2.6 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
+      if (Math.abs(dx) > REX_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * REX_HUNT_SPEED - foe.vx) * REX_HUNT_STEER;
+      if (foe.cd <= 0 && Math.abs(dx) < REX_BITE_RANGE_X && Math.abs(dy) < REX_BITE_RANGE_Y) {
         foe.st = 'bite';
         foe.t = 0;
       }
     } else {
-      if (foe.t % 200 === 0 && Math.random() < 0.5) foe.face *= -1;
+      if (foe.t % REX_TURN_INTERVAL === 0 && Math.random() < 0.5) foe.face *= -1;
       if (edgeAhead(foe)) foe.face *= -1;
-      foe.vx += (foe.face * 0.35 - foe.vx) * 0.05;
+      foe.vx += (foe.face * REX_WANDER_SPEED - foe.vx) * REX_WANDER_STEER;
     }
-    if (foe.onGround && Math.abs(foe.vx) > 0.3 && foe.t % 28 === 0 && dist < 12 * TILE_SIZE) {
+    if (
+      foe.onGround &&
+      Math.abs(foe.vx) > REX_FOOTFALL_MIN_SPEED &&
+      foe.t % REX_FOOTFALL_INTERVAL === 0 &&
+      dist < REX_FOOTFALL_RANGE
+    ) {
       sfx.stomp();
-      shake = Math.max(shake, dist < 6 * TILE_SIZE ? 3 : 1.5);
+      shake = Math.max(shake, dist < REX_FOOTFALL_NEAR ? REX_FOOTFALL_SHAKE_NEAR : REX_FOOTFALL_SHAKE_FAR);
     }
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.onGround && hunt) foe.vy = -4;
+    if (foe.onGround && hunt) foe.vy = -REX_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 8) {
+    if (player.vy > 1 && player.y + player.h - foe.y < REX_STOMP_DEPTH) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -5;
+      player.vy = -REX_STOMP_BOUNCE;
       player.peak = player.y;
     } else hurt(1, 'cRex', foeCenterX);
   }
-  return hunt ? 1 : 0;
+  return hunt ? REX_THREAT : 0;
+}
+// Knights march up to you and swing their sword.
+const KNIGHT_SIGHT_RANGE = 7 * TILE_SIZE;
+const KNIGHT_MEMORY = 180;
+const KNIGHT_SWING_SLOWDOWN = 0.6;
+// The sword hits this many steps into the swing, which lasts until the second value.
+const KNIGHT_SWING_HITS_AT = 22;
+const KNIGHT_SWING_STEPS = 36;
+const KNIGHT_SWING_COOLDOWN = 40;
+const KNIGHT_TURN_DEAD_ZONE = 3;
+const KNIGHT_MARCH_SPEED = 0.9;
+const KNIGHT_MARCH_STEER = 0.12;
+const KNIGHT_SWING_RANGE_X = 1.5 * TILE_SIZE;
+const KNIGHT_SWING_RANGE_Y = TILE_SIZE;
+// A patrolling knight turns round every this many steps.
+const KNIGHT_PATROL_TURN_INTERVAL = 180;
+const KNIGHT_PATROL_SPEED = 0.3;
+const KNIGHT_PATROL_STEER = 0.08;
+const KNIGHT_HOP_SPEED = 3.4;
+const KNIGHT_STOMP_DEPTH = 7;
+const KNIGHT_STOMP_DAMAGE = 1;
+const KNIGHT_THREAT = 0.6;
+// The sword reaches 16 px in front and 4 px above the helmet.
+function knightSwordBox(foe) {
+  return { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 4, w: 18, h: foe.h + 4 };
 }
 function updateKnight(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe, 0.32, 7);
+  applyGravity(foe, LIGHT_BEAST_GRAVITY, BEAST_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
-  const hunt = (sees && dist < 7 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 180 && (dx || dy));
+  const hunt = isHuntingPlayer(foe, sees, dist, dx, dy, KNIGHT_SIGHT_RANGE, KNIGHT_MEMORY);
   if (foe.st === 'swing') {
-    foe.vx *= 0.6;
-    if (foe.t === 22) {
+    foe.vx *= KNIGHT_SWING_SLOWDOWN;
+    if (foe.t === KNIGHT_SWING_HITS_AT) {
       sfx.whip();
-      const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 4, w: 18, h: foe.h + 4 };
-      if (state === 'play' && overlap(player, box)) hurt(1, 'cKnight', foeCenterX);
+      if (state === 'play' && overlap(player, knightSwordBox(foe))) hurt(1, 'cKnight', foeCenterX);
     }
-    if (foe.t > 36) {
+    if (foe.t > KNIGHT_SWING_STEPS) {
       foe.st = 'guard';
-      foe.cd = 40;
+      foe.cd = KNIGHT_SWING_COOLDOWN;
     }
   } else {
     if (hunt) {
-      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
-      foe.vx += (foe.face * 0.9 - foe.vx) * 0.12;
-      if (foe.cd <= 0 && Math.abs(dx) < 1.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE) {
+      if (Math.abs(dx) > KNIGHT_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * KNIGHT_MARCH_SPEED - foe.vx) * KNIGHT_MARCH_STEER;
+      if (foe.cd <= 0 && Math.abs(dx) < KNIGHT_SWING_RANGE_X && Math.abs(dy) < KNIGHT_SWING_RANGE_Y) {
         foe.st = 'swing';
         foe.t = 0;
       }
     } else {
-      if (foe.t % 180 === 0) foe.face *= -1;
+      if (foe.t % KNIGHT_PATROL_TURN_INTERVAL === 0) foe.face *= -1;
       if (edgeAhead(foe)) foe.face *= -1;
-      foe.vx += (foe.face * 0.3 - foe.vx) * 0.08;
+      foe.vx += (foe.face * KNIGHT_PATROL_SPEED - foe.vx) * KNIGHT_PATROL_STEER;
     }
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.onGround && hunt) foe.vy = -3.4;
+    if (foe.onGround && hunt) foe.vy = -KNIGHT_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, foeCenterX, 7, 1))
+  if (state === 'play' && overlap(player, foe) && !stompBeast(foe, KNIGHT_STOMP_DEPTH, KNIGHT_STOMP_DAMAGE))
     hurt(1, 'cKnight', foeCenterX);
-  return hunt ? 0.6 : 0;
+  return hunt ? KNIGHT_THREAT : 0;
 }
+// Mammoths graze in peace until you come close or hurt one; then they trumpet and charge.
+const MAMMOTH_GRAZE_TURN_INTERVAL = 240;
+const MAMMOTH_GRAZE_SPEED = 0.25;
+const MAMMOTH_GRAZE_STEER = 0.05;
+// It notices the player this far away sideways and up or down.
+const MAMMOTH_NOTICE_RANGE = 5 * TILE_SIZE;
+const MAMMOTH_NOTICE_RANGE_Y = 2 * TILE_SIZE;
+const MAMMOTH_WARN_SLOWDOWN = 0.8;
+const MAMMOTH_WARN_STEPS = 40;
+const MAMMOTH_CHARGE_SPEED = 2.6;
+const MAMMOTH_CHARGE_STEER = 0.12;
+const MAMMOTH_FOOTFALL_INTERVAL = 16;
+const MAMMOTH_FOOTFALL_SHAKE = 2.5;
+const MAMMOTH_CHARGE_STEPS = 80;
+const MAMMOTH_CHARGE_COOLDOWN = 140;
+// After a charge it keeps this share of its speed.
+const MAMMOTH_CHARGE_END_SLOWDOWN = 0.3;
+const MAMMOTH_WALL_HIT_SHAKE = 4;
+// Landing on a mammoth does not hurt it; the player just bounces off its back.
+const MAMMOTH_STOMP_DEPTH = 8;
+const MAMMOTH_STOMP_BOUNCE = 5.5;
+const MAMMOTH_CHARGE_DAMAGE = 2;
+// A charge throws the player: sideways and up, without control for this many steps.
+const MAMMOTH_THROW_SPEED = 5;
+const MAMMOTH_THROW_UP_SPEED = 3.5;
+const MAMMOTH_THROW_STEPS = 20;
+const MAMMOTH_THREAT = 0.9;
 function updateMammoth(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe, 0.35, 7);
+  applyGravity(foe, HEAVY_BEAST_GRAVITY, BEAST_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'graze') {
-    if (foe.t % 240 === 0 && Math.random() < 0.5) foe.face *= -1;
+    if (foe.t % MAMMOTH_GRAZE_TURN_INTERVAL === 0 && Math.random() < 0.5) foe.face *= -1;
     if (edgeAhead(foe)) foe.face *= -1;
-    foe.vx += (foe.face * 0.25 - foe.vx) * 0.05;
-    if (foe.cd <= 0 && ((sees && dist < 5 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) || foe.hurt > 0)) {
+    foe.vx += (foe.face * MAMMOTH_GRAZE_SPEED - foe.vx) * MAMMOTH_GRAZE_STEER;
+    const noticesPlayer = sees && dist < MAMMOTH_NOTICE_RANGE && Math.abs(dy) < MAMMOTH_NOTICE_RANGE_Y;
+    if (foe.cd <= 0 && (noticesPlayer || foe.hurt > 0)) {
       foe.st = 'warn';
       foe.t = 0;
       foe.face = Math.sign(dx) || foe.face;
       sfx.trumpet();
     }
   } else if (foe.st === 'warn') {
-    foe.vx *= 0.8;
-    if (foe.t > 40) {
+    foe.vx *= MAMMOTH_WARN_SLOWDOWN;
+    if (foe.t > MAMMOTH_WARN_STEPS) {
       foe.st = 'charge';
       foe.t = 0;
     }
   } else {
-    foe.vx += (foe.face * 2.6 - foe.vx) * 0.12;
-    if (foe.onGround && foe.t % 16 === 0) {
+    foe.vx += (foe.face * MAMMOTH_CHARGE_SPEED - foe.vx) * MAMMOTH_CHARGE_STEER;
+    if (foe.onGround && foe.t % MAMMOTH_FOOTFALL_INTERVAL === 0) {
       sfx.stomp();
-      shake = Math.max(shake, 2.5);
+      shake = Math.max(shake, MAMMOTH_FOOTFALL_SHAKE);
     }
-    if (foe.t > 80 || foe.hitX) {
+    if (foe.t > MAMMOTH_CHARGE_STEPS || foe.hitX) {
       foe.st = 'graze';
-      foe.cd = 140;
-      foe.vx *= 0.3;
-      if (foe.hitX) shake = Math.max(shake, 4);
+      foe.cd = MAMMOTH_CHARGE_COOLDOWN;
+      foe.vx *= MAMMOTH_CHARGE_END_SLOWDOWN;
+      if (foe.hitX) shake = Math.max(shake, MAMMOTH_WALL_HIT_SHAKE);
     }
   }
   move(foe);
   if (foe.hitX && foe.st === 'graze') foe.face *= -1;
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 8) {
-      player.vy = -5.5;
+    if (player.vy > 1 && player.y + player.h - foe.y < MAMMOTH_STOMP_DEPTH) {
+      player.vy = -MAMMOTH_STOMP_BOUNCE;
       player.peak = player.y;
     } else {
-      hurt(foe.st === 'charge' ? 2 : 1, 'cMammoth', foeCenterX);
+      hurt(foe.st === 'charge' ? MAMMOTH_CHARGE_DAMAGE : 1, 'cMammoth', foeCenterX);
       if (foe.st === 'charge') {
-        player.vx = foe.face * 5;
-        player.vy = -3.5;
-        player.launch = 20;
+        player.vx = foe.face * MAMMOTH_THROW_SPEED;
+        player.vy = -MAMMOTH_THROW_UP_SPEED;
+        player.launch = MAMMOTH_THROW_STEPS;
       }
     }
   }
-  return foe.st === 'charge' ? 0.9 : 0;
+  return foe.st === 'charge' ? MAMMOTH_THREAT : 0;
 }
 
 /* ------------------------------------------------ drawing */

@@ -119,8 +119,7 @@ function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
   applyGravity(foe, BUG_GRAVITY, BUG_MAX_FALL_SPEED);
   if (foe.bite > 0) foe.bite--;
-  const chase =
-    (sees && dist < ANT_CHASE_RANGE) || (foe.mt !== undefined && frame - foe.mt < ANT_MEMORY && (dx || dy));
+  const chase = isHuntingPlayer(foe, sees, dist, dx, dy, ANT_CHASE_RANGE, ANT_MEMORY);
   if (foe.onGround) {
     if (chase && foe.bite <= 0) {
       if (Math.abs(dx) > ANT_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
@@ -179,7 +178,6 @@ const SCORPION_STRIKE_STEPS = 14;
 const SCORPION_STING_COOLDOWN = 80;
 const SCORPION_POISON_STEPS = 360;
 const SCORPION_HOP_SPEED = 3;
-const SCORPION_STOMP_MIN_FALL_SPEED = 1;
 const SCORPION_STOMP_DEPTH = 6;
 const SCORPION_STOMP_BOUNCE = 4.4;
 const SCORPION_THREAT = 0.45;
@@ -233,11 +231,7 @@ function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (
-      player.vy > SCORPION_STOMP_MIN_FALL_SPEED &&
-      player.y + player.h - foe.y < SCORPION_STOMP_DEPTH &&
-      !player.climb
-    ) {
+    if (isStomping(foe, SCORPION_STOMP_DEPTH)) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -SCORPION_STOMP_BOUNCE;
       player.peak = player.y;
