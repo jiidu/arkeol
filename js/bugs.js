@@ -87,59 +87,115 @@ function spawnBugs(layer, gen) {
   }
 }
 
+// Both kinds of bug fall the same way.
+const BUG_GRAVITY = 0.3;
+const BUG_MAX_FALL_SPEED = 6;
+
 /* ants: wander, then swarm toward you and nip; easy to squash */
+const ANT_CHASE_RANGE = 6 * TILE_SIZE;
+// Steps an ant keeps chasing after it last saw the player.
+const ANT_MEMORY = 120;
+// The player must be this many pixels to one side before an ant turns to face them.
+const ANT_TURN_DEAD_ZONE = 3;
+const ANT_CHASE_SPEED = 1.15;
+// After a bite the ant backs off at this speed until it can bite again.
+const ANT_BACK_OFF_SPEED = 0.6;
+const ANT_WANDER_SPEED = 0.45;
+// Chance per step that a wandering ant turns round.
+const ANT_TURN_CHANCE = 0.008;
+// How far past its centre an ant looks for the edge of a ledge.
+const ANT_LEDGE_LOOK_AHEAD = 5;
+const ANT_HOP_SPEED = 3.2;
+const ANT_CLICK_INTERVAL = 40;
+const ANT_CLICK_RANGE = 5 * TILE_SIZE;
+const ANT_BITE_COOLDOWN = 70;
+const FIRE_ANT_POISON_STEPS = 200;
+// A stomp needs the player falling at least this fast, with their feet at most this deep in the ant.
+const ANT_STOMP_MIN_FALL_SPEED = 0.8;
+const ANT_STOMP_DEPTH = 6;
+const ANT_STOMP_BOUNCE = 3.6;
+const ANT_THREAT = 0.15;
 function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe, 0.3, 6);
+  applyGravity(foe, BUG_GRAVITY, BUG_MAX_FALL_SPEED);
   if (foe.bite > 0) foe.bite--;
   const chase =
-    (sees && dist < 6 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 120 && (dx || dy));
+    (sees && dist < ANT_CHASE_RANGE) || (foe.mt !== undefined && frame - foe.mt < ANT_MEMORY && (dx || dy));
   if (foe.onGround) {
     if (chase && foe.bite <= 0) {
-      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
-      foe.vx = foe.face * 1.15;
+      if (Math.abs(dx) > ANT_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx = foe.face * ANT_CHASE_SPEED;
     } else if (foe.bite > 0) {
-      foe.vx = -foe.face * 0.6;
+      foe.vx = -foe.face * ANT_BACK_OFF_SPEED;
     } else {
-      if (Math.random() < 0.008) foe.face *= -1;
-      foe.vx = foe.face * 0.45;
+      if (Math.random() < ANT_TURN_CHANCE) foe.face *= -1;
+      foe.vx = foe.face * ANT_WANDER_SPEED;
     }
     // turn round at ledges unless chasing
-    const aheadX = Math.floor((foeCenterX + foe.face * 5) / TILE_SIZE),
+    const aheadX = Math.floor((foeCenterX + foe.face * ANT_LEDGE_LOOK_AHEAD) / TILE_SIZE),
       aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
     if (!chase && !isSolid(aheadX, aheadY)) foe.face *= -1;
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.onGround && chase) foe.vy = -3.2;
+    if (foe.onGround && chase) foe.vy = -ANT_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (chase && foe.t % 40 === 0 && dist < 5 * TILE_SIZE) sfx.antClick();
+  if (chase && foe.t % ANT_CLICK_INTERVAL === 0 && dist < ANT_CLICK_RANGE) sfx.antClick();
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 0.8 && player.y + player.h - foe.y < 6 && !player.climb) {
+    if (
+      player.vy > ANT_STOMP_MIN_FALL_SPEED &&
+      player.y + player.h - foe.y < ANT_STOMP_DEPTH &&
+      !player.climb
+    ) {
       killFoe(foe, 'stomp');
-      player.vy = -3.6;
+      player.vy = -ANT_STOMP_BOUNCE;
       player.peak = player.y;
     } else if (foe.bite <= 0) {
-      if (foe.fire) poisonHit(1, 'cAnt', foeCenterX, 200);
+      if (foe.fire) poisonHit(1, 'cAnt', foeCenterX, FIRE_ANT_POISON_STEPS);
       else hurt(1, 'cAnt', foeCenterX);
-      foe.bite = 70;
+      foe.bite = ANT_BITE_COOLDOWN;
     }
   }
-  return chase ? 0.15 : 0;
+  return chase ? ANT_THREAT : 0;
 }
 
 /* scorpions: creep closer, raise the tail (that is your warning), then sting */
+const SCORPION_SIGHT_RANGE = 7 * TILE_SIZE;
+// The scorpion starts its sting when the player is within this distance sideways and up or down.
+const SCORPION_STING_RANGE_X = 1.9 * TILE_SIZE;
+const SCORPION_STING_RANGE_Y = 14;
+const SCORPION_TURN_DEAD_ZONE = 4;
+const SCORPION_CREEP_SPEED = 0.7;
+const SCORPION_WANDER_SPEED = 0.3;
+const SCORPION_TURN_CHANCE = 0.006;
+const SCORPION_LEDGE_LOOK_AHEAD = 9;
+// While the tail is raised the scorpion keeps this share of its speed each step.
+const SCORPION_RAISE_SLOWDOWN = 0.6;
+// Steps with the tail raised (the warning), steps the sting lasts, then steps before the next one.
+const SCORPION_RAISE_STEPS = 30;
+const SCORPION_STRIKE_STEPS = 14;
+const SCORPION_STING_COOLDOWN = 80;
+const SCORPION_POISON_STEPS = 360;
+const SCORPION_HOP_SPEED = 3;
+const SCORPION_STOMP_MIN_FALL_SPEED = 1;
+const SCORPION_STOMP_DEPTH = 6;
+const SCORPION_STOMP_BOUNCE = 4.4;
+const SCORPION_THREAT = 0.45;
+// The tail reaches 16 px past the front claws and 12 px above the back.
+function scorpionStingBox(foe) {
+  return { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 12, w: 18, h: 22 };
+}
 function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  applyGravity(foe, 0.3, 6);
+  applyGravity(foe, BUG_GRAVITY, BUG_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
-  const near = Math.abs(dx) < 1.9 * TILE_SIZE && Math.abs(dy) < 14;
+  const near = Math.abs(dx) < SCORPION_STING_RANGE_X && Math.abs(dy) < SCORPION_STING_RANGE_Y;
   if (foe.st === 'walk') {
-    if (sees && dist < 7 * TILE_SIZE) {
-      if (Math.abs(dx) > 4) foe.face = Math.sign(dx);
-      foe.vx = foe.face * 0.7;
+    if (sees && dist < SCORPION_SIGHT_RANGE) {
+      if (Math.abs(dx) > SCORPION_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx = foe.face * SCORPION_CREEP_SPEED;
       if (near && foe.cd <= 0 && foe.onGround) {
         foe.st = 'raise';
         foe.t = 0;
@@ -148,42 +204,46 @@ function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
       }
     } else {
       if (foe.onGround) {
-        if (Math.random() < 0.006) foe.face *= -1;
-        foe.vx = foe.face * 0.3;
-        const aheadX = Math.floor((foeCenterX + foe.face * 9) / TILE_SIZE),
+        if (Math.random() < SCORPION_TURN_CHANCE) foe.face *= -1;
+        foe.vx = foe.face * SCORPION_WANDER_SPEED;
+        const aheadX = Math.floor((foeCenterX + foe.face * SCORPION_LEDGE_LOOK_AHEAD) / TILE_SIZE),
           aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
         if (!isSolid(aheadX, aheadY)) foe.face *= -1;
       }
     }
   } else if (foe.st === 'raise') {
-    foe.vx *= 0.6;
-    if (foe.t > 30) {
+    foe.vx *= SCORPION_RAISE_SLOWDOWN;
+    if (foe.t > SCORPION_RAISE_STEPS) {
       foe.st = 'strike';
       foe.t = 0;
       sfx.sting();
-      const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 12, w: 18, h: 22 };
-      if (state === 'play' && overlap(player, box)) poisonHit(1, 'cSting', foeCenterX, 360);
+      if (state === 'play' && overlap(player, scorpionStingBox(foe)))
+        poisonHit(1, 'cSting', foeCenterX, SCORPION_POISON_STEPS);
     }
   } else {
-    if (foe.t > 14) {
+    if (foe.t > SCORPION_STRIKE_STEPS) {
       foe.st = 'walk';
-      foe.cd = 80;
+      foe.cd = SCORPION_STING_COOLDOWN;
     }
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.st === 'walk' && foe.onGround && sees) foe.vy = -3;
+    if (foe.st === 'walk' && foe.onGround && sees) foe.vy = -SCORPION_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
+    if (
+      player.vy > SCORPION_STOMP_MIN_FALL_SPEED &&
+      player.y + player.h - foe.y < SCORPION_STOMP_DEPTH &&
+      !player.climb
+    ) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -4.4;
+      player.vy = -SCORPION_STOMP_BOUNCE;
       player.peak = player.y;
     } else if (foe.st !== 'strike') hurt(1, 'cSting', foeCenterX);
   }
-  return sees && dist < 7 * TILE_SIZE ? 0.45 : 0;
+  return sees && dist < SCORPION_SIGHT_RANGE ? SCORPION_THREAT : 0;
 }
 
 /* ------------------------------------------------ drawing */
