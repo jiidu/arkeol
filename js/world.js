@@ -1676,9 +1676,9 @@ function buildLevel() {
   if (domain) domainArrive();
   else if (bottom)
     showToast(
-      TL('The bottom of the world', 'Maailman pohja'),
-      TL('There is no door here.', 'Täällä ei ole ovea.'),
-      TL('Layer ', 'Kerros ') + level
+      inLanguage('The bottom of the world', 'Maailman pohja'),
+      inLanguage('There is no door here.', 'Täällä ei ole ovea.'),
+      inLanguage('Layer ', 'Kerros ') + level
     );
 }
 function newGame() {

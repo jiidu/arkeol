@@ -203,12 +203,12 @@ function domainArrive() {
   }
   showToast(
     domain.kind === 'philo'
-      ? TL("The philosopher's domain", 'Filosofin domaini')
+      ? inLanguage("The philosopher's domain", 'Filosofin domaini')
       : domain.kind === 'traveler'
-        ? TL("The traveller's domain", 'Matkailijan domaini')
-        : TL("The fisher's domain", 'Kalastajan domaini'),
-    TL('Open sky. Rest as long as you like.', 'Avoin taivas. Lepää niin kauan kuin haluat.'),
-    TL('Layer ', 'Kerros ') + level
+        ? inLanguage("The traveller's domain", 'Matkailijan domaini')
+        : inLanguage("The fisher's domain", 'Kalastajan domaini'),
+    inLanguage('Open sky. Rest as long as you like.', 'Avoin taivas. Lepää niin kauan kuin haluat.'),
+    inLanguage('Layer ', 'Kerros ') + level
   );
   levelMusic = 'camp';
   Music.play('camp');
@@ -337,15 +337,15 @@ function startEnding() {
     C('ARKEOL', 'eTitle'),
     C('Arkeol by JP Hakoluoto', 'eBy'),
     '<br>',
-    C(TL('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
+    C(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
     C(
-      TL(
+      inLanguage(
         'It was warm down there. It smelled of summer and coffee.',
         'Siellä oli lämmintä. Tuoksui kesältä ja kahvilta.'
       )
     ),
     '<br>',
-    C(TL('With', 'Mukana'), 'eHead'),
+    C(inLanguage('With', 'Mukana'), 'eHead'),
     ...[
       'coffee',
       'fisher',
@@ -359,18 +359,18 @@ function startEnding() {
       'alien',
       'baker',
     ].map(k => C(tr(NPC_TITLE[k]))),
-    C(TL('The merchant', 'Kauppias')),
-    C(TL('The junk dealer', 'Romukauppias')),
+    C(inLanguage('The merchant', 'Kauppias')),
+    C(inLanguage('The junk dealer', 'Romukauppias')),
     '<br>',
-    C(TL('Expedition', 'Retkikunta'), 'eHead'),
-    C(TL('Money: ', 'Rahaa: ') + formatMoney(player.money)),
-    C(TL('Relics found: ', 'Reliikkejä: ') + relicsRun),
-    C(TL('Layers: ', 'Kerroksia: ') + LAST_LAYER),
+    C(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
+    C(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
+    C(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
+    C(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
     '<br>',
-    C(TL('and you.', 'ja sinä.'), 'eYou'),
+    C(inLanguage('and you.', 'ja sinä.'), 'eYou'),
     '<br>',
     '<br>',
-    `<button type="button" class="btn" id="endBack">${escapeHtml(TL('Back to the surface', 'Takaisin pinnalle'))}</button>`,
+    `<button type="button" class="btn" id="endBack">${escapeHtml(inLanguage('Back to the surface', 'Takaisin pinnalle'))}</button>`,
   ].join('');
   setTimeout(() => {
     el.classList.add('roll');

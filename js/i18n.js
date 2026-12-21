@@ -656,3 +656,5 @@ const t = (k, ...a) => {
   return typeof s === 'function' ? s(...a) : s;
 };
 const tr = v => (v && typeof v === 'object' && !Array.isArray(v) ? (v[LANG] ?? v.en) : v);
+// For a text written inline in both languages, where a {en, fi} object would be clumsy.
+const inLanguage = (en, fi) => (LANG === 'fi' ? fi : en);

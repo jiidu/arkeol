@@ -929,10 +929,6 @@ function voidLight(hole, glows) {
   }
 }
 
-function tr2(o, l) {
-  return o[l] || o.en;
-}
-
 /* ================================================= the walls of the other side: staring eyes, veins and reaching tentacles */
 function spawnTentacles(ri) {
   let n = 0;

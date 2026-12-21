@@ -214,15 +214,15 @@ function alienTalk(npc) {
       player.hasDrill = true;
       player.drill = 3;
       player.fuel = 100;
-      gift = TL('Laser drill', 'Laserpora');
+      gift = inLanguage('Laser drill', 'Laserpora');
     } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
-      gift = TL('Laser pistol', 'Laserase');
+      gift = inLanguage('Laser pistol', 'Laserase');
     } else {
       player.fuel = 100;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
-      gift = TL('A map of this layer', 'Tämän kerroksen kartta');
+      gift = inLanguage('A map of this layer', 'Tämän kerroksen kartta');
     }
     renderHotbar();
     setTimeout(() => {
@@ -230,7 +230,7 @@ function alienTalk(npc) {
     }, 500);
   }
   const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
+  el.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(inLanguage('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
   el.hidden = false;
   clearTimeout(talkHideTimer);
   for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);

@@ -15,7 +15,6 @@ let inTent = false,
     store.maxLayer = saved.maxLayer || 1;
   }
 })();
-const TL = (en, fi) => (LANG === 'fi' ? fi : en);
 
 BGS.tent = bgSet([96, 70, 44], 3900);
 TEXB.tent = biomeSet([120, 90, 56], [176, 146, 100], [150, 120, 80], [210, 180, 130], 4000);
@@ -165,13 +164,13 @@ function drawLayerShot(c, L, info) {
 function openAlbum() {
   const shots = store.shots || {},
     max = store.maxLayer || 1;
-  let html = `<h2 style="margin:0 0 12px">${escapeHtml(TL('Layer album', 'Kerrosalbumi'))}</h2><div class="album">`;
+  let html = `<h2 style="margin:0 0 12px">${escapeHtml(inLanguage('Layer album', 'Kerrosalbumi'))}</h2><div class="album">`;
   const cleared = Object.keys(shots)
     .map(Number)
     .filter(L => L >= 2 && L < max)
     .sort((a, b) => a - b);
   for (const L of cleared)
-    html += `<button type="button" class="ashot" data-l="${L}"><canvas data-shot="${L}"></canvas><b>${escapeHtml(TL('Layer ', 'Kerros ') + L)}</b><span>${escapeHtml(t('b_' + (shots[L].b === 'void' ? 'normal' : shots[L].b)))}</span></button>`;
+    html += `<button type="button" class="ashot" data-l="${L}"><canvas data-shot="${L}"></canvas><b>${escapeHtml(inLanguage('Layer ', 'Kerros ') + L)}</b><span>${escapeHtml(t('b_' + (shots[L].b === 'void' ? 'normal' : shots[L].b)))}</span></button>`;
   html += '</div>';
   openModal(html, true);
   document.querySelectorAll('[data-shot]').forEach(c => {
@@ -302,9 +301,9 @@ function buildTentRoom() {
   cam.y = player.y - viewHeight / 2;
   clampCam();
   showToast(
-    TL('The tent', 'Teltta'),
-    TL('Quiet. Warm. Safe for a while.', 'Hiljaista. Lämmintä. Turvassa hetken.'),
-    TL('Camp', 'Leiri')
+    inLanguage('The tent', 'Teltta'),
+    inLanguage('Quiet. Warm. Safe for a while.', 'Hiljaista. Lämmintä. Turvassa hetken.'),
+    inLanguage('Camp', 'Leiri')
   );
   Music.play('tent');
 }
@@ -317,23 +316,29 @@ function tentScreen(id, tab) {
   openScreen(id);
 }
 const TENT_ACTS = {
-  tflap: { h: () => TL('E: go outside', 'E: mene ulos'), go: () => leaveTent() },
+  tflap: { h: () => inLanguage('E: go outside', 'E: mene ulos'), go: () => leaveTent() },
   relicshelf: {
-    h: () => TL('E: admire your relics', 'E: ihastele reliikkejä'),
+    h: () => inLanguage('E: admire your relics', 'E: ihastele reliikkejä'),
     go: () => tentScreen('archive', 'relics'),
   },
   photoboard: {
-    h: () => TL('E: look at the photographs', 'E: katsele valokuvia'),
+    h: () => inLanguage('E: look at the photographs', 'E: katsele valokuvia'),
     go: () => tentScreen('archive', 'photos'),
   },
-  albumtable: { h: () => TL('E: open the layer album', 'E: avaa kerrosalbumi'), go: () => openAlbum() },
-  trunk: { h: () => TL('E: change clothes', 'E: vaihda vaatteita'), go: () => tentScreen('wardrobe') },
+  albumtable: {
+    h: () => inLanguage('E: open the layer album', 'E: avaa kerrosalbumi'),
+    go: () => openAlbum(),
+  },
+  trunk: {
+    h: () => inLanguage('E: change clothes', 'E: vaihda vaatteita'),
+    go: () => tentScreen('wardrobe'),
+  },
   cot: {
-    h: () => TL('E: rest for a moment', 'E: lepää hetki'),
+    h: () => inLanguage('E: rest for a moment', 'E: lepää hetki'),
     go: () => {
       player.hp = Math.max(player.hp, player.maxHp);
       player.poison = 0;
-      floatText(player.x + 5, player.y - 10, TL('Rested', 'Levännyt'), '#ffe0b0');
+      floatText(player.x + 5, player.y - 10, inLanguage('Rested', 'Levännyt'), '#ffe0b0');
       sfx.tea && sfx.tea();
     },
   },
@@ -342,7 +347,7 @@ function tentHint(p, cx) {
   if (!inTent) {
     if (level === 1 && surf && !inVoid && !inDebug && nearTent()) {
       if (hit.act) enterTent();
-      return TL('E: go into the tent', 'E: mene telttaan');
+      return inLanguage('E: go into the tent', 'E: mene telttaan');
     }
     return '';
   }

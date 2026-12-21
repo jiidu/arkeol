@@ -8,12 +8,16 @@
 let inDebug = false,
   DBG = null; // DBG: forced options for the next generated layer {biome, era, shop, junk, bake, dragon}
 
-const L2 = (en, fi) => (LANG === 'fi' ? fi : en);
 function debugDoors() {
   const D = [];
   // hall A: every layer
   for (let n = 1; n <= 15; n++)
-    D.push({ hall: 0, tag: '' + n, label: () => L2('Layer ', 'Kerros ') + n, go: () => goLayer(n, null) });
+    D.push({
+      hall: 0,
+      tag: '' + n,
+      label: () => inLanguage('Layer ', 'Kerros ') + n,
+      go: () => goLayer(n, null),
+    });
   // hall B: biomes and eras
   for (const [b, en, fi] of [
     ['normal', 'Earth', 'Multa'],
@@ -23,7 +27,7 @@ function debugDoors() {
     ['shroom', 'Shrooms', 'Sienet'],
     ['desert', 'Desert', 'Aavikko'],
   ])
-    D.push({ hall: 1, label: () => L2(en, fi), go: () => goLayer(4, { biome: b }) });
+    D.push({ hall: 1, label: () => inLanguage(en, fi), go: () => goLayer(4, { biome: b }) });
   for (const [e, en, fi] of [
     ['stone', 'Stone Age', 'Kivikausi'],
     ['roman', 'Rome', 'Rooma'],
@@ -31,30 +35,50 @@ function debugDoors() {
     ['future', 'Future', 'Tulevaisuus'],
     ['dino', 'Dinosaurs', 'Dinosaurukset'],
   ])
-    D.push({ hall: 1, label: () => L2(en, fi), go: () => goLayer(5, { era: e }) });
+    D.push({ hall: 1, label: () => inLanguage(en, fi), go: () => goLayer(5, { era: e }) });
   // hall C: people, beasts and the other side
-  D.push({ hall: 2, label: () => L2("Sabu's shop", 'Sabun kauppa'), go: () => goLayer(3, { shop: 1 }) });
-  D.push({ hall: 2, label: () => L2("Reijo's scrap", 'Reijon romu'), go: () => goLayer(3, { junk: 1 }) });
-  D.push({ hall: 2, label: () => L2('Bakery', 'Leipomo'), go: () => goLayer(3, { bake: 1 }) });
-  D.push({ hall: 2, label: () => L2('Dragon', 'Lohikäärme'), go: () => goLayer(9, { dragon: 1 }) });
   D.push({
     hall: 2,
-    label: () => L2('The other side', 'Toinen puoli'),
+    label: () => inLanguage("Sabu's shop", 'Sabun kauppa'),
+    go: () => goLayer(3, { shop: 1 }),
+  });
+  D.push({
+    hall: 2,
+    label: () => inLanguage("Reijo's scrap", 'Reijon romu'),
+    go: () => goLayer(3, { junk: 1 }),
+  });
+  D.push({ hall: 2, label: () => inLanguage('Bakery', 'Leipomo'), go: () => goLayer(3, { bake: 1 }) });
+  D.push({ hall: 2, label: () => inLanguage('Dragon', 'Lohikäärme'), go: () => goLayer(9, { dragon: 1 }) });
+  D.push({
+    hall: 2,
+    label: () => inLanguage('The other side', 'Toinen puoli'),
     go: () => {
       state = 'play';
       enterVoid({ tx: 0, ty: 0 });
     },
   });
-  D.push({ hall: 2, label: () => L2('Philosopher', 'Filosofi'), go: () => goLayer(5, { domain: 'philo' }) });
-  D.push({ hall: 2, label: () => L2('Fisher', 'Kalastaja'), go: () => goLayer(5, { domain: 'fisher' }) });
   D.push({
     hall: 2,
-    label: () => L2('Traveller', 'Matkailija'),
+    label: () => inLanguage('Philosopher', 'Filosofi'),
+    go: () => goLayer(5, { domain: 'philo' }),
+  });
+  D.push({
+    hall: 2,
+    label: () => inLanguage('Fisher', 'Kalastaja'),
+    go: () => goLayer(5, { domain: 'fisher' }),
+  });
+  D.push({
+    hall: 2,
+    label: () => inLanguage('Traveller', 'Matkailija'),
     go: () => goLayer(5, { domain: 'traveler' }),
   });
-  D.push({ hall: 2, label: () => L2('People', 'Ihmiset'), go: () => goLayer(6, { people: 1 }) });
-  D.push({ hall: 2, label: () => L2('The bottom', 'Pohja'), go: () => goLayer(LAST_LAYER, null) });
-  D.push({ hall: 2, label: () => L2('Back to camp', 'Takaisin leiriin'), go: () => goLayer(1, null) });
+  D.push({ hall: 2, label: () => inLanguage('People', 'Ihmiset'), go: () => goLayer(6, { people: 1 }) });
+  D.push({ hall: 2, label: () => inLanguage('The bottom', 'Pohja'), go: () => goLayer(LAST_LAYER, null) });
+  D.push({
+    hall: 2,
+    label: () => inLanguage('Back to camp', 'Takaisin leiriin'),
+    go: () => goLayer(1, null),
+  });
   return D;
 }
 
@@ -161,11 +185,11 @@ function buildDebugRoom() {
   clampCam();
   showToast(
     'DEBUG',
-    L2(
+    inLanguage(
       'Doors to every layer, biome and dimension',
       'Ovet kaikkiin kerroksiin, maailmoihin ja ulottuvuuksiin'
     ),
-    L2('Hidden hall', 'Salainen halli')
+    inLanguage('Hidden hall', 'Salainen halli')
   );
   Music.play(levelTrack());
 }
