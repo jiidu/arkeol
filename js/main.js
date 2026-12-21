@@ -14,11 +14,11 @@ function applyLang() {
     el.setAttribute('aria-label', txt);
     el.innerHTML = '';
     [...txt].forEach((c, i) => {
-      const sp = document.createElement('span');
-      sp.textContent = c === ' ' ? '\u00a0' : c;
-      sp.style.setProperty('--i', i);
-      sp.setAttribute('aria-hidden', 'true');
-      el.append(sp);
+      const element = document.createElement('span');
+      element.textContent = c === ' ' ? '\u00a0' : c;
+      element.style.setProperty('--i', i);
+      element.setAttribute('aria-hidden', 'true');
+      el.append(element);
     });
   });
   document
@@ -146,15 +146,15 @@ function toMenu() {
   Music.play('camp');
 }
 function updateBest() {
-  const rc = $('records');
+  const element = $('records');
   if (!store.runs) {
-    rc.hidden = true;
+    element.hidden = true;
     return;
   }
-  rc.hidden = false;
+  element.hidden = false;
   const it = (v, l) =>
     `<span class="rc"><b${v.length > 7 ? ' class="long"' : ''}>${escapeHtml(v)}</b><small>${escapeHtml(t(l))}</small></span>`;
-  rc.innerHTML =
+  element.innerHTML =
     it(store.best > 0 ? formatMoney(store.best) : '—', 'recBest') +
     it(store.bestDepth ? store.bestDepth + ' m' : '—', 'recDepth') +
     it(String(store.runs), 'recRuns');

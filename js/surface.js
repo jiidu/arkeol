@@ -121,11 +121,11 @@ function drawSky() {
     W = MAP_WIDTH * TILE_SIZE,
     o = skyNow(),
     h = skyState.hour;
-  const g = ctx.createLinearGradient(0, 0, 0, sh);
-  g.addColorStop(0, o.top);
-  g.addColorStop(0.55, o.mid);
-  g.addColorStop(1, o.bot);
-  ctx.fillStyle = g;
+  const gradient = ctx.createLinearGradient(0, 0, 0, sh);
+  gradient.addColorStop(0, o.top);
+  gradient.addColorStop(0.55, o.mid);
+  gradient.addColorStop(1, o.bot);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, sh);
   // stars
   const night = clamp(1 - o.dl * 1.6, 0, 1) * (1 - o.gray);
@@ -270,18 +270,18 @@ let rainG = null,
 function weatherAudio() {
   if (!audioContext || rainG) return;
   const mk = (f, type, q) => {
-    const s = audioContext.createBufferSource();
-    s.buffer = noiseBuf();
-    s.loop = true;
-    const fl = audioContext.createBiquadFilter();
-    fl.type = type;
-    fl.frequency.value = f;
-    fl.Q.value = q;
-    const g = audioContext.createGain();
-    g.gain.value = 0;
-    s.connect(fl).connect(g).connect(audioContext.destination);
-    s.start(audioContext.currentTime + Math.random());
-    return g;
+    const source = audioContext.createBufferSource();
+    source.buffer = noiseBuf();
+    source.loop = true;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = f;
+    filter.Q.value = q;
+    const gain = audioContext.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.start(audioContext.currentTime + Math.random());
+    return gain;
   };
   rainG = mk(2200, 'bandpass', 0.6);
   windG = mk(380, 'lowpass', 0.7);

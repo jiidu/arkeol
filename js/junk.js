@@ -231,12 +231,12 @@ function drawJunkMerchant(merchant) {
   fillRect(x + 12, y + 4 + b, 4, 2, '#8f99a3');
 }
 function drawReijoPortrait(c) {
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   c.width = 32;
   c.height = 32;
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   p(0, 0, 32, 32, '#2a2026');
   p(4, 26, 24, 6, '#3a5a8a');
@@ -383,8 +383,8 @@ function screenPos(wx, wy) {
 }
 function irisRun(from, to, frames, wx, wy, done) {
   iris = { from, to, frames, f: 0, wx, wy, done };
-  const el = $('fade');
-  el.classList.add('iris');
+  const element = $('fade');
+  element.classList.add('iris');
   const tick = () => {
     if (!iris) return;
     iris.f++;
@@ -392,22 +392,22 @@ function irisRun(from, to, frames, wx, wy, done) {
       e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
       r = iris.from + (iris.to - iris.from) * e;
     const p = screenPos(iris.wx, iris.wy);
-    el.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
-    el.style.opacity = 1;
+    element.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
+    element.style.opacity = 1;
     if (k < 1) requestAnimationFrame(tick);
     else {
       const d = iris.done;
       iris = null;
       if (to > 0) {
-        el.style.transition = 'none';
-        el.style.opacity = '0';
-        el.classList.remove('iris');
-        el.style.background = 'transparent';
+        element.style.transition = 'none';
+        element.style.opacity = '0';
+        element.classList.remove('iris');
+        element.style.background = 'transparent';
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            el.style.background = '';
-            el.style.transition = '';
-            el.style.opacity = '';
+            element.style.background = '';
+            element.style.transition = '';
+            element.style.opacity = '';
           })
         );
       }

@@ -38,7 +38,7 @@ function spawnVents(layer, gen) {
   if (layer < 2 && !inVoid) return;
   const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
   let c = 0;
-  for (let a = 0; a < 2500 && c < n; a++) {
+  for (let attempt = 0; attempt < 2500 && c < n; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;

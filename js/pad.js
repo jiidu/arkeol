@@ -6,11 +6,11 @@
 'use strict';
 const gamepad = { on: false, prev: [], held: {}, aim: null, nav: 0 };
 function padToast(txt) {
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 2600);
 }
 addEventListener('gamepadconnected', () => {
   gamepad.on = true;

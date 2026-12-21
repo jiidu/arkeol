@@ -123,7 +123,7 @@ const mkMammoth = (x, y) => ({
 function placeOnFloor(gen, w, h, far, count, mk) {
   const { ri, airFloor } = gen;
   let c = 0;
-  for (let a = 0; a < 2500 && c < count; a++) {
+  for (let attempt = 0; attempt < 2500 && c < count; attempt++) {
     const x = ri(3, MAP_WIDTH - 5),
       y = ri(gen.sy + 3, MAP_HEIGHT - 3);
     if (!gen.far(x, y, far)) continue;

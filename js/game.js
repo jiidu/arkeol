@@ -349,11 +349,11 @@ function keyAim() {
 }
 function mouseAim() {
   if (!mouse.seen) return keyAim();
-  const m = mouseWorld(),
+  const cursor = mouseWorld(),
     cx = player.x + player.w / 2,
     cy = player.y + player.h / 2 - 2;
-  let dx = m.x - cx,
-    dy = m.y - cy;
+  let dx = cursor.x - cx,
+    dy = cursor.y - cy;
   const d = Math.hypot(dx, dy) || 1;
   dx /= d;
   dy /= d;
@@ -556,8 +556,8 @@ function explode(x, y) {
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
-  const d = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
-  if (d < R * 1.35) {
+  const distance = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
+  if (distance < R * 1.35) {
     player.inv = 0;
     hurt(2, 'cBomb', x);
     player.vy = -5;
@@ -589,8 +589,8 @@ function openCrate(crate) {
   if (Math.random() < 0.18) dropMat('beans', crate.x + 6, crate.y + 4);
   if (Math.random() < 0.25) dropMat('scrap', crate.x + 6, crate.y + 4);
   if (Math.random() < 0.12) {
-    const lk = lockedRecipes();
-    if (lk.length) {
+    const locked = lockedRecipes();
+    if (locked.length) {
       pickups.push({
         x: crate.x + 2,
         y: crate.y,
@@ -599,7 +599,7 @@ function openCrate(crate) {
         vx: 0,
         vy: -2,
         kind: 'recipe',
-        rid: pickRandom(lk).id,
+        rid: pickRandom(locked).id,
         value: 0,
         t: 0,
       });
@@ -719,20 +719,20 @@ function slotHas(slot) {
 }
 function renderHotbar() {
   if (!player) return;
-  const hb = $('hotbar');
-  if (!hb.children.length) {
+  const element = $('hotbar');
+  if (!element.children.length) {
     for (let i = 0; i < 9; i++) {
-      const b = document.createElement('button');
-      b.className = 'slot';
-      b.type = 'button';
-      b.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
-      b.addEventListener('pointerdown', e => {
+      const button = document.createElement('button');
+      button.className = 'slot';
+      button.type = 'button';
+      button.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
+      button.addEventListener('pointerdown', e => {
         e.stopPropagation();
         e.preventDefault();
         ensureAudio();
         pickSlot(i);
       });
-      hb.appendChild(b);
+      element.appendChild(button);
     }
   }
   const names = slotNames(),
@@ -750,7 +750,7 @@ function renderHotbar() {
     const f = player.order.find(slotHas);
     if (f !== undefined) player.slot = f;
   }
-  [...hb.children].forEach((b, i) => {
+  [...element.children].forEach((b, i) => {
     b.hidden = !slotHas(i);
     const pos = player.order.indexOf(i);
     b.style.order = pos < 0 ? 9 : pos;
@@ -797,11 +797,11 @@ function renderHotbar() {
 }
 let slotNameTimer = 0;
 function showSlotName() {
-  const el = $('slotName');
-  el.textContent = slotNames()[player.slot];
-  el.classList.add('on');
+  const element = $('slotName');
+  element.textContent = slotNames()[player.slot];
+  element.classList.add('on');
   clearTimeout(slotNameTimer);
-  slotNameTimer = setTimeout(() => el.classList.remove('on'), 1300);
+  slotNameTimer = setTimeout(() => element.classList.remove('on'), 1300);
 }
 function selectSlot(slot) {
   if (!player || !slotHas(slot)) return;
@@ -1607,16 +1607,16 @@ function drawFood(food) {
   }
 }
 function clickInteract() {
-  const m = mouseWorld(),
+  const cursor = mouseWorld(),
     cx = player.x + player.w / 2;
-  if (secretsClick(m, cx)) return true;
+  if (secretsClick(cursor, cx)) return true;
   if (junk) {
     const mm = junk.merchant;
     if (
-      m.x > mm.x - 4 &&
-      m.x < mm.x + mm.w + 4 &&
-      m.y > mm.y - 6 &&
-      m.y < mm.y + mm.h &&
+      cursor.x > mm.x - 4 &&
+      cursor.x < mm.x + mm.w + 4 &&
+      cursor.y > mm.y - 6 &&
+      cursor.y < mm.y + mm.h &&
       Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
     ) {
       openShop(junk);
@@ -1626,10 +1626,10 @@ function clickInteract() {
   if (shop) {
     const mm = shop.merchant;
     if (
-      m.x > mm.x - 4 &&
-      m.x < mm.x + mm.w + 4 &&
-      m.y > mm.y - 6 &&
-      m.y < mm.y + mm.h &&
+      cursor.x > mm.x - 4 &&
+      cursor.x < mm.x + mm.w + 4 &&
+      cursor.y > mm.y - 6 &&
+      cursor.y < mm.y + mm.h &&
       Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
     ) {
       openShop();
@@ -1638,10 +1638,10 @@ function clickInteract() {
   }
   if (
     overlap(player, door) &&
-    m.x > door.x - 4 &&
-    m.x < door.x + 20 &&
-    m.y > door.y - 4 &&
-    m.y < door.y + 28
+    cursor.x > door.x - 4 &&
+    cursor.x < door.x + 20 &&
+    cursor.y > door.y - 4 &&
+    cursor.y < door.y + 28
   ) {
     enterDoor();
     return true;
@@ -1649,8 +1649,8 @@ function clickInteract() {
   for (const food of foods)
     if (
       food.kind !== 'mushP' &&
-      Math.abs(m.x - (food.x + 5)) < 9 &&
-      Math.abs(m.y - (food.y + 5)) < 9 &&
+      Math.abs(cursor.x - (food.x + 5)) < 9 &&
+      Math.abs(cursor.y - (food.y + 5)) < 9 &&
       Math.hypot(food.x - cx, food.y - player.y) < 3 * TILE_SIZE
     ) {
       eatFood(food);
@@ -1660,8 +1660,8 @@ function clickInteract() {
     if (
       !rock.thrown &&
       player.stones < MAX_CARRIED_STONES &&
-      Math.abs(m.x - (rock.x + 3)) < 8 &&
-      Math.abs(m.y - (rock.y + 2)) < 8 &&
+      Math.abs(cursor.x - (rock.x + 3)) < 8 &&
+      Math.abs(cursor.y - (rock.y + 2)) < 8 &&
       Math.hypot(rock.x - cx, rock.y - player.y) < 3 * TILE_SIZE
     ) {
       pickRock(rock);
@@ -1669,9 +1669,9 @@ function clickInteract() {
     }
   for (const npc of npcs)
     if (
-      Math.abs(m.x - npc.x) < 10 &&
-      m.y > npc.y - 24 &&
-      m.y < npc.y + 2 &&
+      Math.abs(cursor.x - npc.x) < 10 &&
+      cursor.y > npc.y - 24 &&
+      cursor.y < npc.y + 2 &&
       Math.hypot(npc.x - cx, npc.y - (player.y + player.h)) < 3 * TILE_SIZE
     ) {
       talkTo(npc);
@@ -2138,7 +2138,7 @@ function updateFireballs() {
     const px = Math.floor((player.x + player.w / 2) / TILE_SIZE),
       py = Math.floor(player.y / TILE_SIZE);
     let done = false;
-    for (let a = 0; a < 30 && !done; a++) {
+    for (let attempt = 0; attempt < 30 && !done; attempt++) {
       const x = px + Math.floor(rand(-14, 14)),
         y = py + Math.floor(rand(-8, 9));
       if (
@@ -2328,9 +2328,9 @@ function throwStone(src, cx) {
   p.stones--;
   let vx, vy;
   if (src === 'mouse' && mouse.seen) {
-    const m = mouseWorld(),
-      dx = m.x - cx,
-      dy = m.y - (p.y + 4),
+    const cursor = mouseWorld(),
+      dx = cursor.x - cx,
+      dy = cursor.y - (p.y + 4),
       d = Math.hypot(dx, dy) || 1,
       pw = clamp(d / 16, 3, 7.5);
     vx = (dx / d) * pw;
@@ -2352,11 +2352,11 @@ function updateRocks() {
     rock.vy = Math.min(rock.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
     const vx0 = rock.vx,
       vy0 = rock.vy,
-      sp = Math.hypot(vx0, vy0);
+      distance = Math.hypot(vx0, vy0);
     move(rock);
     if (rock.hitX) {
       rock.vx = -vx0 * 0.4;
-      if (sp > 2) sfx.knock();
+      if (distance > 2) sfx.knock();
     }
     if (rock.hitY > 0) {
       rock.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
@@ -2366,7 +2366,7 @@ function updateRocks() {
     if (rock.onGround) rock.vx *= 0.85;
     if (Math.abs(rock.vx) < 0.03) rock.vx = 0;
     if (rock.thrown) {
-      if (sp > 2.5) {
+      if (distance > 2.5) {
         const box = { x: rock.x - 1, y: rock.y - 1, w: rock.w + 2, h: rock.h + 2 };
         for (const foe of foes)
           if (!foe.dead && overlap(foe, box)) {
@@ -2378,7 +2378,7 @@ function updateRocks() {
           }
         for (const pot of pots) if (!pot.broken && overlap(pot, box)) breakPot(pot);
       }
-      if (rock.onGround && sp < 0.4 && rock.t > 10) rock.thrown = false;
+      if (rock.onGround && distance < 0.4 && rock.t > 10) rock.thrown = false;
     }
     if (tileAt(Math.floor((rock.x + 3) / TILE_SIZE), Math.floor((rock.y + 3) / TILE_SIZE)) === LAVA)
       rock.gone = true;
@@ -2426,14 +2426,14 @@ function sandStep() {
       const i = tileIndex(x, y);
       if (grid[i] !== SAND) continue;
       const b = tileIndex(x, y + 1),
-        bt = grid[b];
+        tile = grid[b];
       if (
-        (bt === AIR || bt === WATER) &&
+        (tile === AIR || tile === WATER) &&
         !(x >= px0 && x <= px1 && y + 1 >= py0 && y + 1 <= py1) &&
         !occ.has(b)
       ) {
         grid[b] = SAND;
-        grid[i] = bt;
+        grid[i] = tile;
         tileDamage[b] = 0;
         tileDamage[i] = 0;
         moved = true;
@@ -2453,11 +2453,11 @@ function waterStep() {
     for (let k = 1; k < MAP_WIDTH - 1; k++) {
       const x = flip ? k : MAP_WIDTH - 1 - k,
         i = tileIndex(x, y);
-      const lq = grid[i];
-      if (!IS_LIQUID[lq] || stamp[i]) continue;
+      const tile = grid[i];
+      if (!IS_LIQUID[tile] || stamp[i]) continue;
       const b = tileIndex(x, y + 1);
       if (grid[b] === AIR) {
-        grid[b] = lq;
+        grid[b] = tile;
         grid[i] = AIR;
         stamp[b] = 1;
         moved = true;
@@ -2482,7 +2482,7 @@ function waterStep() {
       }
       if (go) {
         const j = tileIndex(x + go, y);
-        grid[j] = lq;
+        grid[j] = tile;
         grid[i] = AIR;
         stamp[j] = 1;
         moved = true;
@@ -3257,10 +3257,10 @@ function useRod(src, cx) {
     let tx = null,
       ty = null;
     if (src === 'mouse' && mouse.seen) {
-      const m = mouseWorld();
-      tx = m.x;
-      ty = m.y;
-      p.face = m.x > cx ? 1 : -1;
+      const cursor = mouseWorld();
+      tx = cursor.x;
+      ty = cursor.y;
+      p.face = cursor.x > cx ? 1 : -1;
     } else {
       let best = 1e9;
       const px = Math.floor(cx / TILE_SIZE),

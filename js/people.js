@@ -229,12 +229,12 @@ function alienTalk(npc) {
       rareFx({ r: 3, n: { en: gift, fi: gift }, v: 0 });
     }, 500);
   }
-  const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(inLanguage('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
-  el.hidden = false;
+  const element = $('talk');
+  element.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(inLanguage('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
+  element.hidden = false;
   clearTimeout(talkHideTimer);
   for (let k = 0; k < 8; k++) setTimeout(() => speechBlip(VOICE.alien), k * 70);
-  talkHideTimer = setTimeout(() => (el.hidden = true), 4200);
+  talkHideTimer = setTimeout(() => (element.hidden = true), 4200);
   checkAch();
 }
 /* ================================================= the flower philosopher */
@@ -368,7 +368,7 @@ drawDemonShot = function (s) {
 TRACKS.peace = {
   bpm: 60,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     const CH = [
       [52, 59, 64, 68],
       [50, 57, 62, 66],
@@ -377,8 +377,8 @@ TRACKS.peace = {
     ];
     const ci = Math.floor(b / 16) % 4;
     if (b % 16 === 0) {
-      M.pad(t, CH[ci], E * 16, 'sine', 0.02, 1000);
-      M.bassN(t, CH[ci][0] - 12, E * 16, 0.035, true);
+      M.pad(t, CH[ci], eighth * 16, 'sine', 0.02, 1000);
+      M.bassN(t, CH[ci][0] - 12, eighth * 16, 0.035, true);
     }
     if (b % 4 === 0 && Math.random() < 0.8) M.harp(t, CH[ci][((b / 4) | 0) % 4] + 12);
     if (b % 8 === 6 && Math.random() < 0.5) M.box(t, CH[ci][1] + 24);

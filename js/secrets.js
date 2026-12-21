@@ -129,7 +129,7 @@ function spawnSecrets(layer, gen) {
   vaults = [];
   // a sealed vault
   if (layer >= 2 && r() < 0.5) {
-    for (let a = 0; a < 400; a++) {
+    for (let attempt = 0; attempt < 400; attempt++) {
       const w = 9,
         h = 5,
         x0 = ri(4, MAP_WIDTH - w - 4),
@@ -203,8 +203,8 @@ function spawnSecrets(layer, gen) {
           still: true,
         });
       {
-        const lk = lockedRecipes();
-        if (lk.length)
+        const locked = lockedRecipes();
+        if (locked.length)
           pickups.push({
             x: (x0 + 1) * TILE_SIZE + 4,
             y: (fy + 1) * TILE_SIZE - 6.001,
@@ -213,7 +213,7 @@ function spawnSecrets(layer, gen) {
             vx: 0,
             vy: 0,
             kind: 'recipe',
-            rid: pickRandom(lk).id,
+            rid: pickRandom(locked).id,
             value: 0,
             t: 99,
             still: true,
@@ -223,8 +223,8 @@ function spawnSecrets(layer, gen) {
       for (let b = 0; b < 3000 && !v.lever; b++) {
         const x = ri(2, MAP_WIDTH - 3),
           y = ri(sy, MAP_HEIGHT - 3);
-        const dd = Math.hypot(x - dx, y - (y0 + h - 2));
-        if (dd < 3 || dd > (b < 2000 ? 8 : 12)) continue;
+        const distance = Math.hypot(x - dx, y - (y0 + h - 2));
+        if (distance < 3 || distance > (b < 2000 ? 8 : 12)) continue;
         if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
         if (airFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && r() < 0.6) {
           v.lever = { tx: x, ty: y, k: 'lever' };
@@ -253,7 +253,7 @@ function spawnSecrets(layer, gen) {
   }
   // old computers
   const nT = layer >= 2 ? (r() < 0.65 ? 1 : 0) + (layer >= 5 && r() < 0.35 ? 1 : 0) : 0;
-  for (let a = 0; a < 1500 && terms.length < nT; a++) {
+  for (let attempt = 0; attempt < 1500 && terms.length < nT; attempt++) {
     const x = ri(3, MAP_WIDTH - 4),
       y = ri(sy + 2, MAP_HEIGHT - 3);
     if (
@@ -431,15 +431,15 @@ function openTerm(terminal) {
   }
 }
 function showAnswer(terminal) {
-  const o = $('termOpts');
-  o.innerHTML = '';
+  const element = $('termOpts');
+  element.innerHTML = '';
   terminal.puz.opts.forEach((v, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'termBtn';
-    b.textContent = `[${i + 1}] ${v}`;
-    b.addEventListener('click', () => answerTerm(v));
-    o.append(b);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'termBtn';
+    button.textContent = `[${i + 1}] ${v}`;
+    button.addEventListener('click', () => answerTerm(v));
+    element.append(button);
   });
   const inp = $('termInput');
   inp.disabled = false;
@@ -505,9 +505,9 @@ function dbLines(db, first) {
   const L = [];
   if (db.kind === 'recipe') {
     if (first) {
-      const lk = lockedRecipes();
-      if (lk.length) {
-        const r = pickRandom(lk);
+      const locked = lockedRecipes();
+      if (locked.length) {
+        const r = pickRandom(locked);
         learnRecipe(r.id);
         db.got = tr(r.n);
       }
@@ -658,9 +658,9 @@ function applyDisc(db, x, y) {
   if (!db) return;
   sfx.relic();
   const L = dbLines(db, true);
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>CD-ROM · ${escapeHtml(db.f)}</small><b>${escapeHtml(t('discT'))}</b>${escapeHtml(L.join(' '))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 5200);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>CD-ROM · ${escapeHtml(db.f)}</small><b>${escapeHtml(t('discT'))}</b>${escapeHtml(L.join(' '))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 5200);
 }

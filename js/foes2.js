@@ -41,8 +41,8 @@ Object.assign(sfx, {
   },
 });
 const isSoftRock = (tx, ty) => {
-  const tt = tileAt(tx, ty);
-  return (tt === DIRT || tt === SAND || tt === STONE) && !protectedTiles[tileIndex(tx, ty)];
+  const tile = tileAt(tx, ty);
+  return (tile === DIRT || tile === SAND || tile === STONE) && !protectedTiles[tileIndex(tx, ty)];
 };
 const cellSolid = (x, y) => isSolid(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
 
@@ -157,7 +157,7 @@ function spawnExtraFoes(layer, gen) {
   // bats roost in little groups under ceilings
   const nG = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
   let g = 0;
-  for (let a = 0; a < 2000 && g < nG; a++) {
+  for (let attempt = 0; attempt < 2000 && g < nG; attempt++) {
     const x = ri(3, MAP_WIDTH - 4),
       y = ri(sy + 2, MAP_HEIGHT - 5);
     if (
@@ -187,7 +187,7 @@ function spawnExtraFoes(layer, gen) {
   if (layer >= 3) {
     const nM = (r() < 0.55 ? 1 : 0) + (layer >= 6 && r() < 0.35 ? 1 : 0);
     let m = 0;
-    for (let a = 0; a < 1500 && m < nM; a++) {
+    for (let attempt = 0; attempt < 1500 && m < nM; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !far(x, y, 10) || isWater(x, y)) continue;
@@ -197,7 +197,7 @@ function spawnExtraFoes(layer, gen) {
   }
   // one burrowing worm in soft ground
   if (layer >= 3 && biome !== 'cold' && (layer >= 5 || r() < 0.55)) {
-    for (let a = 0; a < 1500; a++) {
+    for (let attempt = 0; attempt < 1500; attempt++) {
       const x = ri(4, MAP_WIDTH - 5),
         y = ri(Math.max(sy + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
       if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !far(x, y, 16)) continue;
@@ -216,7 +216,7 @@ function spawnExtraFoes(layer, gen) {
             ? 1
             : 0;
     let fc = 0;
-    for (let a = 0; a < 1500 && fc < nF; a++) {
+    for (let attempt = 0; attempt < 1500 && fc < nF; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(sy + 2, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !far(x, y, 10)) continue;
@@ -228,7 +228,7 @@ function spawnExtraFoes(layer, gen) {
   if (layer >= 4) {
     const nW = 1 + (r() < 0.4 ? 1 : 0);
     let w = 0;
-    for (let a = 0; a < 1500 && w < nW; a++) {
+    for (let attempt = 0; attempt < 1500 && w < nW; attempt++) {
       const x = ri(3, MAP_WIDTH - 4),
         y = ri(Math.max(sy + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y) || !far(x, y, 14))
@@ -293,10 +293,10 @@ function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
   } else {
     const hx = foe.hx - fcx,
       hy = foe.hy - fcy,
-      d = Math.hypot(hx, hy);
-    foe.vx += (hx / (d || 1)) * 0.08;
-    foe.vy += (hy / (d || 1)) * 0.08;
-    if (d < 3) {
+      distance = Math.hypot(hx, hy);
+    foe.vx += (hx / (distance || 1)) * 0.08;
+    foe.vy += (hy / (distance || 1)) * 0.08;
+    if (distance < 3) {
       foe.x = foe.hx;
       foe.y = foe.hy;
       foe.st = 'sleep';
@@ -392,14 +392,14 @@ function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
     if (dist < 13 * TILE_SIZE && (dx || dy)) {
       const tx = pcx,
         ty = pcy + 4 * TILE_SIZE,
-        a = Math.atan2(ty - foe.hy, tx - foe.hx),
-        nx = foe.hx + Math.cos(a) * 0.7,
-        ny = foe.hy + Math.sin(a) * 0.7;
+        angle = Math.atan2(ty - foe.hy, tx - foe.hx),
+        nx = foe.hx + Math.cos(angle) * 0.7,
+        ny = foe.hy + Math.sin(angle) * 0.7;
       if (cellSolid(nx, ny) || !cellSolid(foe.hx, foe.hy)) {
         foe.hx = nx;
         foe.hy = ny;
       } else {
-        const b = a + (Math.random() < 0.5 ? 1.4 : -1.4),
+        const b = angle + (Math.random() < 0.5 ? 1.4 : -1.4),
           bx = foe.hx + Math.cos(b) * 0.7,
           by = foe.hy + Math.sin(b) * 0.7;
         if (cellSolid(bx, by)) {
@@ -430,9 +430,9 @@ function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
       particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
     }
     if (--foe.t <= 0) {
-      const a = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
-      foe.vx = Math.cos(a) * 3.7;
-      foe.vy = Math.sin(a) * 3.7;
+      const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
+      foe.vx = Math.cos(angle) * 3.7;
+      foe.vy = Math.sin(angle) * 3.7;
       foe.st = 'lunge';
       foe.t = 0;
       sfx.wormRoar();
@@ -523,7 +523,7 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
     foe.y += foe.vy;
     foe.fade = Math.max(0, 1 - foe.t / 110);
     if (foe.t > 110) {
-      for (let a = 0; a < 200; a++) {
+      for (let attempt = 0; attempt < 200; attempt++) {
         const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
           y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
         if (
@@ -698,8 +698,8 @@ const EXTRA_KILL = {
         t: 0,
       });
     dropMat('wood', f.x + 6, f.y + 2, 2);
-    const lk = lockedRecipes();
-    if (lk.length && Math.random() < 0.4)
+    const locked = lockedRecipes();
+    if (locked.length && Math.random() < 0.4)
       pickups.push({
         x: f.x + 2,
         y: f.y,
@@ -708,7 +708,7 @@ const EXTRA_KILL = {
         vx: 0,
         vy: -2,
         kind: 'recipe',
-        rid: pickRandom(lk).id,
+        rid: pickRandom(locked).id,
         value: 0,
         t: 0,
       });
@@ -819,10 +819,10 @@ function drawWorm(foe) {
     ctx.fillStyle = 'rgba(255,220,210,.35)';
     ctx.fillRect(sx - r * 0.5, sy - r * 0.7, r * 0.8, 1);
     if (k === 0) {
-      const a = Math.atan2(foe.vy, foe.vx);
+      const angle = Math.atan2(foe.vy, foe.vx);
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.rotate(a);
+      ctx.rotate(angle);
       ctx.fillStyle = '#3a0a10';
       ctx.beginPath();
       ctx.arc(3, 0, 4.2, 0, 7);
@@ -851,11 +851,11 @@ function drawWisp(foe) {
     ctx.fill();
   });
   // halo
-  const h = ctx.createRadialGradient(x, y, 0, x, y, 11 * pul);
-  h.addColorStop(0, `rgba(190,245,255,${0.45 * a})`);
-  h.addColorStop(0.45, `rgba(110,210,255,${0.16 * a})`);
-  h.addColorStop(1, 'rgba(80,180,255,0)');
-  ctx.fillStyle = h;
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, 11 * pul);
+  gradient.addColorStop(0, `rgba(190,245,255,${0.45 * a})`);
+  gradient.addColorStop(0.45, `rgba(110,210,255,${0.16 * a})`);
+  gradient.addColorStop(1, 'rgba(80,180,255,0)');
+  ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(x, y, 11 * pul, 0, 7);
   ctx.fill();

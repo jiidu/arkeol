@@ -258,11 +258,11 @@ function learnRecipe(id, x, y) {
   const r = RECIPES.find(recipe => recipe.id === id);
   sfx.page();
   if (x !== undefined) floatText(x, y, tr(r.n), '#ffe7a8');
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>${escapeHtml(t('newRecipe'))}</small><b>${escapeHtml(tr(r.n))}</b>${escapeHtml(t('newRecipeHint'))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>${escapeHtml(t('newRecipe'))}</small><b>${escapeHtml(tr(r.n))}</b>${escapeHtml(t('newRecipeHint'))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 4200);
   return true;
 }
 
@@ -438,13 +438,13 @@ function renderCraft() {
   const at = nearStation();
   $('craftStation').textContent = at ? t('atFire') : t('noFire');
   $('craftStation').className = 'craftStation' + (at ? ' on' : '');
-  const mr = $('craftMats');
-  mr.innerHTML = '';
+  const element = $('craftMats');
+  element.innerHTML = '';
   for (const materialKey of MATKEYS) {
     const s = document.createElement('span');
     s.className = 'mat' + (player.mats[materialKey] || 0 ? '' : ' zero');
     s.innerHTML = `<img alt="" src="${ICON['m_' + materialKey]}"><b>${player.mats[materialKey] || 0}</b><small>${escapeHtml(tr(MATS[materialKey].n))}</small>`;
-    mr.append(s);
+    element.append(s);
   }
   const pl = $('craftPlace');
   pl.innerHTML = '';
@@ -452,30 +452,30 @@ function renderCraft() {
     const n = player.meals[id] || 0;
     if (!n) continue;
     const r = RECIPES.find(recipe => recipe.id === id),
-      b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn2 eatBtn';
-    b.textContent = t('eatMeal', tr(r.n), n);
-    b.addEventListener('click', () => {
+      button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn2 eatBtn';
+    button.textContent = t('eatMeal', tr(r.n), n);
+    button.addEventListener('click', () => {
       eatMeal(id);
       renderCraft();
     });
-    pl.append(b);
+    pl.append(button);
   }
   for (const [id, cnt, fn] of [['ladder', player.ladders || 0, placeLadder]]) {
     if (!cnt) continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn2';
-    b.textContent = t('place_' + id, cnt);
-    b.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn2';
+    button.textContent = t('place_' + id, cnt);
+    button.addEventListener('click', () => {
       closeCraft();
       if (!fn()) {
         sfx.nope();
         floatText(player.x + 5, player.y - 8, t('cantPlace'), '#ffb0a0');
       }
     });
-    pl.append(b);
+    pl.append(button);
   }
   pl.hidden = !pl.children.length;
   const g = $('craftGrid');
@@ -502,11 +502,11 @@ function renderCraft() {
       Object.entries(recipe.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
       (!recipe.station || at) &&
       (recipe.meal || !recipe.ok || recipe.ok());
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = t('make');
-    b.disabled = !can;
-    b.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = t('make');
+    button.disabled = !can;
+    button.addEventListener('click', () => {
       for (const [m, n] of Object.entries(recipe.need)) player.mats[m] -= n;
       if (recipe.meal) player.meals[recipe.id] = (player.meals[recipe.id] || 0) + 1;
       else recipe.make();
@@ -516,7 +516,7 @@ function renderCraft() {
       renderCraft();
       renderHotbar();
     });
-    d.append(b);
+    d.append(button);
     g.append(d);
   }
 }

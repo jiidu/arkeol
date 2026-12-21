@@ -139,16 +139,16 @@ TRACKSETS.void = ['void'];
 TRACKS.void = {
   bpm: 44,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     if (b % 32 === 0) {
-      M.pad(t, [38, 39, 45], E * 32, 'sawtooth', 0.007, 320);
-      M.pad(t, [62, 63, 68], E * 32, 'sine', 0.008, 800);
-      M.bassN(t, 26, E * 32, 0.06, true);
+      M.pad(t, [38, 39, 45], eighth * 32, 'sawtooth', 0.007, 320);
+      M.pad(t, [62, 63, 68], eighth * 32, 'sine', 0.008, 800);
+      M.bassN(t, 26, eighth * 32, 0.06, true);
     }
     if (b % 8 === 0 || b % 8 === 3) M.thump(t, 0.55);
     if (b % 16 === 10 && Math.random() < 0.6) M.bell(t, pickRandom([73, 74, 80]));
-    if (Math.random() < 0.04) M.wind(t, E * 8);
-    if (b % 32 === 24 && Math.random() < 0.5) M.flute(t, pickRandom([63, 66, 69]), E * 6);
+    if (Math.random() < 0.04) M.wind(t, eighth * 8);
+    if (b % 32 === 24 && Math.random() < 0.5) M.flute(t, pickRandom([63, 66, 69]), eighth * 6);
   },
   tension: false,
 };
@@ -260,7 +260,7 @@ function exitVoid() {
 function placeDemonChest(sx) {
   let best = null,
     bd = 0;
-  for (let a = 0; a < 2500; a++) {
+  for (let attempt = 0; attempt < 2500; attempt++) {
     const x = 2 + Math.floor(Math.random() * (MAP_WIDTH - 5)),
       y = 6 + Math.floor(Math.random() * (MAP_HEIGHT - 9));
     if (
@@ -272,9 +272,9 @@ function placeDemonChest(sx) {
       isWater(x, y)
     )
       continue;
-    const d = Math.hypot(x - sx, y - 6);
-    if (d > bd) {
-      bd = d;
+    const distance = Math.hypot(x - sx, y - 6);
+    if (distance > bd) {
+      bd = distance;
       best = { x, y };
     }
   }
@@ -367,7 +367,7 @@ function updateVoid() {
 function voidOverlay() {
   if (!inVoid) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const g = ctx.createRadialGradient(
+  const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
     gameCanvas.height / 2,
     gameCanvas.height * 0.12,
@@ -376,10 +376,10 @@ function voidOverlay() {
     gameCanvas.width * 0.62
   );
   const pulse = 0.06 * Math.sin(frame * 0.03);
-  g.addColorStop(0, `rgba(40,0,8,${0.22 + pulse})`);
-  g.addColorStop(0.6, 'rgba(16,0,4,.7)');
-  g.addColorStop(1, 'rgba(0,0,0,.92)');
-  ctx.fillStyle = g;
+  gradient.addColorStop(0, `rgba(40,0,8,${0.22 + pulse})`);
+  gradient.addColorStop(0.6, 'rgba(16,0,4,.7)');
+  gradient.addColorStop(1, 'rgba(0,0,0,.92)');
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
 /* decorations of the other side, filled in by spawnDeep when inVoid */
@@ -387,7 +387,7 @@ function spawnVoidDecor(gen) {
   const { ri, airFloor } = gen;
   const put = (k, wall, n) => {
     let c = 0;
-    for (let a = 0; a < 900 && c < n; a++) {
+    for (let attempt = 0; attempt < 900 && c < n; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(3, MAP_HEIGHT - 3);
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -590,10 +590,10 @@ function drawDemonShot(shot) {
     return true;
   }
   if (shot.k === 'bone') {
-    const a = Math.atan2(shot.vy, shot.vx);
+    const angle = Math.atan2(shot.vy, shot.vx);
     ctx.save();
     ctx.translate(shot.x, shot.y);
-    ctx.rotate(a);
+    ctx.rotate(angle);
     fillRect(-9, -0.5, 9, 1, '#e8e0d0');
     fillRect(0, -1, 2, 2, '#c8c0b0');
     fillRect(-10, -1.5, 2, 1, '#a02a3a');
@@ -625,10 +625,10 @@ function placePlank(src, cx) {
   if (!(p.planks > 0)) return false;
   let tx, ty;
   if (src === 'mouse' && mouse.seen) {
-    const m = mouseWorld();
-    if (Math.hypot(m.x - cx, m.y - (p.y + p.h / 2)) > 4.5 * TILE_SIZE) return false;
-    tx = Math.floor(m.x / TILE_SIZE);
-    ty = Math.floor(m.y / TILE_SIZE);
+    const cursor = mouseWorld();
+    if (Math.hypot(cursor.x - cx, cursor.y - (p.y + p.h / 2)) > 4.5 * TILE_SIZE) return false;
+    tx = Math.floor(cursor.x / TILE_SIZE);
+    ty = Math.floor(cursor.y / TILE_SIZE);
   } else if (held.up || held.down || (typeof gamepad !== 'undefined' && gamepad.aim !== null)) {
     const a = keyAim();
     tx = a.tx;
@@ -932,7 +932,7 @@ function voidLight(hole, glows) {
 /* ================================================= the walls of the other side: staring eyes, veins and reaching tentacles */
 function spawnTentacles(ri) {
   let n = 0;
-  for (let a = 0; a < 3000 && n < 34; a++) {
+  for (let attempt = 0; attempt < 3000 && n < 34; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(3, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -1112,7 +1112,7 @@ function drawStareEye(eye, x, y, big) {
     bl = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
   const pcx = player ? player.x + player.w / 2 : ox,
     pcy = player ? player.y + player.h / 2 : oy,
-    a = Math.atan2(pcy - oy, pcx - ox),
+    angle = Math.atan2(pcy - oy, pcx - ox),
     near = player && Math.hypot(pcx - ox, pcy - oy) < 6 * TILE_SIZE;
   const w = 6 * s,
     h = 4 * s;
@@ -1130,8 +1130,8 @@ function drawStareEye(eye, x, y, big) {
     ctx.beginPath();
     ctx.ellipse(ox + w / 2, oy + h / 2, w / 2, h / 2, 0, 0, 7);
     ctx.fill();
-    const px = ox + w / 2 + Math.cos(a) * w * 0.22,
-      py = oy + h / 2 + Math.sin(a) * h * 0.18;
+    const px = ox + w / 2 + Math.cos(angle) * w * 0.22,
+      py = oy + h / 2 + Math.sin(angle) * h * 0.18;
     ctx.fillStyle = near ? '#c01818' : '#7a1010';
     ctx.beginPath();
     ctx.arc(px, py, 1.3 * s, 0, 7);
@@ -1286,7 +1286,7 @@ function spawnCorruption(layer, gen) {
   }
   const put = (kind, n, extra) => {
     let c = 0;
-    for (let a = 0; a < 1500 && c < n; a++) {
+    for (let attempt = 0; attempt < 1500 && c < n; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(4, MAP_HEIGHT - 3);
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -1301,7 +1301,7 @@ function spawnCorruption(layer, gen) {
   put('vein', 6 + Math.round(k * 16));
   let c = 0;
   const nT = Math.round(k * 12) + 1;
-  for (let a = 0; a < 2000 && c < nT; a++) {
+  for (let attempt = 0; attempt < 2000 && c < nT; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(4, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -1333,7 +1333,7 @@ function drawSeep() {
   const k = Math.min(1, (level - 8) / 5),
     p = 0.5 + 0.5 * Math.sin(frame * 0.02);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const g = ctx.createRadialGradient(
+  const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
     gameCanvas.height / 2,
     gameCanvas.height * 0.3,
@@ -1341,9 +1341,9 @@ function drawSeep() {
     gameCanvas.height / 2,
     gameCanvas.width * 0.7
   );
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, `rgba(40,0,10,${(0.25 + 0.2 * p) * k})`);
-  ctx.fillStyle = g;
+  gradient.addColorStop(0, 'rgba(0,0,0,0)');
+  gradient.addColorStop(1, `rgba(40,0,10,${(0.25 + 0.2 * p) * k})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
 function drawHorror(ox, oy) {
@@ -1354,7 +1354,7 @@ function drawHorror(ox, oy) {
   for (const d of horror.tents) drawTentacle(d);
   for (const e of horror.eyes) drawStareEye(e, e.tx * TILE_SIZE, e.ty * TILE_SIZE, e.big);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const g = ctx.createRadialGradient(
+  const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
     gameCanvas.height / 2,
     gameCanvas.height * 0.1,
@@ -1362,10 +1362,10 @@ function drawHorror(ox, oy) {
     gameCanvas.height / 2,
     gameCanvas.width * 0.6
   );
-  g.addColorStop(0, `rgba(60,0,12,${0.25 * k})`);
-  g.addColorStop(0.6, `rgba(20,0,6,${0.65 * k})`);
-  g.addColorStop(1, `rgba(0,0,0,${0.92 * k})`);
-  ctx.fillStyle = g;
+  gradient.addColorStop(0, `rgba(60,0,12,${0.25 * k})`);
+  gradient.addColorStop(0.6, `rgba(20,0,6,${0.65 * k})`);
+  gradient.addColorStop(1, `rgba(0,0,0,${0.92 * k})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
 

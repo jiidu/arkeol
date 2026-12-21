@@ -64,7 +64,7 @@ function spawnBugs(layer, gen) {
   // ants march in little columns along the floor
   const nCol = biome === 'cold' ? 0 : biome === 'hot' ? 2 : 1 + (layer >= 5 && r() < 0.5 ? 1 : 0);
   let c = 0;
-  for (let a = 0; a < 1500 && c < nCol; a++) {
+  for (let attempt = 0; attempt < 1500 && c < nCol; attempt++) {
     const x = ri(4, MAP_WIDTH - 6),
       y = ri(sy + 2, MAP_HEIGHT - 3);
     if (!airFloor(x, y) || !airFloor(x + 1, y) || !airFloor(x + 2, y) || !far(x, y, 11) || isWater(x, y))
@@ -80,7 +80,7 @@ function spawnBugs(layer, gen) {
     const nS =
       (biome === 'hot' || biome === 'desert' ? 2 : r() < 0.6 ? 1 : 0) + (layer >= 8 && r() < 0.4 ? 1 : 0);
     let s = 0;
-    for (let a = 0; a < 1500 && s < nS; a++) {
+    for (let attempt = 0; attempt < 1500 && s < nS; attempt++) {
       const x = ri(3, MAP_WIDTH - 4),
         y = ri(sy + 3, MAP_HEIGHT - 3);
       if (!airFloor(x, y) || !airFloor(x + 1, y) || !far(x, y, 12) || isWater(x, y)) continue;

@@ -11,22 +11,22 @@ function fillRect(x, y, w, h, color) {
 function stepDust(p) {
   const fx = Math.floor((p.x + p.w / 2) / TILE_SIZE),
     fy = Math.floor((p.y + p.h + 2) / TILE_SIZE),
-    tt = tileAt(fx, fy);
+    tile = tileAt(fx, fy);
   const C =
-    tt === SAND
+    tile === SAND
       ? ['#e4d0a0', '#d0b886']
-      : tt === ICE || biome === 'cold'
+      : tile === ICE || biome === 'cold'
         ? ['#ffffff', '#cfe8f8']
-        : tt === DIRT
+        : tile === DIRT
           ? biome === 'moss'
             ? ['#6a9a3e', '#7a5a3a']
             : ['#8c6a4a', '#6b5038']
-          : tt === BRICK || tt === SHOP_WALL || tt === GLYPH
+          : tile === BRICK || tile === SHOP_WALL || tile === GLYPH
             ? ['#c08a5a', '#9a6a40']
-            : tt === WATER
+            : tile === WATER
               ? ['#cfeaff', '#9fd3f5']
               : ['#a8a8b0', '#8a8a94'];
-  const n = tt === SAND ? 4 : Math.abs(p.vx) > 1.6 ? 3 : 2;
+  const n = tile === SAND ? 4 : Math.abs(p.vx) > 1.6 ? 3 : 2;
   for (let i = 0; i < n; i++)
     parts.push({
       x: p.x + p.w / 2 - p.face * rand(2, 5),
@@ -1774,8 +1774,8 @@ function drawBackground(view) {
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
       const i = tileIndex(x, y),
-        tt = grid[i];
-      if (IS_SOLID[tt] || openSkyTiles[i]) continue;
+        tile = grid[i];
+      if (IS_SOLID[tile] || openSkyTiles[i]) continue;
       ctx.drawImage(
         protectedTiles[i] &&
           shop &&
@@ -1812,10 +1812,15 @@ function drawShopShade(view) {
       (shop.w - 2) * TILE_SIZE,
       (shop.h - 2) * TILE_SIZE
     );
-    const g2 = ctx.createLinearGradient(0, (shop.y0 + 1) * TILE_SIZE, 0, (shop.y0 + shop.h - 1) * TILE_SIZE);
-    g2.addColorStop(0, 'rgba(60,0,10,.25)');
-    g2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g2;
+    const gradient = ctx.createLinearGradient(
+      0,
+      (shop.y0 + 1) * TILE_SIZE,
+      0,
+      (shop.y0 + shop.h - 1) * TILE_SIZE
+    );
+    gradient.addColorStop(0, 'rgba(60,0,10,.25)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gradient;
     ctx.fillRect(
       (shop.x0 + 1) * TILE_SIZE,
       (shop.y0 + 1) * TILE_SIZE,
@@ -1914,16 +1919,17 @@ function drawTiles(view) {
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
       const i = tileIndex(x, y),
-        tt = grid[i];
-      if (!IS_SOLID[tt]) continue;
-      const arr = BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tt] || TILE_TEXTURES[tt],
+        tile = grid[i];
+      if (!IS_SOLID[tile]) continue;
+      const arr =
+          BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tile] || TILE_TEXTURES[tile],
         hh = hash(x, y);
       ctx.drawImage(
-        tt === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : arr[hh % arr.length],
+        tile === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : arr[hh % arr.length],
         x * TILE_SIZE,
         y * TILE_SIZE
       );
-      if (tt === DIRT || tt === STONE || tt === GRANITE || tt === SAND) {
+      if (tile === DIRT || tile === STONE || tile === GRANITE || tile === SAND) {
         const sh = (((hash(x >> 2, y >> 2) >>> 3) % 7) - 3) * 0.024 + (((hh >>> 20) % 5) - 2) * 0.012;
         if (sh) {
           ctx.fillStyle = sh > 0 ? `rgba(255,240,220,${sh.toFixed(3)})` : `rgba(0,0,0,${(-sh).toFixed(3)})`;
@@ -1931,15 +1937,15 @@ function drawTiles(view) {
         }
       }
       if (!isSolid(x, y - 1) && !IS_LIQUID[tileAt(x, y - 1)]) {
-        const soil = tt === DIRT || tt === STONE || tt === GRANITE;
+        const soil = tile === DIRT || tile === STONE || tile === GRANITE;
         if (biome === 'moss' && soil) ctx.drawImage(MOSSB[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
         else if (biome === 'shroom' && soil)
           ctx.drawImage(MYCELIUM_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'cold' && (tt === DIRT || tt === STONE || tt === GRANITE))
+        else if (biome === 'cold' && (tile === DIRT || tile === STONE || tile === GRANITE))
           ctx.drawImage(SNOW_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'hot' && tt === DIRT)
+        else if (biome === 'hot' && tile === DIRT)
           ctx.drawImage(ASH_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (tt === DIRT)
+        else if (tile === DIRT)
           ctx.drawImage(
             isSky(x, y - 1) ? GRASS[hash(y, x) & 3] : MOSS_TEXTURES[hash(y, x) & 3],
             x * TILE_SIZE,
@@ -1954,14 +1960,14 @@ function drawTiles(view) {
         ctx.fillStyle = 'rgba(0,0,0,.32)';
         ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + TILE_SIZE - 2, TILE_SIZE, 2);
       }
-      if (tt === TRAP_LEFT || tt === TRAP_RIGHT) {
+      if (tile === TRAP_LEFT || tile === TRAP_RIGHT) {
         const l = links.find(link => link.tx === x && link.ty === y);
         if (l && l.spent) {
           ctx.fillStyle = 'rgba(0,0,0,.45)';
-          ctx.fillRect(x * TILE_SIZE + (tt === TRAP_LEFT ? 0 : 12), y * TILE_SIZE + 6, 4, 4);
+          ctx.fillRect(x * TILE_SIZE + (tile === TRAP_LEFT ? 0 : 12), y * TILE_SIZE + 6, 4, 4);
         }
       }
-      if (tt === PRESSURE_PLATE) {
+      if (tile === PRESSURE_PLATE) {
         const l = links.find(link => link.px === x && link.py === y);
         if (l && (l.pressed || l.anim > 0)) {
           ctx.fillStyle = 'rgba(0,0,0,.35)';
@@ -1969,8 +1975,8 @@ function drawTiles(view) {
         }
       }
       const d = tileDamage[i];
-      if (d > 0 && isFinite(TILE_HP[tt])) {
-        const st = Math.min(2, Math.floor((d / TILE_HP[tt]) * 3));
+      if (d > 0 && isFinite(TILE_HP[tile])) {
+        const st = Math.min(2, Math.floor((d / TILE_HP[tile]) * 3));
         ctx.drawImage(CRACK[st], x * TILE_SIZE, y * TILE_SIZE);
       }
     }
@@ -2230,10 +2236,10 @@ function drawProjectiles(view) {
   for (const shot of shots) {
     if (drawDemonShot(shot)) continue;
     if (shot.k === 'arrow' || shot.k === 'bolt') {
-      const a = Math.atan2(shot.vy, shot.vx);
+      const angle = Math.atan2(shot.vy, shot.vx);
       ctx.save();
       ctx.translate(shot.x, shot.y);
-      ctx.rotate(a);
+      ctx.rotate(angle);
       fillRect(-9, -0.5, 9, shot.k === 'bolt' ? 1.5 : 1, '#8a6132');
       fillRect(0, -1, 2, shot.k === 'bolt' ? 3 : 2, '#b8c0c8');
       if (shot.k === 'arrow') {
@@ -2367,11 +2373,11 @@ function beginLighting(view) {
   lightCtx.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a) => {
     if (!inView(x, y, r)) return;
-    const g = lightCtx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(0,0,0,${a})`);
-    g.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    lightCtx.fillStyle = g;
+    const gradient = lightCtx.createRadialGradient(x, y, 0, x, y, r);
+    gradient.addColorStop(0, `rgba(0,0,0,${a})`);
+    gradient.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    lightCtx.fillStyle = gradient;
     lightCtx.fillRect(x - r, y - r, r * 2, r * 2);
   };
   Object.assign(view, { hole });
@@ -2385,21 +2391,21 @@ function lightFromSurface(view) {
   if (surface) {
     const DL = skyDL(),
       gy = (surface.ground + 4) * TILE_SIZE;
-    const g = lightCtx.createLinearGradient(0, 0, 0, gy);
-    g.addColorStop(0, `rgba(0,0,0,${DL})`);
-    g.addColorStop(((surface.ground - 2) * TILE_SIZE) / gy, `rgba(0,0,0,${DL})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    lightCtx.fillStyle = g;
+    const gradient = lightCtx.createLinearGradient(0, 0, 0, gy);
+    gradient.addColorStop(0, `rgba(0,0,0,${DL})`);
+    gradient.addColorStop(((surface.ground - 2) * TILE_SIZE) / gy, `rgba(0,0,0,${DL})`);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    lightCtx.fillStyle = gradient;
     lightCtx.fillRect(0, 0, MAP_WIDTH * TILE_SIZE, gy);
   }
   if (!inVoid) {
     const y0s = shaft.y0 * TILE_SIZE,
       y1s = (shaft.y1 + 4) * TILE_SIZE;
-    const g = lightCtx.createLinearGradient(0, y0s, 0, y1s);
+    const gradient = lightCtx.createLinearGradient(0, y0s, 0, y1s);
     const a0 = surface ? skyDL() : 0.75;
-    g.addColorStop(0, `rgba(0,0,0,${a0})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    lightCtx.fillStyle = g;
+    gradient.addColorStop(0, `rgba(0,0,0,${a0})`);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    lightCtx.fillStyle = gradient;
     lightCtx.beginPath();
     lightCtx.moveTo(shaftLeft, y0s);
     lightCtx.lineTo(shaftRight, y0s);
@@ -2589,20 +2595,20 @@ function drawGlows(view) {
   const { pcx, pcy, inView, shaftLeft, shaftRight, glows } = view;
   const glow = (x, y, r, c) => {
     if (!inView(x, y, r)) return;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, c);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gradient.addColorStop(0, c);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gradient;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   };
   // warm light spilling down the shaft
   if (!inVoid) {
     const y0s = shaft.y0 * TILE_SIZE,
       y1s = (shaft.y1 + 3) * TILE_SIZE;
-    const g = ctx.createLinearGradient(0, y0s, 0, y1s);
-    g.addColorStop(0, surface ? 'rgba(255,214,150,.22)' : 'rgba(255,200,130,.16)');
-    g.addColorStop(1, 'rgba(255,190,120,0)');
-    ctx.fillStyle = g;
+    const gradient = ctx.createLinearGradient(0, y0s, 0, y1s);
+    gradient.addColorStop(0, surface ? 'rgba(255,214,150,.22)' : 'rgba(255,200,130,.16)');
+    gradient.addColorStop(1, 'rgba(255,190,120,0)');
+    ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(shaftLeft, y0s);
     ctx.lineTo(shaftRight, y0s);
@@ -2729,22 +2735,22 @@ function drawAimMarker(view) {
         ctx.lineWidth = 2 / pixelScale;
         ctx.strokeRect(a.tx * TILE_SIZE + 0.5, a.ty * TILE_SIZE + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
       }
-      const m = mouseWorld();
+      const cursor = mouseWorld();
       ctx.fillStyle = 'rgba(255,236,170,.9)';
-      ctx.fillRect(m.x - 3, m.y, 2, 1);
-      ctx.fillRect(m.x + 2, m.y, 2, 1);
-      ctx.fillRect(m.x, m.y - 3, 1, 2);
-      ctx.fillRect(m.x, m.y + 2, 1, 2);
+      ctx.fillRect(cursor.x - 3, cursor.y, 2, 1);
+      ctx.fillRect(cursor.x + 2, cursor.y, 2, 1);
+      ctx.fillRect(cursor.x, cursor.y - 3, 1, 2);
+      ctx.fillRect(cursor.x, cursor.y + 2, 1, 2);
     }
     if (player.compass) {
       const dx = door.x + 8 - pcx,
         dy = door.y + 12 - pcy,
-        d = Math.hypot(dx, dy);
-      if (d > 5 * TILE_SIZE) {
-        const a = Math.atan2(dy, dx);
+        distance = Math.hypot(dx, dy);
+      if (distance > 5 * TILE_SIZE) {
+        const angle = Math.atan2(dy, dx);
         ctx.save();
-        ctx.translate(pcx + Math.cos(a) * 22, pcy + Math.sin(a) * 22);
-        ctx.rotate(a);
+        ctx.translate(pcx + Math.cos(angle) * 22, pcy + Math.sin(angle) * 22);
+        ctx.rotate(angle);
         ctx.fillStyle = 'rgba(242,200,75,.85)';
         ctx.beginPath();
         ctx.moveTo(5, 0);
@@ -2771,9 +2777,9 @@ function drawScreenTints(view) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!shimC || shimC.width !== gameCanvas.width || shimC.height !== gameCanvas.height)
       shimC = makeCanvas(gameCanvas.width, gameCanvas.height);
-    const sg = shimC.getContext('2d');
-    sg.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
-    sg.drawImage(gameCanvas, 0, 0);
+    const context = shimC.getContext('2d');
+    context.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    context.drawImage(gameCanvas, 0, 0);
     const band = Math.max(3, Math.round(5 * pixelRatio));
     for (let yy = 0; yy < gameCanvas.height; yy += band) {
       const off = Math.sin(frame * 0.05 + (yy * 0.012) / pixelRatio) * pixelScale * 2.2 * tk;
@@ -2785,9 +2791,9 @@ function drawScreenTints(view) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!shimC || shimC.width !== gameCanvas.width || shimC.height !== gameCanvas.height)
       shimC = makeCanvas(gameCanvas.width, gameCanvas.height);
-    const sg = shimC.getContext('2d');
-    sg.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
-    sg.drawImage(gameCanvas, 0, 0);
+    const context = shimC.getContext('2d');
+    context.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    context.drawImage(gameCanvas, 0, 0);
     const band = Math.max(2, Math.round(3 * pixelRatio));
     for (let yy = 0; yy < gameCanvas.height; yy += band) {
       const off = Math.sin(frame * 0.09 + (yy * 0.045) / pixelRatio) * Math.max(1, pixelScale * 0.45);
@@ -2827,67 +2833,67 @@ function drawFloatingTexts(view) {
   ctx.globalAlpha = 1;
 }
 function drawMini() {
-  const c = $('mini'),
-    g = c.getContext('2d');
+  const element = $('mini'),
+    context = element.getContext('2d');
   const sc = 3;
-  c.width = MAP_WIDTH * sc;
-  c.height = MAP_HEIGHT * sc;
-  g.fillStyle = '#08060a';
-  g.fillRect(0, 0, c.width, c.height);
+  element.width = MAP_WIDTH * sc;
+  element.height = MAP_HEIGHT * sc;
+  context.fillStyle = '#08060a';
+  context.fillRect(0, 0, element.width, element.height);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = tileIndex(x, y);
       if (openSkyTiles[i]) {
-        g.fillStyle = '#5a6a8a';
-        g.fillRect(x * sc, y * sc, sc, sc);
+        context.fillStyle = '#5a6a8a';
+        context.fillRect(x * sc, y * sc, sc, sc);
         continue;
       }
       if (!seen[i]) continue;
-      const tt = grid[i];
-      g.fillStyle =
-        tt === SAND
+      const tile = grid[i];
+      context.fillStyle =
+        tile === SAND
           ? '#b8a070'
-          : tt === AIR
+          : tile === AIR
             ? '#2a2226'
-            : tt === DIRT && biome === 'moss'
+            : tile === DIRT && biome === 'moss'
               ? '#3e5a2a'
-              : tt === WATER
+              : tile === WATER
                 ? '#2a6ab0'
-                : tt === LAVA
+                : tile === LAVA
                   ? '#e2601e'
-                  : tt === ICE
+                  : tile === ICE
                     ? '#a8d8f0'
-                    : tt === GOLD
+                    : tile === GOLD
                       ? '#c9a23a'
-                      : tt === DIAMOND
+                      : tile === DIAMOND
                         ? '#4ad6ee'
-                        : tt === SHOP_WALL
+                        : tile === SHOP_WALL
                           ? '#c4744a'
-                          : tt === BRICK || tt === GLYPH
+                          : tile === BRICK || tile === GLYPH
                             ? '#a8865a'
-                            : tt === BEDROCK
+                            : tile === BEDROCK
                               ? '#141216'
-                              : tt === VAULT
+                              : tile === VAULT
                                 ? '#3a3e4a'
-                                : tt === VAULT_DOOR
+                                : tile === VAULT_DOOR
                                   ? '#c8a030'
                                   : '#5a5058';
-      g.fillRect(x * sc, y * sc, sc, sc);
+      context.fillRect(x * sc, y * sc, sc, sc);
     }
   if (seen[tileIndex(Math.floor(door.x / TILE_SIZE), Math.floor((door.y + 16) / TILE_SIZE))]) {
-    g.fillStyle = '#ffb347';
-    g.fillRect((door.x / TILE_SIZE) * sc - 1, (door.y / TILE_SIZE) * sc, sc + 2, sc * 2);
+    context.fillStyle = '#ffb347';
+    context.fillRect((door.x / TILE_SIZE) * sc - 1, (door.y / TILE_SIZE) * sc, sc + 2, sc * 2);
   }
   if (junk && seen[tileIndex(junk.x0 + 3, junk.y0 + 3)]) {
-    g.fillStyle = '#c8a030';
-    g.fillRect((junk.x0 + 3) * sc - 2, (junk.y0 + 2) * sc, 6, 6);
+    context.fillStyle = '#c8a030';
+    context.fillRect((junk.x0 + 3) * sc - 2, (junk.y0 + 2) * sc, 6, 6);
   }
   if (shop && seen[tileIndex(shop.x0 + 6, shop.y0 + 3)]) {
-    g.fillStyle = '#3d5fb8';
-    g.fillRect((shop.x0 + 6) * sc - 2, (shop.y0 + 2) * sc, 6, 6);
+    context.fillStyle = '#3d5fb8';
+    context.fillRect((shop.x0 + 6) * sc - 2, (shop.y0 + 2) * sc, 6, 6);
   }
-  g.fillStyle = (frame >> 4) % 2 ? '#fff' : '#f2c84b';
-  g.fillRect(
+  context.fillStyle = (frame >> 4) % 2 ? '#fff' : '#f2c84b';
+  context.fillRect(
     ((player.x + player.w / 2) / TILE_SIZE) * sc - 2,
     ((player.y + player.h / 2) / TILE_SIZE) * sc - 2,
     4,
@@ -2949,10 +2955,10 @@ function hud() {
       ch.push(
         `<span class="chip" style="background:#9be86a">${escapeHtml(t('stPoison'))} ${Math.ceil(player.poison / 60)}</span>`
       );
-    const st = $('status'),
+    const element = $('status'),
       h = ch.join('');
-    if (st.innerHTML !== h) st.innerHTML = h;
-    st.hidden = !ch.length;
+    if (element.innerHTML !== h) element.innerHTML = h;
+    element.hidden = !ch.length;
   }
   if (gameCanvas.style.filter !== flt) gameCanvas.style.filter = flt;
   const hk = [

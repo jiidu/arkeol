@@ -5,10 +5,10 @@
 'use strict';
 /* =========================================================== textures */
 function makeTexture(fn, seed) {
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d'),
-    id = g.createImageData(TILE_SIZE, TILE_SIZE),
-    r = mulberry32(seed);
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d'),
+    id = context.createImageData(TILE_SIZE, TILE_SIZE),
+    random = mulberry32(seed);
   const px = (x, y, col) => {
     x |= 0;
     y |= 0;
@@ -19,9 +19,9 @@ function makeTexture(fn, seed) {
     id.data[i + 2] = col[2];
     id.data[i + 3] = 255;
   };
-  fn(px, r);
-  g.putImageData(id, 0, 0);
-  return c;
+  fn(px, random);
+  context.putImageData(id, 0, 0);
+  return canvas;
 }
 const varyColor = (color, r, a) => {
   const d = (r() - 0.5) * 2 * a;
@@ -392,30 +392,30 @@ TILE_TEXTURES[SAND] = [0, 1, 2, 3].map(v =>
   }, 3300 + v)
 );
 const SNOW_TEXTURES = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 5),
-    g = c.getContext('2d'),
-    r = mulberry32(2300 + v);
+  const canvas = makeCanvas(TILE_SIZE, 5),
+    context = canvas.getContext('2d'),
+    random = mulberry32(2300 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 2 + ((r() * 3) | 0);
+    const h = 2 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#ffffff' : r() < 0.5 ? '#e6f0fa' : '#cfdcec';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#ffffff' : random() < 0.5 ? '#e6f0fa' : '#cfdcec';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const ASH_TEXTURES = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 3),
-    g = c.getContext('2d'),
-    r = mulberry32(2400 + v);
+  const canvas = makeCanvas(TILE_SIZE, 3),
+    context = canvas.getContext('2d'),
+    random = mulberry32(2400 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 1 + ((r() * 2) | 0);
+    const h = 1 + ((random() * 2) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = r() < 0.12 ? '#ff8a3a' : r() < 0.5 ? '#3a2620' : '#4a3028';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = random() < 0.12 ? '#ff8a3a' : random() < 0.5 ? '#3a2620' : '#4a3028';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const BIOME_BACKGROUNDS = {
   normal: BACKGROUND_TEXTURES,
@@ -425,135 +425,135 @@ const BIOME_BACKGROUNDS = {
   shroom: bgSet([30, 22, 40], 3000),
 };
 const MOSSB = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 6),
-    g = c.getContext('2d'),
-    r = mulberry32(3100 + v);
+  const canvas = makeCanvas(TILE_SIZE, 6),
+    context = canvas.getContext('2d'),
+    random = mulberry32(3100 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 3 + ((r() * 3) | 0);
+    const h = 3 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#6aa63c' : r() < 0.5 ? '#4a7a2e' : '#3a6224';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#6aa63c' : random() < 0.5 ? '#4a7a2e' : '#3a6224';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const MYCELIUM_TEXTURES = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 4),
-    g = c.getContext('2d'),
-    r = mulberry32(3200 + v);
+  const canvas = makeCanvas(TILE_SIZE, 4),
+    context = canvas.getContext('2d'),
+    random = mulberry32(3200 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    if (r() < 0.6) {
-      g.fillStyle = r() < 0.5 ? '#d8c8f0' : '#a888d8';
-      g.fillRect(x, 0, 1, 1 + ((r() * 2) | 0));
+    if (random() < 0.6) {
+      context.fillStyle = random() < 0.5 ? '#d8c8f0' : '#a888d8';
+      context.fillRect(x, 0, 1, 1 + ((random() * 2) | 0));
     }
-    if (r() < 0.08) {
-      g.fillStyle = '#f0e0ff';
-      g.fillRect(x, 0, 1, 1);
+    if (random() < 0.08) {
+      context.fillStyle = '#f0e0ff';
+      context.fillRect(x, 0, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const BRICK_BACKGROUNDS = [0, 1].map(v =>
   makeTexture((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v)
 );
 const MOSS_TEXTURES = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 4),
-    g = c.getContext('2d'),
-    r = mulberry32(800 + v);
+  const canvas = makeCanvas(TILE_SIZE, 4),
+    context = canvas.getContext('2d'),
+    random = mulberry32(800 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 1 + ((r() * 3) | 0);
+    const h = 1 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#5d7a3a' : r() < 0.5 ? '#4a6230' : '#3e522a';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#5d7a3a' : random() < 0.5 ? '#4a6230' : '#3e522a';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const GRASS = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 6),
-    g = c.getContext('2d'),
-    r = mulberry32(850 + v);
+  const canvas = makeCanvas(TILE_SIZE, 6),
+    context = canvas.getContext('2d'),
+    random = mulberry32(850 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 2 + ((r() * 3) | 0);
+    const h = 2 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#8ab84a' : r() < 0.5 ? '#6a9a38' : '#4f7a2a';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#8ab84a' : random() < 0.5 ? '#6a9a38' : '#4f7a2a';
+      context.fillRect(x, y, 1, 1);
     }
-    if (r() < 0.3) {
-      g.fillStyle = '#9ac85a';
-      g.fillRect(x, 0, 1, 1);
+    if (random() < 0.3) {
+      context.fillStyle = '#9ac85a';
+      context.fillRect(x, 0, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const CRACK = [1, 2, 3].map(st => {
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d'),
-    r = mulberry32(900 + st);
-  g.fillStyle = 'rgba(10,8,10,.75)';
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d'),
+    random = mulberry32(900 + st);
+  context.fillStyle = 'rgba(10,8,10,.75)';
   for (let k = 0; k < st * 2; k++) {
     let x = 8,
       y = 8,
-      dx = r() < 0.5 ? -1 : 1,
-      dy = r() < 0.5 ? -1 : 1;
+      dx = random() < 0.5 ? -1 : 1,
+      dy = random() < 0.5 ? -1 : 1;
     for (let j = 0; j < 3 + st * 2; j++) {
-      g.fillRect(x, y, 1, 1);
-      x += r() < 0.6 ? dx : 0;
-      y += r() < 0.6 ? dy : 0;
+      context.fillRect(x, y, 1, 1);
+      x += random() < 0.6 ? dx : 0;
+      y += random() < 0.6 ? dy : 0;
     }
   }
-  return c;
+  return canvas;
 });
 const WEB_TEXTURES = [null, 1, 2, 3].map(v => {
   if (!v) return null;
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d');
-  g.strokeStyle = 'rgba(230,232,240,.55)';
-  g.lineWidth = 0.6;
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d');
+  context.strokeStyle = 'rgba(230,232,240,.55)';
+  context.lineWidth = 0.6;
   const ox = v === 2 ? TILE_SIZE : 0,
     oy = 0;
   if (v === 3) {
     for (let i = 0; i < 5; i++) {
-      g.beginPath();
-      g.moveTo(i * 4, 0);
-      g.quadraticCurveTo(8, 10, 16 - i * 4, 0);
-      g.stroke();
+      context.beginPath();
+      context.moveTo(i * 4, 0);
+      context.quadraticCurveTo(8, 10, 16 - i * 4, 0);
+      context.stroke();
     }
-    g.beginPath();
-    g.moveTo(0, 4);
-    g.quadraticCurveTo(8, 14, 16, 4);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(8, 0);
-    g.lineTo(8, 12);
-    g.stroke();
-    return c;
+    context.beginPath();
+    context.moveTo(0, 4);
+    context.quadraticCurveTo(8, 14, 16, 4);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(8, 0);
+    context.lineTo(8, 12);
+    context.stroke();
+    return canvas;
   }
-  for (let a = 0; a < 5; a++) {
-    const ang = (v === 1 ? 0 : Math.PI / 2) + (a * Math.PI) / 8;
-    g.beginPath();
-    g.moveTo(ox, oy);
-    g.lineTo(ox + Math.cos(ang) * 17, oy + Math.sin(ang) * 17);
-    g.stroke();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const ang = (v === 1 ? 0 : Math.PI / 2) + (attempt * Math.PI) / 8;
+    context.beginPath();
+    context.moveTo(ox, oy);
+    context.lineTo(ox + Math.cos(ang) * 17, oy + Math.sin(ang) * 17);
+    context.stroke();
   }
   for (let rr = 4; rr <= 16; rr += 4) {
-    g.beginPath();
-    g.arc(ox, oy, rr, v === 1 ? 0 : Math.PI / 2, v === 1 ? Math.PI / 2 : Math.PI);
-    g.stroke();
+    context.beginPath();
+    context.arc(ox, oy, rr, v === 1 ? 0 : Math.PI / 2, v === 1 ? Math.PI / 2 : Math.PI);
+    context.stroke();
   }
-  return c;
+  return canvas;
 });
 
 /* =========================================================== icons */
 function pixIcon(fn, n = 16) {
-  const c = makeCanvas(n, n),
-    g = c.getContext('2d');
+  const canvas = makeCanvas(n, n),
+    context = canvas.getContext('2d');
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
-  fn(p, g);
-  return c.toDataURL();
+  fn(p, context);
+  return canvas.toDataURL();
 }
 const ICON = {};
 (function buildIcons() {

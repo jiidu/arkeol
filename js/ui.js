@@ -195,11 +195,11 @@ function unlock(id) {
   store.ach[id] = Date.now();
   save();
   sfx.ach();
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 4200);
 }
 function checkAch() {
   const s = store.stats;
@@ -309,8 +309,8 @@ function renderArchive(tab) {
   document
     .querySelectorAll('.tab')
     .forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  const g = $('archGrid');
-  g.innerHTML = '';
+  const element = $('archGrid');
+  element.innerHTML = '';
   $('archProg').textContent = t(
     'archProg',
     loreCount('p'),
@@ -321,22 +321,22 @@ function renderArchive(tab) {
     RELICS.length
   );
   const mkItem = (found, title, sub, onOpen, canvasFn) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'aitem' + (found ? '' : ' lock');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'aitem' + (found ? '' : ' lock');
     if (canvasFn && found) {
-      const c = document.createElement('canvas');
-      canvasFn(c);
-      b.appendChild(c);
+      const canvas = document.createElement('canvas');
+      canvasFn(canvas);
+      button.appendChild(canvas);
     }
     const ti = document.createElement('b');
     ti.textContent = found ? title : '???';
     const s = document.createElement('span');
     s.textContent = found ? sub : t('notFound');
-    b.append(ti, s);
-    if (found) b.addEventListener('click', onOpen);
-    else b.disabled = true;
-    g.appendChild(b);
+    button.append(ti, s);
+    if (found) button.addEventListener('click', onOpen);
+    else button.disabled = true;
+    element.appendChild(button);
   };
   if (tab === 'papers')
     PAPERS.forEach((paper, i) =>
@@ -376,8 +376,8 @@ function renderArchive(tab) {
     );
 }
 function renderAch() {
-  const g = $('achGrid');
-  g.innerHTML = '';
+  const element = $('achGrid');
+  element.innerHTML = '';
   let n = 0;
   const list = [...ACHIEVEMENTS].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
   for (const a of list) {
@@ -388,7 +388,7 @@ function renderAch() {
     d.innerHTML = got
       ? `<b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`
       : `<b>???</b>${escapeHtml(t('achSecret'))}`;
-    g.appendChild(d);
+    element.appendChild(d);
   }
   const s = store.stats;
   $('achProg').textContent = t('achProg', n, ACHIEVEMENTS.length, s.blocks, s.spiders, s.wolves, s.bombs);
@@ -788,8 +788,8 @@ function closeShop() {
 }
 $('shopClose').addEventListener('click', closeShop);
 function renderShop() {
-  const g = $('shopGrid');
-  g.innerHTML = '';
+  const element = $('shopGrid');
+  element.innerHTML = '';
   $('shopMoney').textContent = t('wallet', formatMoney(player.money));
   const pr = it => Math.round((it.p * (1 + (level - 2) * 0.06)) / 10) * 10;
   const LIST = curShop === junk ? JUNK_ITEMS : curShop.kind === 'bake' ? BAKE_ITEMS : SHOP_ITEMS;
@@ -800,11 +800,11 @@ function renderShop() {
     const d = document.createElement('div');
     d.className = 'sitem' + (sold ? ' sold' : '');
     d.innerHTML = `<img alt="" src="${ICON[it.ic]}"><div><b>${escapeHtml(tr(it.n))}</b><span>${escapeHtml(tr(it.d))}</span></div>`;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = sold ? t('sold') : formatMoney(pr(it));
-    b.disabled = sold || !it.ok();
-    b.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = sold ? t('sold') : formatMoney(pr(it));
+    button.disabled = sold || !it.ok();
+    button.addEventListener('click', () => {
       const price = pr(it);
       if (player.money < price) {
         sfx.nope();
@@ -822,7 +822,7 @@ function renderShop() {
       renderShop();
       renderHotbar();
     });
-    d.appendChild(b);
-    g.appendChild(d);
+    d.appendChild(button);
+    element.appendChild(d);
   }
 }

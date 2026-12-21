@@ -23,7 +23,7 @@ BIOME_TILE_TEXTURES.tent = biomeSet([120, 90, 56], [176, 146, 100], [150, 120, 8
 TRACKS.tent = {
   bpm: 54,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     const CH = [
       [48, 55, 60, 64],
       [45, 52, 57, 60],
@@ -32,8 +32,8 @@ TRACKS.tent = {
     ];
     const ci = Math.floor(b / 16) % 4;
     if (b % 16 === 0) {
-      M.pad(t, CH[ci], E * 16, 'sine', 0.018, 900);
-      M.bassN(t, CH[ci][0] - 12, E * 16, 0.035, true);
+      M.pad(t, CH[ci], eighth * 16, 'sine', 0.018, 900);
+      M.bassN(t, CH[ci][0] - 12, eighth * 16, 0.035, true);
     }
     const mel = [0, 2, 3, 1, 2, 3, 1, 0];
     if (b % 2 === 0 && Math.random() < 0.85) M.box(t, CH[ci][mel[((b / 2) | 0) % 8]] + 24);
@@ -89,77 +89,79 @@ function drawLayerShot(c, L, info) {
     H = 64;
   c.width = W;
   c.height = H;
-  const g = c.getContext('2d'),
-    r = mulberry32((info && info.s) || L * 977),
+  const context = c.getContext('2d'),
+    random = mulberry32((info && info.s) || L * 977),
     pal = BIOPAL[info && info.b] || BIOPAL.normal;
   const col = (k, v) => `rgb(${pal[k].map(q => Math.max(0, Math.min(255, q * v)) | 0).join(',')})`;
-  g.fillStyle = col(0, 1);
-  g.fillRect(0, 0, W, H);
+  context.fillStyle = col(0, 1);
+  context.fillRect(0, 0, W, H);
   // a cave passage: wavy floor and ceiling
-  g.fillStyle = col(1, 1);
-  g.beginPath();
-  g.moveTo(0, 0);
-  for (let x = 0; x <= W; x += 4) g.lineTo(x, 10 + Math.sin(x * 0.08 + r() * 2) * 5 + r() * 3);
-  g.lineTo(W, 0);
-  g.fill();
-  g.beginPath();
-  g.moveTo(0, H);
-  for (let x = 0; x <= W; x += 4) g.lineTo(x, 48 + Math.sin(x * 0.06 + r() * 2) * 4 + r() * 3);
-  g.lineTo(W, H);
-  g.fill();
+  context.fillStyle = col(1, 1);
+  context.beginPath();
+  context.moveTo(0, 0);
+  for (let x = 0; x <= W; x += 4)
+    context.lineTo(x, 10 + Math.sin(x * 0.08 + random() * 2) * 5 + random() * 3);
+  context.lineTo(W, 0);
+  context.fill();
+  context.beginPath();
+  context.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4)
+    context.lineTo(x, 48 + Math.sin(x * 0.06 + random() * 2) * 4 + random() * 3);
+  context.lineTo(W, H);
+  context.fill();
   for (let i = 0; i < 30; i++) {
-    g.fillStyle = col(1, 0.7 + r() * 0.5);
-    g.fillRect(r() * W, r() < 0.5 ? r() * 14 : 46 + r() * 18, 2, 2);
+    context.fillStyle = col(1, 0.7 + random() * 0.5);
+    context.fillRect(random() * W, random() < 0.5 ? random() * 14 : 46 + random() * 18, 2, 2);
   }
   // glints of something precious
   for (let i = 0; i < 4; i++) {
-    g.fillStyle = col(2, 1.1);
-    const x = r() * W,
-      y = r() < 0.5 ? 8 + r() * 6 : 50 + r() * 6;
-    g.fillRect(x, y, 2, 2);
-    g.fillStyle = 'rgba(255,255,255,.7)';
-    g.fillRect(x, y, 1, 1);
+    context.fillStyle = col(2, 1.1);
+    const x = random() * W,
+      y = random() < 0.5 ? 8 + random() * 6 : 50 + random() * 6;
+    context.fillRect(x, y, 2, 2);
+    context.fillStyle = 'rgba(255,255,255,.7)';
+    context.fillRect(x, y, 1, 1);
   }
   // the era, if the layer had slipped in time
   const e = info && info.e;
-  g.fillStyle = col(2, 0.9);
+  context.fillStyle = col(2, 0.9);
   if (e === 'roman') {
     for (const x of [20, 70]) {
-      g.fillRect(x, 22, 5, 26);
-      g.fillRect(x - 2, 20, 9, 3);
+      context.fillRect(x, 22, 5, 26);
+      context.fillRect(x - 2, 20, 9, 3);
     }
   } else if (e === 'stone') {
-    g.fillRect(56, 24, 10, 2);
-    g.fillRect(60, 20, 2, 10);
+    context.fillRect(56, 24, 10, 2);
+    context.fillRect(60, 20, 2, 10);
   } else if (e === 'medieval') {
-    g.fillRect(20, 28, 8, 20);
-    g.fillRect(18, 26, 12, 3);
+    context.fillRect(20, 28, 8, 20);
+    context.fillRect(18, 26, 12, 3);
   } else if (e === 'future') {
-    g.fillStyle = 'rgba(140,240,255,.7)';
-    g.fillRect(64, 22, 14, 10);
+    context.fillStyle = 'rgba(140,240,255,.7)';
+    context.fillRect(64, 22, 14, 10);
   }
   // a small explorer with a lamp
-  g.fillStyle = '#1a1410';
-  g.fillRect(40, 38, 6, 10);
-  g.fillRect(41, 34, 4, 4);
-  g.fillRect(39, 33, 8, 2);
-  g.fillStyle = 'rgba(255,230,160,.9)';
-  g.fillRect(45, 35, 2, 1);
-  const lg = g.createRadialGradient(46, 35, 0, 46, 35, 22);
-  lg.addColorStop(0, 'rgba(255,220,150,.35)');
-  lg.addColorStop(1, 'rgba(255,220,150,0)');
-  g.fillStyle = lg;
-  g.fillRect(0, 0, W, H);
+  context.fillStyle = '#1a1410';
+  context.fillRect(40, 38, 6, 10);
+  context.fillRect(41, 34, 4, 4);
+  context.fillRect(39, 33, 8, 2);
+  context.fillStyle = 'rgba(255,230,160,.9)';
+  context.fillRect(45, 35, 2, 1);
+  const gradient = context.createRadialGradient(46, 35, 0, 46, 35, 22);
+  gradient.addColorStop(0, 'rgba(255,220,150,.35)');
+  gradient.addColorStop(1, 'rgba(255,220,150,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, W, H);
   // photo grain and vignette
-  const id = g.getImageData(0, 0, W, H);
+  const id = context.getImageData(0, 0, W, H);
   for (let i = 0; i < id.data.length; i += 4) {
-    const n = (r() - 0.5) * 16,
+    const n = (random() - 0.5) * 16,
       x = (i / 4) % W,
       y = (i / 4 / W) | 0,
       vg = 1 - Math.pow(Math.hypot((x - W / 2) / W, (y - H / 2) / H) * 1.35, 2) * 0.5;
     for (let k = 0; k < 3; k++) id.data[i + k] = (id.data[i + k] + n) * vg;
   }
-  g.putImageData(id, 0, 0);
+  context.putImageData(id, 0, 0);
 }
 function openAlbum() {
   const shots = store.shots || {},

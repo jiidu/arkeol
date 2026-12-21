@@ -46,12 +46,12 @@ function typeInto(element, text, voiceKey, done) {
   }, 34);
 }
 function showTalk(name, text, voiceKey) {
-  const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
-  el.hidden = false;
+  const element = $('talk');
+  element.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
+  element.hidden = false;
   clearTimeout(talkHideTimer);
-  typeInto(el.querySelector('span'), text, voiceKey, () => {
-    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + text.length * 40);
+  typeInto(element.querySelector('span'), text, voiceKey, () => {
+    talkHideTimer = setTimeout(() => (element.hidden = true), 2600 + text.length * 40);
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
@@ -559,12 +559,12 @@ const BAKE_ITEMS = [
   });
 })();
 function drawBakerPortrait(c) {
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   c.width = 32;
   c.height = 32;
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   p(0, 0, 32, 32, '#3a2418');
   p(4, 25, 24, 7, '#f3ead8');
@@ -586,7 +586,7 @@ function drawBakerPortrait(c) {
 function spawnBakery(layer, gen) {
   const { ri, r, freeRect, protRect } = gen;
   if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || r() > 0.4))) return;
-  for (let a = 0; a < 300; a++) {
+  for (let attempt = 0; attempt < 300; attempt++) {
     const w = 9,
       h = 5,
       x0 = ri(3, MAP_WIDTH - w - 3),
@@ -830,7 +830,7 @@ function folkOverlay() {
   ctx.fillStyle = `rgba(255,170,90,${0.55 * k})`;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.globalCompositeOperation = 'screen';
-  const g = ctx.createRadialGradient(
+  const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
     gameCanvas.height / 2,
     gameCanvas.height * 0.1,
@@ -838,9 +838,9 @@ function folkOverlay() {
     gameCanvas.height / 2,
     gameCanvas.height * 0.8
   );
-  g.addColorStop(0, `rgba(255,200,140,${0.16 * k})`);
-  g.addColorStop(1, `rgba(255,120,90,${0.05 * k})`);
-  ctx.fillStyle = g;
+  gradient.addColorStop(0, `rgba(255,200,140,${0.16 * k})`);
+  gradient.addColorStop(1, `rgba(255,120,90,${0.05 * k})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.restore();
 }
@@ -888,8 +888,8 @@ function updateFish() {
       particle(fish.x, fish.y, fish.c, 4, 1.2, 18, 0.2, 1);
       continue;
     }
-    const d = Math.hypot(pcx - fish.x, pcy - fish.y),
-      scared = d < 2.6 * TILE_SIZE && player.inWater;
+    const distance = Math.hypot(pcx - fish.x, pcy - fish.y),
+      scared = distance < 2.6 * TILE_SIZE && player.inWater;
     if (scared) {
       fish.dir = fish.x < pcx ? -1 : 1;
       fish.fast = 30;
@@ -1009,25 +1009,25 @@ Object.assign(STR.fi, {
 
 /* ================================================= a small crafting reminder beside the hotbar */
 function updateCraftTip() {
-  let el = $('craftTip');
-  if (!el) {
-    el = document.createElement('button');
-    el.id = 'craftTip';
-    el.type = 'button';
-    el.addEventListener('pointerdown', e => {
+  let element = $('craftTip');
+  if (!element) {
+    element = document.createElement('button');
+    element.id = 'craftTip';
+    element.type = 'button';
+    element.addEventListener('pointerdown', e => {
       e.stopPropagation();
       e.preventDefault();
       ensureAudio();
       if (state === 'play') openCraft();
     });
-    $('hud').appendChild(el);
+    $('hud').appendChild(element);
   }
   const hb = $('hotbar');
   if (!player || state !== 'play' || !hb || !hb.offsetParent) {
-    el.hidden = true;
+    element.hidden = true;
     return;
   }
-  el.hidden = false;
+  element.hidden = false;
   const at = nearStation(),
     ready = RECIPES.filter(
       recipe =>
@@ -1037,17 +1037,17 @@ function updateCraftTip() {
         (recipe.meal || !recipe.ok || recipe.ok())
     ).length;
   if (!ready) {
-    el.hidden = true;
+    element.hidden = true;
     return;
   }
   const html = escapeHtml(isCoarsePointer ? t('craftHint').replace(' · Q', '') : t('craftHint'));
-  if (el._h !== html) {
-    el._h = html;
-    el.innerHTML = html;
+  if (element._h !== html) {
+    element._h = html;
+    element.innerHTML = html;
   }
-  el.classList.toggle('ready', ready > 0);
+  element.classList.toggle('ready', ready > 0);
   const r = hb.getBoundingClientRect(),
     hr = $('hud').getBoundingClientRect();
-  el.style.left = r.right - hr.left + (hb.children.length && r.width > 4 ? 40 : -60) + 'px';
-  el.style.top = r.bottom - hr.top - el.offsetHeight + 'px';
+  element.style.left = r.right - hr.left + (hb.children.length && r.width > 4 ? 40 : -60) + 'px';
+  element.style.top = r.bottom - hr.top - element.offsetHeight + 'px';
 }

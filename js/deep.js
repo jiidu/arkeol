@@ -223,13 +223,13 @@ function giveKeepsake(item, x, y) {
 }
 function rareFx(item) {
   const R2 = RARITY[item.r],
-    el = $('rareFx');
-  el.style.setProperty('--rc', R2.c);
-  el.className = 'rareFx r' + item.r;
-  el.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(item.n))}</b>${item.v ? `<span>${formatMoney(item.v)}</span>` : ''}</div>`;
-  el.hidden = false;
-  void el.offsetWidth;
-  el.classList.add('on');
+    element = $('rareFx');
+  element.style.setProperty('--rc', R2.c);
+  element.className = 'rareFx r' + item.r;
+  element.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(item.n))}</b>${item.v ? `<span>${formatMoney(item.v)}</span>` : ''}</div>`;
+  element.hidden = false;
+  void element.offsetWidth;
+  element.classList.add('on');
   sfx.relic();
   [0, 140, 280, 420]
     .slice(0, item.r)
@@ -240,8 +240,8 @@ function rareFx(item) {
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
-    el.classList.remove('on');
-    setTimeout(() => (el.hidden = true), 500);
+    element.classList.remove('on');
+    setTimeout(() => (element.hidden = true), 500);
   }, 2900);
 }
 
@@ -351,7 +351,7 @@ function spawnDeep(layer, gen) {
     return;
   }
   const put = (where, k, extra) => {
-    for (let a = 0; a < 600; a++) {
+    for (let attempt = 0; attempt < 600; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(sy + 1, MAP_HEIGHT - 3);
       if (
@@ -398,7 +398,7 @@ function spawnDeep(layer, gen) {
   }
   // the dragon sleeps only far below
   if ((debugOptions && debugOptions.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
-    for (let a = 0; a < 2000; a++) {
+    for (let attempt = 0; attempt < 2000; attempt++) {
       const x = ri(4, MAP_WIDTH - 8),
         y = ri(sy + 4, MAP_HEIGHT - 4);
       if (!far(x, y, 18)) continue;
@@ -498,10 +498,10 @@ function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
       ty = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
     foe.vx += clamp((tx - fcx) * 0.004, -0.08, 0.08);
     foe.vy += clamp((ty - fcy) * 0.004, -0.08, 0.08);
-    const sp = Math.hypot(foe.vx, foe.vy);
-    if (sp > 1.6) {
-      foe.vx *= 1.6 / sp;
-      foe.vy *= 1.6 / sp;
+    const distance = Math.hypot(foe.vx, foe.vy);
+    if (distance > 1.6) {
+      foe.vx *= 1.6 / distance;
+      foe.vy *= 1.6 / distance;
     }
     foe.face = Math.sign(dx) || foe.face;
     if (foe.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
@@ -529,9 +529,9 @@ function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
         sz: 1,
       });
     if (foe.t <= 0) {
-      const a0 = Math.atan2(pcy - my, pcx - mx);
+      const angle = Math.atan2(pcy - my, pcx - mx);
       for (let k = -2; k <= 2; k++) {
-        const a = a0 + k * 0.16,
+        const a = angle + k * 0.16,
           s = 4.2;
         fireballs.push({
           x: mx - 3,

@@ -105,8 +105,8 @@ function move(entity) {
 }
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function hasLineOfSight(x0, y0, x1, y1) {
-  const d = Math.hypot(x1 - x0, y1 - y0),
-    n = Math.ceil(d / 3);
+  const distance = Math.hypot(x1 - x0, y1 - y0),
+    n = Math.ceil(distance / 3);
   for (let i = 1; i < n; i++) {
     const x = x0 + ((x1 - x0) * i) / n,
       y = y0 + ((y1 - y0) * i) / n;
@@ -494,7 +494,7 @@ function placeShop(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Sabu's shop
   if (!inVoid && ((debugOptions && debugOptions.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) {
-    for (let a = 0; a < 300; a++) {
+    for (let attempt = 0; attempt < 300; attempt++) {
       const w = 13,
         h = 6,
         x0 = randomInt(3, MAP_WIDTH - w - 3),
@@ -574,7 +574,7 @@ function placeScrapStallAndBakery(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Reijo's scrap stall: a low nook with an oil-drum fire
   if (!inVoid && ((debugOptions && debugOptions.junk) || (layer >= 2 && random() < 0.5))) {
-    for (let a = 0; a < 300; a++) {
+    for (let attempt = 0; attempt < 300; attempt++) {
       const w = 9,
         h = 5,
         x0 = randomInt(3, MAP_WIDTH - w - 3),
@@ -626,7 +626,7 @@ function placeRelicChamber(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // sealed relic chamber
   if (layer >= 2 && random() < 0.5) {
-    for (let a = 0; a < 300; a++) {
+    for (let attempt = 0; attempt < 300; attempt++) {
       const w = 9,
         h = 6,
         x0 = randomInt(3, MAP_WIDTH - w - 3),
@@ -688,8 +688,8 @@ function placeOreVeins(gen) {
         len = randomInt(lenA, lenB);
       for (let j = 0; j < len; j++) {
         const i = tileIndex(x, y),
-          tt = grid[i];
-        if (!protectedTiles[i] && (tt === DIRT || tt === STONE || tt === GRANITE)) grid[i] = type;
+          tile = grid[i];
+        if (!protectedTiles[i] && (tile === DIRT || tile === STONE || tile === GRANITE)) grid[i] = type;
         const d = randomInt(0, 3);
         x = clamp(x + [1, -1, 0, 0][d], 1, MAP_WIDTH - 2);
         y = clamp(y + [0, 0, 1, -1][d], 1, MAP_HEIGHT - 2);
@@ -702,9 +702,9 @@ function placeOreVeins(gen) {
     for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
         const i = tileIndex(x, y),
-          tt = grid[i];
+          tile = grid[i];
         if (
-          (tt === DIRT || tt === STONE) &&
+          (tile === DIRT || tile === STONE) &&
           grid[tileIndex(x, y - 1)] === AIR &&
           !protectedTiles[i] &&
           random() < 0.35
@@ -717,7 +717,7 @@ function placeWaterBasins(gen) {
   const { layer, random, randomInt, farFromStart } = gen;
   // water basins and their springs
   const basins = [];
-  for (let a = 0; a < 500 && basins.length < 2 + (layer % 3); a++) {
+  for (let attempt = 0; attempt < 500 && basins.length < 2 + (layer % 3); attempt++) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(Math.floor(MAP_HEIGHT * 0.25), MAP_HEIGHT - 4);
     if (
@@ -796,7 +796,7 @@ function placeDwellers(gen) {
     }
   }
   for (const type of want) {
-    for (let a = 0; a < 900; a++) {
+    for (let attempt = 0; attempt < 900; attempt++) {
       const x = randomInt(3, MAP_WIDTH - 4),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (npcs.some(npc => Math.abs(npc.x / TILE_SIZE - x) < 8 && Math.abs(npc.y / TILE_SIZE - y) < 6))
@@ -855,13 +855,13 @@ function placeArrowTraps(gen) {
   const { layer, random, randomInt, shaftBottom, exitX, exitY, farFromStart } = gen;
   // arrow traps
   const nTraps = Math.min(1 + Math.floor(layer / 2), 5);
-  for (let a = 0; a < 900 && links.length < nTraps; a++) {
+  for (let attempt = 0; attempt < 900 && links.length < nTraps; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || grid[tileIndex(x, y - 1)] !== AIR || protectedTiles[tileIndex(x, y)])
       continue;
-    const f = grid[tileIndex(x, y + 1)];
-    if (f !== DIRT && f !== STONE) continue;
+    const tile = grid[tileIndex(x, y + 1)];
+    if (tile !== DIRT && tile !== STONE) continue;
     if (!farFromStart(x, y, 8) || Math.hypot(x - exitX, y - exitY) < 4) continue;
     const dir = random() < 0.5 ? -1 : 1;
     let ok = false,
@@ -885,7 +885,7 @@ function placeArrowTraps(gen) {
 function placeSpiders(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
   const nSp = Math.min(4 + layer * 2, 20);
-  for (let a = 0; a < 1500 && foes.length < nSp; a++) {
+  for (let attempt = 0; attempt < 1500 && foes.length < nSp; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -914,7 +914,7 @@ function placeWolves(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   const nW = layer <= 1 ? 1 : Math.min(1 + layer, 8);
   let wc = 0;
-  for (let a = 0; a < 1500 && wc < nW; a++) {
+  for (let attempt = 0; attempt < 1500 && wc < nW; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
     if (
@@ -954,7 +954,7 @@ function placeSnakes(gen) {
   if (biome !== 'cold') {
     const nS = biome === 'moss' ? 3 + Math.floor(layer / 3) : 1 + (layer > 2 ? 1 : 0);
     let sc = 0;
-    for (let a = 0; a < 1500 && sc < nS; a++) {
+    for (let attempt = 0; attempt < 1500 && sc < nS; attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
       if (!isAirOverFloor(x, y) || !isAirOverFloor(x + 1, y) || !farFromStart(x, y, 12) || isWater(x, y))
@@ -970,7 +970,7 @@ function placeMummies(gen) {
   if (layer >= 2) {
     const nM = Math.min((biome === 'hot' ? 2 : 1) + Math.floor(layer / 3), 5);
     let mc = 0;
-    for (let a = 0; a < 1500 && mc < nM; a++) {
+    for (let attempt = 0; attempt < 1500 && mc < nM; attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
       if (
@@ -1014,7 +1014,7 @@ function spawnOtherCreatures(gen) {
 function placeDrips(gen) {
   const { layer, randomInt, shaftBottom, farFromStart } = gen;
   const nD = layer === 1 ? 6 : biome === 'cold' ? 9 : biome === 'hot' ? 2 : 4;
-  for (let a = 0; a < 900 && drips.length < nD; a++) {
+  for (let attempt = 0; attempt < 900 && drips.length < nD; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 4);
     if (
@@ -1046,7 +1046,7 @@ function placeDrips(gen) {
 function placeFood(gen) {
   const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
   const nF = 3 + randomInt(0, 2) + (biome === 'shroom' ? 3 : 0) + (biome === 'moss' ? 2 : 0);
-  for (let a = 0; a < 900 && foods.length < nF; a++) {
+  for (let attempt = 0; attempt < 900 && foods.length < nF; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -1078,7 +1078,7 @@ function placeFood(gen) {
 // Loose rocks the player can pick up and throw.
 function placeLooseRocks(gen) {
   const { randomInt, shaftBottom, isAirOverFloor } = gen;
-  for (let a = 0; a < 900 && rocks.length < 10; a++) {
+  for (let attempt = 0; attempt < 900 && rocks.length < 10; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (!isAirOverFloor(x, y) || isWater(x, y) || tileAt(x, y + 1) === PRESSURE_PLATE) continue;
@@ -1098,7 +1098,7 @@ function placeLooseRocks(gen) {
 function placeWebs(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
   let webs = 0;
-  for (let a = 0; a < 800 && webs < 12 + layer * 2; a++) {
+  for (let attempt = 0; attempt < 800 && webs < 12 + layer * 2; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3),
       i = tileIndex(x, y);
@@ -1113,7 +1113,7 @@ function placeWebs(gen) {
 // Supply crates.
 function placeCrates(gen) {
   const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  for (let a = 0; a < 900 && crates.length < 3 + Math.floor(layer / 2); a++) {
+  for (let attempt = 0; attempt < 900 && crates.length < 3 + Math.floor(layer / 2); attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -1130,7 +1130,7 @@ function placeCrates(gen) {
 // Breakable pots.
 function placePots(gen) {
   const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  for (let a = 0; a < 900 && pots.length < 6 + layer; a++) {
+  for (let attempt = 0; attempt < 900 && pots.length < 6 + layer; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (!isAirOverFloor(x, y) || !farFromStart(x, y, 5) || isWater(x, y)) continue;
@@ -1146,7 +1146,7 @@ function placeLore(gen) {
   for (let n = 0; n < loreN; n++) {
     const item = chooseLore();
     if (!item) break;
-    for (let a = 0; a < 600; a++) {
+    for (let attempt = 0; attempt < 600; attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (!isAirOverFloor(x, y) || !farFromStart(x, y, 7) || isWater(x, y)) continue;
@@ -1174,13 +1174,13 @@ function decorateCaveSurfaces(gen) {
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] !== AIR || protectedTiles[i]) continue;
-      const up = tileAt(x, y - 1),
+      const tile = tileAt(x, y - 1),
         dn = tileAt(x, y + 1);
       const h = hash(x + layer * 131, y);
       const q = (h % 1000) / 1000;
-      if ((up === STONE || up === GRANITE) && !isSolid(x, y + 1) && q < 0.1)
+      if ((tile === STONE || tile === GRANITE) && !isSolid(x, y + 1) && q < 0.1)
         decos.push({ tx: x, ty: y, k: 'stal', sx: 0, sy: -1, v: (h >> 12) & 3 });
-      else if (up === DIRT && q < 0.16)
+      else if (tile === DIRT && q < 0.16)
         decos.push({ tx: x, ty: y, k: 'roots', sx: 0, sy: -1, v: (h >> 12) & 3 });
       else if ((dn === DIRT || dn === STONE) && q < 0.03)
         decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (h >> 12) & 3 });
@@ -1188,7 +1188,7 @@ function decorateCaveSurfaces(gen) {
         decos.push({ tx: x, ty: y, k: 'sprout', sx: 0, sy: 1, v: (h >> 12) & 3 });
       else if (IS_SOLID[dn] && q < 0.105)
         decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (h >> 12) & 3 });
-      else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[dn] || IS_SOLID[up]) && q < 0.125)
+      else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[dn] || IS_SOLID[tile]) && q < 0.125)
         decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[dn] ? 1 : -1, v: (h >> 12) & 3 });
     }
 }
@@ -1220,7 +1220,7 @@ function addExtraLife(gen) {
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] !== AIR || protectedTiles[i] || taken.has(x + ',' + y) || isWater(x, y)) continue;
-      const up = tileAt(x, y - 1),
+      const tile = tileAt(x, y - 1),
         dn = tileAt(x, y + 1),
         h = hash(x * 13 + layer * 7, y * 29) >>> 0,
         q = (h % 1000) / 1000,
@@ -1236,7 +1236,7 @@ function addExtraLife(gen) {
         else if (deep && biome !== 'hot' && q < 0.145) k = 'glowflower';
         else if (biome === 'moss' && q < 0.2) k = 'grass';
         syy = 1;
-      } else if (IS_SOLID[up] && !isSolid(x, y + 1)) {
+      } else if (IS_SOLID[tile] && !isSolid(x, y + 1)) {
         if (deep && biome !== 'hot' && q < 0.05) k = 'glowworm';
         else if (
           biome !== 'hot' &&
@@ -1256,7 +1256,7 @@ function addExtraLife(gen) {
         h2 = ((hash(x * 5 + layer, y * 11) >>> 0) % 1000) / 1000;
       if (mp && IS_SOLID[dn] && dn !== SAND && h2 < mp)
         decos.push({ tx: x, ty: y, k: 'mosscarpet', sx: 0, sy: 1, v: ((h2 * 997) | 0) & 7 });
-      if (mp && IS_SOLID[up] && up !== SAND && h2 > 1 - mp * 0.6)
+      if (mp && IS_SOLID[tile] && tile !== SAND && h2 > 1 - mp * 0.6)
         decos.push({ tx: x, ty: y, k: 'mossceil', sx: 0, sy: -1, v: ((h2 * 991) | 0) & 7 });
       if (k) {
         decos.push({ tx: x, ty: y, k, sx: sxx, sy: syy, v });
@@ -1283,7 +1283,7 @@ function placeSupportBeams(gen) {
     }
     return 0;
   };
-  for (let a = 0; a < 2500 && bc < 3 + (layer % 3); a++) {
+  for (let attempt = 0; attempt < 2500 && bc < 3 + (layer % 3); attempt++) {
     const x = randomInt(2, MAP_WIDTH - 5),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -1310,7 +1310,7 @@ function placeRemnants(gen) {
   const { randomInt, shaftBottom, isAirOverFloor } = gen;
   const REM = ['oldpick', 'bedroll', 'tripod', 'oldlamp', 'flag', 'mark', 'mark'];
   let rc = 0;
-  for (let a = 0; a < 800 && rc < 4 + randomInt(0, 3); a++) {
+  for (let attempt = 0; attempt < 800 && rc < 4 + randomInt(0, 3); attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3),
       k = REM[randomInt(0, REM.length - 1)];
@@ -1338,7 +1338,7 @@ function placeWallMarkings(gen) {
   // initials and messages scratched by earlier expeditions, and much older paintings
   if (!inVoid) {
     let mc = 0;
-    for (let a = 0; a < 900 && mc < 3 + randomInt(0, 4); a++) {
+    for (let attempt = 0; attempt < 900 && mc < 3 + randomInt(0, 4); attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (
@@ -1354,7 +1354,7 @@ function placeWallMarkings(gen) {
     }
     if (random() < 0.45) {
       let pc = 0;
-      for (let a = 0; a < 900 && pc < 1 + randomInt(0, 2); a++) {
+      for (let attempt = 0; attempt < 900 && pc < 1 + randomInt(0, 2); attempt++) {
         const x = randomInt(2, MAP_WIDTH - 3),
           y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
         if (
@@ -1376,7 +1376,7 @@ function placeWallMarkings(gen) {
 // Swarms of gnats.
 function placeGnats(gen) {
   const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
-  for (let a = 0; a < 400 && gnats.length < 3 + randomInt(0, 2); a++) {
+  for (let attempt = 0; attempt < 400 && gnats.length < 3 + randomInt(0, 2); attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR) continue;
@@ -1395,7 +1395,7 @@ function placeGnats(gen) {
 function placeWallTorches(gen) {
   const { layer, randomInt, shaftBottom } = gen;
   let tc = 0;
-  for (let a = 0; a < 400 && tc < 3 + (layer >> 1); a++) {
+  for (let attempt = 0; attempt < 400 && tc < 3 + (layer >> 1); attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)]) continue;
@@ -1412,7 +1412,7 @@ function placeAbandonedCamps(gen) {
   if (layer > 1) {
     let cc = 0;
     const want = 1 + (random() < 0.45 ? 1 : 0);
-    for (let a = 0; a < 4000 && cc < want; a++) {
+    for (let attempt = 0; attempt < 4000 && cc < want; attempt++) {
       const x = randomInt(4, MAP_WIDTH - 5),
         y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
       if (
@@ -1450,9 +1450,9 @@ function placeAbandonedCamps(gen) {
 // Sometimes a note that teaches a recipe the player does not know yet.
 function placeRecipeNote(gen) {
   const { random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  const lk = lockedRecipes();
-  if (lk.length && random() < 0.6)
-    for (let a = 0; a < 600; a++) {
+  const locked = lockedRecipes();
+  if (locked.length && random() < 0.6)
+    for (let attempt = 0; attempt < 600; attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (!isAirOverFloor(x, y) || !farFromStart(x, y, 9) || isWater(x, y)) continue;
@@ -1464,7 +1464,7 @@ function placeRecipeNote(gen) {
         vx: 0,
         vy: 0,
         kind: 'recipe',
-        rid: lk[randomInt(0, lk.length - 1)].id,
+        rid: locked[randomInt(0, locked.length - 1)].id,
         value: 0,
         t: 99,
       });
@@ -1496,7 +1496,7 @@ function finishLevel(gen) {
   // ---- old ropes and ladders left by earlier expeditions at natural drops
   const natRopes = [];
   ropes = [];
-  for (let a = 0; a < 3000 && natRopes.length < 3 + randomInt(0, 2); a++) {
+  for (let attempt = 0; attempt < 3000 && natRopes.length < 3 + randomInt(0, 2); attempt++) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(shaftBottom + 1, MAP_HEIGHT - 8);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -1531,8 +1531,8 @@ function finishLevel(gen) {
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] === SAND) {
-        const b = grid[tileIndex(x, y + 1)];
-        if (b === AIR || IS_LIQUID[b]) grid[i] = DIRT;
+        const tile = grid[tileIndex(x, y + 1)];
+        if (tile === AIR || IS_LIQUID[tile]) grid[i] = DIRT;
       }
     }
   waterAwake = true;

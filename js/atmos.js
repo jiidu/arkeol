@@ -20,7 +20,7 @@ function spawnDesertDecor(gen) {
   if (biome !== 'desert' || inVoid) return;
   const { ri } = gen;
   let c = 0;
-  for (let a = 0; a < 1200 && c < 14; a++) {
+  for (let attempt = 0; attempt < 1200 && c < 14; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(4, MAP_HEIGHT - 3);
     if (
@@ -193,10 +193,10 @@ function drawAtmos(x0, x1, y0, y1) {
       (0.6 + deep * 0.6) *
       (0.8 + 0.2 * Math.sin(frame * 0.01 + fog.ph)) *
       (biome === 'desert' || biome === 'cold' ? 0.6 : 1);
-    const g = ctx.createRadialGradient(fog.x, fy, 0, fog.x, fy, fog.r);
-    g.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
-    g.addColorStop(1, `rgba(${C},0)`);
-    ctx.fillStyle = g;
+    const gradient = ctx.createRadialGradient(fog.x, fy, 0, fog.x, fy, fog.r);
+    gradient.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
+    gradient.addColorStop(1, `rgba(${C},0)`);
+    ctx.fillStyle = gradient;
     ctx.fillRect(fog.x - fog.r, fy - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
   }
   // low mist that hugs the floors
@@ -220,8 +220,8 @@ function drawAtmos(x0, x1, y0, y1) {
           viewWidth) %
           viewWidth),
       wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
-    const d = Math.hypot(wx - pcx, wy - pcy),
-      lit = Math.max(0, 1 - d / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
+    const distance = Math.hypot(wx - pcx, wy - pcy),
+      lit = Math.max(0, 1 - distance / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
     if (lit <= 0.02 && !surface) continue;
     const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;

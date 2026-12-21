@@ -139,19 +139,19 @@ const TUTORIAL_STEPS = [
   },
 ];
 function tutEl() {
-  let el = $('tut');
-  if (el) return el;
-  el = document.createElement('div');
-  el.id = 'tut';
-  el.setAttribute('aria-live', 'polite');
-  el.innerHTML =
+  let element = $('tut');
+  if (element) return element;
+  element = document.createElement('div');
+  element.id = 'tut';
+  element.setAttribute('aria-live', 'polite');
+  element.innerHTML =
     '<div class="tKick"><span id="tutKick"></span><button type="button" id="tutSkip"></button></div><p id="tutText"></p><div class="tBar"><i id="tutBar"></i></div>';
-  document.body.appendChild(el);
+  document.body.appendChild(element);
   $('tutSkip').addEventListener('click', e => {
     e.stopPropagation();
     endTutorial();
   });
-  return el;
+  return element;
 }
 function startTutorial() {
   if (!tutOn()) {
@@ -184,9 +184,9 @@ function nextTutStep() {
 }
 function endTutorial() {
   tutorialState = null;
-  const el = $('tut');
-  if (el) {
-    el.classList.remove('on');
+  const element = $('tut');
+  if (element) {
+    element.classList.remove('on');
   }
 }
 function updateTutorial() {
@@ -195,15 +195,15 @@ function updateTutorial() {
     if (--tutorialState.delay === 0) nextTutStep();
     return;
   }
-  const el = $('tut');
-  if (el) el.classList.toggle('hide', state !== 'play' && state !== 'craft');
+  const element = $('tut');
+  if (element) element.classList.toggle('hide', state !== 'play' && state !== 'craft');
   const st = TUTORIAL_STEPS[tutorialState.i];
   if (!st) return;
   tutorialState.t++;
   if (!tutorialState.doneAt) {
     if (st.done(tutorialState.s) || (st.wait && tutorialState.t > st.wait)) {
       tutorialState.doneAt = frame;
-      el.classList.add('done');
+      element.classList.add('done');
       $('tutBar').style.width = ((tutorialState.i + 1) / TUTORIAL_STEPS.length) * 100 + '%';
       sfx.page && sfx.page();
     }
@@ -211,16 +211,16 @@ function updateTutorial() {
 }
 /* settings: a checkbox to turn the notes off (or back on) */
 function syncTutOpt() {
-  const c = $('tutOpt');
-  if (c) c.checked = tutOn();
+  const element = $('tutOpt');
+  if (element) element.checked = tutOn();
 }
 (function () {
-  const c = $('tutOpt');
-  if (!c) return;
+  const element = $('tutOpt');
+  if (!element) return;
   syncTutOpt();
-  c.addEventListener('change', () => {
-    setTutOn(c.checked);
-    if (!c.checked) endTutorial();
+  element.addEventListener('change', () => {
+    setTutOn(element.checked);
+    if (!element.checked) endTutorial();
   });
 })();
 let tutCrafted = false;
@@ -236,6 +236,6 @@ TUTORIAL_STEPS.find(tutorialStep => tutorialStep.id === 'craft').init = () => {
 };
 TUTORIAL_STEPS.find(tutorialStep => tutorialStep.id === 'craft').done = () => tutCrafted;
 setInterval(() => {
-  const el = $('tut');
-  if (el) el.classList.toggle('hide', !tutorialState || !(state === 'play' || state === 'trans'));
+  const element = $('tut');
+  if (element) element.classList.toggle('hide', !tutorialState || !(state === 'play' || state === 'trans'));
 }, 150);

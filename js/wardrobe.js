@@ -154,11 +154,11 @@ function gainCosmetic(key, x, y) {
     name = tr(it.n) + (key[0] === 'd' ? ' ' + t('wDyeSuffix') : '');
   sfx.relic();
   if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeColor(it.id) : '#ffe7a8');
-  const el = document.createElement('div');
-  el.className = 'achT clothesT';
-  el.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  const element = document.createElement('div');
+  element.className = 'achT clothesT';
+  element.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 4200);
   return true;
 }
 
@@ -331,15 +331,15 @@ function drawNeck(o, moving) {
 function wardrobePreview() {
   const cvs = $('wPrev');
   if (!cvs) return;
-  const g = cvs.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, cvs.width, cvs.height);
-  g.imageSmoothingEnabled = false;
-  g.setTransform(4, 0, 0, 4, 0, 0);
-  g.fillStyle = 'rgba(0,0,0,.25)';
-  g.beginPath();
-  g.ellipse(16, 28, 9, 1.6, 0, 0, 7);
-  g.fill();
+  const context = cvs.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, cvs.width, cvs.height);
+  context.imageSmoothingEnabled = false;
+  context.setTransform(4, 0, 0, 4, 0, 0);
+  context.fillStyle = 'rgba(0,0,0,.25)';
+  context.beginPath();
+  context.ellipse(16, 28, 9, 1.6, 0, 0, 7);
+  context.fill();
   const fake = {
     x: 10,
     y: 6,
@@ -364,7 +364,7 @@ function wardrobePreview() {
     maxBreath: 1,
   };
   const old = ctx;
-  ctx = g;
+  ctx = context;
   try {
     drawPlayer(fake);
   } finally {
@@ -378,87 +378,87 @@ function renderWardrobe() {
   const own = WARDROBE_ITEM_KEYS.filter(ownsWardrobeItem).length;
   $('wProg').textContent = t('wProg', own, WARDROBE_ITEM_KEYS.length);
   const row = (label, cat, list, field) => {
-    const r = document.createElement('div');
-    r.className = 'wRow';
+    const element = document.createElement('div');
+    element.className = 'wRow';
     const h = document.createElement('span');
     h.className = 'wLbl';
     h.textContent = t(label);
-    r.append(h);
+    element.append(h);
     const opts = document.createElement('div');
     opts.className = 'wOpts';
     for (const it of list) {
       const key = cat + ':' + it.id,
         have = ownsWardrobeItem(key),
-        b = document.createElement('button');
-      b.type = 'button';
+        button = document.createElement('button');
+      button.type = 'button';
       if (cat === 'd') {
-        b.className = 'sw';
-        b.style.setProperty('--c', have ? it.c : '#2a2630');
-        b.title = have ? tr(it.n) : t('wLocked');
-        b.setAttribute('aria-label', have ? tr(it.n) : t('wLocked'));
-        if (!have) b.textContent = '?';
+        button.className = 'sw';
+        button.style.setProperty('--c', have ? it.c : '#2a2630');
+        button.title = have ? tr(it.n) : t('wLocked');
+        button.setAttribute('aria-label', have ? tr(it.n) : t('wLocked'));
+        if (!have) button.textContent = '?';
       } else {
-        b.className = 'wOpt';
-        b.textContent = have ? tr(it.n) : '???';
-        b.title = have ? tr(it.n) : t('wLocked');
+        button.className = 'wOpt';
+        button.textContent = have ? tr(it.n) : '???';
+        button.title = have ? tr(it.n) : t('wLocked');
       }
-      b.disabled = !have;
-      b.setAttribute('aria-pressed', String(L[field] === it.id));
-      b.addEventListener('click', () => {
+      button.disabled = !have;
+      button.setAttribute('aria-pressed', String(L[field] === it.id));
+      button.addEventListener('click', () => {
         L[field] = it.id;
         save();
         sfx.ui && sfx.ui();
         renderWardrobe();
       });
-      opts.append(b);
+      opts.append(button);
     }
-    r.append(opts);
-    box.append(r);
+    element.append(opts);
+    box.append(element);
   };
   {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wBody'))}</span>`;
+    const element = document.createElement('div');
+    element.className = 'wRow';
+    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wBody'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const [id, k] of [
       ['m', 'bodyM'],
       ['f', 'bodyF'],
     ]) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'wOpt';
-      b.textContent = t(k);
-      b.setAttribute('aria-pressed', String((L.body || 'm') === id));
-      b.addEventListener('click', () => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'wOpt';
+      button.textContent = t(k);
+      button.setAttribute('aria-pressed', String((L.body || 'm') === id));
+      button.addEventListener('click', () => {
         L.body = id;
         save();
         renderWardrobe();
       });
-      op.append(b);
+      op.append(button);
     }
-    r.append(op);
-    box.append(r);
+    element.append(op);
+    box.append(element);
   }
   {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
+    const element = document.createElement('div');
+    element.className = 'wRow';
+    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const skin of SKINS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sw';
-      b.style.setProperty('--c', skin);
-      b.setAttribute('aria-label', skin);
-      b.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === skin));
-      b.addEventListener('click', () => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sw';
+      button.style.setProperty('--c', skin);
+      button.setAttribute('aria-label', skin);
+      button.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === skin));
+      button.addEventListener('click', () => {
         L.skin = skin;
         save();
         renderWardrobe();
       });
-      op.append(b);
+      op.append(button);
     }
     const lab = document.createElement('label');
     lab.className = 'wPick';
@@ -475,31 +475,31 @@ function renderWardrobe() {
     inp.addEventListener('change', () => renderWardrobe());
     lab.append(inp, document.createTextNode(t('wSkinPick')));
     op.append(lab);
-    r.append(op);
-    box.append(r);
+    element.append(op);
+    box.append(element);
   }
   {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
+    const element = document.createElement('div');
+    element.className = 'wRow';
+    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
     const op = document.createElement('div');
     op.className = 'wOpts';
     for (const hair of HAIRS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sw';
-      b.style.setProperty('--c', hair.c);
-      b.setAttribute('aria-label', hair.id);
-      b.setAttribute('aria-pressed', String((L.hair || 'brown') === hair.id));
-      b.addEventListener('click', () => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sw';
+      button.style.setProperty('--c', hair.c);
+      button.setAttribute('aria-label', hair.id);
+      button.setAttribute('aria-pressed', String((L.hair || 'brown') === hair.id));
+      button.addEventListener('click', () => {
         L.hair = hair.id;
         save();
         renderWardrobe();
       });
-      op.append(b);
+      op.append(button);
     }
-    r.append(op);
-    box.append(r);
+    element.append(op);
+    box.append(element);
   }
   row('wHat', 'h', HATS, 'hat');
   if (L.hat !== 'none') row('wHatC', 'd', DYES, 'hatC');

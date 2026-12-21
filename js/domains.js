@@ -258,11 +258,11 @@ function drawGoldHole(deco) {
     y0 = bottom.y0,
     y1 = bottom.ybot,
     p = 0.7 + 0.3 * Math.sin(frame * 0.05);
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, 'rgba(255,220,120,0)');
-  g.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
-  g.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
-  ctx.fillStyle = g;
+  const gradient = ctx.createLinearGradient(0, y0, 0, y1);
+  gradient.addColorStop(0, 'rgba(255,220,120,0)');
+  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
+  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(x - 8, y0, 16, y1 - y0);
   const hg = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
   hg.addColorStop(0, `rgba(255,235,160,${0.5 * p})`);
@@ -295,7 +295,7 @@ function bottomLight(hole, glows) {
 TRACKS.ending = {
   bpm: 92,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     const CH = [
       [60, 64, 67, 72],
       [57, 60, 64, 69],
@@ -304,8 +304,8 @@ TRACKS.ending = {
     ];
     const ci = Math.floor(b / 8) % 4;
     if (b % 8 === 0) {
-      M.pad(t, CH[ci], E * 8, 'triangle', 0.02, 1600);
-      M.bassN(t, CH[ci][0] - 12, E * 8, 0.05, true);
+      M.pad(t, CH[ci], eighth * 8, 'triangle', 0.02, 1600);
+      M.bassN(t, CH[ci][0] - 12, eighth * 8, 0.05, true);
     }
     M.box(t, CH[ci][[0, 1, 2, 3, 2, 1, 2, 3][b % 8]] + 12);
     if (b % 4 === 2) M.harp(t, CH[ci][3] + 12);
@@ -321,11 +321,11 @@ function startEnding() {
   releaseAll();
   store.endings = (store.endings || 0) + 1;
   save();
-  const el = $('ending');
-  el.hidden = false;
-  el.classList.remove('roll');
-  void el.offsetWidth;
-  el.classList.add('black');
+  const element = $('ending');
+  element.hidden = false;
+  element.classList.remove('roll');
+  void element.offsetWidth;
+  element.classList.add('black');
   try {
     Music.play('ending');
   } catch (error) {
@@ -373,11 +373,11 @@ function startEnding() {
     `<button type="button" class="btn" id="endBack">${escapeHtml(inLanguage('Back to the surface', 'Takaisin pinnalle'))}</button>`,
   ].join('');
   setTimeout(() => {
-    el.classList.add('roll');
+    element.classList.add('roll');
   }, 3500);
   $('endBack').addEventListener('click', () => {
-    el.hidden = true;
-    el.classList.remove('roll', 'black');
+    element.hidden = true;
+    element.classList.remove('roll', 'black');
     ending = null;
     bottom = null;
     if (typeof unlock === 'function') unlock('theend');
@@ -392,9 +392,9 @@ if (typeof ACHIEVEMENTS !== 'undefined')
     d: { en: 'Find what waits at the very bottom.', fi: 'Löydä se, mikä odottaa aivan pohjalla.' },
   });
 (function () {
-  const d = document.createElement('div');
-  d.id = 'ending';
-  d.hidden = true;
-  d.innerHTML = '<div id="endRoll"></div>';
-  document.body.appendChild(d);
+  const element = document.createElement('div');
+  element.id = 'ending';
+  element.hidden = true;
+  element.innerHTML = '<div id="endRoll"></div>';
+  document.body.appendChild(element);
 })();
