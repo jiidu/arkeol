@@ -343,104 +343,125 @@ function updateMimic(foe, dx, dy, dist, sees, fcx) {
   }
   return 0.6;
 }
+/* The worm tunnels through rock towards a spot under the player, rumbles when close below a
+   player standing on the ground, then bursts out in an arc and dives back in. */
+const WORM_HUNT_RANGE = 13 * TILE_SIZE;
+const WORM_TUNNEL_SPEED = 0.7;
+// The worm aims this far below the player, so it comes up from beneath.
+const WORM_AIM_BELOW = 4 * TILE_SIZE;
+const WORM_RUMBLE_STEPS = 55;
+const WORM_LUNGE_SPEED = 3.7;
+const WORM_LUNGE_GRAVITY = 0.11;
+const WORM_TRAIL_LENGTH = 44;
+
 function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
   foe.anim++;
-  if (foe.st === 'lurk') {
-    foe.cd--;
-    if (dist < 13 * TILE_SIZE && (dx || dy)) {
-      const tx = pcx,
-        ty = pcy + 4 * TILE_SIZE,
-        angle = Math.atan2(ty - foe.hy, tx - foe.hx),
-        nx = foe.hx + Math.cos(angle) * 0.7,
-        ny = foe.hy + Math.sin(angle) * 0.7;
-      if (cellSolid(nx, ny) || !cellSolid(foe.hx, foe.hy)) {
-        foe.hx = nx;
-        foe.hy = ny;
-      } else {
-        const b = angle + (Math.random() < 0.5 ? 1.4 : -1.4),
-          bx = foe.hx + Math.cos(b) * 0.7,
-          by = foe.hy + Math.sin(b) * 0.7;
-        if (cellSolid(bx, by)) {
-          foe.hx = bx;
-          foe.hy = by;
-        }
-      }
-    }
-    if (
-      foe.cd <= 0 &&
-      Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
-      foe.hy > pcy &&
-      foe.hy - pcy < 7 * TILE_SIZE &&
-      player.onGround &&
-      !player.dead &&
-      cellSolid(foe.hx, foe.hy)
-    ) {
-      foe.st = 'rumble';
-      foe.t = 55;
-      sfx.rumble();
-    }
-  } else if (foe.st === 'rumble') {
-    shake = Math.max(shake, 2.2);
-    if (foe.t % 6 === 0) {
-      const tx = Math.floor(foe.hx / TILE_SIZE);
-      let ty = Math.floor(foe.hy / TILE_SIZE);
-      while (ty > 0 && isSolid(tx, ty)) ty--;
-      particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
-    }
-    if (--foe.t <= 0) {
-      const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
-      foe.vx = Math.cos(angle) * 3.7;
-      foe.vy = Math.sin(angle) * 3.7;
-      foe.st = 'lunge';
-      foe.t = 0;
-      sfx.wormRoar();
-      shake = Math.max(shake, 6);
-    }
-  } else {
-    foe.t++;
-    foe.vy += 0.11;
-    foe.hx += foe.vx;
-    foe.hy += foe.vy;
-    const tx = Math.floor(foe.hx / TILE_SIZE),
-      ty = Math.floor(foe.hy / TILE_SIZE);
-    if (isSoftRock(tx, ty)) breakTile(tx, ty, true);
-    if (
-      foe.hx < TILE_SIZE ||
-      foe.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
-      foe.hy < TILE_SIZE ||
-      foe.hy > (MAP_HEIGHT - 1) * TILE_SIZE
-    ) {
-      foe.hx = clamp(foe.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
-      foe.hy = clamp(foe.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
-      foe.st = 'lurk';
-      foe.cd = 240;
-    } else if ((foe.t > 22 && cellSolid(foe.hx, foe.hy)) || foe.t > 110) {
-      foe.st = 'lurk';
-      foe.cd = 260 + Math.random() * 160;
-    }
-  }
+  if (foe.st === 'lurk') wormLurk(foe, dx, dy, dist, pcx, pcy);
+  else if (foe.st === 'rumble') wormRumble(foe, pcx, pcy);
+  else wormLunge(foe);
   foe.trail.unshift([foe.hx, foe.hy]);
-  if (foe.trail.length > 44) foe.trail.length = 44;
+  if (foe.trail.length > WORM_TRAIL_LENGTH) foe.trail.length = WORM_TRAIL_LENGTH;
   foe.x = foe.hx - 6;
   foe.y = foe.hy - 6;
   foe.face = foe.vx >= 0 ? 1 : -1;
-  if (foe.st === 'lunge' && state === 'play') {
-    for (let k = 0; k < foe.trail.length; k += 4) {
-      const [sx, sy] = foe.trail[k];
-      if (
-        sx > player.x - 3 &&
-        sx < player.x + player.w + 3 &&
-        sy > player.y - 3 &&
-        sy < player.y + player.h + 3
-      ) {
-        hurt(1, 'cWorm', sx);
-        break;
-      }
+  if (foe.st === 'lunge' && state === 'play') wormBitesPlayer(foe);
+  return foe.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
+}
+function wormLurk(foe, dx, dy, dist, pcx, pcy) {
+  foe.cd--;
+  if (dist < WORM_HUNT_RANGE && (dx || dy)) tunnelTowards(foe, pcx, pcy + WORM_AIM_BELOW);
+  if (
+    foe.cd <= 0 &&
+    Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
+    foe.hy > pcy &&
+    foe.hy - pcy < 7 * TILE_SIZE &&
+    player.onGround &&
+    !player.dead &&
+    cellSolid(foe.hx, foe.hy)
+  ) {
+    foe.st = 'rumble';
+    foe.t = WORM_RUMBLE_STEPS;
+    sfx.rumble();
+  }
+}
+// Moves the head one step towards the target while staying inside rock; when the straight way
+// leaves the rock it tries a turn to one side instead.
+function tunnelTowards(foe, targetX, targetY) {
+  const angle = Math.atan2(targetY - foe.hy, targetX - foe.hx),
+    nextX = foe.hx + Math.cos(angle) * WORM_TUNNEL_SPEED,
+    nextY = foe.hy + Math.sin(angle) * WORM_TUNNEL_SPEED;
+  if (cellSolid(nextX, nextY) || !cellSolid(foe.hx, foe.hy)) {
+    foe.hx = nextX;
+    foe.hy = nextY;
+    return;
+  }
+  const turned = angle + (Math.random() < 0.5 ? 1.4 : -1.4),
+    turnedX = foe.hx + Math.cos(turned) * WORM_TUNNEL_SPEED,
+    turnedY = foe.hy + Math.sin(turned) * WORM_TUNNEL_SPEED;
+  if (cellSolid(turnedX, turnedY)) {
+    foe.hx = turnedX;
+    foe.hy = turnedY;
+  }
+}
+// The ground shakes and dust rises from the surface above; then the worm lunges at the player.
+function wormRumble(foe, pcx, pcy) {
+  shake = Math.max(shake, 2.2);
+  if (foe.t % 6 === 0) {
+    const tx = Math.floor(foe.hx / TILE_SIZE);
+    let ty = Math.floor(foe.hy / TILE_SIZE);
+    while (ty > 0 && isSolid(tx, ty)) ty--;
+    particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
+  }
+  if (--foe.t <= 0) {
+    const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
+    foe.vx = Math.cos(angle) * WORM_LUNGE_SPEED;
+    foe.vy = Math.sin(angle) * WORM_LUNGE_SPEED;
+    foe.st = 'lunge';
+    foe.t = 0;
+    sfx.wormRoar();
+    shake = Math.max(shake, 6);
+  }
+}
+// Flies in an arc through soft rock until it is back inside rock, leaves the map or tires.
+function wormLunge(foe) {
+  foe.t++;
+  foe.vy += WORM_LUNGE_GRAVITY;
+  foe.hx += foe.vx;
+  foe.hy += foe.vy;
+  const tx = Math.floor(foe.hx / TILE_SIZE),
+    ty = Math.floor(foe.hy / TILE_SIZE);
+  if (isSoftRock(tx, ty)) breakTile(tx, ty, true);
+  const outsideMap =
+    foe.hx < TILE_SIZE ||
+    foe.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
+    foe.hy < TILE_SIZE ||
+    foe.hy > (MAP_HEIGHT - 1) * TILE_SIZE;
+  if (outsideMap) {
+    foe.hx = clamp(foe.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
+    foe.hy = clamp(foe.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
+    foe.st = 'lurk';
+    foe.cd = 240;
+  } else if ((foe.t > 22 && cellSolid(foe.hx, foe.hy)) || foe.t > 110) {
+    foe.st = 'lurk';
+    foe.cd = 260 + Math.random() * 160;
+  }
+}
+// Any part of the body (every fourth trail point) touching the player bites once.
+function wormBitesPlayer(foe) {
+  for (let k = 0; k < foe.trail.length; k += 4) {
+    const [segmentX, segmentY] = foe.trail[k];
+    if (
+      segmentX > player.x - 3 &&
+      segmentX < player.x + player.w + 3 &&
+      segmentY > player.y - 3 &&
+      segmentY < player.y + player.h + 3
+    ) {
+      hurt(1, 'cWorm', segmentX);
+      return;
     }
   }
-  return foe.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
 }
 function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.t++;
