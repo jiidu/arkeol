@@ -413,6 +413,8 @@ function updateMelee() {
   }
   meleeTick();
 }
+// Cutting a web gives silk this often.
+const WEB_SILK_CHANCE = 0.6;
 function hitStuff(box, dmg, fromX, how) {
   let any = false;
   for (const foe of foes)
@@ -440,7 +442,7 @@ function hitStuff(box, dmg, fromX, how) {
         any = true;
         sfx.cut();
         particle(x * TILE_SIZE + 8, y * TILE_SIZE + 6, 'rgba(230,232,240,.8)', 8, 1.2, 24, 0.03, 1);
-        if (Math.random() < 0.6) dropMat('silk', x * TILE_SIZE + 8, y * TILE_SIZE + 8);
+        if (Math.random() < WEB_SILK_CHANCE) dropMat('silk', x * TILE_SIZE + 8, y * TILE_SIZE + 8);
       }
     }
   return any;
@@ -1177,17 +1179,29 @@ function tileDust(tx, ty, fallbackColor, count, speed, life, gravity) {
 }
 const PICK_SWING_STEPS = 12;
 const PICK_MELEE_REACH = 24;
+// Steps between swings with the first pickaxe and the better one, and the damage each does.
+const PICK_COOLDOWN = 14;
+const BETTER_PICK_COOLDOWN = 11;
+const PICK_DAMAGE = 1;
+const BETTER_PICK_DAMAGE = 1.5;
+// Haste makes swings this much shorter and the drill this much stronger.
+const HASTE_SWING_SHARE = 0.55;
+const HASTE_DRILL_BOOST = 1.7;
+// The aimed spot hits things within this box around it.
+const PICK_HIT_BOX = 16;
 function swingPickaxe(cx) {
   const aim = aimFor(held.mdig ? 'mouse' : 'key');
   setFaceFromAim(aim);
   player.swing = PICK_SWING_STEPS;
-  const baseCooldown = player.pick > 1 ? 11 : 14;
-  player.swingCd = Math.round(baseCooldown * (player.haste > 0 ? 0.55 : 1) * (player.digK || 1));
+  const baseCooldown = player.pick > 1 ? BETTER_PICK_COOLDOWN : PICK_COOLDOWN;
+  player.swingCd = Math.round(baseCooldown * (player.haste > 0 ? HASTE_SWING_SHARE : 1) * (player.digK || 1));
   const side = Math.abs(aim.hx - cx) > 3 ? Math.sign(aim.hx - cx) : player.face,
-    damage = player.pick > 1 ? 1.5 : 1;
+    damage = player.pick > 1 ? BETTER_PICK_DAMAGE : PICK_DAMAGE;
   // a swing hits creatures first, then things at the aimed spot, and only then digs
   if (startMelee(side, PICK_MELEE_REACH, damage, 'pick')) return;
-  if (hitStuff({ x: aim.hx - 8, y: aim.hy - 8, w: 16, h: 16 }, damage, cx, 'pick')) return;
+  const half = PICK_HIT_BOX / 2;
+  if (hitStuff({ x: aim.hx - half, y: aim.hy - half, w: PICK_HIT_BOX, h: PICK_HIT_BOX }, damage, cx, 'pick'))
+    return;
   if (aim.tx !== null && damageTile(aim.tx, aim.ty, player.pick)) {
     sfx.dig();
     tileDust(aim.tx, aim.ty, '#888', 4, 1.6, 16, 0.15);
@@ -1224,6 +1238,13 @@ function useSelectedItem(cx) {
 const DRILL_FUEL_USE = [0.16, 0.11, 0.015];
 const DRILL_DAMAGE = [0.24, 0.42, 0.85];
 const DRILL_SOUND_INTERVAL = 5;
+const DRILL_SHAKE = 1.2;
+// Every DRILL_HIT_INTERVAL steps the drill bit also hits what is in a box around it.
+const DRILL_HIT_INTERVAL = 6;
+const DRILL_HIT_BOX = 14;
+const DRILL_HIT_DAMAGE = 0.35;
+// The fuel gauge in the hotbar is redrawn this often while drilling.
+const DRILL_HOTBAR_INTERVAL = 20;
 function runDrill(aimSource, cx) {
   if (!player.hasDrill) {
     if (!player.noDrillWarn) {
@@ -1244,14 +1265,22 @@ function runDrill(aimSource, cx) {
   player.drilling = true;
   const drillLevel = player.drill > 2 ? 2 : player.drill > 1 ? 1 : 0;
   player.fuel = Math.max(0, player.fuel - DRILL_FUEL_USE[drillLevel]);
-  const damage = DRILL_DAMAGE[drillLevel] * (player.haste > 0 ? 1.7 : 1);
+  const damage = DRILL_DAMAGE[drillLevel] * (player.haste > 0 ? HASTE_DRILL_BOOST : 1);
   if (aim.tx !== null && damageTile(aim.tx, aim.ty, damage)) {
     if (frame % 3 === 0) tileDust(aim.tx, aim.ty, '#999', 2, 2, 12, 0.1);
-    shake = Math.max(shake, 1.2);
+    shake = Math.max(shake, DRILL_SHAKE);
   }
-  if (frame % 6 === 0) hitStuff({ x: aim.hx - 7, y: aim.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
+  if (frame % DRILL_HIT_INTERVAL === 0) {
+    const half = DRILL_HIT_BOX / 2;
+    hitStuff(
+      { x: aim.hx - half, y: aim.hy - half, w: DRILL_HIT_BOX, h: DRILL_HIT_BOX },
+      DRILL_HIT_DAMAGE,
+      cx,
+      'drill'
+    );
+  }
   if (++drillSoundCounter % DRILL_SOUND_INTERVAL === 0) sfx.drill();
-  if (frame % 20 === 0) renderHotbar();
+  if (frame % DRILL_HOTBAR_INTERVAL === 0) renderHotbar();
 }
 const BOMB_FUSE_STEPS = 150;
 function throwBomb(towardsCursor, cx) {
@@ -2458,6 +2487,20 @@ function pickRock(rock) {
   floatText(rock.x + 3, rock.y - 4, t('plusStone'), '#d8d0c4');
   renderHotbar();
 }
+// Thrown with the mouse, a stone flies faster the farther the cursor is, from the minimum to the
+// maximum speed, and a little upward. Thrown with the keys it flies forward, high when up is held,
+// or is dropped when down is held; some of the player's own speed carries over.
+// Every this many pixels to the cursor add one to the speed.
+const STONE_PIXELS_PER_SPEED = 16;
+const STONE_MIN_SPEED = 3;
+const STONE_MAX_SPEED = 7.5;
+const STONE_LIFT = 1.4;
+const STONE_FORWARD_SPEED = 5.5;
+const STONE_CARRY_SPEED = 0.4;
+const STONE_HIGH_SPEED = 6;
+const STONE_DROP_SPEED = 1;
+const STONE_LOB_SPEED = 2.6;
+const STONE_THROW_STEPS = 8;
 function throwStone(src, cx) {
   const thrower = player;
   if (thrower.stones <= 0) return;
@@ -2468,16 +2511,16 @@ function throwStone(src, cx) {
       dx = cursor.x - cx,
       dy = cursor.y - (thrower.y + 4),
       distance = Math.hypot(dx, dy) || 1,
-      power = clamp(distance / 16, 3, 7.5);
+      power = clamp(distance / STONE_PIXELS_PER_SPEED, STONE_MIN_SPEED, STONE_MAX_SPEED);
     vx = (dx / distance) * power;
-    vy = (dy / distance) * power - 1.4;
+    vy = (dy / distance) * power - STONE_LIFT;
     thrower.face = dx > 0 ? 1 : -1;
   } else {
-    vx = thrower.face * 5.5 + thrower.vx * 0.4;
-    vy = held.up ? -6 : held.down ? 1 : -2.6;
+    vx = thrower.face * STONE_FORWARD_SPEED + thrower.vx * STONE_CARRY_SPEED;
+    vy = held.up ? -STONE_HIGH_SPEED : held.down ? STONE_DROP_SPEED : -STONE_LOB_SPEED;
   }
   rocks.push({ x: cx - 3, y: thrower.y + 3, w: 6, h: 5, vx, vy, thrown: true, byPlayer: true, t: 0 });
-  thrower.swing = 8;
+  thrower.swing = STONE_THROW_STEPS;
   sfx.throwS();
   renderHotbar();
 }
@@ -3291,7 +3334,18 @@ const SINGLE_SHOT_WEAPONS = {
 };
 // How far in front of the player a shot starts, in pixels.
 const MUZZLE_DISTANCE = 9;
+// The shotgun fires a spread of short-lived pellets (angle spread in radians either way) and
+// kicks the player back.
 const SHOTGUN_PELLETS = 6;
+const SHOTGUN_SPREAD = 0.2;
+const SHOTGUN_MIN_SPEED = 7;
+const SHOTGUN_MAX_SPEED = 9;
+const SHOTGUN_PELLET_GRAVITY = 0.05;
+const SHOTGUN_PELLET_DAMAGE = 1.4;
+const SHOTGUN_PELLET_LIFE = 22;
+const SHOTGUN_SHAKE = 5;
+const SHOTGUN_FLASH_TILES = 4;
+const SHOTGUN_KICK = 2.2;
 // Waiting time before trying again after a dry fire, in steps.
 const DRY_FIRE_WAIT = 30;
 
@@ -3351,25 +3405,31 @@ function fireSingleShot(shot, angle, muzzleX, muzzleY) {
 // A spread of short-lived pellets, a big flash and a kick back.
 function fireShotgun(angle, muzzleX, muzzleY) {
   for (let i = 0; i < SHOTGUN_PELLETS; i++) {
-    const pelletAngle = angle + rand(-0.2, 0.2),
-      speed = rand(7, 9);
+    const pelletAngle = angle + rand(-SHOTGUN_SPREAD, SHOTGUN_SPREAD),
+      speed = rand(SHOTGUN_MIN_SPEED, SHOTGUN_MAX_SPEED);
     shots.push({
       x: muzzleX,
       y: muzzleY,
       vx: Math.cos(pelletAngle) * speed,
       vy: Math.sin(pelletAngle) * speed,
-      g: 0.05,
-      dmg: 1.4,
+      g: SHOTGUN_PELLET_GRAVITY,
+      dmg: SHOTGUN_PELLET_DAMAGE,
       k: 'pellet',
-      life: 22,
+      life: SHOTGUN_PELLET_LIFE,
     });
   }
   sfx.shot();
-  shake = Math.max(shake, 5);
-  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: 4 * TILE_SIZE });
+  shake = Math.max(shake, SHOTGUN_SHAKE);
+  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: SHOTGUN_FLASH_TILES * TILE_SIZE });
   particle(muzzleX, muzzleY, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
-  player.vx -= Math.cos(angle) * 2.2;
+  player.vx -= Math.cos(angle) * SHOTGUN_KICK;
 }
+// Shots keep this share of their speed each step in water.
+const SHOT_WATER_SLOWDOWN = 0.9;
+// Shots hit what is in this box around their tip.
+const SHOT_HIT_BOX = 4;
+// An arrow or bolt that hits something can be picked up again this often; one stuck in a wall always.
+const ARROW_RECOVER_CHANCE = 0.5;
 function updateShots() {
   for (const shot of shots) {
     shot.life--;
@@ -3377,13 +3437,15 @@ function updateShots() {
     shot.x += shot.vx;
     shot.y += shot.vy;
     if (inWaterAt(shot.x, shot.y)) {
-      shot.vx *= 0.9;
-      shot.vy *= 0.9;
+      shot.vx *= SHOT_WATER_SLOWDOWN;
+      shot.vy *= SHOT_WATER_SLOWDOWN;
     }
-    if (hitStuff({ x: shot.x - 2, y: shot.y - 2, w: 4, h: 4 }, shot.dmg, shot.x - shot.vx, 'ranged')) {
+    const half = SHOT_HIT_BOX / 2;
+    const hitBox = { x: shot.x - half, y: shot.y - half, w: SHOT_HIT_BOX, h: SHOT_HIT_BOX };
+    if (hitStuff(hitBox, shot.dmg, shot.x - shot.vx, 'ranged')) {
       shot.life = 0;
       if (shot.k === 'hell') hellBurst(shot.x, shot.y);
-      if ((shot.k === 'arrow' || shot.k === 'bolt') && Math.random() < 0.5)
+      if ((shot.k === 'arrow' || shot.k === 'bolt') && Math.random() < ARROW_RECOVER_CHANCE)
         pickups.push({
           x: shot.x - 4,
           y: shot.y - 2,
