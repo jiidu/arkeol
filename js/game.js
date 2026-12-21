@@ -1555,78 +1555,81 @@ function drawFood(food) {
       fillRect(x + bx, y + by, 1, 1, b);
   }
 }
+// How close, in tiles, the player must stand to click a merchant, or food, a rock or a person.
+const MERCHANT_CLICK_REACH = 4;
+const CLICK_REACH = 3;
+
+// A click in the world talks, trades, eats, picks up or goes through the door, if the player is
+// close enough to the thing under the cursor. Returns whether the click was used.
 function clickInteract() {
   const cursor = mouseWorld(),
-    cx = player.x + player.w / 2;
-  if (secretsClick(cursor, cx)) return true;
-  if (junk) {
-    const mm = junk.merchant;
-    if (
-      cursor.x > mm.x - 4 &&
-      cursor.x < mm.x + mm.w + 4 &&
-      cursor.y > mm.y - 6 &&
-      cursor.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
-    ) {
-      openShop(junk);
-      return true;
-    }
+    playerCenterX = player.x + player.w / 2;
+  if (secretsClick(cursor, playerCenterX)) return true;
+  if (junk && isMerchantClicked(junk.merchant, cursor, playerCenterX)) {
+    openShop(junk);
+    return true;
   }
-  if (shop) {
-    const mm = shop.merchant;
-    if (
-      cursor.x > mm.x - 4 &&
-      cursor.x < mm.x + mm.w + 4 &&
-      cursor.y > mm.y - 6 &&
-      cursor.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
-    ) {
-      openShop();
-      return true;
-    }
+  if (shop && isMerchantClicked(shop.merchant, cursor, playerCenterX)) {
+    openShop();
+    return true;
   }
-  if (
-    overlap(player, door) &&
-    cursor.x > door.x - 4 &&
-    cursor.x < door.x + 20 &&
-    cursor.y > door.y - 4 &&
-    cursor.y < door.y + 28
-  ) {
+  if (overlap(player, door) && isPointInBox(cursor, door.x - 4, door.y - 4, door.x + 20, door.y + 28)) {
     enterDoor();
     return true;
   }
-  for (const food of foods)
-    if (
+  const withinReach = (x, y) => Math.hypot(x - playerCenterX, y - player.y) < CLICK_REACH * TILE_SIZE;
+  const food = foods.find(
+    food =>
       food.kind !== 'mushP' &&
       Math.abs(cursor.x - (food.x + 5)) < 9 &&
       Math.abs(cursor.y - (food.y + 5)) < 9 &&
-      Math.hypot(food.x - cx, food.y - player.y) < 3 * TILE_SIZE
-    ) {
-      eatFood(food);
-      return true;
-    }
-  for (const rock of rocks)
-    if (
+      withinReach(food.x, food.y)
+  );
+  if (food) {
+    eatFood(food);
+    return true;
+  }
+  const rock = rocks.find(
+    rock =>
       !rock.thrown &&
       player.stones < MAX_CARRIED_STONES &&
       Math.abs(cursor.x - (rock.x + 3)) < 8 &&
       Math.abs(cursor.y - (rock.y + 2)) < 8 &&
-      Math.hypot(rock.x - cx, rock.y - player.y) < 3 * TILE_SIZE
-    ) {
-      pickRock(rock);
-      return true;
-    }
-  for (const npc of npcs)
-    if (
+      withinReach(rock.x, rock.y)
+  );
+  if (rock) {
+    pickRock(rock);
+    return true;
+  }
+  // people are measured from the player's feet, since they stand on the ground
+  const npc = npcs.find(
+    npc =>
       Math.abs(cursor.x - npc.x) < 10 &&
       cursor.y > npc.y - 24 &&
       cursor.y < npc.y + 2 &&
-      Math.hypot(npc.x - cx, npc.y - (player.y + player.h)) < 3 * TILE_SIZE
-    ) {
-      talkTo(npc);
-      return true;
-    }
+      Math.hypot(npc.x - playerCenterX, npc.y - (player.y + player.h)) < CLICK_REACH * TILE_SIZE
+  );
+  if (npc) {
+    talkTo(npc);
+    return true;
+  }
   return false;
+}
+// Whether a point lies strictly inside the box from (left, top) to (right, bottom).
+function isPointInBox(point, left, top, right, bottom) {
+  return point.x > left && point.x < right && point.y > top && point.y < bottom;
+}
+function isMerchantClicked(merchant, cursor, playerCenterX) {
+  return (
+    isPointInBox(
+      cursor,
+      merchant.x - 4,
+      merchant.y - 6,
+      merchant.x + merchant.w + 4,
+      merchant.y + merchant.h
+    ) &&
+    Math.hypot(merchant.x + 7 - playerCenterX, merchant.y + 9 - player.y) < MERCHANT_CLICK_REACH * TILE_SIZE
+  );
 }
 function fallBottom(spring) {
   const x = spring.tx;
