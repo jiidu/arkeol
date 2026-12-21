@@ -955,6 +955,11 @@ function climbRope(dir, holdingUp, down) {
 const COYOTE_STEPS = 6;
 // A jump pressed this many steps before landing still happens on landing.
 const JUMP_BUFFER_STEPS = 7;
+// In a spider web the player keeps this share of their speed, and moves at most this fast up or down.
+const WEB_SIDE_SLOWDOWN = 0.45;
+const WEB_FALL_SLOWDOWN = 0.5;
+const WEB_MAX_FALL_SPEED = 0.8;
+const WEB_MAX_RISE_SPEED = 1;
 function walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed) {
   accelerateSideways(dir);
   player.coy = player.onGround ? COYOTE_STEPS : player.coy - 1;
@@ -962,9 +967,9 @@ function walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed) {
   if (player.inWater) swim(holdingUp, cx, headUnderwater);
   else jumpAndFall();
   if (webbed) {
-    player.vx *= 0.45;
-    player.vy = Math.min(player.vy * 0.5, 0.8);
-    if (player.vy < -1) player.vy = -1;
+    player.vx *= WEB_SIDE_SLOWDOWN;
+    player.vy = Math.min(player.vy * WEB_FALL_SLOWDOWN, WEB_MAX_FALL_SPEED);
+    if (player.vy < -WEB_MAX_RISE_SPEED) player.vy = -WEB_MAX_RISE_SPEED;
   }
   const wasOnGround = player.onGround;
   move(player);
@@ -976,38 +981,64 @@ function walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed) {
   playFootsteps(cx);
 }
 // Acceleration, friction and top speed differ on ice, on the ground, in the air and in water.
+const ICE_ACCELERATION = 0.13;
+const GROUND_ACCELERATION = 0.45;
+const AIR_ACCELERATION = 0.28;
+const WATER_TOP_SPEED = 1.4;
+const ICE_TOP_SPEED = 2.5;
+const TOP_SPEED = 2.1;
+// Share of the speed kept each step with no direction held.
+const ICE_FRICTION_KEEP = 0.975;
+const GROUND_FRICTION_KEEP = 0.68;
+const AIR_FRICTION_KEEP = 0.93;
+const VENT_LAUNCH_SLOWDOWN = 0.985;
+// Speed above the top speed is allowed up to this margin and bleeds off by this share per step.
+const TOP_SPEED_MARGIN = 0.6;
+const OVER_TOP_SPEED_SLOWDOWN = 0.9;
+// Slower than this counts as standing still.
+const MIN_WALK_SPEED = 0.05;
 function accelerateSideways(dir) {
   const footRow = Math.floor((player.y + player.h + 1) / TILE_SIZE);
   const onIce =
     player.onGround &&
     (tileAt(Math.floor((player.x + 1) / TILE_SIZE), footRow) === ICE ||
       tileAt(Math.floor((player.x + player.w - 1) / TILE_SIZE), footRow) === ICE);
-  const acceleration = onIce ? 0.13 : player.onGround ? 0.45 : 0.28,
-    topSpeed = player.inWater ? 1.4 : onIce ? 2.5 : 2.1;
+  const acceleration = onIce ? ICE_ACCELERATION : player.onGround ? GROUND_ACCELERATION : AIR_ACCELERATION,
+    topSpeed = player.inWater ? WATER_TOP_SPEED : onIce ? ICE_TOP_SPEED : TOP_SPEED;
   if (dir) player.vx += dir * acceleration;
-  else player.vx *= onIce ? 0.975 : player.onGround ? 0.68 : 0.93;
+  else player.vx *= onIce ? ICE_FRICTION_KEEP : player.onGround ? GROUND_FRICTION_KEEP : AIR_FRICTION_KEEP;
   if (player.launch > 0) {
     // a steam vent launch carries the player past the normal top speed
     player.launch--;
-    player.vx *= 0.985;
+    player.vx *= VENT_LAUNCH_SLOWDOWN;
   } else {
-    player.vx = clamp(player.vx, -topSpeed - 0.6, topSpeed + 0.6);
-    if (Math.abs(player.vx) > topSpeed) player.vx *= 0.9;
+    player.vx = clamp(player.vx, -topSpeed - TOP_SPEED_MARGIN, topSpeed + TOP_SPEED_MARGIN);
+    if (Math.abs(player.vx) > topSpeed) player.vx *= OVER_TOP_SPEED_SLOWDOWN;
   }
-  if (Math.abs(player.vx) < 0.05) player.vx = 0;
+  if (Math.abs(player.vx) < MIN_WALK_SPEED) player.vx = 0;
 }
+// A swim stroke underwater; at the surface the player jumps out a little lower than on land.
+const SWIM_STROKE_SPEED = 2.7;
+const JUMP_OUT_OF_WATER_SHARE = 0.85;
+// Holding up pushes against the slow sinking.
+const SWIM_UP_PUSH = 0.12;
+const WATER_GRAVITY = 0.12;
+const WATER_MAX_FALL_SPEED = 1.5;
 function swim(holdingUp, cx, headUnderwater) {
   if (hit.jump) {
-    player.vy = headUnderwater ? -2.7 : -player.jumpV * 0.85;
+    player.vy = headUnderwater ? -SWIM_STROKE_SPEED : -player.jumpV * JUMP_OUT_OF_WATER_SHARE;
     sfx.splash();
     particle(cx, player.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
   }
-  if (holdingUp) player.vy -= 0.12;
-  applyGravity(player, 0.12, 1.5);
+  if (holdingUp) player.vy -= SWIM_UP_PUSH;
+  applyGravity(player, WATER_GRAVITY, WATER_MAX_FALL_SPEED);
   player.peak = player.y;
 }
 const GRAVITY = 0.33;
 const MAX_FALL_SPEED = 7.5;
+// Letting go of jump while still rising faster than this keeps only this share of the speed each step.
+const SHORT_JUMP_MIN_SPEED = 2;
+const SHORT_JUMP_SLOWDOWN = 0.84;
 function jumpAndFall() {
   if (player.jbuf > 0 && player.coy > 0) {
     player.vy = -player.jumpV;
@@ -1016,13 +1047,15 @@ function jumpAndFall() {
     sfx.jump();
   }
   // letting go of jump early makes a lower jump (a vent launch is not cut short)
-  if (!held.jump && player.vy < -2 && !(player.launch > 0)) player.vy *= 0.84;
+  if (!held.jump && player.vy < -SHORT_JUMP_MIN_SPEED && !(player.launch > 0))
+    player.vy *= SHORT_JUMP_SLOWDOWN;
   applyGravity(player, GRAVITY, MAX_FALL_SPEED);
 }
 // Fall heights in tiles, measured from the highest point of the jump or fall.
 const HARD_LANDING_TILES = 3;
 const FALL_HURT_TILES = 7.5;
 const FALL_HURT_BADLY_TILES = 11;
+const HARD_LANDING_SHAKE = 4;
 function land(cx) {
   const fallTiles = (player.y - player.peak) / TILE_SIZE;
   particle(cx, player.y + player.h, '#6b5a4c', fallTiles > HARD_LANDING_TILES ? 8 : 2, 1.2, 16, 0.05, 1);
@@ -1033,7 +1066,7 @@ function land(cx) {
     if (!(level === 1 && player.y / TILE_SIZE <= surface.ground)) player.safeFall = false;
     if (fallTiles > HARD_LANDING_TILES) {
       sfx.land();
-      shake = Math.max(shake, 4);
+      shake = Math.max(shake, HARD_LANDING_SHAKE);
     }
   } else if (fallTiles >= FALL_HURT_TILES + (player.fallPlus || 0) && !player.softBoots)
     hurt(fallTiles >= FALL_HURT_BADLY_TILES + (player.fallPlus || 0) ? 2 : 1, 'cFall');
@@ -1427,12 +1460,16 @@ function fireTrapArrow(link, byPlayer, byRock) {
   setTimeout(sfx.arrow, 40);
   if (byRock && !byPlayer) unlock('rockplate');
 }
-// Below the map is a deadly fall, except through the golden hole on the last layer.
+// Below the map is a deadly fall, except through the golden hole on the last layer, where the
+// ending starts once the player has fallen this far below the map.
+const ENDING_FALL_DEPTH = 3 * TILE_SIZE;
+// More than any player can have, so the fall always kills.
+const FALL_OUT_DAMAGE = MAX_HEARTS + 1;
 function fallOutOfMap() {
   if (player.y <= MAP_HEIGHT * TILE_SIZE) return;
   if (bottom) {
-    if (player.y > MAP_HEIGHT * TILE_SIZE + 3 * TILE_SIZE) startEnding();
-  } else hurt(9, 'cFall');
+    if (player.y > MAP_HEIGHT * TILE_SIZE + ENDING_FALL_DEPTH) startEnding();
+  } else hurt(FALL_OUT_DAMAGE, 'cFall');
 }
 // Standing under a spring's falling water.
 function showerUnderSprings(cx) {
