@@ -6,13 +6,13 @@
 /* =========================================================== helpers */
 function particle(x, y, color, count, speed, life, gravity, size) {
   for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2,
-      s = Math.random() * speed;
+    const angle = Math.random() * Math.PI * 2,
+      launchSpeed = Math.random() * speed;
     parts.push({
       x,
       y,
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - (gravity > 0 ? speed * 0.4 : 0),
+      vx: Math.cos(angle) * launchSpeed,
+      vy: Math.sin(angle) * launchSpeed - (gravity > 0 ? speed * 0.4 : 0),
       life: life * (0.6 + Math.random() * 0.6),
       max: life,
       col: Array.isArray(color) ? color[i % color.length] : color,
@@ -206,8 +206,8 @@ function damageFoe(foe, dmg, fromX, how) {
     foe.mt = frame;
   }
   if (fromX !== undefined) {
-    const d = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
-    foe.vx = d * (foe.type === 'wolf' ? 2.4 : 1.8);
+    const pushDirection = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
+    foe.vx = pushDirection * (foe.type === 'wolf' ? 2.4 : 1.8);
     if (foe.st === 'hang') foe.st = 'fall';
     else foe.vy = Math.min(foe.vy, -1.8);
   }
@@ -262,25 +262,25 @@ function addMoney(amount, x, y, col) {
   if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, col || '#ffe08a');
 }
 function recordRun() {
-  let nr = false;
+  let newRecord = false;
   if (player.earned > store.best && player.earned > 0) {
     store.best = player.earned;
-    nr = true;
+    newRecord = true;
   }
   if ((player.maxDepth || 0) > store.bestDepth) {
     store.bestDepth = player.maxDepth;
-    nr = true;
+    newRecord = true;
   }
   save();
-  return nr;
+  return newRecord;
 }
 function gameOver() {
-  const nr = recordRun();
-  $('newRec').hidden = !nr;
+  const newRecord = recordRun();
+  $('newRec').hidden = !newRecord;
   $('newRec').textContent = t('newRecord');
   state = 'over';
-  const ep = STR[LANG].epitaphs;
-  $('epitaph').textContent = ep[Math.floor(Math.random() * ep.length)];
+  const epitaphs = STR[LANG].epitaphs;
+  $('epitaph').textContent = epitaphs[Math.floor(Math.random() * epitaphs.length)];
   $('cause').textContent = t('recap', {
     ch: level,
     chName: chapterName(level),
@@ -303,17 +303,17 @@ function gameOver() {
 }
 const MOUSE_DIG_REACH = 2.1 * TILE_SIZE;
 function keyAim() {
-  const U = held.up,
-    D = held.down,
+  const holdingUp = held.up,
+    holdingDown = held.down,
     cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;
   if (typeof gamepad !== 'undefined' && gamepad.aim !== null) {
-    const an = gamepad.aim,
-      hx = cx + Math.cos(an) * 14,
-      hy = cy + Math.sin(an) * 14;
-    return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: an, hx, hy };
+    const angle = gamepad.aim,
+      hx = cx + Math.cos(angle) * 14,
+      hy = cy + Math.sin(angle) * 14;
+    return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: angle, hx, hy };
   }
-  if (U && !player.climb)
+  if (holdingUp && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
       ty: Math.floor((player.y - 3) / TILE_SIZE),
@@ -321,7 +321,7 @@ function keyAim() {
       hx: cx,
       hy: player.y - 6,
     };
-  if (D && !player.climb)
+  if (holdingDown && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
       ty: Math.floor((player.y + player.h + 3) / TILE_SIZE),
@@ -344,15 +344,15 @@ function mouseAim() {
     cy = player.y + player.h / 2 - 2;
   let dx = cursor.x - cx,
     dy = cursor.y - cy;
-  const d = Math.hypot(dx, dy) || 1;
-  dx /= d;
-  dy /= d;
+  const distance = Math.hypot(dx, dy) || 1;
+  dx /= distance;
+  dy /= distance;
   const ang = Math.atan2(dy, dx);
   let tx = null,
     ty = null;
-  for (let s = 3; s <= Math.min(MOUSE_DIG_REACH, d + 2); s += 2) {
-    const x = Math.floor((cx + dx * s) / TILE_SIZE),
-      y = Math.floor((cy + dy * s) / TILE_SIZE);
+  for (let reach = 3; reach <= Math.min(MOUSE_DIG_REACH, distance + 2); reach += 2) {
+    const x = Math.floor((cx + dx * reach) / TILE_SIZE),
+      y = Math.floor((cy + dy * reach) / TILE_SIZE);
     if (isSolid(x, y)) {
       tx = x;
       ty = y;
@@ -363,18 +363,23 @@ function mouseAim() {
 }
 const aimFor = src => (src === 'mouse' ? mouseAim() : keyAim());
 function setFaceFromAim(aim) {
-  const c = Math.cos(aim.ang);
-  if (Math.abs(c) > 0.2) player.face = c > 0 ? 1 : -1;
+  const horizontal = Math.cos(aim.ang);
+  if (Math.abs(horizontal) > 0.2) player.face = horizontal > 0 ? 1 : -1;
   player.ang = aim.ang;
-  let d = aim.ang - player.aimAng;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  player.aimAng += d * 0.7;
+  let turn = aim.ang - player.aimAng;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  player.aimAng += turn * 0.7;
 }
 /* forgiving melee: a swing hits any enemy roughly on that side, and keeps hitting for a few frames */
 let melee = null;
 function meleeBox(side, reach) {
-  const p = player;
-  return { x: side > 0 ? p.x + p.w - 3 : p.x + 3 - reach, y: p.y - 12, w: reach, h: p.h + 16 };
+  const attacker = player;
+  return {
+    x: side > 0 ? attacker.x + attacker.w - 3 : attacker.x + 3 - reach,
+    y: attacker.y - 12,
+    w: reach,
+    h: attacker.h + 16,
+  };
 }
 function startMelee(side, reach, dmg, how) {
   melee = { t: 7, side, reach, dmg, how, done: new Set() };
@@ -439,26 +444,26 @@ function breakPot(pot) {
   sfx.pot();
   particle(pot.x + 5, pot.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
   if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
-  const r = Math.random(),
+  const roll = Math.random(),
     cx = pot.x + 2,
     cy = pot.y;
-  if (r < 0.4) {
-    const n = 1 + ((Math.random() * 2) | 0);
-    for (let k = 0; k < n; k++)
+  if (roll < 0.4) {
+    const shardCount = 1 + ((Math.random() * 2) | 0);
+    for (let k = 0; k < shardCount; k++)
       addPickup('gold', cx, cy, {
         vx: rand(-1.2, 1.2),
         vy: rand(-2.5, -1),
         value: 40 + ((Math.random() * 5) | 0) * 10,
       });
-  } else if (r < 0.62) {
+  } else if (roll < 0.62) {
     addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: 30 });
-  } else if (r < 0.73) {
+  } else if (roll < 0.73) {
     player.bombs++;
     floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
-  } else if (r < 0.77) {
-    const it = chooseLore();
-    if (it) addPickup('lore', cx, cy, { vy: -2, cat: it.cat, lid: it.id, value: 0 });
-  } else if (r < 0.8) {
+  } else if (roll < 0.77) {
+    const lore = chooseLore();
+    if (lore) addPickup('lore', cx, cy, { vy: -2, cat: lore.cat, lid: lore.id, value: 0 });
+  } else if (roll < 0.8) {
     const rel = chooseRelic();
     addPickup('relic', cx, cy, { vy: -2.5, rid: rel.id, value: rel.value });
   }
@@ -468,11 +473,11 @@ function throwRope(down) {
   let tx = Math.floor(cx / TILE_SIZE),
     ty = Math.floor((player.y + player.h / 2) / TILE_SIZE);
   if (down && player.onGround) {
-    const fx = tx + player.face;
-    if (isSolid(fx, ty)) return false;
+    const frontX = tx + player.face;
+    if (isSolid(frontX, ty)) return false;
     let len = 0;
-    while (len < 10 && !isSolid(fx, ty + len)) len++;
-    ropes.push({ tx: fx, top: ty, len, cur: 0, head: ty * TILE_SIZE });
+    while (len < 10 && !isSolid(frontX, ty + len)) len++;
+    ropes.push({ tx: frontX, top: ty, len, cur: 0, head: ty * TILE_SIZE });
     sfx.rope();
     return true;
   }
@@ -503,42 +508,44 @@ function ropeAt() {
   return null;
 }
 function explode(x, y) {
-  const R = 2.6 * TILE_SIZE;
+  const radius = 2.6 * TILE_SIZE;
   sfx.boom();
   shake = 16;
   flashes.push({ x, y, life: 26, max: 26, r: 7 * TILE_SIZE });
   store.stats.bombs++;
-  for (let ty = Math.floor((y - R) / TILE_SIZE); ty <= Math.floor((y + R) / TILE_SIZE); ty++)
-    for (let tx = Math.floor((x - R) / TILE_SIZE); tx <= Math.floor((x + R) / TILE_SIZE); tx++) {
-      if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= R) continue;
+  for (let ty = Math.floor((y - radius) / TILE_SIZE); ty <= Math.floor((y + radius) / TILE_SIZE); ty++)
+    for (let tx = Math.floor((x - radius) / TILE_SIZE); tx <= Math.floor((x + radius) / TILE_SIZE); tx++) {
+      if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= radius) continue;
       if (IS_SOLID[tileAt(tx, ty)]) breakTile(tx, ty, true);
       if (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT) tileWebs[tileIndex(tx, ty)] = 0;
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
   const distance = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
-  if (distance < R * 1.35) {
+  if (distance < radius * 1.35) {
     player.inv = 0;
     hurt(2, 'cBomb', x);
     player.vy = -5;
   }
   for (const foe of foes)
-    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < R * 1.4) killFoe(foe, 'bomb');
-  for (const bomb of bombs) if (bomb.fuse > 6 && Math.hypot(bomb.x - x, bomb.y - y) < R * 1.3) bomb.fuse = 6;
+    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < radius * 1.4)
+      killFoe(foe, 'bomb');
+  for (const bomb of bombs)
+    if (bomb.fuse > 6 && Math.hypot(bomb.x - x, bomb.y - y) < radius * 1.3) bomb.fuse = 6;
   for (const pickup of pickups) {
-    if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < R) pickup.still = false;
+    if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < radius) pickup.still = false;
     if (pickup.still) continue;
     const dx = pickup.x - x,
       dy = pickup.y - y,
-      dd = Math.hypot(dx, dy) || 1;
-    if (dd < R * 1.5) {
-      pickup.vx += (dx / dd) * 3;
-      pickup.vy += (dy / dd) * 3 - 2;
+      distance = Math.hypot(dx, dy) || 1;
+    if (distance < radius * 1.5) {
+      pickup.vx += (dx / distance) * 3;
+      pickup.vy += (dy / distance) * 3 - 2;
     }
   }
   for (const crate of crates)
-    if (!crate.open && Math.hypot(crate.x + 6 - x, crate.y + 5 - y) < R) openCrate(crate);
-  for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < R) breakPot(pot);
+    if (!crate.open && Math.hypot(crate.x + 6 - x, crate.y + 5 - y) < radius) openCrate(crate);
+  for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < radius) breakPot(pot);
   save();
 }
 function openCrate(crate) {
@@ -559,32 +566,32 @@ function openCrate(crate) {
     renderHotbar();
     return;
   }
-  const r = Math.random();
+  const roll = Math.random();
   let txt;
-  if (!player.hasDrill && r < 0.3) {
+  if (!player.hasDrill && roll < 0.3) {
     player.hasDrill = true;
     player.fuel = 60;
     txt = t('foundDrill');
     sfx.relic();
-  } else if (!player.weapons.length && r < 0.42) {
+  } else if (!player.weapons.length && roll < 0.42) {
     giveWeapon('bow');
     player.slot = 1;
     player.arrows += 6;
     txt = t('foundBow');
     sfx.relic();
-  } else if (r < 0.48) {
+  } else if (roll < 0.48) {
     player.bombs += 2;
     txt = t('plus2Bombs');
-  } else if (r < 0.72) {
+  } else if (roll < 0.72) {
     player.ropes += 2;
     txt = t('plus2Ropes');
-  } else if (r < 0.84 && player.hasDrill) {
+  } else if (roll < 0.84 && player.hasDrill) {
     player.fuel = Math.min(100, player.fuel + 50);
     txt = t('fuel50');
-  } else if (r < 0.92 && ammoKind()) {
-    const k = ammoKind();
-    player[k] += k === 'arrows' ? 5 : 4;
-    txt = k === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
+  } else if (roll < 0.92 && ammoKind()) {
+    const ammoField = ammoKind();
+    player[ammoField] += ammoField === 'arrows' ? 5 : 4;
+    txt = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
     player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
     txt = t('plusHeart');
@@ -763,17 +770,17 @@ function selectSlot(slot) {
   renderHotbar();
   showSlotName();
 }
-function slotAtPos(n) {
-  return player && player.order && player.order[n] !== undefined ? player.order[n] : n;
+function slotAtPos(position) {
+  return player && player.order && player.order[position] !== undefined ? player.order[position] : position;
 }
 function stepSlot(direction) {
   if (!player || !player.order || !player.order.length) return;
-  let k = player.order.indexOf(player.slot);
+  let orderIndex = player.order.indexOf(player.slot);
   for (let j = 0; j < 9; j++) {
-    k = (k + direction + player.order.length) % player.order.length;
-    if (slotHas(player.order[k])) break;
+    orderIndex = (orderIndex + direction + player.order.length) % player.order.length;
+    if (slotHas(player.order[orderIndex])) break;
   }
-  selectSlot(player.order[k]);
+  selectSlot(player.order[orderIndex]);
 }
 function pickSlot(slot) {
   if (slot === 1 && player.slot === 1 && player.weapons.length > 1) cycleWeapon();
@@ -796,21 +803,21 @@ let drillSoundCounter = 0;
 // this order. cx is the player's centre before this step's movement; the later phases keep using it.
 function updatePlayer() {
   tickPlayerTimers();
-  const up = held.up,
+  const holdingUp = held.up,
     down = held.down;
   const dir = (held.right ? 1 : 0) - (held.left ? 1 : 0);
   if (dir) player.face = dir;
   const cx = player.x + player.w / 2;
   player.maxDepth = Math.max(player.maxDepth || 0, curDepth());
-  updateAim(cx, up, down);
+  updateAim(cx, holdingUp, down);
   player.inWater = inWaterAt(cx, player.y + player.h * 0.6);
   const headUnderwater = inWaterAt(cx, player.y + 2);
   const webbed = isTouchingWeb();
   if (webbed && !player.wasWebbed) unlock('web');
   player.wasWebbed = webbed;
-  grabOrLeaveRope(up, down);
-  if (player.climb) climbRope(dir, up, down);
-  else walkSwimAndJump(dir, up, cx, headUnderwater, webbed);
+  grabOrLeaveRope(holdingUp, down);
+  if (player.climb) climbRope(dir, holdingUp, down);
+  else walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed);
   updateBreath(cx, headUnderwater);
   burnInLava(cx);
   if (biome === 'cold' && frame % COLD_BREATH_INTERVAL === 0) breatheColdAir(cx);
@@ -869,14 +876,14 @@ const MOUSE_IDLE_MS = 6000;
 const AIM_TURN_RATE = 0.3;
 // Aiming forward points slightly down (radians), towards the tiles in front of the feet.
 const AIM_FORWARD_TILT = 0.15;
-function updateAim(cx, up, down) {
-  const target = aimTargetAngle(cx, up, down);
+function updateAim(cx, holdingUp, down) {
+  const target = aimTargetAngle(cx, holdingUp, down);
   let turn = target - player.aimAng;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   player.aimAng += turn * AIM_TURN_RATE;
 }
 // The cursor while the mouse is in use, otherwise up, down or the facing direction.
-function aimTargetAngle(cx, up, down) {
+function aimTargetAngle(cx, holdingUp, down) {
   const mouseInUse =
     inputMode === 'mouse' &&
     mouse.seen &&
@@ -890,7 +897,7 @@ function aimTargetAngle(cx, up, down) {
     if (Math.abs(dx) > 3) player.face = dx > 0 ? 1 : -1;
     return angle;
   }
-  if (up && !player.climb) return -Math.PI / 2;
+  if (holdingUp && !player.climb) return -Math.PI / 2;
   if (down && !player.climb) return Math.PI / 2;
   return player.face > 0 ? AIM_FORWARD_TILT : Math.PI - AIM_FORWARD_TILT;
 }
@@ -907,10 +914,10 @@ function isTouchingWeb() {
   return false;
 }
 // Up grabs a rope; so does down while in the air. Moving off the rope lets go.
-function grabOrLeaveRope(up, down) {
+function grabOrLeaveRope(holdingUp, down) {
   if (!player.climb) {
     const rope = ropeAt();
-    if (rope && (up || (down && !player.onGround))) player.climb = rope;
+    if (rope && (holdingUp || (down && !player.onGround))) player.climb = rope;
   }
   if (player.climb && ropeAt() !== player.climb) player.climb = null;
 }
@@ -918,11 +925,11 @@ const ROPE_CLIMB_SPEED = 1.6;
 const ROPE_SLIDE_SPEED = 1.9;
 const ROPE_JUMP_SPEED = 4.2;
 const ROPE_JUMP_SIDE_SPEED = 2;
-function climbRope(dir, up, down) {
+function climbRope(dir, holdingUp, down) {
   const rope = player.climb;
   player.x = rope.tx * TILE_SIZE + TILE_SIZE / 2 - player.w / 2;
   player.vx = 0;
-  player.vy = up ? -ROPE_CLIMB_SPEED : down ? ROPE_SLIDE_SPEED : 0;
+  player.vy = holdingUp ? -ROPE_CLIMB_SPEED : down ? ROPE_SLIDE_SPEED : 0;
   // stop just below the top of the rope
   if (player.y + player.vy < rope.top * TILE_SIZE - 4) player.vy = 0;
   player.peak = player.y;
@@ -941,11 +948,11 @@ function climbRope(dir, up, down) {
 const COYOTE_STEPS = 6;
 // A jump pressed this many steps before landing still happens on landing.
 const JUMP_BUFFER_STEPS = 7;
-function walkSwimAndJump(dir, up, cx, headUnderwater, webbed) {
+function walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed) {
   accelerateSideways(dir);
   player.coy = player.onGround ? COYOTE_STEPS : player.coy - 1;
   player.jbuf = hit.jump ? JUMP_BUFFER_STEPS : player.jbuf - 1;
-  if (player.inWater) swim(up, cx, headUnderwater);
+  if (player.inWater) swim(holdingUp, cx, headUnderwater);
   else jumpAndFall();
   if (webbed) {
     player.vx *= 0.45;
@@ -982,13 +989,13 @@ function accelerateSideways(dir) {
   }
   if (Math.abs(player.vx) < 0.05) player.vx = 0;
 }
-function swim(up, cx, headUnderwater) {
+function swim(holdingUp, cx, headUnderwater) {
   if (hit.jump) {
     player.vy = headUnderwater ? -2.7 : -player.jumpV * 0.85;
     sfx.splash();
     particle(cx, player.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
   }
-  if (up) player.vy -= 0.12;
+  if (holdingUp) player.vy -= 0.12;
   player.vy = Math.min(player.vy + 0.12, 1.5);
   player.peak = player.y;
 }
@@ -1515,10 +1522,10 @@ function drawFood(food) {
   if (food.kind === 'mushP') {
     const spent = food.cd > 0,
       cap = spent ? '#6a4a8a' : '#9a5ad8',
-      sw = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
+      sway = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
     fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
-    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sw * 0, 6, 1, cap);
+    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sway * 0, 6, 1, cap);
     if (!spent) {
       fillRect(x + 3, y + 1, 4, 1, cap);
       fillRect(x + 3, y + 3, 1, 1, '#e8c8ff');
@@ -1545,18 +1552,18 @@ function drawFood(food) {
     fillRect(x + 3, y + 3, 1, 1, '#fff');
     fillRect(x + 6, y + 2, 1, 1, '#fff');
   } else {
-    const b = food.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
+    const berryColor = food.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
     fillRect(x, y + 5, 10, 4, '#3e6a2a');
     fillRect(x + 1, y + 4, 8, 2, '#4f7a32');
     fillRect(x + 4, y + 3, 2, 2, '#5e9238');
-    for (const [bx, by] of [
+    for (const [berryX, berryY] of [
       [1, 5],
       [4, 6],
       [7, 5],
       [3, 4],
       [8, 7],
     ])
-      fillRect(x + bx, y + by, 1, 1, b);
+      fillRect(x + berryX, y + berryY, 1, 1, berryColor);
   }
 }
 // How close, in tiles, the player must stand to click a merchant, or food, a rock or a person.
@@ -2012,26 +2019,26 @@ function drawSnake(snake) {
   ctx.save();
   ctx.translate(Math.round(snake.x + snake.w / 2), Math.round(snake.y + snake.h));
   if (snake.face < 0) ctx.scale(-1, 1);
-  const c1 = snake.hurt ? '#c8e0a0' : '#5a8a3a',
-    c2 = '#3e6a26',
-    c3 = '#d8c04a',
-    up = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
+  const scaleLight = snake.hurt ? '#c8e0a0' : '#5a8a3a',
+    scaleDark = '#3e6a26',
+    bellyColor = '#d8c04a',
+    raise = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
   for (let i = 0; i < 7; i++) {
     const x = -8 + i * 2,
       w = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
-    fillRect(x, -3 + w, 2, 3, i % 2 ? c1 : c2);
-    if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, c3);
+    fillRect(x, -3 + w, 2, 3, i % 2 ? scaleLight : scaleDark);
+    if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, bellyColor);
   }
-  fillRect(5, -4 - up, 4, 3, c1);
-  fillRect(6, -4 - up, 3, 1, c2);
-  fillRect(8, -3 - up, 1, 1, '#1a1410');
+  fillRect(5, -4 - raise, 4, 3, scaleLight);
+  fillRect(6, -4 - raise, 3, 1, scaleDark);
+  fillRect(8, -3 - raise, 1, 1, '#1a1410');
   if ((snake.anim >> 3) % 3 === 0 || snake.st !== 'slither') {
-    fillRect(9, -2 - up, 2, 1, '#e2483d');
-    fillRect(11, -3 - up, 1, 1, '#e2483d');
-    fillRect(11, -1 - up, 1, 1, '#e2483d');
+    fillRect(9, -2 - raise, 2, 1, '#e2483d');
+    fillRect(11, -3 - raise, 1, 1, '#e2483d');
+    fillRect(11, -1 - raise, 1, 1, '#e2483d');
   }
-  if (up) {
-    fillRect(4, -2 - up, 2, up, c2);
+  if (raise) {
+    fillRect(4, -2 - raise, 2, raise, scaleDark);
   }
   ctx.restore();
 }
@@ -2191,11 +2198,11 @@ function updateMummy(foe, dx, dy, dist, sees, fcx) {
         foe.lost = 0;
       }
     } else foe.lost = 0;
-    const tg = Math.abs(dx) > 3 ? Math.sign(dx) : foe.face;
-    foe.face = tg;
+    const heading = Math.abs(dx) > 3 ? Math.sign(dx) : foe.face;
+    foe.face = heading;
     if (foe.onGround) {
-      foe.vx = tg * 1.25;
-      const ahead = Math.floor((tg > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
+      foe.vx = heading * 1.25;
+      const ahead = Math.floor((heading > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
         row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
       if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -4.4;
     }
@@ -2265,13 +2272,13 @@ function updateDrips() {
   }
   drips = drips.filter(drip => !drip.dead);
 }
-function shatter(d) {
-  d.dead = true;
+function shatter(pot) {
+  pot.dead = true;
   sfx.crash();
   particle(
-    d.x + 4,
-    d.y + 10,
-    d.ice ? ['#d8f0ff', '#9ccaf0', '#ffffff'] : ['#8a8c96', '#6a6c77', '#a8aab4'],
+    pot.x + 4,
+    pot.y + 10,
+    pot.ice ? ['#d8f0ff', '#9ccaf0', '#ffffff'] : ['#8a8c96', '#6a6c77', '#a8aab4'],
     14,
     2.2,
     30,
@@ -2289,25 +2296,25 @@ function pickRock(rock) {
   renderHotbar();
 }
 function throwStone(src, cx) {
-  const p = player;
-  if (p.stones <= 0) return;
-  p.stones--;
+  const thrower = player;
+  if (thrower.stones <= 0) return;
+  thrower.stones--;
   let vx, vy;
   if (src === 'mouse' && mouse.seen) {
     const cursor = mouseWorld(),
       dx = cursor.x - cx,
-      dy = cursor.y - (p.y + 4),
-      d = Math.hypot(dx, dy) || 1,
-      pw = clamp(d / 16, 3, 7.5);
-    vx = (dx / d) * pw;
-    vy = (dy / d) * pw - 1.4;
-    p.face = dx > 0 ? 1 : -1;
+      dy = cursor.y - (thrower.y + 4),
+      distance = Math.hypot(dx, dy) || 1,
+      power = clamp(distance / 16, 3, 7.5);
+    vx = (dx / distance) * power;
+    vy = (dy / distance) * power - 1.4;
+    thrower.face = dx > 0 ? 1 : -1;
   } else {
-    vx = p.face * 5.5 + p.vx * 0.4;
+    vx = thrower.face * 5.5 + thrower.vx * 0.4;
     vy = held.up ? -6 : held.down ? 1 : -2.6;
   }
-  rocks.push({ x: cx - 3, y: p.y + 3, w: 6, h: 5, vx, vy, thrown: true, byPlayer: true, t: 0 });
-  p.swing = 8;
+  rocks.push({ x: cx - 3, y: thrower.y + 3, w: 6, h: 5, vx, vy, thrown: true, byPlayer: true, t: 0 });
+  thrower.swing = 8;
   sfx.throwS();
   renderHotbar();
 }
@@ -2357,9 +2364,15 @@ function spit(foe) {
   const dx = player.x + player.w / 2 - scx + rand(-26, 26),
     dy = player.y + player.h / 2 - scy + rand(-10, 8);
   const dist = Math.hypot(dx, dy);
-  const tt = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
-    g = 0.18;
-  acids.push({ x: scx, y: scy, vx: dx / tt, vy: dy / tt - 0.5 * g * tt, life: 0 });
+  const flightSteps = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
+    gravity = 0.18;
+  acids.push({
+    x: scx,
+    y: scy,
+    vx: dx / flightSteps,
+    vy: dy / flightSteps - 0.5 * gravity * flightSteps,
+    life: 0,
+  });
   foe.cd = 230 + Math.random() * 160;
   lastEnemyShot = frame;
   sfx.spit();
@@ -2374,9 +2387,13 @@ function sandStep() {
   let moved = false;
   const occ = new Set();
   const mark = e => {
-    for (let yy = Math.floor(e.y / TILE_SIZE); yy <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); yy++)
-      for (let xx = Math.floor(e.x / TILE_SIZE); xx <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE); xx++)
-        occ.add(xx + yy * MAP_WIDTH);
+    for (let row = Math.floor(e.y / TILE_SIZE); row <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); row++)
+      for (
+        let column = Math.floor(e.x / TILE_SIZE);
+        column <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE);
+        column++
+      )
+        occ.add(column + row * MAP_WIDTH);
   };
   for (const npc of npcs) mark({ x: npc.x - 6, y: npc.y - 16, w: 12, h: 16 });
   for (const foe of foes)
@@ -2391,16 +2408,16 @@ function sandStep() {
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] !== SAND) continue;
-      const b = tileIndex(x, y + 1),
-        tile = grid[b];
+      const below = tileIndex(x, y + 1),
+        tile = grid[below];
       if (
         (tile === AIR || tile === WATER) &&
         !(x >= px0 && x <= px1 && y + 1 >= py0 && y + 1 <= py1) &&
-        !occ.has(b)
+        !occ.has(below)
       ) {
-        grid[b] = SAND;
+        grid[below] = SAND;
         grid[i] = tile;
-        tileDamage[b] = 0;
+        tileDamage[below] = 0;
         tileDamage[i] = 0;
         moved = true;
         if (!isSolid(x, y + 2) && Math.random() < 0.3)
@@ -2416,38 +2433,38 @@ function waterStep() {
   const stamp = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   const flip = (frame >> 2) & 1;
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
-    for (let k = 1; k < MAP_WIDTH - 1; k++) {
-      const x = flip ? k : MAP_WIDTH - 1 - k,
+    for (let step = 1; step < MAP_WIDTH - 1; step++) {
+      const x = flip ? step : MAP_WIDTH - 1 - step,
         i = tileIndex(x, y);
       const tile = grid[i];
       if (!IS_LIQUID[tile] || stamp[i]) continue;
-      const b = tileIndex(x, y + 1);
-      if (grid[b] === AIR) {
-        grid[b] = tile;
+      const below = tileIndex(x, y + 1);
+      if (grid[below] === AIR) {
+        grid[below] = tile;
         grid[i] = AIR;
-        stamp[b] = 1;
+        stamp[below] = 1;
         moved = true;
         continue;
       }
-      let go = 0;
+      let flowSide = 0;
       const open = [true, true];
-      for (let d = 1; d <= 16 && !go && (open[0] || open[1]); d++) {
-        for (let si = 0; si < 2; si++) {
-          if (!open[si]) continue;
-          const s = si ^ flip ? 1 : -1;
-          const xx = x + s * d;
-          if (xx < 1 || xx > MAP_WIDTH - 2 || grid[tileIndex(xx, y)] !== AIR) {
-            open[si] = false;
+      for (let distance = 1; distance <= 16 && !flowSide && (open[0] || open[1]); distance++) {
+        for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+          if (!open[sideIndex]) continue;
+          const side = sideIndex ^ flip ? 1 : -1;
+          const column = x + side * distance;
+          if (column < 1 || column > MAP_WIDTH - 2 || grid[tileIndex(column, y)] !== AIR) {
+            open[sideIndex] = false;
             continue;
           }
-          if (grid[tileIndex(xx, y + 1)] === AIR) {
-            go = s;
+          if (grid[tileIndex(column, y + 1)] === AIR) {
+            flowSide = side;
             break;
           }
         }
       }
-      if (go) {
-        const j = tileIndex(x + go, y);
+      if (flowSide) {
+        const j = tileIndex(x + flowSide, y);
         grid[j] = tile;
         grid[i] = AIR;
         stamp[j] = 1;
@@ -3070,19 +3087,26 @@ function collectLore(pickup, x, y) {
   checkAch();
 }
 function markSeen() {
-  const r = Math.ceil(player.lampR) + 1,
+  const radius = Math.ceil(player.lampR) + 1,
     cx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
     cy = Math.floor((player.y + player.h / 2) / TILE_SIZE);
-  for (let y = cy - r; y <= cy + r; y++)
-    for (let x = cx - r; x <= cx + r; x++)
-      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
+  for (let y = cy - radius; y <= cy + radius; y++)
+    for (let x = cx - radius; x <= cx + radius; x++)
+      if (
+        x >= 0 &&
+        y >= 0 &&
+        x < MAP_WIDTH &&
+        y < MAP_HEIGHT &&
+        (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius
+      )
         seen[tileIndex(x, y)] = 1;
 }
 function clampCam() {
-  const mw = MAP_WIDTH * TILE_SIZE,
-    mh = MAP_HEIGHT * TILE_SIZE;
-  cam.x = viewWidth >= mw ? (mw - viewWidth) / 2 : clamp(cam.x, 0, mw - viewWidth);
-  cam.y = viewHeight >= mh ? (mh - viewHeight) / 2 : clamp(cam.y, 0, mh - viewHeight);
+  const mapWidthPx = MAP_WIDTH * TILE_SIZE,
+    mapHeightPx = MAP_HEIGHT * TILE_SIZE;
+  cam.x = viewWidth >= mapWidthPx ? (mapWidthPx - viewWidth) / 2 : clamp(cam.x, 0, mapWidthPx - viewWidth);
+  cam.y =
+    viewHeight >= mapHeightPx ? (mapHeightPx - viewHeight) / 2 : clamp(cam.y, 0, mapHeightPx - viewHeight);
 }
 
 /* =========================================================== ranged weapons */
@@ -3244,34 +3268,34 @@ const FISH = [
   { n: 'relic', w: 3 },
 ];
 function useRod(src, cx) {
-  const p = player;
-  if (!p.rod) {
-    floatText(cx, p.y - 8, t('noRod'), '#c7d3d9');
+  const angler = player;
+  if (!angler.rod) {
+    floatText(cx, angler.y - 8, t('noRod'), '#c7d3d9');
     return;
   }
-  if (!p.line) {
+  if (!angler.line) {
     let vx, vy;
-    const ox = cx + p.face * 12,
-      oy = p.y - 4;
+    const rodTipX = cx + angler.face * 12,
+      rodTipY = angler.y - 4;
     let tx = null,
       ty = null;
     if (src === 'mouse' && mouse.seen) {
       const cursor = mouseWorld();
       tx = cursor.x;
       ty = cursor.y;
-      p.face = cursor.x > cx ? 1 : -1;
+      angler.face = cursor.x > cx ? 1 : -1;
     } else {
       let best = 1e9;
-      const px = Math.floor(cx / TILE_SIZE),
-        py = Math.floor(p.y / TILE_SIZE);
+      const anglerTileX = Math.floor(cx / TILE_SIZE),
+        anglerTileY = Math.floor(angler.y / TILE_SIZE);
       for (let dy = -3; dy <= 5; dy++)
-        for (let k = 1; k <= 8; k++) {
-          const x = px + p.face * k,
-            y = py + dy;
+        for (let distance = 1; distance <= 8; distance++) {
+          const x = anglerTileX + angler.face * distance,
+            y = anglerTileY + dy;
           if (isWater(x, y) && !isWater(x, y - 1) && !isSolid(x, y - 1)) {
-            const d = k + Math.abs(dy) * 0.5;
-            if (d < best) {
-              best = d;
+            const score = distance + Math.abs(dy) * 0.5;
+            if (score < best) {
+              best = score;
               tx = x * TILE_SIZE + 8;
               ty = y * TILE_SIZE + 4;
             }
@@ -3279,93 +3303,93 @@ function useRod(src, cx) {
         }
     }
     if (tx !== null) {
-      const dx = tx - (cx + p.face * 12),
-        dy = ty - (p.y - 4),
-        tt = clamp(Math.hypot(dx, dy) / 4, 14, 40);
-      vx = dx / tt;
-      vy = dy / tt - 0.5 * 0.2 * tt;
+      const dx = tx - (cx + angler.face * 12),
+        dy = ty - (angler.y - 4),
+        flightSteps = clamp(Math.hypot(dx, dy) / 4, 14, 40);
+      vx = dx / flightSteps;
+      vy = dy / flightSteps - 0.5 * 0.2 * flightSteps;
     } else {
-      vx = p.face * 2.2;
+      vx = angler.face * 2.2;
       vy = -2;
     }
-    if (p.slot !== 2) selectSlot(2);
-    p.line = { x: ox, y: oy, vx, vy, st: 'fly', t: 0, wait: 0 };
+    if (angler.slot !== 2) selectSlot(2);
+    angler.line = { x: rodTipX, y: rodTipY, vx, vy, st: 'fly', t: 0, wait: 0 };
     sfx.cast();
     return;
   }
-  if (p.line.st === 'bite') catchFish(p.line);
+  if (angler.line.st === 'bite') catchFish(angler.line);
   else sfx.reel();
-  p.line = null;
+  angler.line = null;
 }
 function updateLine(cx) {
-  const L = player.line;
-  if (!L) return;
-  if (player.dead || player.climb || Math.hypot(L.x - cx, L.y - player.y) > 12 * TILE_SIZE) {
+  const line = player.line;
+  if (!line) return;
+  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > 12 * TILE_SIZE) {
     player.line = null;
     return;
   }
-  if (L.st === 'fly') {
-    L.vy += 0.2;
-    L.x += L.vx;
-    L.y += L.vy;
-    const tx = Math.floor(L.x / TILE_SIZE),
-      ty = Math.floor(L.y / TILE_SIZE);
+  if (line.st === 'fly') {
+    line.vy += 0.2;
+    line.x += line.vx;
+    line.y += line.vy;
+    const tx = Math.floor(line.x / TILE_SIZE),
+      ty = Math.floor(line.y / TILE_SIZE);
     if (isWater(tx, ty)) {
-      let sy = ty;
-      while (isWater(tx, sy - 1)) sy--;
-      L.y = sy * TILE_SIZE + 3;
-      L.st = 'float';
-      L.wait = rand(150, 460);
-      if (spotLeft(L.x, L.y) <= 0) {
-        L.wait = 1e9;
+      let surfaceRow = ty;
+      while (isWater(tx, surfaceRow - 1)) surfaceRow--;
+      line.y = surfaceRow * TILE_SIZE + 3;
+      line.st = 'float';
+      line.wait = rand(150, 460);
+      if (spotLeft(line.x, line.y) <= 0) {
+        line.wait = 1e9;
         setTimeout(() => {
-          if (player.line === L) floatText(L.x, L.y - 10, t('noBites'), '#c7d3d9');
+          if (player.line === line) floatText(line.x, line.y - 10, t('noBites'), '#c7d3d9');
         }, 2600);
       }
       sfx.splash();
-      particle(L.x, L.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
-    } else if (isSolid(tx, ty) || ++L.t > 200) {
+      particle(line.x, line.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
+    } else if (isSolid(tx, ty) || ++line.t > 200) {
       player.line = null;
       floatText(cx, player.y - 8, t('noWater'), '#c7d3d9');
     }
   } else {
-    if (!isWater(Math.floor(L.x / TILE_SIZE), Math.floor((L.y + 2) / TILE_SIZE))) {
+    if (!isWater(Math.floor(line.x / TILE_SIZE), Math.floor((line.y + 2) / TILE_SIZE))) {
       player.line = null;
       return;
     }
-    if (L.st === 'float') {
-      L.wait--;
-      if (L.wait <= 0) {
-        L.st = 'bite';
-        L.t = 50;
+    if (line.st === 'float') {
+      line.wait--;
+      if (line.wait <= 0) {
+        line.st = 'bite';
+        line.t = 50;
         sfx.plop();
-        particle(L.x, L.y, '#cfeaff', 5, 1, 12, 0.1, 1);
+        particle(line.x, line.y, '#cfeaff', 5, 1, 12, 0.1, 1);
       }
-    } else if (L.st === 'bite') {
-      L.t--;
-      if (L.t <= 0) {
-        L.st = 'float';
-        L.wait = rand(150, 420);
-        floatText(L.x, L.y - 8, t('bait'), '#c7d3d9');
+    } else if (line.st === 'bite') {
+      line.t--;
+      if (line.t <= 0) {
+        line.st = 'float';
+        line.wait = rand(150, 420);
+        floatText(line.x, line.y - 8, t('bait'), '#c7d3d9');
       }
     }
   }
 }
 function catchFish(line) {
   spotCaught(line.x, line.y);
-  const tot = FISH.reduce((s, f) => s + f.w, 0);
-  let r = Math.random() * tot,
-    f = FISH[0];
+  const tot = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
+  let roll = Math.random() * tot,
+    fish = FISH[0];
   for (const fishKind of FISH) {
-    r -= fishKind.w;
-    if (r <= 0) {
-      f = fishKind;
+    roll -= fishKind.w;
+    if (roll <= 0) {
+      fish = fishKind;
       break;
     }
   }
   const dx = player.x + player.w / 2 - line.x,
     dy = player.y - line.y;
-  if (f.n === 'relic') {
+  if (fish.n === 'relic') {
     const rel = chooseRelic();
     addPickup('relic', line.x - 4, line.y - 6, {
       vx: dx / 40,
@@ -3378,9 +3402,9 @@ function catchFish(line) {
     addPickup('fish', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      fname: f.n,
-      value: f.v,
-      col: f.c,
+      fname: fish.n,
+      value: fish.v,
+      col: fish.c,
     });
   sfx.splash();
   particle(line.x, line.y, '#cfeaff', 10, 2, 20, 0.15, 1);
@@ -3521,9 +3545,9 @@ const NPC_TYPES = {
       ],
     },
     gift() {
-      const it = chooseLore();
-      if (it) {
-        addPickup('lore', player.x, player.y, { vy: -1, cat: it.cat, lid: it.id, value: 0, t: 6 });
+      const lore = chooseLore();
+      if (lore) {
+        addPickup('lore', player.x, player.y, { vy: -1, cat: lore.cat, lid: lore.id, value: 0, t: 6 });
         return LANG === 'fi'
           ? 'Lehden välissä oli tämä. Se ei kuulu minulle, ehkä se kuuluu sinulle.'
           : "This was tucked inside the paper. It isn't mine. Maybe it's yours.";
@@ -3542,11 +3566,11 @@ function updateNpcs() {
   for (const npc of npcs) {
     npc.anim++;
     if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
-    const fx = npc.x + npc.face * 13;
+    const frontX = npc.x + npc.face * 13;
     if (npc.type === 'coffee') {
       if (frame % 4 === 0)
         parts.push({
-          x: fx + rand(-3, 3),
+          x: frontX + rand(-3, 3),
           y: npc.y - 5,
           vx: rand(-0.2, 0.2),
           vy: -rand(0.4, 0.9),
@@ -3558,7 +3582,7 @@ function updateNpcs() {
         });
       if (frame % 9 === 0)
         parts.push({
-          x: fx + 3,
+          x: frontX + 3,
           y: npc.y - 14,
           vx: rand(-0.1, 0.2),
           vy: -0.35,
