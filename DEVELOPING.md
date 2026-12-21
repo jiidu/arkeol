@@ -59,7 +59,7 @@ it. Calls made later, at runtime, can go in any direction.
 | 12 | `render.js` | Drawing: tiles, decorations, entities, player, lighting, minimap, HUD |
 | 13 | `foes2.js` | Additional enemy types, plugged in through the `EXTRA_*` tables |
 | 14 | `bugs.js` | Ant columns and scorpions (also registered through `EXTRA_*`) |
-| 15 | `vents.js` | Steam vents in floors, walls and ceilings (`spawnVents`, `updVents`, `drawVent`); strong ones launch the player (`P.launch`) |
+| 15 | `vents.js` | Steam vents in floors, walls and ceilings (`spawnVents`, `updVents`, `drawVent`); strong ones launch the player (`player.launch`) |
 | 16 | `junk.js` | Second trader, wearable weapons, fishing spots, start-of-run setup, iris transitions |
 | 17 | `secrets.js` | Interactive hidden content **(contains spoilers)** |
 | 18 | `deep.js` | Late-layer content: gem types, keepsakes, campfires, layer themes, depth atmosphere **(contains spoilers)** |
@@ -92,7 +92,7 @@ Every file starts with the same GPL header and `'use strict';`. Keep both in new
   - `TILE_HP[id]`: how much digging damage breaks it (`Infinity` = unbreakable)
   - `IS_SOLID[id]`: 1 if solid
   - `IS_LIQUID[id]`: 1 if liquid
-- Other per-tile arrays: `dmgA` (accumulated damage), `webA` (spider webs), `seen` (minimap fog), `prot`
+- Other per-tile arrays: `tileDamage` (accumulated damage), `webA` (spider webs), `seen` (minimap fog), `prot`
   (protected by level generation: no random content is placed there), `skyA` (open sky on the surface).
 
 ### Entities
@@ -104,7 +104,7 @@ Entities are plain objects with an axis-aligned box `{x, y, w, h}` in world pixe
 | Array | Contents |
 | --- | --- |
 | `foes` | Enemies (`type` selects the behaviour) |
-| `npcs` | Friendly characters (`type` keys into `NPCD`; the baker carries her shop state in `n.shop`) |
+| `npcs` | Friendly characters (`type` keys into `NPC_TYPES`; the baker carries her shop state in `n.shop`) |
 | `fishes` | Decorative fish in water pools (`folk.js`) |
 | `pickups` | Collectibles (`kind`: `gold`, `gem`, `relic`, `lore`, `mat`, `recipe`, …) |
 | `decos` | Decorations and static props (`k` = kind, `tx`, `ty`, `sx`/`sy` = the support direction) |
@@ -182,7 +182,7 @@ Everything persistent lives in the `store` object (`core.js`) and is saved with 
 `store` (wardrobe, recipes, databases, keepsakes) re-read their own field from storage on load. Follow the
 same pattern and always tolerate the field being missing, because old saves must keep working.
 
-A run's own state (money, materials, weapons) lives on the player object `P` and is discarded at the end of
+A run's own state (money, materials, weapons) lives on the player object `player` and is discarded at the end of
 the run.
 
 ### Localisation
@@ -225,14 +225,14 @@ EXTRA_KILL.ghost = f => { addMoney(50, f.x, f.y); };
 
 ### Add a talking character
 
-- Add an entry to `NPCD` with `names`, bilingual `lines` and a `gift()` for the first conversation, and a voice in `VOICE` (`folk.js`): a base pitch and an oscillator type.
+- Add an entry to `NPC_TYPES` with `names`, bilingual `lines` and a `gift()` for the first conversation, and a voice in `VOICE` (`folk.js`): a base pitch and an oscillator type.
 - Draw it in `FOLK_DRAW[type]`; `drawNpc()` uses that before its built-in characters.
 - Spawning happens in the dwellers section of `genLevel()` (`want` list).
 - Speech goes through `showTalk(name, text, voiceKey)` and shop lines through `shopSay(text)`; both type the text out and babble.
 
 ### Melee
 
-Swings call `startMelee(side, reach, dmg, how)`, which keeps a generous box on that side of the player active for a few frames (`updMelee()`). Each enemy is hit once per swing, so timing and aim only need to be roughly right.
+Swings call `startMelee(side, reach, dmg, how)`, which keeps a generous box on that side of the player active for a few frames (`updateMelee()`). Each enemy is hit once per swing, so timing and aim only need to be roughly right.
 
 ### Add a decoration
 
@@ -255,7 +255,7 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `c
 - Main trader: add an entry to `SHOP_ITEMS` (`ui.js`), with `ok()` (whether it can be bought now), `buy()`,
   `once` and `ic` (icon).
 - Second trader: add an entry to `JUNK_ITEMS` (`junk.js`).
-- Bakery: add an entry to `BAKE_ITEMS` (`folk.js`). Pastry effects are run-long and stored on the player (`P.bake`, plus modifiers such as `P.digK`, `P.goldK`, `P.poisonK`, `P.fallPlus`).
+- Bakery: add an entry to `BAKE_ITEMS` (`folk.js`). Pastry effects are run-long and stored on the player (`player.bake`, plus modifiers such as `player.digK`, `player.goldK`, `player.poisonK`, `player.fallPlus`).
 - The shop screen picks the item list, portrait and speaker from the open shop: `junk`, an object with `kind:'bake'`, or the main trader.
 - `makeStock()` decides what the main trader offers on a given layer.
 
@@ -263,7 +263,7 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `c
 
 1. Add a constant in `core.js`.
 2. Extend `TILE_HP`, `IS_SOLID` and `IS_LIQUID`.
-3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILECOL` in `game.js` (break particles) and the minimap colour in `drawMini()`.
+3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILE_BREAK_COLORS` in `game.js` (break particles) and the minimap colour in `drawMini()`.
 4. If the tile must never break, also guard it in `breakTile()`.
 
 ### Add a music track
@@ -305,7 +305,7 @@ development is a headless browser (for example Playwright with Chromium):
 1. Copy `index.html` to a test page and add a small script after `main.js` that exposes internals, for example:
 
    ```html
-   <script>window.__t = { get P(){return P}, enterDoor, get foes(){return foes}, get level(){return level} };</script>
+   <script>window.__t = { get player(){return player}, enterDoor, get foes(){return foes}, get level(){return level} };</script>
    ```
 
 2. Drive the game:

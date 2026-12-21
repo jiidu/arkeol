@@ -63,10 +63,10 @@ function openDebugRoom() {
   if (state !== 'play' || inVoid) return;
   state = 'trans';
   sfx.door();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 30, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 30, () => {
     buildDebugRoom();
     state = 'play';
-    irisOpen(P.x + 5, P.y + 8, 40);
+    irisOpen(player.x + 5, player.y + 8, 40);
   });
 }
 function buildDebugRoom() {
@@ -78,7 +78,7 @@ function buildDebugRoom() {
   biome = 'normal';
   era = null;
   grid.fill(STONE);
-  dmgA.fill(0);
+  tileDamage.fill(0);
   webA.fill(0);
   prot.fill(1);
   seen.fill(1);
@@ -148,16 +148,16 @@ function buildDebugRoom() {
       if (i % 2 === 0) decos.push({ tx: tx + Math.floor(gap / 2), ty: fy, k: 'ftorch', sx: 0, sy: 1 });
     });
   }
-  P.x = 4 * TILE_SIZE + 8;
-  P.y = (HALLS[0] + 4) * TILE_SIZE - P.h - 0.01;
-  P.vx = P.vy = 0;
-  P.peak = P.y;
-  P.climb = null;
-  P.safeFall = true;
-  P.hp = Math.max(P.hp, P.maxHp);
-  P.line = null;
-  cam.x = P.x - viewWidth / 2;
-  cam.y = P.y - viewHeight / 2;
+  player.x = 4 * TILE_SIZE + 8;
+  player.y = (HALLS[0] + 4) * TILE_SIZE - player.h - 0.01;
+  player.vx = player.vy = 0;
+  player.peak = player.y;
+  player.climb = null;
+  player.safeFall = true;
+  player.hp = Math.max(player.hp, player.maxHp);
+  player.line = null;
+  cam.x = player.x - viewWidth / 2;
+  cam.y = player.y - viewHeight / 2;
   clampCam();
   showToast(
     'DEBUG',
@@ -172,28 +172,28 @@ function buildDebugRoom() {
 function goLayer(n, opts) {
   state = 'trans';
   sfx.door();
-  irisClose(P.x + P.w / 2, P.y + P.h / 2, 30, () => {
+  irisClose(player.x + player.w / 2, player.y + player.h / 2, 30, () => {
     inDebug = false;
     DBG = opts;
     level = n;
     buildLevel();
     DBG = null;
     state = 'play';
-    cam.x = P.x + 5 - viewWidth / 2;
-    cam.y = P.y + 20 - viewHeight / 2;
+    cam.x = player.x + 5 - viewWidth / 2;
+    cam.y = player.y + 20 - viewHeight / 2;
     renderHotbar();
     if (level === 1) startAtTent();
-    irisOpen(P.x + 5, P.y + 20, 40);
+    irisOpen(player.x + 5, player.y + 20, 40);
   });
 }
 function nearTent() {
-  if (!P || level !== 1 || !surf) return false;
-  const cx = P.x + P.w / 2;
+  if (!player || level !== 1 || !surf) return false;
+  const cx = player.x + player.w / 2;
   return decos.some(
     d =>
       d.k === 'tent' &&
       Math.abs(d.tx * TILE_SIZE + 8 - cx) < 2.5 * TILE_SIZE &&
-      Math.abs(d.ty * TILE_SIZE - P.y) < 3 * TILE_SIZE
+      Math.abs(d.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
   );
 }
 function debugHint(p, cx) {

@@ -33,15 +33,15 @@ const TUT = [
     fi: () =>
       isCoarsePointer ? 'Kävele ◀ ▶ -napeilla.' : `Kävele ${K('A')} ${K('D')} tai ${K('←')} ${K('→')}.`,
     init: s => {
-      s.x0 = P.x;
+      s.x0 = player.x;
     },
-    done: s => Math.abs(P.x - s.x0) > 2.5 * TILE_SIZE,
+    done: s => Math.abs(player.x - s.x0) > 2.5 * TILE_SIZE,
   },
   {
     id: 'jump',
     en: () => (isCoarsePointer ? 'Tap Jump to hop over things.' : `${K('Space')} jumps. Hop over something.`),
     fi: () => (isCoarsePointer ? 'Hyppää Hyppy-napilla.' : `${K('Välilyönti')} hyppää. Hyppää jonkin yli.`),
-    done: s => !P.onGround && P.vy < -2,
+    done: s => !player.onGround && player.vy < -2,
   },
   {
     id: 'shaft',
@@ -53,7 +53,7 @@ const TUT = [
       isCoarsePointer
         ? 'Mene kuilulle ja kiipeä tikkaita alas.'
         : `Mene kuilulle ja kiipeä tikkaita alas ${K('S')} / ${K('↓')}.`,
-    done: () => !surf || P.y > (surf.ground + 3) * TILE_SIZE,
+    done: () => !surf || player.y > (surf.ground + 3) * TILE_SIZE,
   },
   {
     id: 'dig',
@@ -75,9 +75,9 @@ const TUT = [
     en: () => 'Gold, gems and old things are worth money. Walk over them to pick them up.',
     fi: () => 'Kulta, jalokivet ja vanhat esineet ovat rahan arvoisia. Kävele niiden yli poimiaksesi ne.',
     init: s => {
-      s.m0 = P.money;
+      s.m0 = player.money;
     },
-    done: s => P.money > s.m0,
+    done: s => player.money > s.m0,
     wait: 900,
   },
   {

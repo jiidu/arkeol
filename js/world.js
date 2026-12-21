@@ -5,7 +5,7 @@
 'use strict';
 /* =========================================================== world state */
 let grid,
-  dmgA,
+  tileDamage,
   webA,
   seen,
   prot,
@@ -21,7 +21,7 @@ let npcs = [],
   biome = 'normal',
   lastBiome = 'normal',
   shimC = null,
-  P,
+  player,
   foes,
   acids,
   puddles,
@@ -284,7 +284,7 @@ function genLevel(lv) {
   for (let y = ey - 2; y <= ey; y++) for (let x = ex - 2; x <= ex + 2; x++) cave[idx(x, y)] = 0;
 
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  dmgA = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
+  tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
   webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
@@ -697,7 +697,7 @@ function genLevel(lv) {
       } else if (!isSolid(x + face, y + 1)) continue;
       npcs.push({
         type,
-        name: NPCD[type].names[ri(0, 2)],
+        name: NPC_TYPES[type].names[ri(0, 2)],
         x: x * TILE_SIZE + 8,
         y: (y + 1) * TILE_SIZE,
         face,
@@ -1367,18 +1367,18 @@ function buildLevel() {
   flashes = [];
   levelKills = 0;
   // drop in from above
-  P.x = sx * TILE_SIZE + TILE_SIZE - P.w / 2;
-  P.y = (level === 1 ? 1 : 0) * TILE_SIZE + 2;
-  P.vx = 0;
-  P.vy = 0.5;
-  P.peak = P.y;
-  P.climb = null;
-  P.inv = 30;
-  P.breath = P.maxBreath;
-  P.safeFall = true;
-  P.line = null;
-  cam.x = P.x - viewWidth / 2;
-  cam.y = P.y - viewHeight / 2;
+  player.x = sx * TILE_SIZE + TILE_SIZE - player.w / 2;
+  player.y = (level === 1 ? 1 : 0) * TILE_SIZE + 2;
+  player.vx = 0;
+  player.vy = 0.5;
+  player.peak = player.y;
+  player.climb = null;
+  player.inv = 30;
+  player.breath = player.maxBreath;
+  player.safeFall = true;
+  player.line = null;
+  cam.x = player.x - viewWidth / 2;
+  cam.y = player.y - viewHeight / 2;
   clampCam();
   if (shop) shop.stock = makeStock();
   const sp = foes.filter(f => f.type === 'spider').length,
@@ -1438,7 +1438,7 @@ function newGame() {
   DBG = null;
   inTent = false;
   tentSnap = null;
-  P = newPlayer();
+  player = newPlayer();
   state = 'play';
   buildLevel();
   for (const id of ['menu', 'over', 'pause', 'modal', 'shop', 'howto', 'settings', 'credits', 'license'])

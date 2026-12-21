@@ -73,9 +73,9 @@ function ventBox(d) {
 }
 
 function updVents() {
-  if (!P) return;
+  if (!player) return;
   const near = d =>
-    Math.abs(d.tx * TILE_SIZE - P.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - P.y) < viewHeight;
+    Math.abs(d.tx * TILE_SIZE - player.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - player.y) < viewHeight;
   for (const d of decos) {
     if (d.k !== 'vent' || d.dead) continue;
     d.t--;
@@ -126,23 +126,23 @@ function updVents() {
         });
       }
       const box = ventBox(d);
-      if (state === 'play' && !P.dead && overlap(P, box)) {
+      if (state === 'play' && !player.dead && overlap(player, box)) {
         if (d.strong) {
           if (!d.hit) {
             d.hit = true;
-            P.climb = null;
-            P.vx = dx * 6.5 + (dy ? P.vx * 0.3 : 0);
-            P.vy = dy ? dy * 9.5 : -3.4;
-            P.safeFall = true;
-            P.peak = P.y;
-            P.launch = dy ? 40 : 34;
+            player.climb = null;
+            player.vx = dx * 6.5 + (dy ? player.vx * 0.3 : 0);
+            player.vy = dy ? dy * 9.5 : -3.4;
+            player.safeFall = true;
+            player.peak = player.y;
+            player.launch = dy ? 40 : 34;
             sfx.jump && sfx.jump();
-            floatText(P.x + P.w / 2, P.y - 8, LANG === 'fi' ? 'Fiuuh!' : 'Whoosh!', '#e8f0f8');
+            floatText(player.x + player.w / 2, player.y - 8, LANG === 'fi' ? 'Fiuuh!' : 'Whoosh!', '#e8f0f8');
           }
         } else {
-          P.vx = clamp(P.vx + dx * 0.45, -3.2, 3.2);
-          if (dy < 0) P.vy = Math.max(Math.min(P.vy - 0.55, -0.4), -3.8);
-          else if (dy > 0) P.vy = Math.min(P.vy + 0.4, 5);
+          player.vx = clamp(player.vx + dx * 0.45, -3.2, 3.2);
+          if (dy < 0) player.vy = Math.max(Math.min(player.vy - 0.55, -0.4), -3.8);
+          else if (dy > 0) player.vy = Math.min(player.vy + 0.4, 5);
         }
       }
       // loose things get blown about too

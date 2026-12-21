@@ -49,9 +49,9 @@ function showTalk(name, txt, vk) {
   const el = $('talk');
   el.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
   el.hidden = false;
-  clearTimeout(talkT);
+  clearTimeout(talkHideTimer);
   typeInto(el.querySelector('span'), txt, vk, () => {
-    talkT = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
+    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
@@ -137,9 +137,9 @@ const MORE = {
   },
 };
 for (const k in MORE) {
-  if (!NPCD[k]) continue;
-  NPCD[k].lines.en.push(...MORE[k].en);
-  NPCD[k].lines.fi.push(...MORE[k].fi);
+  if (!NPC_TYPES[k]) continue;
+  NPC_TYPES[k].lines.en.push(...MORE[k].en);
+  NPC_TYPES[k].lines.fi.push(...MORE[k].fi);
 }
 REIJO.hi.en.push(
   "This one's from an Egyptian merchant. Well, from his bin.",
@@ -173,7 +173,7 @@ SABU.hi.fi.push(
 );
 
 /* ================================================= the stoic who brews herbal tea */
-NPCD.stoic = {
+NPC_TYPES.stoic = {
   names: ['Teofilus', 'Aurelia', 'Zenobius'],
   lines: {
     en: [
@@ -241,10 +241,10 @@ function stoicTalk(n) {
   const ready = !n.teaAt || frame - n.teaAt > 2400;
   if (ready) {
     n.teaAt = frame;
-    P.maxHp = Math.max(P.maxHp, 3);
-    P.hp = Math.max(P.hp, P.maxHp);
-    P.poison = 0;
-    P.cozy = 900;
+    player.maxHp = Math.max(player.maxHp, 3);
+    player.hp = Math.max(player.hp, player.maxHp);
+    player.poison = 0;
+    player.cozy = 900;
     sfx.tea();
     if (!n.gift) {
       n.gift = true;
@@ -252,7 +252,7 @@ function stoicTalk(n) {
       save();
       store.stats.teas = (store.stats.teas || 0) + 1;
     }
-    const L = tr(NPCD[n.type].tea);
+    const L = tr(NPC_TYPES[n.type].tea);
     const tl = L[(n.ti = (n.ti || 0) + 1) % L.length];
     if (n.domain && !n.welcomed) {
       n.welcomed = true;
@@ -260,7 +260,7 @@ function stoicTalk(n) {
     }
     return tl;
   }
-  const ls = tr(NPCD[n.type].lines);
+  const ls = tr(NPC_TYPES[n.type].lines);
   const l = ls[n.li % ls.length];
   n.li++;
   return l;
@@ -280,15 +280,15 @@ function talkTo(n) {
     checkAch();
     return;
   }
-  const D = NPCD[n.type];
+  const D = NPC_TYPES[n.type];
   let line;
   if (n.type === 'stoic' || n.type === 'hippie') line = stoicTalk(n);
   else if (!n.gift) {
     n.gift = true;
     line = D.gift();
     if (n.type === 'coffee') {
-      P.mats.beans = (P.mats.beans || 0) + 2;
-      setTimeout(() => floatText(P.x + 5, P.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
+      player.mats.beans = (player.mats.beans || 0) + 2;
+      setTimeout(() => floatText(player.x + 5, player.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
     }
     store.stats.talks++;
     save();
@@ -364,11 +364,11 @@ const BAKE_ITEMS = [
     p: 600,
     ic: 'b_bun',
     once: true,
-    ok: () => !P.bake.b_bun,
+    ok: () => !player.bake.b_bun,
     buy: () => {
-      P.bake.b_bun = 1;
-      P.maxHp++;
-      P.hp++;
+      player.bake.b_bun = 1;
+      player.maxHp++;
+      player.hp++;
     },
   },
   {
@@ -381,10 +381,10 @@ const BAKE_ITEMS = [
     p: 450,
     ic: 'b_donut',
     once: true,
-    ok: () => !P.bake.b_donut,
+    ok: () => !player.bake.b_donut,
     buy: () => {
-      P.bake.b_donut = 1;
-      P.lampR += 1.3;
+      player.bake.b_donut = 1;
+      player.lampR += 1.3;
     },
   },
   {
@@ -394,10 +394,10 @@ const BAKE_ITEMS = [
     p: 650,
     ic: 'b_butter',
     once: true,
-    ok: () => !P.bake.b_butter,
+    ok: () => !player.bake.b_butter,
     buy: () => {
-      P.bake.b_butter = 1;
-      P.digK = 0.8;
+      player.bake.b_butter = 1;
+      player.digK = 0.8;
     },
   },
   {
@@ -407,10 +407,10 @@ const BAKE_ITEMS = [
     p: 500,
     ic: 'b_crois',
     once: true,
-    ok: () => !P.bake.b_crois,
+    ok: () => !player.bake.b_crois,
     buy: () => {
-      P.bake.b_crois = 1;
-      P.jumpV += 0.55;
+      player.bake.b_crois = 1;
+      player.jumpV += 0.55;
     },
   },
   {
@@ -423,10 +423,10 @@ const BAKE_ITEMS = [
     p: 400,
     ic: 'b_pie',
     once: true,
-    ok: () => !P.bake.b_pie,
+    ok: () => !player.bake.b_pie,
     buy: () => {
-      P.bake.b_pie = 1;
-      P.fallPlus = 3;
+      player.bake.b_pie = 1;
+      player.fallPlus = 3;
     },
   },
   {
@@ -436,10 +436,10 @@ const BAKE_ITEMS = [
     p: 900,
     ic: 'b_bakl',
     once: true,
-    ok: () => !P.bake.b_bakl,
+    ok: () => !player.bake.b_bakl,
     buy: () => {
-      P.bake.b_bakl = 1;
-      P.goldK = 1.15;
+      player.bake.b_bakl = 1;
+      player.goldK = 1.15;
     },
   },
   {
@@ -449,10 +449,10 @@ const BAKE_ITEMS = [
     p: 350,
     ic: 'b_mac',
     once: true,
-    ok: () => !P.bake.b_mac,
+    ok: () => !player.bake.b_mac,
     buy: () => {
-      P.bake.b_mac = 1;
-      P.poisonK = 0.5;
+      player.bake.b_mac = 1;
+      player.poisonK = 0.5;
     },
   },
   {
@@ -465,11 +465,11 @@ const BAKE_ITEMS = [
     p: 380,
     ic: 'b_blue',
     once: true,
-    ok: () => !P.bake.b_blue,
+    ok: () => !player.bake.b_blue,
     buy: () => {
-      P.bake.b_blue = 1;
-      P.maxBreath = 200;
-      P.breath = 200;
+      player.bake.b_blue = 1;
+      player.maxBreath = 200;
+      player.breath = 200;
     },
   },
 ];
@@ -815,15 +815,15 @@ function folkLight(hole, glows) {
       glows.push([d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
     }
   for (const f of fishes) if (f.glow) glows.push([f.x, f.y, 10, 'rgba(120,240,220,.35)']);
-  if (P && P.cozy > 0) {
-    const k = Math.min(1, P.cozy / 120);
-    hole(P.x + P.w / 2, P.y, (P.lampR + 3) * TILE_SIZE * k, 0.55 * k);
-    glows.push([P.x + P.w / 2, P.y, 6 * TILE_SIZE * k, `rgba(255,180,110,${0.18 * k})`]);
+  if (player && player.cozy > 0) {
+    const k = Math.min(1, player.cozy / 120);
+    hole(player.x + player.w / 2, player.y, (player.lampR + 3) * TILE_SIZE * k, 0.55 * k);
+    glows.push([player.x + player.w / 2, player.y, 6 * TILE_SIZE * k, `rgba(255,180,110,${0.18 * k})`]);
   }
 }
 function folkOverlay() {
-  if (!P || !(P.cozy > 0)) return;
-  const k = Math.min(1, P.cozy / 120);
+  if (!player || !(player.cozy > 0)) return;
+  const k = Math.min(1, player.cozy / 120);
   ctx.save();
   ctx.globalCompositeOperation = 'soft-light';
   ctx.fillStyle = `rgba(255,170,90,${0.55 * k})`;
@@ -872,8 +872,8 @@ function spawnAmbientFish() {
 }
 function updFish() {
   if (!fishes.length) return;
-  const pcx = P.x + P.w / 2,
-    pcy = P.y + P.h / 2;
+  const pcx = player.x + player.w / 2,
+    pcy = player.y + player.h / 2;
   for (const f of fishes) {
     f.t++;
     const tx = Math.floor(f.x / TILE_SIZE),
@@ -888,7 +888,7 @@ function updFish() {
       continue;
     }
     const d = Math.hypot(pcx - f.x, pcy - f.y),
-      scared = d < 2.6 * TILE_SIZE && P.inWater;
+      scared = d < 2.6 * TILE_SIZE && player.inWater;
     if (scared) {
       f.dir = f.x < pcx ? -1 : 1;
       f.fast = 30;
@@ -948,11 +948,11 @@ function drawFish() {
 
 /* ================================================= per-frame */
 function updFolk() {
-  if (!P) return;
-  if (P.cozy > 0) P.cozy--;
+  if (!player) return;
+  if (player.cozy > 0) player.cozy--;
   if (frame % 20 === 0) updCraftTip();
   for (const n of npcs) {
-    if (n.type !== 'stoic' || Math.abs(n.x - P.x) > viewWidth) continue;
+    if (n.type !== 'stoic' || Math.abs(n.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
       const f = n.face,
         sip = n.anim % 420 < 50;
@@ -1022,7 +1022,7 @@ function updCraftTip() {
     $('hud').appendChild(el);
   }
   const hb = $('hotbar');
-  if (!P || state !== 'play' || !hb || !hb.offsetParent) {
+  if (!player || state !== 'play' || !hb || !hb.offsetParent) {
     el.hidden = true;
     return;
   }
@@ -1031,7 +1031,7 @@ function updCraftTip() {
     ready = RECIPES.filter(
       r =>
         knowsRecipe(r.id) &&
-        Object.entries(r.need).every(([m, n]) => (P.mats[m] || 0) >= n) &&
+        Object.entries(r.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
         (!r.station || at) &&
         (r.meal || !r.ok || r.ok())
     ).length;

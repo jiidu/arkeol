@@ -27,7 +27,7 @@ function applyLang() {
   updateBest();
   hudCache = '';
   hbCache = '';
-  if (P) renderHotbar();
+  if (player) renderHotbar();
   if (openPanel === 'archive') renderArchive(curTab);
   if (openPanel === 'achv') renderAch();
   if (openPanel === 'wardrobe') renderWardrobe();
@@ -61,10 +61,10 @@ function step() {
     updHorror();
     if (frame % 30 === 0) checkAch();
   } else if (state === 'dead') {
-    P.vy = Math.min(P.vy + 0.33, 7.5);
-    move(P);
-    if (P.hitY) P.vy = 0;
-    P.vx *= 0.9;
+    player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
+    move(player);
+    if (player.hitY) player.vy = 0;
+    player.vx *= 0.9;
     updateWorld();
   } else if (state === 'menu' || state === 'over') {
     updateWorld();
@@ -88,7 +88,7 @@ function loop(now) {
     } else acc = 0;
     document.body.classList.toggle('inMenu', state === 'menu');
     render();
-    if (P && state !== 'menu') hud();
+    if (player && state !== 'menu') hud();
   } catch (err) {
     acc = 0;
     if (!loop.warned) {
@@ -129,7 +129,7 @@ function toMenu() {
   for (const id of ['over', 'pause', 'modal', 'shop', 'howto', 'settings', 'credits', 'license'])
     $(id).hidden = true;
   state = 'menu';
-  P = newPlayer();
+  player = newPlayer();
   level = 1;
   buildLevel();
   $('toast').classList.remove('on');
@@ -159,7 +159,7 @@ $('startBtn').addEventListener('click', newGame);
 $('againBtn').addEventListener('click', newGame);
 $('toMenuBtn').addEventListener('click', toMenu);
 $('quitBtn').addEventListener('click', () => {
-  if (P) recordRun();
+  if (player) recordRun();
   toMenu();
 });
 $('resumeBtn').addEventListener('click', togglePause);
@@ -177,13 +177,13 @@ $('musicBtn').addEventListener('click', e => {
   e.currentTarget.blur();
 });
 $('craftBtn').addEventListener('click', e => {
-  if (P && state === 'play') openCraft();
+  if (player && state === 'play') openCraft();
   else if (state === 'craft') closeCraft();
   e.currentTarget.blur();
 });
 $('craftClose').addEventListener('click', closeCraft);
 $('mapBtn').addEventListener('click', e => {
-  if (P && state === 'play') toggleMap();
+  if (player && state === 'play') toggleMap();
   e.currentTarget.blur();
 });
 document.addEventListener('visibilitychange', () => {
@@ -211,7 +211,7 @@ $('shakeOpt').addEventListener('change', e => {
 });
 
 function start(data) {
-  P = newPlayer();
+  player = newPlayer();
   level = 1;
   buildLevel();
   $('toast').classList.remove('on');
@@ -222,7 +222,7 @@ function start(data) {
   if (data && data.alive && data.P) {
     newGame();
     level = data.level || 1;
-    Object.assign(P, data.P, { climb: null, dead: false, line: null });
+    Object.assign(player, data.P, { climb: null, dead: false, line: null });
     gemsTotal = data.gems || 0;
     buildLevel();
     renderHotbar();
@@ -233,7 +233,7 @@ function start(data) {
   });
 }
 window.claude?.hot?.snapshot?.(() => {
-  const p = P ? Object.assign({}, P, { climb: null, line: null }) : null;
+  const p = player ? Object.assign({}, player, { climb: null, line: null }) : null;
   return { level, alive: state === 'play' || state === 'pause', P: p, gems: gemsTotal };
 });
 const hot = window.claude?.hot;

@@ -113,7 +113,7 @@ function skyNow() {
   return o;
 }
 const skyDL = () => (surf ? skyNow().dl : 1);
-const onSurface = () => surf && (state === 'menu' || (P && P.y < (surf.ground + 3) * TILE_SIZE));
+const onSurface = () => surf && (state === 'menu' || (player && player.y < (surf.ground + 3) * TILE_SIZE));
 
 function drawSky() {
   const sh = (surf.ground + 1) * TILE_SIZE,

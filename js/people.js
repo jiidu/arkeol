@@ -98,7 +98,7 @@ function extraLine(n) {
 }
 
 /* ================================================= the lost soldier: flowers and quiet music around him */
-NPCD.soldier = {
+NPC_TYPES.soldier = {
   names: ['', '', ''],
   lines: {
     en: [
@@ -119,7 +119,7 @@ NPCD.soldier = {
     ],
   },
   gift() {
-    P.bombs += 3;
+    player.bombs += 3;
     renderHotbar();
     return LANG === 'fi'
       ? 'Ota nämä. En halua niitä enää. Käytä niitä kiviin, älä ihmisiin. (+3 pommia)'
@@ -151,7 +151,7 @@ const SOUVENIRS = [
   { en: 'a postcard from Valparaíso', fi: 'postikortti Valparaísosta' },
   { en: 'a lucky coin from Petra', fi: 'onnenkolikko Petrasta' },
 ];
-NPCD.traveler = {
+NPC_TYPES.traveler = {
   names: ['', '', ''],
   lines: PLACES,
   gift() {
@@ -188,7 +188,7 @@ function travelerTalk(n) {
   return (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') + pl;
 }
 /* ================================================= the visitor: speaks in symbols, gives things from the future */
-NPCD.alien = {
+NPC_TYPES.alien = {
   names: ['', '', ''],
   lines: { en: [], fi: [] },
   gift() {
@@ -210,16 +210,16 @@ function alienTalk(n) {
     n.gift = true;
     store.stats.talks++;
     save();
-    if (!(P.drill > 2)) {
-      P.hasDrill = true;
-      P.drill = 3;
-      P.fuel = 100;
+    if (!(player.drill > 2)) {
+      player.hasDrill = true;
+      player.drill = 3;
+      player.fuel = 100;
       gift = TL('Laser drill', 'Laserpora');
-    } else if (!P.weapons.includes('laser')) {
+    } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
       gift = TL('Laser pistol', 'Laserase');
     } else {
-      P.fuel = 100;
+      player.fuel = 100;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
       gift = TL('A map of this layer', 'Tämän kerroksen kartta');
@@ -232,13 +232,13 @@ function alienTalk(n) {
   const el = $('talk');
   el.innerHTML = `<b>${escapeHtml(npcTitle(n))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
   el.hidden = false;
-  clearTimeout(talkT);
+  clearTimeout(talkHideTimer);
   for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);
-  talkT = setTimeout(() => (el.hidden = true), 4200);
+  talkHideTimer = setTimeout(() => (el.hidden = true), 4200);
   checkAch();
 }
 /* ================================================= the flower philosopher */
-NPCD.hippie = {
+NPC_TYPES.hippie = {
   names: ['', '', ''],
   lines: {
     en: [
@@ -293,12 +293,12 @@ const PEOPLE_TALK = {
     let line;
     if (!n.gift) {
       n.gift = true;
-      line = NPCD.soldier.gift();
+      line = NPC_TYPES.soldier.gift();
       store.stats.talks++;
       save();
       n.bloom = 1;
     } else {
-      line = extraLine(n) || tr(NPCD.soldier.lines)[n.li++ % 6];
+      line = extraLine(n) || tr(NPC_TYPES.soldier.lines)[n.li++ % 6];
     }
     showTalk(npcTitle(n), line, 'soldier');
   },
@@ -310,7 +310,7 @@ const PEOPLE_TALK = {
 };
 
 /* ================================================= future tech from the visitor */
-Object.assign(WPN, { laser: { n: { en: 'Laser pistol', fi: 'Laserase' }, ic: 'laser', cd: 12 } });
+Object.assign(WEAPONS, { laser: { n: { en: 'Laser pistol', fi: 'Laserase' }, ic: 'laser', cd: 12 } });
 ICON.laser = pixIcon(p => {
   p(2, 6, 9, 4, '#c8d0dc');
   p(2, 6, 9, 1, '#fff');
@@ -332,10 +332,10 @@ sfx.laser = () => {
   tone(2600, 0.08, 'sine', 0.015, -1800);
 };
 DEMON_FIRE.laser = (a, cx) => {
-  const p = P,
+  const p = player,
     ca = Math.cos(a.ang),
     sa = Math.sin(a.ang);
-  p.wcd = WPN.laser.cd;
+  p.wcd = WEAPONS.laser.cd;
   shots.push({
     x: cx + ca * 9,
     y: p.y + 6 + sa * 9,
@@ -386,9 +386,11 @@ TRACKS.peace = {
   tension: false,
 };
 const nearPeace = () =>
-  P &&
+  player &&
   npcs.some(
-    n => n.type === 'soldier' && Math.hypot(n.x - (P.x + P.w / 2), n.y - (P.y + P.h)) < 8 * TILE_SIZE
+    n =>
+      n.type === 'soldier' &&
+      Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 8 * TILE_SIZE
   );
 
 /* ================================================= a bit of their own world around each person */
@@ -567,7 +569,7 @@ function peopleLight(hole, glows) {
 }
 function updPeople() {
   for (const n of npcs) {
-    if (Math.abs(n.x - (P.x + P.w / 2)) > viewWidth) continue;
+    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
     updDog(n);
     if (n.type === 'soldier' && frame % 90 === 0) {
       const tx = Math.floor(n.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
@@ -794,7 +796,7 @@ PAPERS.push(
 );
 
 /* ================================================= the hermit talks about coffee and his dog; the dog is orange */
-NPCD.coffee.lines = {
+NPC_TYPES.coffee.lines = {
   en: [
     'Coffee has to boil up three times, or it is just brown water.',
     'My dog is called Rusty. He found me, not the other way round.',
@@ -816,7 +818,7 @@ NPCD.coffee.lines = {
     'Ruoste jahtasi kerran lepakkoa tunnin. Sitten ne molemmat ottivat päiväunet.',
   ],
 };
-NPCD.coffee.names = ['', '', ''];
+NPC_TYPES.coffee.names = ['', '', ''];
 function giveDog(n) {
   if (n.dog || n.type !== 'coffee') return;
   n.dog = {
@@ -898,9 +900,9 @@ const inViewWorld = (x, y) =>
 
 /* ================================================= sitting by a fire mends you */
 function updFireRest() {
-  if (!P || P.dead || P.hp >= P.maxHp || frame % 24) return;
-  const cx = P.x + P.w / 2,
-    cy = P.y + P.h / 2;
+  if (!player || player.dead || player.hp >= player.maxHp || frame % 24) return;
+  const cx = player.x + player.w / 2,
+    cy = player.y + player.h / 2;
   const near =
     decos.some(
       d =>
@@ -916,11 +918,11 @@ function updFireRest() {
         Math.abs(n.y - 8 - cy) < 1.6 * TILE_SIZE
     );
   if (!near) return;
-  P.hp = Math.min(P.maxHp, P.hp + 1);
-  P.poison = 0;
+  player.hp = Math.min(player.maxHp, player.hp + 1);
+  player.poison = 0;
   sfx.pickup && sfx.pickup();
-  particle(cx, P.y + 2, ['#ff8a7a', '#ffcf7a'], 6, 1, 22, -0.02, 1);
-  floatText(cx, P.y - 8, '+1 ♥', '#ff8a7a');
+  particle(cx, player.y + 2, ['#ff8a7a', '#ffcf7a'], 6, 1, 22, -0.02, 1);
+  floatText(cx, player.y - 8, '+1 ♥', '#ff8a7a');
 }
 
 /* ================================================= no enemies right next to people or old computers */

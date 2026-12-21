@@ -197,7 +197,7 @@ function updRaptor(f, dx, dy, dist, sees, fcx) {
     else f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f) && !stompable(f, P, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
+  if (state === 'play' && overlap(player, f) && !stompable(f, player, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
   return hunt ? 0.45 : 0;
 }
 function updRex(f, dx, dy, dist, sees, fcx, fcy) {
@@ -219,7 +219,7 @@ function updRex(f, dx, dy, dist, sees, fcx, fcy) {
     f.vx *= 0.7;
     if (f.t === 26) {
       const box = { x: f.face > 0 ? f.x + f.w - 4 : f.x - 14, y: f.y - 2, w: 18, h: 16 };
-      if (state === 'play' && overlap(P, box)) hurt(2, 'cRex', fcx);
+      if (state === 'play' && overlap(player, box)) hurt(2, 'cRex', fcx);
     }
     if (f.t > 40) {
       f.st = 'hunt';
@@ -249,11 +249,11 @@ function updRex(f, dx, dy, dist, sees, fcx, fcy) {
     else f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 8) {
-      damageFoe(f, 1, P.x + P.w / 2, 'stomp');
-      P.vy = -5;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 8) {
+      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+      player.vy = -5;
+      player.peak = player.y;
     } else hurt(1, 'cRex', fcx);
   }
   return hunt ? 1 : 0;
@@ -268,7 +268,7 @@ function updKnight(f, dx, dy, dist, sees, fcx) {
     if (f.t === 22) {
       sfx.whip();
       const box = { x: f.face > 0 ? f.x + f.w - 2 : f.x - 16, y: f.y - 4, w: 18, h: f.h + 4 };
-      if (state === 'play' && overlap(P, box)) hurt(1, 'cKnight', fcx);
+      if (state === 'play' && overlap(player, box)) hurt(1, 'cKnight', fcx);
     }
     if (f.t > 36) {
       f.st = 'guard';
@@ -294,7 +294,7 @@ function updKnight(f, dx, dy, dist, sees, fcx) {
     else f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f) && !stompable(f, P, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
+  if (state === 'play' && overlap(player, f) && !stompable(f, player, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
   return hunt ? 0.6 : 0;
 }
 function updMammoth(f, dx, dy, dist, sees, fcx) {
@@ -333,16 +333,16 @@ function updMammoth(f, dx, dy, dist, sees, fcx) {
   move(f);
   if (f.hitX && f.st === 'graze') f.face *= -1;
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 8) {
-      P.vy = -5.5;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 8) {
+      player.vy = -5.5;
+      player.peak = player.y;
     } else {
       hurt(f.st === 'charge' ? 2 : 1, 'cMammoth', fcx);
       if (f.st === 'charge') {
-        P.vx = f.face * 5;
-        P.vy = -3.5;
-        P.launch = 20;
+        player.vx = f.face * 5;
+        player.vy = -3.5;
+        player.launch = 20;
       }
     }
   }

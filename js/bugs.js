@@ -118,11 +118,11 @@ function updAnt(f, dx, dy, dist, sees, fcx) {
   }
   if (f.hitY) f.vy = 0;
   if (chase && f.t % 40 === 0 && dist < 5 * TILE_SIZE) sfx.antClick();
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 0.8 && P.y + P.h - f.y < 6 && !P.climb) {
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 0.8 && player.y + player.h - f.y < 6 && !player.climb) {
       killFoe(f, 'stomp');
-      P.vy = -3.6;
-      P.peak = P.y;
+      player.vy = -3.6;
+      player.peak = player.y;
     } else if (f.bite <= 0) {
       if (f.fire) poisonHit(1, 'cAnt', fcx, 200);
       else hurt(1, 'cAnt', fcx);
@@ -164,7 +164,7 @@ function updScorpion(f, dx, dy, dist, sees, fcx, fcy) {
       f.t = 0;
       sfx.sting();
       const box = { x: f.face > 0 ? f.x + f.w - 2 : f.x - 16, y: f.y - 12, w: 18, h: 22 };
-      if (state === 'play' && overlap(P, box)) poisonHit(1, 'cSting', fcx, 360);
+      if (state === 'play' && overlap(player, box)) poisonHit(1, 'cSting', fcx, 360);
     }
   } else {
     if (f.t > 14) {
@@ -178,11 +178,11 @@ function updScorpion(f, dx, dy, dist, sees, fcx, fcy) {
     else f.face *= -1;
   }
   if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(P, f)) {
-    if (P.vy > 1 && P.y + P.h - f.y < 6 && !P.climb) {
-      damageFoe(f, 1, P.x + P.w / 2, 'stomp');
-      P.vy = -4.4;
-      P.peak = P.y;
+  if (state === 'play' && overlap(player, f)) {
+    if (player.vy > 1 && player.y + player.h - f.y < 6 && !player.climb) {
+      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+      player.vy = -4.4;
+      player.peak = player.y;
     } else if (f.st !== 'strike') hurt(1, 'cSting', fcx);
   }
   return sees && dist < 7 * TILE_SIZE ? 0.45 : 0;
