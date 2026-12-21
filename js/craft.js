@@ -239,28 +239,28 @@ const MEALS = {
   coffee: { hp: 2 },
 };
 function eatMeal(id) {
-  const m = MEALS[id];
+  const meal = MEALS[id];
   if (!(player.meals[id] > 0)) return;
   player.meals[id]--;
   sfx.eat();
-  player.hp = Math.min(8, player.hp + m.hp);
+  player.hp = Math.min(8, player.hp + meal.hp);
   player.maxHp = Math.max(player.maxHp, player.hp);
-  if (m.cure) player.poison = 0;
-  if (m.haste) player.haste = 1200;
-  const r = RECIPES.find(recipe => recipe.id === id);
-  floatText(player.x + 5, player.y - 10, tr(r.n), '#ffcf7a');
+  if (meal.cure) player.poison = 0;
+  if (meal.haste) player.haste = 1200;
+  const recipe = RECIPES.find(candidate => candidate.id === id);
+  floatText(player.x + 5, player.y - 10, tr(recipe.n), '#ffcf7a');
   particle(player.x + 5, player.y + 4, ['#ffcf7a', '#ff8a7a'], 12, 1.6, 24, 0, 1);
 }
 function learnRecipe(id, x, y) {
   if (!id || knowsRecipe(id)) return false;
   store.recipes[id] = 1;
   save();
-  const r = RECIPES.find(recipe => recipe.id === id);
+  const recipe = RECIPES.find(candidate => candidate.id === id);
   sfx.page();
-  if (x !== undefined) floatText(x, y, tr(r.n), '#ffe7a8');
+  if (x !== undefined) floatText(x, y, tr(recipe.n), '#ffe7a8');
   const element = document.createElement('div');
   element.className = 'achT';
-  element.innerHTML = `<small>${escapeHtml(t('newRecipe'))}</small><b>${escapeHtml(tr(r.n))}</b>${escapeHtml(t('newRecipeHint'))}`;
+  element.innerHTML = `<small>${escapeHtml(t('newRecipe'))}</small><b>${escapeHtml(tr(recipe.n))}</b>${escapeHtml(t('newRecipeHint'))}`;
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 4200);
   return true;
@@ -324,18 +324,24 @@ function harvestBox(box) {
     if (Math.random() < harvest[2])
       dropMat(harvest[0], deco.tx * TILE_SIZE + 8, deco.ty * TILE_SIZE + 8, harvest[1]);
   }
-  for (const f of foods.slice()) {
-    if (f.x + 10 < box.x || f.x > box.x + box.w || f.y + 10 < box.y || f.y > box.y + box.h) continue;
-    if (f.kind === 'mushP') {
-      if (!(f.cd > 0)) puffSpores(f);
+  for (const picked of foods.slice()) {
+    if (
+      picked.x + 10 < box.x ||
+      picked.x > box.x + box.w ||
+      picked.y + 10 < box.y ||
+      picked.y > box.y + box.h
+    )
+      continue;
+    if (picked.kind === 'mushP') {
+      if (!(picked.cd > 0)) puffSpores(picked);
       continue;
     }
-    foods = foods.filter(food => food !== f);
+    foods = foods.filter(food => food !== picked);
     any = true;
     sfx.cut();
-    const m = f.kind === 'mushR' ? 'shroom' : 'berry';
-    particle(f.x + 5, f.y + 6, [MATS[m].c, '#4a6a30'], 7, 1.2, 22, 0.1, 1);
-    dropMat(m, f.x + 5, f.y + 4, f.kind === 'mushR' ? 1 : 2);
+    const material = picked.kind === 'mushR' ? 'shroom' : 'berry';
+    particle(picked.x + 5, picked.y + 6, [MATS[material].c, '#4a6a30'], 7, 1.2, 22, 0.1, 1);
+    dropMat(material, picked.x + 5, picked.y + 4, picked.kind === 'mushR' ? 1 : 2);
   }
   return any;
 }
@@ -367,15 +373,15 @@ function placeTorch() {
     )
   )
     return false;
-  let d = null;
-  if (isSolid(tx + player.face, ty)) d = { tx, ty, k: 'torch', sx: player.face, sy: 0 };
-  else if (isSolid(tx - player.face, ty)) d = { tx, ty, k: 'torch', sx: -player.face, sy: 0 };
+  let torch = null;
+  if (isSolid(tx + player.face, ty)) torch = { tx, ty, k: 'torch', sx: player.face, sy: 0 };
+  else if (isSolid(tx - player.face, ty)) torch = { tx, ty, k: 'torch', sx: -player.face, sy: 0 };
   else {
-    const fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
-    if (isSolid(tx, fy + 1)) d = { tx, ty: fy, k: 'ftorch', sx: 0, sy: 1 };
+    const floorRow = Math.floor((player.y + player.h - 1) / TILE_SIZE);
+    if (isSolid(tx, floorRow + 1)) torch = { tx, ty: floorRow, k: 'ftorch', sx: 0, sy: 1 };
   }
-  if (!d) return false;
-  decos.push(d);
+  if (!torch) return false;
+  decos.push(torch);
   player.torches--;
   sfx.click();
   particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#ffcf7a', '#ffb347'], 8, 1, 20, -0.02, 1);
@@ -384,23 +390,23 @@ function placeTorch() {
 function placeLadder() {
   if (!(player.ladders > 0)) return false;
   const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
-    fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
+    floorRow = Math.floor((player.y + player.h - 1) / TILE_SIZE);
   let lad = null;
   if (player.onGround) {
-    const fx = tx + player.face;
-    if (!isSolid(fx, fy) && !isSolid(fx, fy + 1)) {
+    const frontX = tx + player.face;
+    if (!isSolid(frontX, floorRow) && !isSolid(frontX, floorRow + 1)) {
       let len = 0;
-      while (len < 12 && !isSolid(fx, fy + len)) len++;
-      if (len >= 2) lad = { tx: fx, top: fy, len };
+      while (len < 12 && !isSolid(frontX, floorRow + len)) len++;
+      if (len >= 2) lad = { tx: frontX, top: floorRow, len };
     }
   }
   if (!lad) {
-    let top = fy;
+    let top = floorRow;
     for (let k = 0; k < 9; k++) {
       if (isSolid(tx, top - 1)) break;
       top--;
     }
-    const len = fy - top + 1;
+    const len = floorRow - top + 1;
     if (len >= 2) lad = { tx, top, len };
   }
   if (!lad) return false;
