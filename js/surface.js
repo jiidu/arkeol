@@ -173,22 +173,21 @@ function drawSky() {
     ctx.fillStyle = `rgba(${skyState.weather === 'fog' ? '170,176,184' : '60,66,76'},${(o.gray * (skyState.weather === 'fog' ? 0.45 : 0.55)).toFixed(2)})`;
     ctx.fillRect(0, 0, W, sh);
   }
-  // hills (snowy in winter)
+  // hills (snowy in winter): the snow is a band from the far hills' ridge down to 6 px below it
+  const farHillTop = x => sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6;
+  const SNOW_DEPTH = 6;
   ctx.fillStyle = o.far;
   ctx.beginPath();
   ctx.moveTo(0, sh);
-  for (let x = 0; x <= W; x += 24)
-    ctx.lineTo(x, sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
+  for (let x = 0; x <= W; x += 24) ctx.lineTo(x, farHillTop(x));
   ctx.lineTo(W, sh);
   ctx.fill();
   if (skyState.season === 'winter') {
     ctx.fillStyle = 'rgba(235,240,250,.35)';
     ctx.beginPath();
     ctx.moveTo(0, sh);
-    for (let x = 0; x <= W; x += 24)
-      ctx.lineTo(x, sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
-    for (let x = W; x >= 0; x -= 24)
-      ctx.lineTo(x, sh - 24 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
+    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, farHillTop(x));
+    for (let x = W; x >= 0; x -= 24) ctx.lineTo(x, farHillTop(x) + SNOW_DEPTH);
     ctx.fill();
   }
   ctx.fillStyle = o.near;
