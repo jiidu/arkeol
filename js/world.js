@@ -1266,66 +1266,89 @@ function decorateBiomePlants(gen) {
       }
 }
 // Ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss.
+// At most this many floating light motes on a layer.
+const MAX_MOTES = 16;
+// How much of the floor (and, less, the ceiling) is covered with moss in each biome.
+const MOSS_COVER = { moss: 0.75, normal: 0.32, shroom: 0.14 };
+
+// Extra life below the shaft: ferns, grass, glowing flowers, glow-worms, hanging vines, wall moss and
+// moss carpets. Plants are picked by a hash of the tile, so they stay put for the layer.
 function addExtraLife(gen) {
-  const { layer, random, shaftBottom } = gen;
-  // ---- extra life: ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss
+  const { layer, shaftBottom } = gen;
   const taken = new Set(decos.map(deco => deco.tx + ',' + deco.ty));
   motes = [];
   for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] !== AIR || protectedTiles[i] || taken.has(x + ',' + y) || isWater(x, y)) continue;
-      const tile = tileAt(x, y - 1),
-        dn = tileAt(x, y + 1),
-        h = hash(x * 13 + layer * 7, y * 29) >>> 0,
-        q = (h % 1000) / 1000,
-        deep = y > MAP_HEIGHT * 0.4,
-        lush = biome === 'moss' || biome === 'normal';
-      let k = null,
-        sxx = 0,
-        syy = 0,
-        v = (h >>> 10) & 7;
-      if (IS_SOLID[dn] && dn !== SAND) {
-        if (lush && (dn === DIRT || dn === STONE) && q < 0.055) k = 'fern';
-        else if (lush && q < 0.12 && (dn === DIRT || dn === STONE)) k = 'grass';
-        else if (deep && biome !== 'hot' && q < 0.145) k = 'glowflower';
-        else if (biome === 'moss' && q < 0.2) k = 'grass';
-        syy = 1;
-      } else if (IS_SOLID[tile] && !isSolid(x, y + 1)) {
-        if (deep && biome !== 'hot' && q < 0.05) k = 'glowworm';
-        else if (
-          biome !== 'hot' &&
-          biome !== 'cold' &&
-          q < (biome === 'moss' ? 0.32 : lush ? 0.24 : 0.07) &&
-          !isSolid(x, y + 2)
-        ) {
-          k = 'hangvine';
-          v = 1 + ((h >>> 12) % (isSolid(x, y + 3) ? 2 : 4));
-        }
-        syy = -1;
-      } else if ((isSolid(x - 1, y) || isSolid(x + 1, y)) && lush && q < (biome === 'moss' ? 0.32 : 0.13)) {
-        k = 'wallmoss';
-        sxx = isSolid(x - 1, y) ? -1 : 1;
-      }
-      const mp = biome === 'moss' ? 0.75 : biome === 'normal' ? 0.32 : biome === 'shroom' ? 0.14 : 0,
-        h2 = ((hash(x * 5 + layer, y * 11) >>> 0) % 1000) / 1000;
-      if (mp && IS_SOLID[dn] && dn !== SAND && h2 < mp)
-        decos.push({ tx: x, ty: y, k: 'mosscarpet', sx: 0, sy: 1, v: ((h2 * 997) | 0) & 7 });
-      if (mp && IS_SOLID[tile] && tile !== SAND && h2 > 1 - mp * 0.6)
-        decos.push({ tx: x, ty: y, k: 'mossceil', sx: 0, sy: -1, v: ((h2 * 991) | 0) & 7 });
-      if (k) {
-        decos.push({ tx: x, ty: y, k, sx: sxx, sy: syy, v });
-        taken.add(x + ',' + y);
-        if ((k === 'glowflower' || k === 'fern') && motes.length < 16 && random() < 0.3)
-          motes.push({
-            x: x * TILE_SIZE + 8,
-            y: y * TILE_SIZE + 2,
-            r: 6 + random() * 10,
-            s: 0.01 + random() * 0.02,
-            p: random() * 7,
-          });
-      }
+      const plant = chooseCavePlant(x, y, layer);
+      addMossCover(x, y, layer);
+      if (!plant) continue;
+      decos.push(plant);
+      taken.add(x + ',' + y);
+      if ((plant.k === 'glowflower' || plant.k === 'fern') && motes.length < MAX_MOTES && gen.random() < 0.3)
+        addMote(gen, x, y);
     }
+}
+// The plant growing on this air tile: on the floor below, from the ceiling above, or on a wall
+// beside it; null if nothing grows here.
+function chooseCavePlant(x, y, layer) {
+  const above = tileAt(x, y - 1),
+    below = tileAt(x, y + 1),
+    tileHash = hash(x * 13 + layer * 7, y * 29) >>> 0,
+    chance = (tileHash % 1000) / 1000,
+    deep = y > MAP_HEIGHT * 0.4,
+    lush = biome === 'moss' || biome === 'normal';
+  let kind = null,
+    supportX = 0,
+    supportY = 0,
+    variant = (tileHash >>> 10) & 7;
+  if (IS_SOLID[below] && below !== SAND) {
+    if (lush && (below === DIRT || below === STONE) && chance < 0.055) kind = 'fern';
+    else if (lush && chance < 0.12 && (below === DIRT || below === STONE)) kind = 'grass';
+    else if (deep && biome !== 'hot' && chance < 0.145) kind = 'glowflower';
+    else if (biome === 'moss' && chance < 0.2) kind = 'grass';
+    supportY = 1;
+  } else if (IS_SOLID[above] && !isSolid(x, y + 1)) {
+    if (deep && biome !== 'hot' && chance < 0.05) kind = 'glowworm';
+    else if (
+      biome !== 'hot' &&
+      biome !== 'cold' &&
+      chance < (biome === 'moss' ? 0.32 : lush ? 0.24 : 0.07) &&
+      !isSolid(x, y + 2)
+    ) {
+      kind = 'hangvine';
+      // shorter vines where the floor is close
+      variant = 1 + ((tileHash >>> 12) % (isSolid(x, y + 3) ? 2 : 4));
+    }
+    supportY = -1;
+  } else if ((isSolid(x - 1, y) || isSolid(x + 1, y)) && lush && chance < (biome === 'moss' ? 0.32 : 0.13)) {
+    kind = 'wallmoss';
+    supportX = isSolid(x - 1, y) ? -1 : 1;
+  }
+  return kind ? { tx: x, ty: y, k: kind, sx: supportX, sy: supportY, v: variant } : null;
+}
+// A moss carpet on the floor and moss hanging from the ceiling, as thick as the biome allows.
+function addMossCover(x, y, layer) {
+  const cover = MOSS_COVER[biome] || 0;
+  if (!cover) return;
+  const above = tileAt(x, y - 1),
+    below = tileAt(x, y + 1),
+    chance = ((hash(x * 5 + layer, y * 11) >>> 0) % 1000) / 1000;
+  if (IS_SOLID[below] && below !== SAND && chance < cover)
+    decos.push({ tx: x, ty: y, k: 'mosscarpet', sx: 0, sy: 1, v: ((chance * 997) | 0) & 7 });
+  if (IS_SOLID[above] && above !== SAND && chance > 1 - cover * 0.6)
+    decos.push({ tx: x, ty: y, k: 'mossceil', sx: 0, sy: -1, v: ((chance * 991) | 0) & 7 });
+}
+// A slowly drifting light mote over a glowing flower or a fern.
+function addMote({ random }, x, y) {
+  motes.push({
+    x: x * TILE_SIZE + 8,
+    y: y * TILE_SIZE + 2,
+    r: 6 + random() * 10,
+    s: 0.01 + random() * 0.02,
+    p: random() * 7,
+  });
 }
 // Old wooden support beams under low ceilings.
 function placeSupportBeams(gen) {
