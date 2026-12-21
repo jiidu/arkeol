@@ -40,10 +40,24 @@ function stepDust(p) {
       sz: 1,
     });
 }
+// Leg positions while running, one row per animation frame: back leg x shift, back leg lift,
+// front leg x shift, front leg lift, body bob.
+const RUN_FRAMES = [
+  [-2, 0, 2, 0, 0],
+  [-1, 1, 1, 0, 0],
+  [0, 2, 0, 0, -1],
+  [2, 0, -2, 0, 0],
+  [1, 0, -1, 1, 0],
+  [0, 0, 0, 2, -1],
+];
+// A landing faster than this squashes the player for a moment and kicks up dust.
+const HARD_LANDING_SPEED = 3.2;
+const BREATH_BUBBLES = 5;
+
 function drawPlayer(p = player) {
-  const o = currentLook(),
-    SC = sleeveC(o),
+  const look = currentLook(),
     moving = p.onGround && Math.abs(p.vx) > 0.3;
+  // blink while invulnerable after a hit
   if (p.inv > 0 && !p.dead && (frame >> 2) % 2) return;
   ctx.save();
   ctx.translate(Math.round(p.x + p.w / 2), Math.round(p.y + p.h));
@@ -52,205 +66,231 @@ function drawPlayer(p = player) {
     ctx.rotate(Math.PI / 2);
     ctx.translate(-6, -4);
   }
-  const climb = !!p.climb,
-    BOOT = p.softBoots ? '#efe8dc' : '#1e1610',
-    FAR = shade(o.pc, -0.32);
-  // animation state: run phase, idle timer, landing squash
-  const run = p.onGround && Math.abs(p.vx) > 0.3 && !climb && !p.dead;
-  if (run) p.runPh = (p.runPh || 0) + Math.min(0.2, 0.07 + Math.abs(p.vx) * 0.07);
+  const climbing = !!p.climb;
+  const running = updatePlayerPose(p, climbing);
+  const { bob, lean } = drawPlayerLegs(p, look, climbing, running);
+  ctx.save();
+  ctx.translate(lean, bob);
+  drawPlayerBodyAndHead(p, look, moving);
+  drawPlayerHand(p, sleeveC(look));
+  ctx.restore();
+  ctx.restore();
+  if (p.breath < p.maxBreath && !p.dead) drawBreathBubbles(p);
+}
+// Advances the run phase, the idle timer and the squash after a hard landing; returns whether running.
+function updatePlayerPose(p, climbing) {
+  const running = p.onGround && Math.abs(p.vx) > 0.3 && !climbing && !p.dead;
+  if (running) p.runPh = (p.runPh || 0) + Math.min(0.2, 0.07 + Math.abs(p.vx) * 0.07);
   else p.runPh = 0;
-  if (p.onGround && !run && !p.swing && !p.drilling) p.idleT = (p.idleT || 0) + 1;
+  if (p.onGround && !running && !p.swing && !p.drilling) p.idleT = (p.idleT || 0) + 1;
   else p.idleT = 0;
+  // only the real player lands; the wardrobe preview is drawn with a stand-in
   if (p === player) {
-    if (!p.onGround && !climb) {
+    if (!p.onGround && !climbing) {
       p._air = 1;
       p._lvy = p.vy;
     } else if (p._air) {
       p._air = 0;
-      if (p._lvy > 3.2) {
+      if (p._lvy > HARD_LANDING_SPEED) {
         p.squash = 8;
         particle(p.x + p.w / 2, p.y + p.h, ['#8a7a66', '#6b5a4c'], 6, 1.2, 18, 0.05, 1);
       }
     }
   }
   if (p.squash > 0) p.squash--;
-  const leg = (x, lift, col) => {
-    fillRect(x, -5, 3, 5 - lift, col);
-    fillRect(x, -1 - lift, 4, 1, BOOT);
+  return running;
+}
+// Draws both legs for the current pose; returns how much the body above them bobs and leans.
+function drawPlayerLegs(p, look, climbing, running) {
+  const bootColor = p.softBoots ? '#efe8dc' : '#1e1610',
+    farLegColor = shade(look.pc, -0.32);
+  const leg = (x, lift, color) => {
+    fillRect(x, -5, 3, 5 - lift, color);
+    fillRect(x, -1 - lift, 4, 1, bootColor);
+    // spring boots show a steel sole
     if (p.jumpV > 6 && !lift) fillRect(x, 0, 2, 1, '#b9c3cc');
   };
   let bob = 0,
     lean = 0;
   if (p.dead) {
-    leg(-4, 0, FAR);
-    leg(1, 0, o.pc);
-  } else if (climb) {
-    const c = Math.floor(p.y / 5) % 2;
-    fillRect(-4, -5 - c, 3, 5, '#4b3628');
-    fillRect(1, -6 + c, 3, 5, '#4b3628');
-    fillRect(-4, -1 - c, 3, 1, '#2a1e16');
-    fillRect(1, -2 + c, 3, 1, '#2a1e16');
+    leg(-4, 0, farLegColor);
+    leg(1, 0, look.pc);
+  } else if (climbing) {
+    const step = Math.floor(p.y / 5) % 2;
+    fillRect(-4, -5 - step, 3, 5, '#4b3628');
+    fillRect(1, -6 + step, 3, 5, '#4b3628');
+    fillRect(-4, -1 - step, 3, 1, '#2a1e16');
+    fillRect(1, -2 + step, 3, 1, '#2a1e16');
   } else if (!p.onGround) {
     if (p.vy < -0.5) {
-      leg(-5, 2, FAR);
-      leg(2, 3, o.pc);
+      leg(-5, 2, farLegColor);
+      leg(2, 3, look.pc);
       bob = -1;
     } else if (p.vy > 1.5) {
-      leg(-5, 0, FAR);
-      leg(2, 1, o.pc);
+      leg(-5, 0, farLegColor);
+      leg(2, 1, look.pc);
     } else {
-      leg(-4, 1, FAR);
-      leg(1, 2, o.pc);
+      leg(-4, 1, farLegColor);
+      leg(1, 2, look.pc);
     }
   } else if (p.squash > 0) {
-    leg(-5, 1, FAR);
-    leg(2, 1, o.pc);
+    leg(-5, 1, farLegColor);
+    leg(2, 1, look.pc);
     bob = p.squash > 3 ? 2 : 1;
-  } else if (run) {
-    const F = [
-        [-2, 0, 2, 0, 0],
-        [-1, 1, 1, 0, 0],
-        [0, 2, 0, 0, -1],
-        [2, 0, -2, 0, 0],
-        [1, 0, -1, 1, 0],
-        [0, 0, 0, 2, -1],
-      ],
-      k = Math.floor(p.runPh) % 6,
-      f = F[k];
-    leg(-3 + f[0], f[1], FAR);
-    leg(0 + f[2], f[3], o.pc);
-    bob = f[4];
+  } else if (running) {
+    const frameIndex = Math.floor(p.runPh) % RUN_FRAMES.length,
+      [backShift, backLift, frontShift, frontLift, runBob] = RUN_FRAMES[frameIndex];
+    leg(-3 + backShift, backLift, farLegColor);
+    leg(0 + frontShift, frontLift, look.pc);
+    bob = runBob;
     lean = Math.abs(p.vx) > 1.7 ? 1 : 0;
-    if (p === player && k !== p._rk && (k === 0 || k === 3)) stepDust(p);
-    p._rk = k;
+    // dust when a foot comes down
+    if (p === player && frameIndex !== p._rk && (frameIndex === 0 || frameIndex === 3)) stepDust(p);
+    p._rk = frameIndex;
   } else {
+    // a long idle starts a foot tapping
     const tap = p.idleT > 300 && frame % 34 < 5;
-    leg(-4, 0, FAR);
-    leg(1, tap ? 1 : 0, o.pc);
+    leg(-4, 0, farLegColor);
+    leg(1, tap ? 1 : 0, look.pc);
     bob = Math.floor(frame / 38) % 2;
   }
-  ctx.save();
-  ctx.translate(lean, bob);
-  drawTop(o, moving);
+  return { bob, lean };
+}
+// Torso, backpack, face and what the wardrobe puts on them.
+function drawPlayerBodyAndHead(p, look, moving) {
+  drawTop(look, moving);
   fillRect(-7, -10, 3, 5, '#7a4f2a');
   fillRect(-7, -10, 3, 1, '#9a6a3a');
-  drawHairBack(o);
-  fillRect(-4, -15, 8, 4, o.sk);
-  {
-    const blink = !p.dead && (frame + (p === player ? 0 : 50)) % 210 < 5,
-      look = p.idleT > 200 && frame % 300 < 90 ? -1 : 0;
-    if (p.dead) fillRect(1, -13, 3, 1, '#1a1410');
-    else if (blink) fillRect(2 + look, -13, 1, 1, '#1a1410');
-    else fillRect(2 + look, -14, 1, 2, '#1a1410');
-  }
-  fillRect(3, -12, 1, 1, o.body === 'f' ? '#c8706a' : shade(o.sk, -0.15));
-  if (o.body === 'f' && !p.dead) fillRect(3, -15, 1, 1, '#1a1410');
-  drawNeck(o, moving);
-  drawHat(o);
-  const sw = p.swing > 0 ? (12 - p.swing) / 12 : 0;
+  drawHairBack(look);
+  fillRect(-4, -15, 8, 4, look.sk);
+  const blink = !p.dead && (frame + (p === player ? 0 : 50)) % 210 < 5,
+    glanceBack = p.idleT > 200 && frame % 300 < 90 ? -1 : 0;
+  if (p.dead) fillRect(1, -13, 3, 1, '#1a1410');
+  else if (blink) fillRect(2 + glanceBack, -13, 1, 1, '#1a1410');
+  else fillRect(2 + glanceBack, -14, 1, 2, '#1a1410');
+  fillRect(3, -12, 1, 1, look.body === 'f' ? '#c8706a' : shade(look.sk, -0.15));
+  if (look.body === 'f' && !p.dead) fillRect(3, -15, 1, 1, '#1a1410');
+  drawNeck(look, moving);
+  drawHat(look);
+}
+// The arm and whatever it holds, turned towards the aim.
+function drawPlayerHand(p, sleeveColor) {
   ctx.save();
   ctx.translate(1, -9);
-  const la0 = p.face > 0 ? p.aimAng : Math.PI - p.aimAng;
-  const ang = clamp(Math.atan2(Math.sin(la0), Math.cos(la0)), -1.55, 1.55);
+  const facingAim = p.face > 0 ? p.aimAng : Math.PI - p.aimAng;
+  const aimAngle = clamp(Math.atan2(Math.sin(facingAim), Math.cos(facingAim)), -1.55, 1.55);
   if (p.drilling) {
-    ctx.rotate(ang + Math.sin(frame * 1.3) * 0.05);
-    const body = p.drill > 2 ? '#c8d0dc' : p.drill > 1 ? '#7a5a20' : '#5e6670',
-      tip = p.drill > 2 ? '#7ff0ff' : p.drill > 1 ? '#f2c84b' : '#b9c3cc';
-    fillRect(0, -2, 3, 3, SC);
-    fillRect(3, -2, 6, 4, body);
-    fillRect(3, -2, 6, 1, '#c8d0d8');
-    ctx.fillStyle = tip;
-    ctx.beginPath();
-    ctx.moveTo(9, -2.5);
-    ctx.lineTo(14, 0);
-    ctx.lineTo(9, 2.5);
-    ctx.fill();
-    ctx.fillStyle = '#6b747d';
-    const o = frame % 3;
-    for (let k = 0; k < 2; k++) ctx.fillRect(10 + k * 2 + o * 0.6, -1, 1, 2);
-    fillRect(4, 1, 2, 1, '#d24a2e');
+    ctx.rotate(aimAngle + Math.sin(frame * 1.3) * 0.05);
+    drawHeldDrill(p, sleeveColor);
   } else if (p.whip > 0) {
-    const tt = (10 - p.whip) / 10;
-    fillRect(0, -1, 3, 3, SC);
-    fillRect(2, -1, 3, 2, '#4b3628');
-    ctx.strokeStyle = '#8a5f34';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(4, 0);
-    ctx.quadraticCurveTo(12, -10 + tt * 14, 6 + tt * 22, -4 + tt * 6);
-    ctx.stroke();
+    drawWhipCrack(p, sleeveColor);
   } else if (p.swing > 0) {
-    const base = -1.7 + sw * 2.1;
-    ctx.rotate(ang + base);
-    const head = p.pick > 1 ? '#43c9e6' : '#9aa3ad';
-    fillRect(0, -1, 3, 3, SC);
-    fillRect(2, -0.5, 8, 1.6, '#8a5f34');
-    fillRect(8, -4, 2, 8, head);
-    fillRect(7, -4, 1, 1, '#e3f6ff');
-    fillRect(7, 3, 1, 1, '#e3f6ff');
+    const swingProgress = (12 - p.swing) / 12;
+    // the swing sweeps from 1.7 rad behind the aim to 0.4 rad past it
+    const swingAngle = -1.7 + swingProgress * 2.1;
+    ctx.rotate(aimAngle + swingAngle);
+    drawPickaxe(p, sleeveColor);
   } else if (p.slot === 1 && currentWeapon() && currentWeapon() !== 'whip') {
-    ctx.rotate(ang);
-    fillRect(0, -1, 3, 3, SC);
-    const w = currentWeapon();
-    if (DEMON_DRAW[w]) DEMON_DRAW[w](p);
-    else if (w === 'bow') {
-      ctx.strokeStyle = '#8a5f34';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(3, 0, 6, -1.25, 1.25);
-      ctx.stroke();
-      ctx.strokeStyle = '#d8d0bc';
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(4.9, -5.7);
-      ctx.lineTo(p.wcd > 20 ? 4.9 : 2, 0);
-      ctx.lineTo(4.9, 5.7);
-      ctx.stroke();
-      if (p.wcd <= 20 && p.arrows > 0) fillRect(2, -0.5, 8, 1, '#b58b4c');
-    } else if (w === 'xbow') {
-      fillRect(1, -1, 10, 2, '#7a4a24');
-      fillRect(9, -5, 2, 10, '#5e6670');
-      fillRect(2, 1, 2, 2, '#5e3618');
-      if (p.wcd <= 30 && p.arrows > 0) fillRect(4, -2, 7, 1, '#b58b4c');
-    } else if (w === 'pistol') {
-      fillRect(2, -1, 7, 2, '#3d3f48');
-      fillRect(2, 0, 2, 3, '#5e3618');
-      fillRect(8, -1, 1, 1, '#7a7e8a');
-      if (p.wcd > 12) fillRect(9, -2, 3, 3, '#ffd27a');
-    } else {
-      fillRect(2, -1, 11, 2, '#3d3f48');
-      fillRect(1, 0, 4, 3, '#7a4a24');
-      if (p.wcd > 40) fillRect(13, -2, 3, 4, '#ffd27a');
-    }
+    ctx.rotate(aimAngle);
+    fillRect(0, -1, 3, 3, sleeveColor);
+    drawHeldWeapon(p, currentWeapon());
   } else if (p.slot === 2 && p.rod) {
-    fillRect(0, -1, 3, 3, SC);
-    ctx.strokeStyle = '#8a5f34';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(2, 0);
-    ctx.lineTo(13, -13);
-    ctx.stroke();
-    fillRect(3, -2, 2, 2, '#5e6670');
+    drawFishingRod(sleeveColor);
   } else {
-    ctx.rotate(clamp(ang * 0.85 + 0.45, -1.2, 1.6));
-    const head = p.pick > 1 ? '#43c9e6' : '#9aa3ad';
-    fillRect(0, -1, 3, 3, SC);
-    fillRect(2, -0.5, 8, 1.6, '#8a5f34');
-    fillRect(8, -4, 2, 8, head);
-    fillRect(7, -4, 1, 1, '#e3f6ff');
-    fillRect(7, 3, 1, 1, '#e3f6ff');
+    // the pickaxe rests on the shoulder, following the aim a little
+    ctx.rotate(clamp(aimAngle * 0.85 + 0.45, -1.2, 1.6));
+    drawPickaxe(p, sleeveColor);
   }
   ctx.restore();
-  ctx.restore();
-  ctx.restore();
-  if (p.breath < p.maxBreath && !p.dead) {
-    const n = Math.ceil((p.breath / p.maxBreath) * 5);
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = i < n ? 'rgba(190,230,255,.9)' : 'rgba(190,230,255,.2)';
-      ctx.beginPath();
-      ctx.arc(p.x - 3 + i * 4, p.y - 12, 1.5, 0, 7);
-      ctx.fill();
-    }
+}
+function drawHeldDrill(p, sleeveColor) {
+  const body = p.drill > 2 ? '#c8d0dc' : p.drill > 1 ? '#7a5a20' : '#5e6670',
+    tip = p.drill > 2 ? '#7ff0ff' : p.drill > 1 ? '#f2c84b' : '#b9c3cc';
+  fillRect(0, -2, 3, 3, sleeveColor);
+  fillRect(3, -2, 6, 4, body);
+  fillRect(3, -2, 6, 1, '#c8d0d8');
+  ctx.fillStyle = tip;
+  ctx.beginPath();
+  ctx.moveTo(9, -2.5);
+  ctx.lineTo(14, 0);
+  ctx.lineTo(9, 2.5);
+  ctx.fill();
+  // the grooves on the bit turn
+  ctx.fillStyle = '#6b747d';
+  const spin = frame % 3;
+  for (let groove = 0; groove < 2; groove++) ctx.fillRect(10 + groove * 2 + spin * 0.6, -1, 1, 2);
+  fillRect(4, 1, 2, 1, '#d24a2e');
+}
+function drawWhipCrack(p, sleeveColor) {
+  const progress = (10 - p.whip) / 10;
+  fillRect(0, -1, 3, 3, sleeveColor);
+  fillRect(2, -1, 3, 2, '#4b3628');
+  ctx.strokeStyle = '#8a5f34';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(4, 0);
+  ctx.quadraticCurveTo(12, -10 + progress * 14, 6 + progress * 22, -4 + progress * 6);
+  ctx.stroke();
+}
+function drawPickaxe(p, sleeveColor) {
+  const head = p.pick > 1 ? '#43c9e6' : '#9aa3ad';
+  fillRect(0, -1, 3, 3, sleeveColor);
+  fillRect(2, -0.5, 8, 1.6, '#8a5f34');
+  fillRect(8, -4, 2, 8, head);
+  fillRect(7, -4, 1, 1, '#e3f6ff');
+  fillRect(7, 3, 1, 1, '#e3f6ff');
+}
+function drawFishingRod(sleeveColor) {
+  fillRect(0, -1, 3, 3, sleeveColor);
+  ctx.strokeStyle = '#8a5f34';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(2, 0);
+  ctx.lineTo(13, -13);
+  ctx.stroke();
+  fillRect(3, -2, 2, 2, '#5e6670');
+}
+// A ranged weapon in the hand; a loaded arrow or the muzzle flash shows from its cooldown.
+function drawHeldWeapon(p, weapon) {
+  if (DEMON_DRAW[weapon]) DEMON_DRAW[weapon](p);
+  else if (weapon === 'bow') {
+    ctx.strokeStyle = '#8a5f34';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(3, 0, 6, -1.25, 1.25);
+    ctx.stroke();
+    ctx.strokeStyle = '#d8d0bc';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(4.9, -5.7);
+    ctx.lineTo(p.wcd > 20 ? 4.9 : 2, 0);
+    ctx.lineTo(4.9, 5.7);
+    ctx.stroke();
+    if (p.wcd <= 20 && p.arrows > 0) fillRect(2, -0.5, 8, 1, '#b58b4c');
+  } else if (weapon === 'xbow') {
+    fillRect(1, -1, 10, 2, '#7a4a24');
+    fillRect(9, -5, 2, 10, '#5e6670');
+    fillRect(2, 1, 2, 2, '#5e3618');
+    if (p.wcd <= 30 && p.arrows > 0) fillRect(4, -2, 7, 1, '#b58b4c');
+  } else if (weapon === 'pistol') {
+    fillRect(2, -1, 7, 2, '#3d3f48');
+    fillRect(2, 0, 2, 3, '#5e3618');
+    fillRect(8, -1, 1, 1, '#7a7e8a');
+    if (p.wcd > 12) fillRect(9, -2, 3, 3, '#ffd27a');
+  } else {
+    fillRect(2, -1, 11, 2, '#3d3f48');
+    fillRect(1, 0, 4, 3, '#7a4a24');
+    if (p.wcd > 40) fillRect(13, -2, 3, 4, '#ffd27a');
+  }
+}
+// Air left under water, shown as a row of bubbles above the head.
+function drawBreathBubbles(p) {
+  const bubblesLeft = Math.ceil((p.breath / p.maxBreath) * BREATH_BUBBLES);
+  for (let i = 0; i < BREATH_BUBBLES; i++) {
+    ctx.fillStyle = i < bubblesLeft ? 'rgba(190,230,255,.9)' : 'rgba(190,230,255,.2)';
+    ctx.beginPath();
+    ctx.arc(p.x - 3 + i * 4, p.y - 12, 1.5, 0, 7);
+    ctx.fill();
   }
 }
 /* spider: eight jointed legs around a small head and a big striped abdomen */
