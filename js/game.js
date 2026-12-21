@@ -2962,77 +2962,91 @@ function settleCrates() {
       particle(crate.x + 6, crate.y + 11, '#6b5a4c', 6, 1, 16, 0.05, 1);
     }
 }
-function collect(pickup) {
-  pickup.got = true;
-  const cx = pickup.x + 3,
-    cy = pickup.y - 4;
-  if (pickup.kind === 'mat') {
-    gainMat(pickup.mat, 1, cx, cy);
-    return;
-  }
-  if (pickup.kind === 'disc') {
-    applyDisc(pickup.db, cx, cy);
-    return;
-  }
-  if (pickup.kind === 'recipe') {
-    if (!learnRecipe(pickup.rid, cx, cy - 4)) addMoney(150, cx, cy, '#efe4d2');
-    return;
-  }
-  if (pickup.kind === 'parrow') {
+// What picking up each kind of pickup does. (x, y) is where its text and sparkles appear. Treasure
+// can complete an achievement, so those handlers check achievements when they are done.
+const PICKUP_COLLECTORS = {
+  mat: (pickup, x, y) => gainMat(pickup.mat, 1, x, y),
+  disc: (pickup, x, y) => applyDisc(pickup.db, x, y),
+  // a recipe already known is sold on the spot
+  recipe: (pickup, x, y) => {
+    if (!learnRecipe(pickup.rid, x, y - 4)) addMoney(150, x, y, '#efe4d2');
+  },
+  // an arrow picked back up after it was shot
+  parrow: (pickup, x, y) => {
     player.arrows++;
-    floatText(cx, cy, t('plusArrow'), '#e6e0d0');
+    floatText(x, y, t('plusArrow'), '#e6e0d0');
     sfx.click();
     renderHotbar();
-    return;
-  }
-  if (pickup.kind === 'fish') {
-    player.mats.fish = (player.mats.fish || 0) + 1;
-    store.stats.fish++;
-    save();
-    unlock('fish1');
+  },
+  fish: collectFish,
+  gem: collectGem,
+  gold: (pickup, x, y) => {
     sfx.gold();
-    addMoney(pickup.value, cx, cy - 6, '#cfeaff');
-    floatText(cx, cy + 4, tr(pickup.fname), pickup.col);
-    checkAch();
-    return;
-  }
-  if (pickup.kind === 'gem') {
-    const G = GEMS[pickup.gid ?? 4];
-    gemsTotal++;
-    sfx.gem();
-    particle(cx, cy + 6, [hexOf(G.c[2]), hexOf(G.c[0])], 10 + (pickup.gid === 6 ? 20 : 0), 1.6, 26, 0, 1);
-    addMoney(pickup.value, cx, cy, hexOf(G.c[0]));
-    floatText(cx, cy + 6, tr(G.n), hexOf(G.c[0]));
-    unlock('first_gem');
-    if (pickup.gid === 6) rareFx({ r: 4, n: G.n, v: pickup.value });
-  } else if (pickup.kind === 'gold') {
-    sfx.gold();
-    particle(cx, cy + 6, '#ffe28a', 5, 1.2, 18, 0, 1);
-    addMoney(pickup.value, cx, cy);
+    particle(x, y + 6, '#ffe28a', 5, 1.2, 18, 0, 1);
+    addMoney(pickup.value, x, y);
     unlock('first_gold');
-  } else if (pickup.kind === 'relic') {
-    const rel = RELICS.find(relic => relic.id === pickup.rid);
-    sfx.relic();
-    addMoney(rel.value, cx, cy, '#ffd27a');
-    relicsRun++;
-    const isNew = !store.relics[rel.id];
-    store.relics[rel.id] = true;
-    save();
-    particle(cx, cy + 6, ['#ffd27a', '#fff3c0', '#d9a826'], 24, 2.2, 40, 0, 1.5);
-    showRelic(rel, isNew, true);
-  } else if (pickup.kind === 'lore') {
-    if (pickup.cat === 'paper') rollKeepsake(cx, cy);
-    if (pickup.cat === 'paper' && PAPERS[pickup.lid] && PAPERS[pickup.lid].unlock)
-      setTimeout(() => learnRecipe(PAPERS[pickup.lid].unlock), 600);
-    sfx.page();
-    runFinds++;
-    const k = (pickup.cat === 'paper' ? 'p' : 'f') + pickup.lid;
-    store.lore[k] = true;
-    save();
-    addMoney(100, cx, cy, '#efe4d2');
-    if (pickup.cat === 'paper') showPaper(pickup.lid, true);
-    else showPhoto(pickup.lid, true);
-  }
+    checkAch();
+  },
+  relic: collectRelic,
+  lore: collectLore,
+};
+// The black opal, the rarest gem, gets extra sparkle and its own announcement.
+const RAREST_GEM = 6;
+// The gem in a sealed vault is made without an id; it counts as a diamond.
+const DEFAULT_GEM = 4;
+
+function collect(pickup) {
+  pickup.got = true;
+  PICKUP_COLLECTORS[pickup.kind](pickup, pickup.x + 3, pickup.y - 4);
+}
+function collectFish(pickup, x, y) {
+  player.mats.fish = (player.mats.fish || 0) + 1;
+  store.stats.fish++;
+  save();
+  unlock('fish1');
+  sfx.gold();
+  addMoney(pickup.value, x, y - 6, '#cfeaff');
+  floatText(x, y + 4, tr(pickup.fname), pickup.col);
+  checkAch();
+}
+function collectGem(pickup, x, y) {
+  const gem = GEMS[pickup.gid ?? DEFAULT_GEM],
+    rarest = pickup.gid === RAREST_GEM;
+  gemsTotal++;
+  sfx.gem();
+  particle(x, y + 6, [hexOf(gem.c[2]), hexOf(gem.c[0])], 10 + (rarest ? 20 : 0), 1.6, 26, 0, 1);
+  addMoney(pickup.value, x, y, hexOf(gem.c[0]));
+  floatText(x, y + 6, tr(gem.n), hexOf(gem.c[0]));
+  unlock('first_gem');
+  if (rarest) rareFx({ r: 4, n: gem.n, v: pickup.value });
+  checkAch();
+}
+// A relic is sold at once and stays in the collection for good.
+function collectRelic(pickup, x, y) {
+  const relic = RELICS.find(candidate => candidate.id === pickup.rid);
+  sfx.relic();
+  addMoney(relic.value, x, y, '#ffd27a');
+  relicsRun++;
+  const isNew = !store.relics[relic.id];
+  store.relics[relic.id] = true;
+  save();
+  particle(x, y + 6, ['#ffd27a', '#fff3c0', '#d9a826'], 24, 2.2, 40, 0, 1.5);
+  showRelic(relic, isNew, true);
+  checkAch();
+}
+// A paper or a photo goes into the archive; a paper may hold a keepsake or teach a recipe.
+function collectLore(pickup, x, y) {
+  const isPaper = pickup.cat === 'paper';
+  if (isPaper) rollKeepsake(x, y);
+  if (isPaper && PAPERS[pickup.lid] && PAPERS[pickup.lid].unlock)
+    setTimeout(() => learnRecipe(PAPERS[pickup.lid].unlock), 600);
+  sfx.page();
+  runFinds++;
+  store.lore[(isPaper ? 'p' : 'f') + pickup.lid] = true;
+  save();
+  addMoney(100, x, y, '#efe4d2');
+  if (isPaper) showPaper(pickup.lid, true);
+  else showPhoto(pickup.lid, true);
   checkAch();
 }
 function markSeen() {
