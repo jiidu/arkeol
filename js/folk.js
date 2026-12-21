@@ -645,43 +645,43 @@ const FOLK_DRAW = {
       b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0,
       sip = n.anim % 420 < 50;
     // a flat stone seat and the teapot beside it
-    R(x - 7, y - 4, 14, 4, '#6a6c77');
-    R(x - 7, y - 4, 14, 1, '#8a8c96');
+    fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
+    fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
     const tx = x - f * 12;
-    R(tx - 3, y - 5, 7, 5, '#c8d8d0');
-    R(tx - 2, y - 6, 5, 1, '#a8c0b8');
-    R(tx - 1, y - 7, 3, 1, '#5a7a70');
-    R(tx + (f > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
-    R(tx + (f > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
-    R(tx - 3, y - 3, 7, 1, '#7a9a90');
+    fillRect(tx - 3, y - 5, 7, 5, '#c8d8d0');
+    fillRect(tx - 2, y - 6, 5, 1, '#a8c0b8');
+    fillRect(tx - 1, y - 7, 3, 1, '#5a7a70');
+    fillRect(tx + (f > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
+    fillRect(tx + (f > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
+    fillRect(tx - 3, y - 3, 7, 1, '#7a9a90');
     ctx.save();
     ctx.translate(x, y - 4);
     if (f < 0) ctx.scale(-1, 1);
     // robe, folded legs, sash
-    R(-5, -3, 11, 3, '#e8e0cc');
-    R(4, -3, 3, 3, '#d8d0bc');
-    R(5, 0, 3, 1, '#6b4426');
-    R(-4, -11 - b, 8, 8, '#efe8d6');
-    R(-4, -11 - b, 1, 8, '#d8d0bc');
-    R(-3, -10 - b, 2, 7, '#5a7aa8');
-    R(-1, -6 - b, 3, 1, '#5a7aa8');
+    fillRect(-5, -3, 11, 3, '#e8e0cc');
+    fillRect(4, -3, 3, 3, '#d8d0bc');
+    fillRect(5, 0, 3, 1, '#6b4426');
+    fillRect(-4, -11 - b, 8, 8, '#efe8d6');
+    fillRect(-4, -11 - b, 1, 8, '#d8d0bc');
+    fillRect(-3, -10 - b, 2, 7, '#5a7aa8');
+    fillRect(-1, -6 - b, 3, 1, '#5a7aa8');
     // head: bald, laurel, long grey beard, closed calm eyes
-    R(-3, -16 - b, 7, 5, '#d8a47a');
-    R(-3, -17 - b, 6, 1, '#d8a47a');
-    R(-4, -16 - b, 1, 2, '#5a8a3a');
-    R(3, -16 - b, 2, 1, '#5a8a3a');
-    R(-3, -17 - b, 1, 1, '#7aaa4a');
-    R(1, -17 - b, 2, 1, '#7aaa4a');
-    R(1, -14 - b, 2, 1, '#3a2a20');
-    R(-1, -12 - b, 6, 4, '#d8d4cc');
-    R(0, -8 - b, 4, 2, '#c8c4bc');
-    R(1, -6 - b, 2, 1, '#c8c4bc');
+    fillRect(-3, -16 - b, 7, 5, '#d8a47a');
+    fillRect(-3, -17 - b, 6, 1, '#d8a47a');
+    fillRect(-4, -16 - b, 1, 2, '#5a8a3a');
+    fillRect(3, -16 - b, 2, 1, '#5a8a3a');
+    fillRect(-3, -17 - b, 1, 1, '#7aaa4a');
+    fillRect(1, -17 - b, 2, 1, '#7aaa4a');
+    fillRect(1, -14 - b, 2, 1, '#3a2a20');
+    fillRect(-1, -12 - b, 6, 4, '#d8d4cc');
+    fillRect(0, -8 - b, 4, 2, '#c8c4bc');
+    fillRect(1, -6 - b, 2, 1, '#c8c4bc');
     // the cup: lifted to the lips now and then
     const cy = sip ? -13 : -7;
-    R(4, cy - b, 3, 3, '#f3ead8');
-    R(4, cy - b, 3, 1, '#c08a4a');
-    R(7, cy + 1 - b, 1, 1, '#f3ead8');
-    R(3, cy + 2 - b, 2, 2, '#d8a47a');
+    fillRect(4, cy - b, 3, 3, '#f3ead8');
+    fillRect(4, cy - b, 3, 1, '#c08a4a');
+    fillRect(7, cy + 1 - b, 1, 1, '#f3ead8');
+    fillRect(3, cy + 2 - b, 2, 2, '#d8a47a');
     ctx.restore();
   },
   baker(n) {
@@ -690,34 +690,34 @@ const FOLK_DRAW = {
       b = Math.sin(n.anim * 0.05) > 0.92 ? 1 : 0,
       roll = Math.sin(frame * 0.12) * 2;
     // counter with bread
-    R(x + 6, y - 8, 14, 8, '#8a5a34');
-    R(x + 6, y - 8, 14, 1, '#b07a48');
-    R(x + 8, y - 11, 5, 3, '#c8884a');
-    R(x + 9, y - 12, 3, 1, '#d8a05a');
-    R(x + 14, y - 10, 4, 2, '#d8b070');
-    R(x + 15, y - 11, 2, 1, '#e8c890');
+    fillRect(x + 6, y - 8, 14, 8, '#8a5a34');
+    fillRect(x + 6, y - 8, 14, 1, '#b07a48');
+    fillRect(x + 8, y - 11, 5, 3, '#c8884a');
+    fillRect(x + 9, y - 12, 3, 1, '#d8a05a');
+    fillRect(x + 14, y - 10, 4, 2, '#d8b070');
+    fillRect(x + 15, y - 11, 2, 1, '#e8c890');
     ctx.save();
     ctx.translate(x, y - 4);
-    R(-3, -3, 3, 3, '#4a3a48');
-    R(1, -3, 3, 3, '#4a3a48');
-    R(-4, 0, 4, 1, '#2a1e16');
-    R(1, 0, 4, 1, '#2a1e16');
-    R(-5, -11 - b, 10, 8, '#c86a6a');
-    R(-4, -11 - b, 8, 8, '#f3ead8');
-    R(-4, -11 - b, 8, 1, '#fff');
-    R(-3, -16 - b, 7, 5, '#ecc49a');
-    R(2, -14 - b, 1, 1, '#2a1a10');
-    R(-1, -14 - b, 1, 1, '#2a1a10');
-    R(-2, -13 - b, 1, 1, '#f0a0a0');
-    R(3, -13 - b, 1, 1, '#f0a0a0');
-    R(0, -12 - b, 2, 1, '#a04a3a');
-    R(-4, -17 - b, 9, 2, '#f3ead8');
-    R(-3, -22 - b, 7, 5, '#ffffff');
-    R(-4, -21 - b, 1, 3, '#f3ead8');
-    R(4, -21 - b, 1, 3, '#f3ead8');
-    R(4, -8 + roll * 0.3 - b, 7, 2, '#c8a070');
-    R(4, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
-    R(10, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
+    fillRect(-3, -3, 3, 3, '#4a3a48');
+    fillRect(1, -3, 3, 3, '#4a3a48');
+    fillRect(-4, 0, 4, 1, '#2a1e16');
+    fillRect(1, 0, 4, 1, '#2a1e16');
+    fillRect(-5, -11 - b, 10, 8, '#c86a6a');
+    fillRect(-4, -11 - b, 8, 8, '#f3ead8');
+    fillRect(-4, -11 - b, 8, 1, '#fff');
+    fillRect(-3, -16 - b, 7, 5, '#ecc49a');
+    fillRect(2, -14 - b, 1, 1, '#2a1a10');
+    fillRect(-1, -14 - b, 1, 1, '#2a1a10');
+    fillRect(-2, -13 - b, 1, 1, '#f0a0a0');
+    fillRect(3, -13 - b, 1, 1, '#f0a0a0');
+    fillRect(0, -12 - b, 2, 1, '#a04a3a');
+    fillRect(-4, -17 - b, 9, 2, '#f3ead8');
+    fillRect(-3, -22 - b, 7, 5, '#ffffff');
+    fillRect(-4, -21 - b, 1, 3, '#f3ead8');
+    fillRect(4, -21 - b, 1, 3, '#f3ead8');
+    fillRect(4, -8 + roll * 0.3 - b, 7, 2, '#c8a070');
+    fillRect(4, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
+    fillRect(10, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
     ctx.restore();
     if (frame % 30 === 0)
       parts.push({
@@ -747,23 +747,23 @@ function drawFolkDeco(d) {
     return true;
   }
   if (d.k === 'oven') {
-    R(x - 2, y - 6, 22, 22, '#8a4a34');
+    fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
     ctx.fillStyle = '#9a5a3e';
     ctx.beginPath();
     ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
     ctx.fill();
-    R(x - 2, y + 2, 22, 14, '#9a5a3e');
-    for (let k = 0; k < 4; k++) R(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
-    for (let k = 0; k < 3; k++) R(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
-    R(x + 3, y + 5, 12, 9, '#1a0c08');
+    fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
+    for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
+    for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
+    fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
     const fl = Math.sin(frame * 0.25) * 0.6 + 0.8;
     ctx.fillStyle = `rgba(255,140,40,${0.7 * fl})`;
     ctx.fillRect(x + 4, y + 10, 10, 4);
     ctx.fillStyle = `rgba(255,220,120,${0.8 * fl})`;
     ctx.fillRect(x + 6, y + 12, 6, 2);
-    R(x + 5, y + 7, 8, 2, '#c8884a');
-    R(x + 6, y + 6, 6, 1, '#d8a05a');
-    R(x + 12, y - 14, 4, 8, '#6a3a28');
+    fillRect(x + 5, y + 7, 8, 2, '#c8884a');
+    fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
+    fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
     if (frame % 14 === 0)
       parts.push({
         x: x + 14,
@@ -779,14 +779,14 @@ function drawFolkDeco(d) {
     return true;
   }
   if (d.k === 'breadshelf') {
-    R(x, y + 9, 30, 2, '#6b4426');
-    R(x, y + 9, 30, 1, '#8a5a32');
-    R(x + 2, y + 5, 7, 4, '#c8884a');
-    R(x + 3, y + 4, 5, 1, '#d8a05a');
-    R(x + 11, y + 6, 5, 3, '#b06a30');
-    R(x + 18, y + 4, 4, 5, '#d8b070');
-    R(x + 23, y + 6, 6, 3, '#c07a34');
-    R(x + 24, y + 5, 4, 1, '#e0a454');
+    fillRect(x, y + 9, 30, 2, '#6b4426');
+    fillRect(x, y + 9, 30, 1, '#8a5a32');
+    fillRect(x + 2, y + 5, 7, 4, '#c8884a');
+    fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
+    fillRect(x + 11, y + 6, 5, 3, '#b06a30');
+    fillRect(x + 18, y + 4, 4, 5, '#d8b070');
+    fillRect(x + 23, y + 6, 6, 3, '#c07a34');
+    fillRect(x + 24, y + 5, 4, 1, '#e0a454');
     ctx.font = '5px "Pixelify Sans", monospace';
     ctx.fillStyle = '#f3dfb0';
     ctx.textAlign = 'center';
@@ -795,10 +795,10 @@ function drawFolkDeco(d) {
     return true;
   }
   if (d.k === 'flourbag') {
-    R(x + 3, y + 7, 10, 9, '#e8e2d0');
-    R(x + 4, y + 6, 8, 1, '#d8d0bc');
-    R(x + 6, y + 5, 4, 1, '#c8a070');
-    R(x + 5, y + 10, 6, 3, '#c8b090');
+    fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
+    fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
+    fillRect(x + 6, y + 5, 4, 1, '#c8a070');
+    fillRect(x + 5, y + 10, 6, 3, '#c8b090');
     return true;
   }
   return false;

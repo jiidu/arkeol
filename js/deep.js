@@ -591,8 +591,8 @@ function drawDragon(f) {
     ctx.beginPath();
     ctx.ellipse(13, -4, 6, 3.5, 0, 0, 7);
     ctx.fill();
-    R(16, -6, 2, 1, '#1a0808');
-    R(9, -8, 1, 2, '#e8d8a0');
+    fillRect(16, -6, 2, 1, '#1a0808');
+    fillRect(9, -8, 1, 2, '#e8d8a0');
     ctx.strokeStyle = B;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -633,11 +633,11 @@ function drawDragon(f) {
   ctx.beginPath();
   ctx.ellipse(-1, -8, 10, 3.5, 0, 0, 7);
   ctx.fill();
-  for (let i = -8; i < 6; i += 3) R(i, -9, 1, 2, '#b88030');
-  R(-8, -5, 3, 5, D);
-  R(4, -5, 3, 5, D);
-  R(-9, -1, 4, 1, '#e8d8a0');
-  R(3, -1, 4, 1, '#e8d8a0');
+  for (let i = -8; i < 6; i += 3) fillRect(i, -9, 1, 2, '#b88030');
+  fillRect(-8, -5, 3, 5, D);
+  fillRect(4, -5, 3, 5, D);
+  fillRect(-9, -1, 4, 1, '#e8d8a0');
+  fillRect(3, -1, 4, 1, '#e8d8a0');
   // neck and head
   ctx.strokeStyle = B;
   ctx.lineWidth = 5;
@@ -649,15 +649,15 @@ function drawDragon(f) {
   ctx.beginPath();
   ctx.ellipse(18, -20, 6, 4, 0.15, 0, 7);
   ctx.fill();
-  R(14, -25, 2, 3, '#e8d8a0');
-  R(17, -26, 2, 3, '#e8d8a0');
+  fillRect(14, -25, 2, 3, '#e8d8a0');
+  fillRect(17, -26, 2, 3, '#e8d8a0');
   const open = f.st === 'breath' ? 2 + Math.round((48 - f.t) / 16) : 0;
-  R(19, -18, 6, 2 + open, D);
+  fillRect(19, -18, 6, 2 + open, D);
   if (open) {
-    R(20, -17, 4, open, '#ff6a1a');
-    R(21, -17, 2, 1, '#fff1b0');
+    fillRect(20, -17, 4, open, '#ff6a1a');
+    fillRect(21, -17, 2, 1, '#fff1b0');
   }
-  R(24, -20, 1, 1, '#1a0808');
+  fillRect(24, -20, 1, 1, '#1a0808');
   // near wing
   ctx.fillStyle = B;
   ctx.beginPath();
@@ -684,14 +684,14 @@ function drawDeepDeco(d) {
     case 'painting': {
       const ox = d.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      R(ox, y + 5, 1, 4, '#b85a2a');
-      R(ox + 1, y + 5, 1, 1, '#b85a2a');
-      R(ox + 3, y + 4, 1, 5, '#b85a2a');
-      R(ox + 2, y + 6, 3, 1, '#b85a2a');
-      R(ox, y + 11, 6, 3, '#8a3a1a');
-      R(ox + 1, y + 10, 4, 1, '#8a3a1a');
-      R(ox + 5, y + 12, 1, 3, '#8a3a1a');
-      R(ox, y + 14, 1, 1, '#8a3a1a');
+      fillRect(ox, y + 5, 1, 4, '#b85a2a');
+      fillRect(ox + 1, y + 5, 1, 1, '#b85a2a');
+      fillRect(ox + 3, y + 4, 1, 5, '#b85a2a');
+      fillRect(ox + 2, y + 6, 3, 1, '#b85a2a');
+      fillRect(ox, y + 11, 6, 3, '#8a3a1a');
+      fillRect(ox + 1, y + 10, 4, 1, '#8a3a1a');
+      fillRect(ox + 5, y + 12, 1, 3, '#8a3a1a');
+      fillRect(ox, y + 14, 1, 1, '#8a3a1a');
       ctx.globalAlpha = 1;
       break;
     }
@@ -710,16 +710,16 @@ function drawDeepDeco(d) {
       break;
     }
     case 'flint': {
-      R(x + 4, y + 13, 5, 3, '#5a5a66');
-      R(x + 5, y + 12, 3, 1, '#7a7a88');
-      R(x + 10, y + 14, 3, 2, '#4a4a56');
+      fillRect(x + 4, y + 13, 5, 3, '#5a5a66');
+      fillRect(x + 5, y + 12, 3, 1, '#7a7a88');
+      fillRect(x + 10, y + 14, 3, 2, '#4a4a56');
       break;
     }
     case 'column': {
-      R(x + 3, y - 10, 10, 3, '#e8e2d4');
-      R(x + 4, y - 7, 8, 21, '#d8d2c4');
-      for (let i = 0; i < 3; i++) R(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
-      R(x + 2, y + 14, 12, 2, '#c8c2b4');
+      fillRect(x + 3, y - 10, 10, 3, '#e8e2d4');
+      fillRect(x + 4, y - 7, 8, 21, '#d8d2c4');
+      for (let i = 0; i < 3; i++) fillRect(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
+      fillRect(x + 2, y + 14, 12, 2, '#c8c2b4');
       ctx.fillStyle = '#d8d2c4';
       ctx.beginPath();
       ctx.moveTo(x + 3, y - 10);
@@ -729,84 +729,84 @@ function drawDeepDeco(d) {
       break;
     }
     case 'amphora': {
-      R(x + 5, y + 4, 6, 10, '#b86a3a');
-      R(x + 4, y + 6, 8, 6, '#b86a3a');
-      R(x + 6, y + 2, 4, 2, '#a85a2a');
-      R(x + 3, y + 4, 1, 4, '#8a4a2a');
-      R(x + 12, y + 4, 1, 4, '#8a4a2a');
-      R(x + 5, y + 9, 6, 1, '#1a1410');
-      R(x + 7, y + 14, 2, 2, '#8a4a2a');
+      fillRect(x + 5, y + 4, 6, 10, '#b86a3a');
+      fillRect(x + 4, y + 6, 8, 6, '#b86a3a');
+      fillRect(x + 6, y + 2, 4, 2, '#a85a2a');
+      fillRect(x + 3, y + 4, 1, 4, '#8a4a2a');
+      fillRect(x + 12, y + 4, 1, 4, '#8a4a2a');
+      fillRect(x + 5, y + 9, 6, 1, '#1a1410');
+      fillRect(x + 7, y + 14, 2, 2, '#8a4a2a');
       break;
     }
     case 'mosaic': {
       const C = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
-      for (let i = 0; i < 8; i++) R(x + i * 2, y + 15, 2, 1, C[(i + v) % 4]);
+      for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, C[(i + v) % 4]);
       break;
     }
     case 'armor': {
-      R(x + 5, y - 12, 6, 5, '#8f99a3');
-      R(x + 6, y - 10, 4, 1, '#1a1a20');
-      R(x + 4, y - 7, 8, 9, '#a8b0b8');
-      R(x + 4, y - 7, 8, 1, '#c8d0d8');
-      R(x + 3, y - 6, 1, 7, '#8f99a3');
-      R(x + 12, y - 6, 1, 7, '#8f99a3');
-      R(x + 5, y + 2, 2, 12, '#8f99a3');
-      R(x + 9, y + 2, 2, 12, '#8f99a3');
-      R(x + 13, y - 10, 1, 24, '#6b4426');
-      R(x + 12, y - 12, 3, 2, '#c8d0d8');
+      fillRect(x + 5, y - 12, 6, 5, '#8f99a3');
+      fillRect(x + 6, y - 10, 4, 1, '#1a1a20');
+      fillRect(x + 4, y - 7, 8, 9, '#a8b0b8');
+      fillRect(x + 4, y - 7, 8, 1, '#c8d0d8');
+      fillRect(x + 3, y - 6, 1, 7, '#8f99a3');
+      fillRect(x + 12, y - 6, 1, 7, '#8f99a3');
+      fillRect(x + 5, y + 2, 2, 12, '#8f99a3');
+      fillRect(x + 9, y + 2, 2, 12, '#8f99a3');
+      fillRect(x + 13, y - 10, 1, 24, '#6b4426');
+      fillRect(x + 12, y - 12, 3, 2, '#c8d0d8');
       break;
     }
     case 'swordstone': {
-      R(x + 2, y + 10, 12, 6, '#6a6c77');
-      R(x + 3, y + 9, 10, 1, '#80828c');
-      R(x + 7, y - 1, 2, 11, '#c8d0d8');
-      R(x + 5, y + 1, 6, 1, '#c8a040');
-      R(x + 7, y - 3, 2, 2, '#6b4426');
-      if ((frame + d.tx * 9) % 150 < 5) R(x + 8, y, 1, 1, '#fff');
+      fillRect(x + 2, y + 10, 12, 6, '#6a6c77');
+      fillRect(x + 3, y + 9, 10, 1, '#80828c');
+      fillRect(x + 7, y - 1, 2, 11, '#c8d0d8');
+      fillRect(x + 5, y + 1, 6, 1, '#c8a040');
+      fillRect(x + 7, y - 3, 2, 2, '#6b4426');
+      if ((frame + d.tx * 9) % 150 < 5) fillRect(x + 8, y, 1, 1, '#fff');
       break;
     }
     case 'shield': {
       const ox = d.sx < 0 ? x + 1 : x + 8;
-      R(ox, y + 3, 7, 8, '#3d5fb8');
-      R(ox + 1, y + 11, 5, 1, '#3d5fb8');
-      R(ox + 2, y + 12, 3, 1, '#3d5fb8');
-      R(ox + 3, y + 4, 1, 8, '#c8a040');
-      R(ox + 1, y + 6, 5, 1, '#c8a040');
+      fillRect(ox, y + 3, 7, 8, '#3d5fb8');
+      fillRect(ox + 1, y + 11, 5, 1, '#3d5fb8');
+      fillRect(ox + 2, y + 12, 3, 1, '#3d5fb8');
+      fillRect(ox + 3, y + 4, 1, 8, '#c8a040');
+      fillRect(ox + 1, y + 6, 5, 1, '#c8a040');
       break;
     }
     case 'neon': {
       const ox = d.sx < 0 ? x : x + 11,
         on = (frame + d.tx * 13) % 97 > 3;
-      R(ox, y + 2, 5, 12, '#1a1a24');
+      fillRect(ox, y + 2, 5, 12, '#1a1a24');
       if (on) {
-        R(ox + 1, y + 3, 3, 1, v & 1 ? '#ff4ad8' : '#4af0ff');
-        R(ox + 1, y + 6, 2, 1, '#4af0ff');
-        R(ox + 1, y + 9, 3, 1, v & 1 ? '#4af0ff' : '#ff4ad8');
-        R(ox + 2, y + 12, 1, 1, '#fff');
+        fillRect(ox + 1, y + 3, 3, 1, v & 1 ? '#ff4ad8' : '#4af0ff');
+        fillRect(ox + 1, y + 6, 2, 1, '#4af0ff');
+        fillRect(ox + 1, y + 9, 3, 1, v & 1 ? '#4af0ff' : '#ff4ad8');
+        fillRect(ox + 2, y + 12, 1, 1, '#fff');
       }
       break;
     }
     case 'robot': {
-      R(x + 2, y + 9, 12, 7, '#7a828c');
-      R(x + 3, y + 10, 10, 1, '#9aa2ac');
-      R(x + 4, y + 4, 7, 5, '#8f99a3');
-      R(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
-      R(x + 9, y + 5, 1, 2, '#3a3236');
-      R(x + 11, y + 2, 1, 3, '#5e6670');
-      R(x + 13, y + 13, 3, 2, '#5e6670');
+      fillRect(x + 2, y + 9, 12, 7, '#7a828c');
+      fillRect(x + 3, y + 10, 10, 1, '#9aa2ac');
+      fillRect(x + 4, y + 4, 7, 5, '#8f99a3');
+      fillRect(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
+      fillRect(x + 9, y + 5, 1, 2, '#3a3236');
+      fillRect(x + 11, y + 2, 1, 3, '#5e6670');
+      fillRect(x + 13, y + 13, 3, 2, '#5e6670');
       break;
     }
     case 'holo': {
       if ((frame + d.tx * 7) % 60 < 3) break;
       ctx.globalAlpha = 0.45 + Math.sin(frame * 0.2) * 0.1;
       ctx.fillStyle = '#6af8ff';
-      R(x + 6, y - 10, 4, 4, '#6af8ff');
-      R(x + 5, y - 6, 6, 8, '#6af8ff');
-      R(x + 5, y + 2, 2, 8, '#6af8ff');
-      R(x + 9, y + 2, 2, 8, '#6af8ff');
+      fillRect(x + 6, y - 10, 4, 4, '#6af8ff');
+      fillRect(x + 5, y - 6, 6, 8, '#6af8ff');
+      fillRect(x + 5, y + 2, 2, 8, '#6af8ff');
+      fillRect(x + 9, y + 2, 2, 8, '#6af8ff');
       for (let k = 0; k < 4; k++)
-        R(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
-      R(x + 3, y + 14, 10, 2, '#2a6a7a');
+        fillRect(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
+      fillRect(x + 3, y + 14, 10, 2, '#2a6a7a');
       ctx.globalAlpha = 1;
       break;
     }
@@ -840,28 +840,28 @@ function drawDeepDeco(d) {
     case 'blood': {
       const ox = d.sx < 0 ? x : x + 10;
       ctx.globalAlpha = 0.8;
-      R(ox, y + 2, 6, 5, '#5a0a0e');
-      R(ox + 1, y + 7, 2, 6, '#6a0c12');
-      R(ox + 4, y + 6, 1, 8, '#5a0a0e');
-      R(ox + 2, y + 3, 2, 2, '#7a1218');
+      fillRect(ox, y + 2, 6, 5, '#5a0a0e');
+      fillRect(ox + 1, y + 7, 2, 6, '#6a0c12');
+      fillRect(ox + 4, y + 6, 1, 8, '#5a0a0e');
+      fillRect(ox + 2, y + 3, 2, 2, '#7a1218');
       ctx.globalAlpha = 1;
       break;
     }
     case 'hand': {
       const ox = d.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      R(ox, y + 6, 5, 5, '#6a0c12');
+      fillRect(ox, y + 6, 5, 5, '#6a0c12');
       for (let i = 0; i < 4; i++)
-        R(ox + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
-      R(ox + 5, y + 8, 2, 1, '#6a0c12');
-      R(ox + 2, y + 11, 1, 3, '#5a0a0e');
+        fillRect(ox + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
+      fillRect(ox + 5, y + 8, 2, 1, '#6a0c12');
+      fillRect(ox + 2, y + 11, 1, 3, '#5a0a0e');
       ctx.globalAlpha = 1;
       break;
     }
     case 'tally': {
       const ox = d.sx < 0 ? x + 1 : x + 3;
       ctx.globalAlpha = 0.7;
-      for (let i = 0; i < 4; i++) R(ox + i * 2, y + 4, 1, 7, '#8a7a6a');
+      for (let i = 0; i < 4; i++) fillRect(ox + i * 2, y + 4, 1, 7, '#8a7a6a');
       ctx.strokeStyle = '#8a7a6a';
       ctx.lineWidth = 1;
       ctx.beginPath();

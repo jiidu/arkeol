@@ -612,29 +612,29 @@ function drawFrog(f) {
   ctx.translate(x, y);
   if (f.face < 0) ctx.scale(-1, 1);
   if (air) {
-    R(-7, -3, 4, 2, dark);
-    R(-9, -2, 3, 1, dark);
-    R(3, -4, 3, 2, dark);
+    fillRect(-7, -3, 4, 2, dark);
+    fillRect(-9, -2, 3, 1, dark);
+    fillRect(3, -4, 3, 2, dark);
   } else {
-    R(-6, -2, 4, 2, dark);
-    R(2, -2, 4, 2, dark);
-    R(-7, -1, 2, 1, dark);
-    R(5, -1, 2, 1, dark);
+    fillRect(-6, -2, 4, 2, dark);
+    fillRect(2, -2, 4, 2, dark);
+    fillRect(-7, -1, 2, 1, dark);
+    fillRect(5, -1, 2, 1, dark);
   }
-  R(-5, -6, 10, 5, body);
-  R(-4, -7, 8, 1, body);
-  R(-3, -3, 7, 2, belly);
+  fillRect(-5, -6, 10, 5, body);
+  fillRect(-4, -7, 8, 1, body);
+  fillRect(-3, -3, 7, 2, belly);
   if (f.pz) {
-    R(-3, -6, 2, 1, '#101820');
-    R(1, -5, 2, 1, '#101820');
+    fillRect(-3, -6, 2, 1, '#101820');
+    fillRect(1, -5, 2, 1, '#101820');
   }
-  R(0, -9, 3, 3, body);
-  R(3, -9, 3, 3, body);
-  R(1, -8, 1, 1, '#fff');
-  R(4, -8, 1, 1, '#fff');
-  R(2, -8, 1, 1, '#101010');
-  R(5, -8, 1, 1, '#101010');
-  R(4, -4, 3, 1, dark);
+  fillRect(0, -9, 3, 3, body);
+  fillRect(3, -9, 3, 3, body);
+  fillRect(1, -8, 1, 1, '#fff');
+  fillRect(4, -8, 1, 1, '#fff');
+  fillRect(2, -8, 1, 1, '#101010');
+  fillRect(5, -8, 1, 1, '#101010');
+  fillRect(4, -4, 3, 1, dark);
   if (f.croak > 0 && f.croak % 10 < 7) {
     ctx.fillStyle = f.pz ? '#f0c040' : '#d8e8a0';
     ctx.beginPath();
@@ -725,12 +725,12 @@ function drawBat(f) {
     body = biome === 'cold' ? '#6a6a7a' : '#3a2a32',
     wing = biome === 'cold' ? '#8a8a9a' : '#4e3a44';
   if (f.st === 'sleep') {
-    R(x - 1, y, 1, 1, '#2a2026');
-    R(x + 1, y, 1, 1, '#2a2026');
-    R(x - 2, y + 1, 5, 5, wing);
-    R(x - 1, y + 2, 3, 4, body);
-    R(x, y + 6, 1, 1, body);
-    if (((frame + f.anim * 10) | 0) % 200 < 30) R(x - 2, y + 3, 1, 2, wing);
+    fillRect(x - 1, y, 1, 1, '#2a2026');
+    fillRect(x + 1, y, 1, 1, '#2a2026');
+    fillRect(x - 2, y + 1, 5, 5, wing);
+    fillRect(x - 1, y + 2, 3, 4, body);
+    fillRect(x, y + 6, 1, 1, body);
+    if (((frame + f.anim * 10) | 0) % 200 < 30) fillRect(x - 2, y + 3, 1, 2, wing);
     return;
   }
   const fl = Math.sin(frame * 0.55 + f.anim),
@@ -744,9 +744,9 @@ function drawBat(f) {
     ctx.lineTo(x + s * 3, y + 5);
     ctx.fill();
   }
-  R(x - 2, y + 2, 4, 4, body);
-  R(x - 2, y + 1, 1, 1, body);
-  R(x + 1, y + 1, 1, 1, body);
+  fillRect(x - 2, y + 2, 4, 4, body);
+  fillRect(x - 2, y + 1, 1, 1, body);
+  fillRect(x + 1, y + 1, 1, 1, body);
 }
 function drawMimic(f) {
   const x = Math.round(f.x),
@@ -754,35 +754,35 @@ function drawMimic(f) {
     hurtC = f.hurt > 0 && (f.hurt >> 1) % 2;
   if (f.st === 'disguise') {
     const tell = ((frame + f.anim) | 0) % 260 < 14 ? 1 : 0;
-    R(x, y + 1, 12, 10, '#8a5a2c');
-    R(x, y - tell, 12, 4, '#a06a34');
-    R(x + 1, y - tell, 10, 1, '#c08a4c');
-    R(x, y + 4, 12, 1, '#5e3c1c');
-    R(x + 2, y - tell, 1, 11 + tell, '#b0b4bc');
-    R(x + 9, y - tell, 1, 11 + tell, '#b0b4bc');
-    R(x + 5, y + 3 - tell, 2, 3, '#f2c84b');
+    fillRect(x, y + 1, 12, 10, '#8a5a2c');
+    fillRect(x, y - tell, 12, 4, '#a06a34');
+    fillRect(x + 1, y - tell, 10, 1, '#c08a4c');
+    fillRect(x, y + 4, 12, 1, '#5e3c1c');
+    fillRect(x + 2, y - tell, 1, 11 + tell, '#b0b4bc');
+    fillRect(x + 9, y - tell, 1, 11 + tell, '#b0b4bc');
+    fillRect(x + 5, y + 3 - tell, 2, 3, '#f2c84b');
     if (tell) {
-      R(x + 3, y + 4, 6, 1, '#2a0a0a');
-      R(x + 4, y + 4, 1, 1, '#efe8dc');
-      R(x + 7, y + 4, 1, 1, '#efe8dc');
+      fillRect(x + 3, y + 4, 6, 1, '#2a0a0a');
+      fillRect(x + 4, y + 4, 1, 1, '#efe8dc');
+      fillRect(x + 7, y + 4, 1, 1, '#efe8dc');
     }
     return;
   }
   const open = f.onGround ? 0.35 + Math.abs(Math.sin(frame * 0.25)) * 0.35 : 0.9;
-  R(x, y + 4, 12, 7, hurtC ? '#fff' : '#8a5a2c');
-  R(x + 1, y + 4, 10, 3, '#5a0e14');
-  R(x + 2, y + 7, 1, 4, '#b0b4bc');
-  R(x + 9, y + 7, 1, 4, '#b0b4bc');
-  for (let i = 0; i < 5; i++) R(x + 1 + i * 2, y + 4, 1, 2, '#efe8dc');
-  R(x + 4, y + 6, 4, 1, '#e07a8a');
+  fillRect(x, y + 4, 12, 7, hurtC ? '#fff' : '#8a5a2c');
+  fillRect(x + 1, y + 4, 10, 3, '#5a0e14');
+  fillRect(x + 2, y + 7, 1, 4, '#b0b4bc');
+  fillRect(x + 9, y + 7, 1, 4, '#b0b4bc');
+  for (let i = 0; i < 5; i++) fillRect(x + 1 + i * 2, y + 4, 1, 2, '#efe8dc');
+  fillRect(x + 4, y + 6, 4, 1, '#e07a8a');
   ctx.save();
   ctx.translate(x + (f.face > 0 ? 0 : 12), y + 4);
   ctx.scale(f.face > 0 ? 1 : -1, 1);
   ctx.rotate(-open);
-  R(0, -4, 12, 4, hurtC ? '#fff' : '#a06a34');
-  R(1, -4, 10, 1, '#c08a4c');
-  for (let i = 0; i < 5; i++) R(1 + i * 2, 0, 1, 2, '#efe8dc');
-  R(8, -3, 2, 1, '#ff5a3a');
+  fillRect(0, -4, 12, 4, hurtC ? '#fff' : '#a06a34');
+  fillRect(1, -4, 10, 1, '#c08a4c');
+  for (let i = 0; i < 5; i++) fillRect(1 + i * 2, 0, 1, 2, '#efe8dc');
+  fillRect(8, -3, 2, 1, '#ff5a3a');
   ctx.restore();
 }
 function drawWorm(f) {

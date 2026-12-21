@@ -150,7 +150,7 @@ game keeps running. **Watch the console while developing**, because a recurring 
    additive coloured glows
 5. screen effects (tints, poison blur) and the HUD
 
-Use the helper `R(x, y, w, h, colour)` for pixel rectangles. Everything is drawn procedurally, and there are
+Use the helper `fillRect(x, y, w, h, colour)` for pixel rectangles. Everything is drawn procedurally, and there are
 no image files.
 
 ### Level generation
@@ -214,7 +214,7 @@ Enemies are registered in three tables defined in `foes2.js`, so the core loop d
 function mkGhost(x, y){ return {type:'ghost', x, y, w:10, h:12, vx:0, vy:0, hp:2, hurt:0, dead:false, face:1, anim:0}; }
 
 EXTRA_UPD.ghost  = (f, dx, dy, dist, sees, fcx, fcy) => { /* move, attack */ return 0.3; }; // return = music tension
-EXTRA_DRAW.ghost = f => { /* draw with R() / ctx */ };
+EXTRA_DRAW.ghost = f => { /* draw with fillRect() / ctx */ };
 EXTRA_KILL.ghost = f => { addMoney(50, f.x, f.y); };
 ```
 

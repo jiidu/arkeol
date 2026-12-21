@@ -214,9 +214,9 @@ function debugHint(p, cx) {
 function drawDebugDoor(d) {
   const x = d.tx * TILE_SIZE,
     y = d.ty * TILE_SIZE - 8;
-  R(x - 3, y - 3, 22, 27, '#3a3f52');
-  R(x - 3, y - 3, 22, 1, '#5a6078');
-  R(x, y, 16, 24, '#120e1a');
+  fillRect(x - 3, y - 3, 22, 27, '#3a3f52');
+  fillRect(x - 3, y - 3, 22, 1, '#5a6078');
+  fillRect(x, y, 16, 24, '#120e1a');
   const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + d.tx);
   ctx.fillStyle = `rgba(120,200,255,${0.35 * pulse})`;
   ctx.fillRect(x + 2, y + 2, 12, 22);

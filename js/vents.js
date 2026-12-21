@@ -169,22 +169,22 @@ function drawVent(d) {
     warn = d.st === 'warn' ? (frame >> 2) % 2 : 0;
   if (dy) {
     const yy = dy < 0 ? y + 13 : y;
-    R(x + 3, yy, 10, 3, rim);
-    R(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
+    fillRect(x + 3, yy, 10, 3, rim);
+    fillRect(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
     if (d.strong) {
-      R(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
-      R(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
+      fillRect(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
+      fillRect(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
     }
-    if (warn) R(x + 6, yy + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(x + 6, yy + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
   } else {
     const xx = dx > 0 ? x : x + 13;
-    R(xx, y + 3, 3, 10, rim);
-    R(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
+    fillRect(xx, y + 3, 3, 10, rim);
+    fillRect(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
     if (d.strong) {
-      R(xx, y + 2, 1, 1, rim);
-      R(xx, y + 13, 1, 1, rim);
+      fillRect(xx, y + 2, 1, 1, rim);
+      fillRect(xx, y + 13, 1, 1, rim);
     }
-    if (warn) R(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
   }
   if (d.st === 'blast') {
     const b = ventBox(d),

@@ -367,29 +367,29 @@ function drawTentDeco(d) {
     y = d.ty * TILE_SIZE;
   switch (d.k) {
     case 'tflap': {
-      R(x + 2, y - 12, 12, 28, '#6a5236');
-      R(x + 4, y - 10, 8, 26, '#2a1e14');
+      fillRect(x + 2, y - 12, 12, 28, '#6a5236');
+      fillRect(x + 4, y - 10, 8, 26, '#2a1e14');
       ctx.fillStyle = '#b8a070';
       ctx.beginPath();
       ctx.moveTo(x + 2, y - 12);
       ctx.lineTo(x + 10, y - 12);
       ctx.lineTo(x + 3, y + 16);
       ctx.fill();
-      R(x + 12, y - 4, 2, 8, '#8a6a40');
+      fillRect(x + 12, y - 4, 2, 8, '#8a6a40');
       return true;
     }
     case 'relicshelf': {
-      R(x - 4, y - 14, 24, 30, '#5a3a22');
-      R(x - 3, y - 13, 22, 28, '#3a2416');
-      for (const yy of [-4, 6, 15]) R(x - 4, y + yy, 24, 2, '#7a5230');
+      fillRect(x - 4, y - 14, 24, 30, '#5a3a22');
+      fillRect(x - 3, y - 13, 22, 28, '#3a2416');
+      for (const yy of [-4, 6, 15]) fillRect(x - 4, y + yy, 24, 2, '#7a5230');
       const got = RELICS.filter(r => store.relics[r.id]);
       got.slice(0, 9).forEach((r, i) => {
         const sx = x - 1 + (i % 3) * 7,
           sy = y - 10 + Math.floor(i / 3) * 10,
           c = ['#f2c84b', '#c8d0dc', '#6aa8ff', '#d8a040', '#e2483d'][i % 5],
           gl = 0.6 + 0.4 * Math.sin(frame * 0.05 + i);
-        R(sx, sy, 4, 5, c);
-        R(sx, sy, 4, 1, '#fff6c0');
+        fillRect(sx, sy, 4, 5, c);
+        fillRect(sx, sy, 4, 1, '#fff6c0');
         ctx.fillStyle = `rgba(255,230,150,${0.15 * gl})`;
         ctx.fillRect(sx - 1, sy - 1, 6, 7);
       });
@@ -403,10 +403,10 @@ function drawTentDeco(d) {
       return true;
     }
     case 'photoboard': {
-      R(x - 2, y - 14, 20, 20, '#8a6a44');
-      R(x - 1, y - 13, 18, 18, '#c8a878');
-      R(x + 3, y + 6, 2, 10, '#6a5236');
-      R(x + 11, y + 6, 2, 10, '#6a5236');
+      fillRect(x - 2, y - 14, 20, 20, '#8a6a44');
+      fillRect(x - 1, y - 13, 18, 18, '#c8a878');
+      fillRect(x + 3, y + 6, 2, 10, '#6a5236');
+      fillRect(x + 11, y + 6, 2, 10, '#6a5236');
       const n = Math.min(
         6,
         Object.keys(store.lore).filter(k => k[0] === 'f').length + Object.keys(store.shots || {}).length
@@ -414,19 +414,19 @@ function drawTentDeco(d) {
       for (let i = 0; i < Math.max(2, n); i++) {
         const px = x + (i % 3) * 6,
           py = y - 12 + Math.floor(i / 3) * 8;
-        R(px, py, 5, 6, i < n ? '#f3ead8' : '#a89070');
-        if (i < n) R(px + 1, py + 1, 3, 3, ['#7a6a52', '#5a7aa8', '#8a5a3a'][i % 3]);
-        R(px + 2, py, 1, 1, '#c0392b');
+        fillRect(px, py, 5, 6, i < n ? '#f3ead8' : '#a89070');
+        if (i < n) fillRect(px + 1, py + 1, 3, 3, ['#7a6a52', '#5a7aa8', '#8a5a3a'][i % 3]);
+        fillRect(px + 2, py, 1, 1, '#c0392b');
       }
       return true;
     }
     case 'albumtable': {
-      R(x - 2, y + 4, 20, 3, '#7a5230');
-      R(x, y + 7, 2, 9, '#5a3a22');
-      R(x + 14, y + 7, 2, 9, '#5a3a22');
-      R(x + 2, y, 12, 4, '#3a5a8a');
-      R(x + 2, y, 12, 1, '#5a7aa8');
-      R(x + 8, y, 1, 4, '#c8a030');
+      fillRect(x - 2, y + 4, 20, 3, '#7a5230');
+      fillRect(x, y + 7, 2, 9, '#5a3a22');
+      fillRect(x + 14, y + 7, 2, 9, '#5a3a22');
+      fillRect(x + 2, y, 12, 4, '#3a5a8a');
+      fillRect(x + 2, y, 12, 1, '#5a7aa8');
+      fillRect(x + 8, y, 1, 4, '#c8a030');
       if ((frame >> 5) % 3 === 0) {
         ctx.fillStyle = 'rgba(255,236,170,.6)';
         ctx.fillRect(x + 4, y - 2, 1, 1);
@@ -434,37 +434,37 @@ function drawTentDeco(d) {
       return true;
     }
     case 'trunk': {
-      R(x - 1, y + 3, 18, 13, '#6a4224');
-      R(x - 1, y + 3, 18, 2, '#8a5a32');
-      R(x - 1, y + 8, 18, 1, '#4a2a14');
-      R(x + 7, y + 6, 3, 4, '#c8a030');
-      R(x + 1, y + 1, 4, 3, '#b03a2e');
-      R(x + 12, y + 2, 3, 2, '#3d5fb8');
+      fillRect(x - 1, y + 3, 18, 13, '#6a4224');
+      fillRect(x - 1, y + 3, 18, 2, '#8a5a32');
+      fillRect(x - 1, y + 8, 18, 1, '#4a2a14');
+      fillRect(x + 7, y + 6, 3, 4, '#c8a030');
+      fillRect(x + 1, y + 1, 4, 3, '#b03a2e');
+      fillRect(x + 12, y + 2, 3, 2, '#3d5fb8');
       return true;
     }
     case 'cot': {
-      R(x - 4, y + 8, 24, 3, '#4a6a3a');
-      R(x - 4, y + 7, 24, 1, '#6a8a5a');
-      R(x - 3, y + 11, 2, 5, '#5a3a22');
-      R(x + 17, y + 11, 2, 5, '#5a3a22');
-      R(x + 12, y + 4, 8, 4, '#efe8dc');
-      R(x - 2, y + 6, 12, 2, '#b03a2e');
+      fillRect(x - 4, y + 8, 24, 3, '#4a6a3a');
+      fillRect(x - 4, y + 7, 24, 1, '#6a8a5a');
+      fillRect(x - 3, y + 11, 2, 5, '#5a3a22');
+      fillRect(x + 17, y + 11, 2, 5, '#5a3a22');
+      fillRect(x + 12, y + 4, 8, 4, '#efe8dc');
+      fillRect(x - 2, y + 6, 12, 2, '#b03a2e');
       return true;
     }
     case 'tlantern': {
       const sw = Math.sin(frame * 0.02) * 1.5;
-      R(x + 7, y, 1, 6, '#3a3236');
+      fillRect(x + 7, y, 1, 6, '#3a3236');
       ctx.save();
       ctx.translate(x + 8 + sw * 0.3, y + 6);
-      R(-3, 0, 6, 7, '#3a3236');
-      R(-2, 1, 4, 5, '#ffd27a');
-      R(-3, 0, 6, 1, '#5a5250');
+      fillRect(-3, 0, 6, 7, '#3a3236');
+      fillRect(-2, 1, 4, 5, '#ffd27a');
+      fillRect(-3, 0, 6, 1, '#5a5250');
       ctx.restore();
       return true;
     }
     case 'rug': {
-      R(x - 6, y + 15, 44, 1, '#8a2a2a');
-      for (let k = 0; k < 44; k += 4) R(x - 6 + k, y + 15, 2, 1, '#c8a030');
+      fillRect(x - 6, y + 15, 44, 1, '#8a2a2a');
+      for (let k = 0; k < 44; k += 4) fillRect(x - 6 + k, y + 15, 2, 1, '#c8a030');
       return true;
     }
   }

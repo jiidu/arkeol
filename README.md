@@ -28,11 +28,12 @@ Done:
   wolf.
 - `world.js`: the 1070-line `genLevel()` is a list of about 40 named generation steps that share a
   `gen` context, and its shared locals have descriptive names.
+- The pixel-rectangle drawing helper `R()` is `fillRect()`.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
-- Rename short global names defined in other files, e.g. `R()` → a descriptive drawing helper
-  name, and short local names inside functions.
+- Rename remaining short global names defined in other files, and short local names inside
+  functions.
 - Replace magic numbers with named constants that explain the value.
 - Split long functions such as `render()` and `drawDeco()` into smaller ones.
 - Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).

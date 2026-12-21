@@ -226,8 +226,9 @@ function drawSurfaceFx(x0, x1, y0, y1) {
       const ty = surf.top[x];
       if (ty === undefined || ty < y0 - 1 || ty > y1 + 1) continue;
       if (!isSolid(x, ty) || isSolid(x, ty - 1)) continue;
-      R(x * TILE_SIZE, ty * TILE_SIZE - 1, TILE_SIZE, 3, '#eef2fa');
-      if (hash(x, ty) & 1) R(x * TILE_SIZE + 3 + (hash(x, 9) % 8), ty * TILE_SIZE - 2, 4, 1, '#ffffff');
+      fillRect(x * TILE_SIZE, ty * TILE_SIZE - 1, TILE_SIZE, 3, '#eef2fa');
+      if (hash(x, ty) & 1)
+        fillRect(x * TILE_SIZE + 3 + (hash(x, 9) % 8), ty * TILE_SIZE - 2, 4, 1, '#ffffff');
     }
   }
   const o = skyNow(),

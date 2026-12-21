@@ -52,74 +52,74 @@ function drawAtmosDeco(d) {
     case 'cactus': {
       const g = '#4f8a4a',
         l = '#6aaa5a';
-      R(x + 6, y + 3, 4, 13, g);
-      R(x + 7, y + 3, 1, 13, l);
+      fillRect(x + 6, y + 3, 4, 13, g);
+      fillRect(x + 7, y + 3, 1, 13, l);
       if (v % 2 === 0) {
-        R(x + 2, y + 7, 4, 2, g);
-        R(x + 2, y + 4, 2, 4, g);
+        fillRect(x + 2, y + 7, 4, 2, g);
+        fillRect(x + 2, y + 4, 2, 4, g);
       } else {
-        R(x + 10, y + 8, 4, 2, g);
-        R(x + 12, y + 5, 2, 4, g);
+        fillRect(x + 10, y + 8, 4, 2, g);
+        fillRect(x + 12, y + 5, 2, 4, g);
       }
       if (v === 3) {
-        R(x + 7, y + 2, 2, 1, '#ff7aa0');
+        fillRect(x + 7, y + 2, 2, 1, '#ff7aa0');
       }
-      for (let k = 0; k < 4; k++) R(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
+      for (let k = 0; k < 4; k++) fillRect(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
       return true;
     }
     case 'skullsand': {
-      R(x + 4, y + 11, 8, 5, '#e8e0cc');
-      R(x + 5, y + 12, 2, 2, '#2a2016');
-      R(x + 9, y + 12, 2, 2, '#2a2016');
-      R(x + 2, y + 15, 12, 1, '#c8a870');
+      fillRect(x + 4, y + 11, 8, 5, '#e8e0cc');
+      fillRect(x + 5, y + 12, 2, 2, '#2a2016');
+      fillRect(x + 9, y + 12, 2, 2, '#2a2016');
+      fillRect(x + 2, y + 15, 12, 1, '#c8a870');
       return true;
     }
     case 'caravan': {
-      R(x - 6, y - 14, 40, 22, '#e8dcc0');
+      fillRect(x - 6, y - 14, 40, 22, '#e8dcc0');
       ctx.fillStyle = '#e8dcc0';
       ctx.beginPath();
       ctx.ellipse(x + 14, y - 14, 20, 9, 0, Math.PI, 0);
       ctx.fill();
-      for (let k = 0; k < 5; k++) R(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
-      R(x - 6, y + 6, 40, 4, '#7a4a24');
-      R(x - 6, y + 6, 40, 1, '#9a6a3a');
+      for (let k = 0; k < 5; k++) fillRect(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
+      fillRect(x - 6, y + 6, 40, 4, '#7a4a24');
+      fillRect(x - 6, y + 6, 40, 1, '#9a6a3a');
       for (const wx of [x - 1, x + 27]) {
         ctx.fillStyle = '#5a3a1a';
         ctx.beginPath();
         ctx.arc(wx, y + 12, 4, 0, 7);
         ctx.fill();
-        R(wx - 0.5, y + 8, 1, 8, '#3a2410');
-        R(wx - 4, y + 11.5, 8, 1, '#3a2410');
+        fillRect(wx - 0.5, y + 8, 1, 8, '#3a2410');
+        fillRect(wx - 4, y + 11.5, 8, 1, '#3a2410');
       }
-      R(x + 6, y - 6, 10, 10, '#2a1e14');
-      R(x + 7, y - 5, 8, 8, '#c86a3a');
-      R(x + 10, y - 5, 2, 8, '#e0b040');
-      R(x + 20, y - 4, 8, 4, '#3d5fb8');
-      R(x + 34, y + 4, 8, 1, '#7a4a24');
+      fillRect(x + 6, y - 6, 10, 10, '#2a1e14');
+      fillRect(x + 7, y - 5, 8, 8, '#c86a3a');
+      fillRect(x + 10, y - 5, 2, 8, '#e0b040');
+      fillRect(x + 20, y - 4, 8, 4, '#3d5fb8');
+      fillRect(x + 34, y + 4, 8, 1, '#7a4a24');
       return true;
     }
     case 'camel': {
       const ch = (frame >> 4) % 2,
         b = Math.sin(frame * 0.04) * 0.5;
-      R(x - 6, y + 3, 18, 7, '#c89a5a');
-      R(x - 3, y - 1 + b, 6, 4, '#c89a5a');
-      R(x + 5, y, 5, 4, '#c89a5a');
-      R(x + 11, y - 5, 3, 9, '#c89a5a');
-      R(x + 11, y - 8, 6, 4, '#c89a5a');
-      R(x + 16, y - 6 + ch, 2, 1, '#8a6a3a');
-      R(x + 14, y - 7, 1, 1, '#2a1e14');
-      for (const lx of [-5, -1, 5, 9]) R(x + lx, y + 10, 2, 6, '#a87a40');
-      R(x - 8, y + 4, 2, 4, '#a87a40');
-      R(x - 2, y + 2, 10, 2, '#c0392b');
-      R(x, y + 2, 2, 3, '#e0b040');
+      fillRect(x - 6, y + 3, 18, 7, '#c89a5a');
+      fillRect(x - 3, y - 1 + b, 6, 4, '#c89a5a');
+      fillRect(x + 5, y, 5, 4, '#c89a5a');
+      fillRect(x + 11, y - 5, 3, 9, '#c89a5a');
+      fillRect(x + 11, y - 8, 6, 4, '#c89a5a');
+      fillRect(x + 16, y - 6 + ch, 2, 1, '#8a6a3a');
+      fillRect(x + 14, y - 7, 1, 1, '#2a1e14');
+      for (const lx of [-5, -1, 5, 9]) fillRect(x + lx, y + 10, 2, 6, '#a87a40');
+      fillRect(x - 8, y + 4, 2, 4, '#a87a40');
+      fillRect(x - 2, y + 2, 10, 2, '#c0392b');
+      fillRect(x, y + 2, 2, 3, '#e0b040');
       return true;
     }
     case 'lanternpost': {
-      R(x + 7, y - 8, 2, 24, '#5a3a22');
-      R(x + 4, y - 8, 8, 1, '#5a3a22');
+      fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
+      fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
       const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + d.tx);
-      R(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
-      R(x + 3, y - 7, 3, 1, '#3a3236');
+      fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
+      fillRect(x + 3, y - 7, 3, 1, '#3a3236');
       return true;
     }
     case 'amphora':

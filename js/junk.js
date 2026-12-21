@@ -188,13 +188,13 @@ function drawJunkMerchant(m) {
     y = Math.round(m.y),
     b = Math.sin(frame * 0.04) > 0.92 ? 1 : 0;
   // oil-drum fire beside him
-  R(x + 17, y + 8, 8, 10, '#5e3a24');
-  R(x + 17, y + 10, 8, 1, '#3a2618');
-  R(x + 17, y + 15, 8, 1, '#3a2618');
+  fillRect(x + 17, y + 8, 8, 10, '#5e3a24');
+  fillRect(x + 17, y + 10, 8, 1, '#3a2618');
+  fillRect(x + 17, y + 15, 8, 1, '#3a2618');
   const f = Math.sin(frame * 0.3);
-  R(x + 18, y + 5 + f * 0.5, 6, 3, '#ff8a2a');
-  R(x + 19, y + 3 + f, 4, 3, '#ffcf5a');
-  R(x + 20, y + 2 + f, 2, 2, '#fff1b0');
+  fillRect(x + 18, y + 5 + f * 0.5, 6, 3, '#ff8a2a');
+  fillRect(x + 19, y + 3 + f, 4, 3, '#ffcf5a');
+  fillRect(x + 20, y + 2 + f, 2, 2, '#fff1b0');
   if (frame % 7 === 0)
     parts.push({
       x: x + 21,
@@ -208,27 +208,27 @@ function drawJunkMerchant(m) {
       sz: 1,
     });
   // Reijo: overalls, flannel, cap, grey beard, wrench
-  R(x + 2, y + 14, 4, 4, '#2a3a5a');
-  R(x + 8, y + 14, 4, 4, '#2a3a5a');
-  R(x + 1, y + 17, 5, 1, '#1a1410');
-  R(x + 8, y + 17, 5, 1, '#1a1410');
-  R(x + 1, y + 6 + b, 12, 9, '#3a5a8a');
-  R(x + 1, y + 6 + b, 12, 1, '#4a6a9a');
-  R(x + 3, y + 6 + b, 8, 3, '#a03a2a');
-  R(x + 5, y + 6 + b, 1, 3, '#7a2a1e');
-  R(x + 8, y + 6 + b, 1, 3, '#7a2a1e');
-  R(x + 3, y - 1 + b, 8, 7, '#e0b090');
-  R(x + 3, y + 3 + b, 8, 4, '#c8c4bc');
-  R(x + 4, y + 2 + b, 6, 1, '#c8c4bc');
-  R(x + 8, y + 1 + b, 1, 1, '#1a1410');
-  R(x + 5, y + 1 + b, 1, 1, '#1a1410');
-  R(x + 6, y + 4 + b, 2, 1, '#8a6a5a');
-  R(x + 2, y - 3 + b, 10, 3, '#c8a030');
-  R(x + 9, y - 1 + b, 5, 1, '#a08020');
-  R(x + 3, y - 3 + b, 8, 1, '#e0c050');
-  R(x + 13, y + 8 + b, 2, 5, '#e0b090');
-  R(x + 13, y + 5 + b, 2, 4, '#8f99a3');
-  R(x + 12, y + 4 + b, 4, 2, '#8f99a3');
+  fillRect(x + 2, y + 14, 4, 4, '#2a3a5a');
+  fillRect(x + 8, y + 14, 4, 4, '#2a3a5a');
+  fillRect(x + 1, y + 17, 5, 1, '#1a1410');
+  fillRect(x + 8, y + 17, 5, 1, '#1a1410');
+  fillRect(x + 1, y + 6 + b, 12, 9, '#3a5a8a');
+  fillRect(x + 1, y + 6 + b, 12, 1, '#4a6a9a');
+  fillRect(x + 3, y + 6 + b, 8, 3, '#a03a2a');
+  fillRect(x + 5, y + 6 + b, 1, 3, '#7a2a1e');
+  fillRect(x + 8, y + 6 + b, 1, 3, '#7a2a1e');
+  fillRect(x + 3, y - 1 + b, 8, 7, '#e0b090');
+  fillRect(x + 3, y + 3 + b, 8, 4, '#c8c4bc');
+  fillRect(x + 4, y + 2 + b, 6, 1, '#c8c4bc');
+  fillRect(x + 8, y + 1 + b, 1, 1, '#1a1410');
+  fillRect(x + 5, y + 1 + b, 1, 1, '#1a1410');
+  fillRect(x + 6, y + 4 + b, 2, 1, '#8a6a5a');
+  fillRect(x + 2, y - 3 + b, 10, 3, '#c8a030');
+  fillRect(x + 9, y - 1 + b, 5, 1, '#a08020');
+  fillRect(x + 3, y - 3 + b, 8, 1, '#e0c050');
+  fillRect(x + 13, y + 8 + b, 2, 5, '#e0b090');
+  fillRect(x + 13, y + 5 + b, 2, 4, '#8f99a3');
+  fillRect(x + 12, y + 4 + b, 4, 2, '#8f99a3');
 }
 function drawReijoPortrait(c) {
   const g = c.getContext('2d');
@@ -310,11 +310,11 @@ function drawTossed() {
     ctx.translate(o.x, o.y);
     ctx.rotate(o.rot);
     if (o.k === 'pistol') {
-      R(-3, -1, 7, 2, '#5e6670');
-      R(-3, 0, 2, 3, '#6b4426');
+      fillRect(-3, -1, 7, 2, '#5e6670');
+      fillRect(-3, 0, 2, 3, '#6b4426');
     } else {
-      R(-6, -1, 11, 2, '#5e6670');
-      R(-6, 0, 4, 3, '#6b4426');
+      fillRect(-6, -1, 11, 2, '#5e6670');
+      fillRect(-6, 0, 4, 3, '#6b4426');
     }
     ctx.restore();
   }

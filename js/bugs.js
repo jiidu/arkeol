@@ -203,18 +203,18 @@ function drawAnt(f) {
   for (let i = 0; i < 3; i++) {
     const lx = -2 + i * 2,
       o = (i + step) % 2;
-    R(lx - 1 + o, -1, 1, 1, c);
-    R(lx + o, 0, 1, 1, c);
+    fillRect(lx - 1 + o, -1, 1, 1, c);
+    fillRect(lx + o, 0, 1, 1, c);
   }
-  R(-4, -3, 3, 2, c);
-  R(-1, -3, 2, 2, c);
-  R(1, -4, 3, 3, c);
-  R(-4, -3, 1, 1, c2);
-  R(2, -4, 1, 1, c2);
-  R(4, -5, 1, 1, c);
-  R(5, -6, 1, 1, c);
-  R(3, -5, 1, 1, c);
-  R(4, -1, 1, 1, '#e8d8b0');
+  fillRect(-4, -3, 3, 2, c);
+  fillRect(-1, -3, 2, 2, c);
+  fillRect(1, -4, 3, 3, c);
+  fillRect(-4, -3, 1, 1, c2);
+  fillRect(2, -4, 1, 1, c2);
+  fillRect(4, -5, 1, 1, c);
+  fillRect(5, -6, 1, 1, c);
+  fillRect(3, -5, 1, 1, c);
+  fillRect(4, -1, 1, 1, '#e8d8b0');
   ctx.restore();
 }
 function drawScorpion(f) {
@@ -232,21 +232,21 @@ function drawScorpion(f) {
   for (let i = 0; i < 4; i++) {
     const lx = -4 + i * 3,
       o = (i + step) % 2;
-    R(lx, -2, 1, 1, D);
-    R(lx - 1 + o, -1, 1, 1, D);
-    R(lx - 1 + o, 0, 1, 1, D);
+    fillRect(lx, -2, 1, 1, D);
+    fillRect(lx - 1 + o, -1, 1, 1, D);
+    fillRect(lx - 1 + o, 0, 1, 1, D);
   }
-  R(-5, -4, 10, 3, B);
-  R(-5, -4, 10, 1, L);
-  R(-3, -3, 1, 1, D);
-  R(0, -3, 1, 1, D);
+  fillRect(-5, -4, 10, 3, B);
+  fillRect(-5, -4, 10, 1, L);
+  fillRect(-3, -3, 1, 1, D);
+  fillRect(0, -3, 1, 1, D);
   // pincers
-  R(5, -4, 3, 1, B);
-  R(7, -5, 2, 1, B);
-  R(7, -3, 2, 1, B);
-  R(9, -5, 1, 1, D);
-  R(9, -3, 1, 1, D);
-  R(6, -4, 1, 1, '#101010');
+  fillRect(5, -4, 3, 1, B);
+  fillRect(7, -5, 2, 1, B);
+  fillRect(7, -3, 2, 1, B);
+  fillRect(9, -5, 1, 1, D);
+  fillRect(9, -3, 1, 1, D);
+  fillRect(6, -4, 1, 1, '#101010');
   // tail: segments curling over the back; higher when raised, forward on strike
   const raise = f.st === 'raise' ? Math.min(1, f.t / 14) : 0,
     st = f.st === 'strike';
@@ -279,13 +279,13 @@ function drawScorpion(f) {
     const h = HIT[i],
       x2 = q[0] + (h[0] - q[0]) * k2,
       y2 = q[1] + (h[1] - q[1]) * k2 - (i > 2 ? lift : 0);
-    R(Math.round(x2), Math.round(y2), i < 3 ? 3 : 2, 2, i % 2 ? D : B);
+    fillRect(Math.round(x2), Math.round(y2), i < 3 ? 3 : 2, 2, i % 2 ? D : B);
     tx = x2;
     ty = y2;
   });
-  R(Math.round(tx) + 1, Math.round(ty) + 2, 1, 2, '#e8e0c0');
-  R(Math.round(tx) + 2, Math.round(ty) + 3, 1, 1, '#e8e0c0');
-  if (f.st === 'raise' && (frame >> 2) % 2) R(Math.round(tx) + 1, Math.round(ty) + 2, 2, 2, '#ffda6a');
+  fillRect(Math.round(tx) + 1, Math.round(ty) + 2, 1, 2, '#e8e0c0');
+  fillRect(Math.round(tx) + 2, Math.round(ty) + 3, 1, 1, '#e8e0c0');
+  if (f.st === 'raise' && (frame >> 2) % 2) fillRect(Math.round(tx) + 1, Math.round(ty) + 2, 2, 2, '#ffda6a');
   ctx.restore();
 }
 

@@ -598,50 +598,50 @@ function drawTerminal(d) {
   const x = d.tx * TILE_SIZE,
     y = d.ty * TILE_SIZE,
     tm = terms.find(q => q.tx === d.tx && q.ty === d.ty);
-  R(x, y + 9, 30, 2, '#6b4426');
-  R(x + 1, y + 11, 2, 5, '#4b2e18');
-  R(x + 27, y + 11, 2, 5, '#4b2e18');
-  R(x, y + 9, 30, 1, '#8a5a32');
-  R(x + 4, y - 6, 18, 15, '#c8bea0');
-  R(x + 4, y - 6, 18, 1, '#e0d8bc');
-  R(x + 21, y - 6, 1, 15, '#9a9078');
-  R(x + 6, y - 4, 14, 10, '#0a140c');
+  fillRect(x, y + 9, 30, 2, '#6b4426');
+  fillRect(x + 1, y + 11, 2, 5, '#4b2e18');
+  fillRect(x + 27, y + 11, 2, 5, '#4b2e18');
+  fillRect(x, y + 9, 30, 1, '#8a5a32');
+  fillRect(x + 4, y - 6, 18, 15, '#c8bea0');
+  fillRect(x + 4, y - 6, 18, 1, '#e0d8bc');
+  fillRect(x + 21, y - 6, 1, 15, '#9a9078');
+  fillRect(x + 6, y - 4, 14, 10, '#0a140c');
   const on = tm && !tm.locked,
     fl = (frame >> 2) % 9 === 0 ? 0.7 : 1;
   if (on) {
     ctx.globalAlpha = fl;
-    R(x + 7, y - 3, 8, 1, '#33ff66');
-    R(x + 7, y - 1, 5, 1, '#33ff66');
-    R(x + 7, y + 1, tm.solved ? 3 : 9, 1, '#33ff66');
-    if (!tm.solved && (frame >> 4) % 2) R(x + 7, y + 3, 2, 1, '#33ff66');
-    if (tm.solved) R(x + 7, y + 3, 6, 1, '#9ff0a0');
+    fillRect(x + 7, y - 3, 8, 1, '#33ff66');
+    fillRect(x + 7, y - 1, 5, 1, '#33ff66');
+    fillRect(x + 7, y + 1, tm.solved ? 3 : 9, 1, '#33ff66');
+    if (!tm.solved && (frame >> 4) % 2) fillRect(x + 7, y + 3, 2, 1, '#33ff66');
+    if (tm.solved) fillRect(x + 7, y + 3, 6, 1, '#9ff0a0');
     ctx.globalAlpha = 1;
   } else {
-    R(x + 12, y, 2, 1, '#2a3a2a');
+    fillRect(x + 12, y, 2, 1, '#2a3a2a');
   }
-  R(x + 23, y + 5, 6, 4, '#d8d0b4');
-  R(x + 23, y + 5, 6, 1, '#efe8d0');
-  R(x + 5, y + 8, 14, 1, '#a89c80');
+  fillRect(x + 23, y + 5, 6, 4, '#d8d0b4');
+  fillRect(x + 23, y + 5, 6, 1, '#efe8d0');
+  fillRect(x + 5, y + 8, 14, 1, '#a89c80');
 }
 function drawLever(d) {
   const x = d.tx * TILE_SIZE,
     y = d.ty * TILE_SIZE;
-  R(x + 4, y + 13, 8, 3, '#5e6670');
-  R(x + 4, y + 13, 8, 1, '#8f99a3');
+  fillRect(x + 4, y + 13, 8, 3, '#5e6670');
+  fillRect(x + 4, y + 13, 8, 1, '#8f99a3');
   ctx.save();
   ctx.translate(x + 8, y + 14);
   ctx.rotate(d.on ? 0.7 : -0.7);
-  R(-1, -10, 2, 10, '#3a3236');
-  R(-2, -12, 4, 3, '#c0392b');
-  R(-1, -12, 1, 1, '#ff8a7a');
+  fillRect(-1, -10, 2, 10, '#3a3236');
+  fillRect(-2, -12, 4, 3, '#c0392b');
+  fillRect(-1, -12, 1, 1, '#ff8a7a');
   ctx.restore();
 }
 function drawWButton(d) {
   const x = d.tx * TILE_SIZE + (d.sx < 0 ? 0 : 12),
     y = d.ty * TILE_SIZE + 5;
-  R(x, y, 4, 7, '#5e6670');
-  R(x + (d.sx < 0 ? 1 : 0), y + 2, 3, 3, d.on ? '#5a8a3a' : '#c0392b');
-  if (!d.on && (frame >> 5) % 2) R(x + (d.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
+  fillRect(x, y, 4, 7, '#5e6670');
+  fillRect(x + (d.sx < 0 ? 1 : 0), y + 2, 3, 3, d.on ? '#5a8a3a' : '#c0392b');
+  if (!d.on && (frame >> 5) % 2) fillRect(x + (d.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
 }
 function secretsLight(hole, glows) {
   for (const tm of terms) {

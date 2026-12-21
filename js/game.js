@@ -1559,13 +1559,13 @@ function drawFood(f) {
     const spent = f.cd > 0,
       cap = spent ? '#6a4a8a' : '#9a5ad8',
       sw = spent ? 0 : Math.round(Math.sin(frame * 0.05 + f.ph));
-    R(x + 4, y + 5, 2, 4, '#efe8dc');
-    R(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
-    R(x + 2, y + 2 + (spent ? 1 : 0) + sw * 0, 6, 1, cap);
+    fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
+    fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
+    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sw * 0, 6, 1, cap);
     if (!spent) {
-      R(x + 3, y + 1, 4, 1, cap);
-      R(x + 3, y + 3, 1, 1, '#e8c8ff');
-      R(x + 6, y + 2, 1, 1, '#e8c8ff');
+      fillRect(x + 3, y + 1, 4, 1, cap);
+      fillRect(x + 3, y + 3, 1, 1, '#e8c8ff');
+      fillRect(x + 6, y + 2, 1, 1, '#e8c8ff');
       if (((frame + f.ph * 40) | 0) % 50 === 0)
         parts.push({
           x: x + 5,
@@ -1581,17 +1581,17 @@ function drawFood(f) {
     }
   } else if (f.kind === 'mushR') {
     const cap = '#d83a2a';
-    R(x + 4, y + 5, 2, 4, '#efe8dc');
-    R(x + 1, y + 3, 8, 2, cap);
-    R(x + 2, y + 2, 6, 1, cap);
-    R(x + 3, y + 1, 4, 1, cap);
-    R(x + 3, y + 3, 1, 1, '#fff');
-    R(x + 6, y + 2, 1, 1, '#fff');
+    fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
+    fillRect(x + 1, y + 3, 8, 2, cap);
+    fillRect(x + 2, y + 2, 6, 1, cap);
+    fillRect(x + 3, y + 1, 4, 1, cap);
+    fillRect(x + 3, y + 3, 1, 1, '#fff');
+    fillRect(x + 6, y + 2, 1, 1, '#fff');
   } else {
     const b = f.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
-    R(x, y + 5, 10, 4, '#3e6a2a');
-    R(x + 1, y + 4, 8, 2, '#4f7a32');
-    R(x + 4, y + 3, 2, 2, '#5e9238');
+    fillRect(x, y + 5, 10, 4, '#3e6a2a');
+    fillRect(x + 1, y + 4, 8, 2, '#4f7a32');
+    fillRect(x + 4, y + 3, 2, 2, '#5e9238');
     for (const [bx, by] of [
       [1, 5],
       [4, 6],
@@ -1599,7 +1599,7 @@ function drawFood(f) {
       [3, 4],
       [8, 7],
     ])
-      R(x + bx, y + by, 1, 1, b);
+      fillRect(x + bx, y + by, 1, 1, b);
   }
 }
 function clickInteract() {
@@ -2056,19 +2056,19 @@ function drawSnake(s) {
   for (let i = 0; i < 7; i++) {
     const x = -8 + i * 2,
       w = Math.sin(s.anim * 0.25 - i * 0.9) * (s.st === 'slither' ? 1 : 0.4);
-    R(x, -3 + w, 2, 3, i % 2 ? c1 : c2);
-    if (i % 3 === 1) R(x, -3 + w, 1, 1, c3);
+    fillRect(x, -3 + w, 2, 3, i % 2 ? c1 : c2);
+    if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, c3);
   }
-  R(5, -4 - up, 4, 3, c1);
-  R(6, -4 - up, 3, 1, c2);
-  R(8, -3 - up, 1, 1, '#1a1410');
+  fillRect(5, -4 - up, 4, 3, c1);
+  fillRect(6, -4 - up, 3, 1, c2);
+  fillRect(8, -3 - up, 1, 1, '#1a1410');
   if ((s.anim >> 3) % 3 === 0 || s.st !== 'slither') {
-    R(9, -2 - up, 2, 1, '#e2483d');
-    R(11, -3 - up, 1, 1, '#e2483d');
-    R(11, -1 - up, 1, 1, '#e2483d');
+    fillRect(9, -2 - up, 2, 1, '#e2483d');
+    fillRect(11, -3 - up, 1, 1, '#e2483d');
+    fillRect(11, -1 - up, 1, 1, '#e2483d');
   }
   if (up) {
-    R(4, -2 - up, 2, up, c2);
+    fillRect(4, -2 - up, 2, up, c2);
   }
   ctx.restore();
 }

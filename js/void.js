@@ -530,8 +530,8 @@ const DEMON_DRAW = {
   scythe: p => {
     const k = p.scy > 0 ? (14 - p.scy) / 14 : 0;
     ctx.rotate(-1.2 + k * 2.4);
-    R(0, -1, 3, 3, '#e2b48a');
-    R(2, -0.5, 14, 1.6, '#3a2a2a');
+    fillRect(0, -1, 3, 3, '#e2b48a');
+    fillRect(2, -0.5, 14, 1.6, '#3a2a2a');
     ctx.fillStyle = '#d8d8e8';
     ctx.beginPath();
     ctx.moveTo(15, -1);
@@ -547,11 +547,11 @@ const DEMON_DRAW = {
     }
   },
   hellgun: p => {
-    R(2, -1, 8, 2, '#2a1a1a');
-    R(2, 0, 2, 3, '#4a1a10');
-    R(9, -1, 2, 1, '#5a1010');
-    R(5, -1, 2, 1, '#ff3a2a');
-    if (p.wcd > 28) R(11, -2, 3, 3, '#ff6a2a');
+    fillRect(2, -1, 8, 2, '#2a1a1a');
+    fillRect(2, 0, 2, 3, '#4a1a10');
+    fillRect(9, -1, 2, 1, '#5a1010');
+    fillRect(5, -1, 2, 1, '#ff3a2a');
+    if (p.wcd > 28) fillRect(11, -2, 3, 3, '#ff6a2a');
   },
   bonebow: p => {
     ctx.strokeStyle = '#e8e0d0';
@@ -574,7 +574,7 @@ function drawDemonShot(s) {
     ctx.beginPath();
     ctx.arc(s.x, s.y, 2.5, 0, 7);
     ctx.fill();
-    R(s.x - 1, s.y - 1, 2, 2, '#fff1b0');
+    fillRect(s.x - 1, s.y - 1, 2, 2, '#fff1b0');
     if (frame % 2 === 0)
       parts.push({
         x: s.x,
@@ -594,10 +594,10 @@ function drawDemonShot(s) {
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(a);
-    R(-9, -0.5, 9, 1, '#e8e0d0');
-    R(0, -1, 2, 2, '#c8c0b0');
-    R(-10, -1.5, 2, 1, '#a02a3a');
-    R(-10, 0.5, 2, 1, '#a02a3a');
+    fillRect(-9, -0.5, 9, 1, '#e8e0d0');
+    fillRect(0, -1, 2, 2, '#c8c0b0');
+    fillRect(-10, -1.5, 2, 1, '#a02a3a');
+    fillRect(-10, 0.5, 2, 1, '#a02a3a');
     ctx.restore();
     return true;
   }
@@ -706,9 +706,9 @@ function drawShamanDeco(d) {
         const hx = x + 3 + i * 5,
           len = 6 + ((i + v) % 3) * 2,
           o = Math.round(sw * (i - 1) * 0.5);
-        R(hx, y, 1, 3, '#6a5030');
-        R(hx - 1 + o, y + 3, 3, len, ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + v) % 3]);
-        R(hx + o, y + 3 + len, 1, 2, '#8a7a40');
+        fillRect(hx, y, 1, 3, '#6a5030');
+        fillRect(hx - 1 + o, y + 3, 3, len, ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + v) % 3]);
+        fillRect(hx + o, y + 3 + len, 1, 2, '#8a7a40');
       }
       break;
     }
@@ -717,29 +717,29 @@ function drawShamanDeco(d) {
         const cx = x + 3 + i * 3,
           len = 5 + (i % 2) * 3,
           o = Math.round(Math.sin(frame * 0.05 + i) * 0.8);
-        R(cx, y, 1, len, '#5a4a3a');
-        R(cx - 1 + o, y + len, 2, 3, '#e8e0d0');
+        fillRect(cx, y, 1, len, '#5a4a3a');
+        fillRect(cx - 1 + o, y + len, 2, 3, '#e8e0d0');
       }
       break;
     }
     case 'mask': {
-      R(x + 3, y + 1, 10, 13, '#7a4a24');
-      R(x + 4, y + 2, 8, 11, '#a86a34');
-      R(x + 5, y + 5, 2, 2, '#1a0a04');
-      R(x + 9, y + 5, 2, 2, '#1a0a04');
-      R(x + 7, y + 8, 2, 2, '#5a2a14');
-      R(x + 5, y + 11, 6, 1, '#e8e0d0');
-      R(x + 2, y + 3, 1, 6, '#c84a2a');
-      R(x + 13, y + 3, 1, 6, '#2a6ac8');
-      R(x + 7, y, 2, 2, '#e8c050');
+      fillRect(x + 3, y + 1, 10, 13, '#7a4a24');
+      fillRect(x + 4, y + 2, 8, 11, '#a86a34');
+      fillRect(x + 5, y + 5, 2, 2, '#1a0a04');
+      fillRect(x + 9, y + 5, 2, 2, '#1a0a04');
+      fillRect(x + 7, y + 8, 2, 2, '#5a2a14');
+      fillRect(x + 5, y + 11, 6, 1, '#e8e0d0');
+      fillRect(x + 2, y + 3, 1, 6, '#c84a2a');
+      fillRect(x + 13, y + 3, 1, 6, '#2a6ac8');
+      fillRect(x + 7, y, 2, 2, '#e8c050');
       break;
     }
     case 'potions': {
-      R(x, y + 12, 16, 2, '#5a3a20');
+      fillRect(x, y + 12, 16, 2, '#5a3a20');
       for (let i = 0; i < 4; i++) {
         const c = ['#4ad06a', '#c84ad8', '#3a8ae8', '#e8a83a'][(i + v) % 4];
-        R(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), c);
-        R(x + 2 + i * 4, y + 5 + (i % 2), 1, 2, '#d8d0c0');
+        fillRect(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), c);
+        fillRect(x + 2 + i * 4, y + 5 + (i % 2), 1, 2, '#d8d0c0');
       }
       break;
     }
@@ -759,31 +759,31 @@ function drawShamanDeco(d) {
         );
         ctx.stroke();
       }
-      R(x + 4, y + 11, 8, 5, '#8a4a2a');
-      R(x + 4, y + 11, 8, 1, '#a86a3a');
+      fillRect(x + 4, y + 11, 8, 5, '#8a4a2a');
+      fillRect(x + 4, y + 11, 8, 1, '#a86a3a');
       break;
     }
     case 'skullcandle': {
-      R(x + 4, y + 9, 8, 6, '#d8d0c0');
-      R(x + 5, y + 11, 2, 2, '#1a1410');
-      R(x + 9, y + 11, 2, 2, '#1a1410');
-      R(x + 6, y + 14, 4, 1, '#b8b0a0');
-      R(x + 7, y + 5, 2, 4, '#e8e0c8');
+      fillRect(x + 4, y + 9, 8, 6, '#d8d0c0');
+      fillRect(x + 5, y + 11, 2, 2, '#1a1410');
+      fillRect(x + 9, y + 11, 2, 2, '#1a1410');
+      fillRect(x + 6, y + 14, 4, 1, '#b8b0a0');
+      fillRect(x + 7, y + 5, 2, 4, '#e8e0c8');
       const f = Math.sin(frame * 0.3 + d.tx);
-      R(x + 7, y + 2 + (f > 0 ? 1 : 0), 2, 3, '#ffb347');
-      R(x + 7, y + 2, 1, 1, '#fff1b0');
+      fillRect(x + 7, y + 2 + (f > 0 ? 1 : 0), 2, 3, '#ffb347');
+      fillRect(x + 7, y + 2, 1, 1, '#fff1b0');
       break;
     }
     case 'drum': {
-      R(x + 3, y + 8, 10, 8, '#8a4a2a');
-      R(x + 2, y + 7, 12, 2, '#e0d0b0');
-      for (let i = 0; i < 4; i++) R(x + 3 + i * 3, y + 10, 1, 5, '#3a2614');
+      fillRect(x + 3, y + 8, 10, 8, '#8a4a2a');
+      fillRect(x + 2, y + 7, 12, 2, '#e0d0b0');
+      for (let i = 0; i < 4; i++) fillRect(x + 3 + i * 3, y + 10, 1, 5, '#3a2614');
       break;
     }
     case 'incense': {
-      R(x + 6, y + 13, 4, 3, '#5a3a20');
-      R(x + 7, y + 8, 1, 5, '#3a2a1a');
-      R(x + 7, y + 7, 1, 1, '#ff6a2a');
+      fillRect(x + 6, y + 13, 4, 3, '#5a3a20');
+      fillRect(x + 7, y + 8, 1, 5, '#3a2a1a');
+      fillRect(x + 7, y + 7, 1, 1, '#ff6a2a');
       if (frame % 6 === 0)
         parts.push({
           x: x + 7.5,
@@ -840,30 +840,30 @@ function drawVoidDeco(d) {
       const n = (d.v || 1) * 4 + 2,
         o = Math.sin(frame * 0.02 + d.tx) * 1.5;
       for (let k = 0; k < n; k++)
-        R(Math.round(x + 7 + (o * k) / n), y + k * 4, 2, 3, k % 2 ? '#4a4a52' : '#6a6a74');
-      R(Math.round(x + 6 + o), y + n * 4, 4, 3, '#5a5a64');
+        fillRect(Math.round(x + 7 + (o * k) / n), y + k * 4, 2, 3, k % 2 ? '#4a4a52' : '#6a6a74');
+      fillRect(Math.round(x + 6 + o), y + n * 4, 4, 3, '#5a5a64');
       break;
     }
     case 'demonchest': {
       const op = demon && demon.open,
         gl = 0.6 + 0.4 * Math.sin(frame * 0.08);
-      R(x + 1, y + 5, 30, 11, '#1a0a0c');
-      R(x + 2, y + 6, 28, 9, '#2a1014');
-      R(x, y + 15, 32, 1, '#0a0406');
+      fillRect(x + 1, y + 5, 30, 11, '#1a0a0c');
+      fillRect(x + 2, y + 6, 28, 9, '#2a1014');
+      fillRect(x, y + 15, 32, 1, '#0a0406');
       for (let i = 0; i < 4; i++)
-        R(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${gl.toFixed(2)})`);
-      R(x - 2, y + 1, 4, 4, '#d8d0c0');
-      R(x + 30, y + 1, 4, 4, '#d8d0c0');
-      R(x - 3, y - 1, 2, 3, '#d8d0c0');
-      R(x + 33, y - 1, 2, 3, '#d8d0c0');
+        fillRect(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${gl.toFixed(2)})`);
+      fillRect(x - 2, y + 1, 4, 4, '#d8d0c0');
+      fillRect(x + 30, y + 1, 4, 4, '#d8d0c0');
+      fillRect(x - 3, y - 1, 2, 3, '#d8d0c0');
+      fillRect(x + 33, y - 1, 2, 3, '#d8d0c0');
       if (op) {
-        R(x + 2, y - 4, 28, 4, '#2a1014');
-        R(x + 4, y - 2, 24, 2, '#ff3a2a');
+        fillRect(x + 2, y - 4, 28, 4, '#2a1014');
+        fillRect(x + 4, y - 2, 24, 2, '#ff3a2a');
       } else {
-        R(x + 1, y + 2, 30, 4, '#3a141a');
-        R(x + 1, y + 2, 30, 1, '#5a1a22');
-        R(x + 14, y + 4, 4, 4, '#c8a030');
-        R(x + 15, y + 5, 2, 2, '#ff3a2a');
+        fillRect(x + 1, y + 2, 30, 4, '#3a141a');
+        fillRect(x + 1, y + 2, 30, 1, '#5a1a22');
+        fillRect(x + 14, y + 4, 4, 4, '#c8a030');
+        fillRect(x + 15, y + 5, 2, 2, '#ff3a2a');
       }
       break;
     }

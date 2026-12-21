@@ -361,24 +361,24 @@ function drawRaptor(f) {
   ctx.save();
   ctx.translate(x, y);
   if (f.face < 0) ctx.scale(-1, 1);
-  R(-10, -8, 6, 2, B);
-  R(-13, -9, 4, 2, B);
-  R(-15, -10, 3, 1, D); // tail
-  R(-5, -9, 9, 5, B);
-  R(-4, -5, 7, 1, L);
-  for (let k = 0; k < 3; k++) R(-4 + k * 3, -9, 1, 1, D); // body with stripes
-  R(3, -12, 3, 4, B);
-  R(4, -14, 6, 3, B);
-  R(9, -13, 2, 1, B);
-  R(5, -11, 5, 1, D);
-  R(7, -13, 1, 1, '#ff3a1a');
-  R(9, -11, 1, 1, '#efe8dc'); // neck, head, eye, teeth
-  R(3, -6, 2, 1, D);
-  R(4, -5, 1, 1, '#efe8dc'); // little arm and claw
-  R(-3 + run, -4, 2, 4, D);
-  R(1 - run, -4, 2, 4, D);
-  R(-3 + run, 0, 3, 1, D);
-  R(1 - run, 0, 3, 1, D);
+  fillRect(-10, -8, 6, 2, B);
+  fillRect(-13, -9, 4, 2, B);
+  fillRect(-15, -10, 3, 1, D); // tail
+  fillRect(-5, -9, 9, 5, B);
+  fillRect(-4, -5, 7, 1, L);
+  for (let k = 0; k < 3; k++) fillRect(-4 + k * 3, -9, 1, 1, D); // body with stripes
+  fillRect(3, -12, 3, 4, B);
+  fillRect(4, -14, 6, 3, B);
+  fillRect(9, -13, 2, 1, B);
+  fillRect(5, -11, 5, 1, D);
+  fillRect(7, -13, 1, 1, '#ff3a1a');
+  fillRect(9, -11, 1, 1, '#efe8dc'); // neck, head, eye, teeth
+  fillRect(3, -6, 2, 1, D);
+  fillRect(4, -5, 1, 1, '#efe8dc'); // little arm and claw
+  fillRect(-3 + run, -4, 2, 4, D);
+  fillRect(1 - run, -4, 2, 4, D);
+  fillRect(-3 + run, 0, 3, 1, D);
+  fillRect(1 - run, 0, 3, 1, D);
   ctx.restore();
 }
 function drawRex(f) {
@@ -408,27 +408,27 @@ function drawRex(f) {
   ctx.beginPath();
   ctx.ellipse(0, -12, 8, 3, -0.1, 0, 7);
   ctx.fill();
-  for (let k = 0; k < 4; k++) R(-10 + k * 5, -23 + k, 2, 2, D);
+  for (let k = 0; k < 4; k++) fillRect(-10 + k * 5, -23 + k, 2, 2, D);
   // legs
-  R(-6 + step * 2, -10, 5, 10, D);
-  R(-7 + step * 2, -1, 7, 1, D);
-  R(1 - step * 2, -10, 5, 10, B);
-  R(0 - step * 2, -1, 7, 1, B);
+  fillRect(-6 + step * 2, -10, 5, 10, D);
+  fillRect(-7 + step * 2, -1, 7, 1, D);
+  fillRect(1 - step * 2, -10, 5, 10, B);
+  fillRect(0 - step * 2, -1, 7, 1, B);
   // tiny arms
-  R(8, -14, 3, 1, D);
-  R(10, -13, 1, 2, D);
+  fillRect(8, -14, 3, 1, D);
+  fillRect(10, -13, 1, 2, D);
   // head with jaw
-  R(6, -27, 13, 7, B);
-  R(16, -25, 4, 3, B);
-  R(10, -26, 2, 2, '#1a1410');
-  R(11, -26, 1, 1, '#ff5a1a');
+  fillRect(6, -27, 13, 7, B);
+  fillRect(16, -25, 4, 3, B);
+  fillRect(10, -26, 2, 2, '#1a1410');
+  fillRect(11, -26, 1, 1, '#ff5a1a');
   ctx.save();
   ctx.translate(8, -20);
   ctx.rotate(open * 0.5);
-  R(0, 0, 12, 3, D);
-  for (let k = 0; k < 5; k++) R(2 + k * 2, -1, 1, 1, '#efe8dc');
+  fillRect(0, 0, 12, 3, D);
+  for (let k = 0; k < 5; k++) fillRect(2 + k * 2, -1, 1, 1, '#efe8dc');
   ctx.restore();
-  for (let k = 0; k < 5; k++) R(8 + k * 2, -20, 1, 1, '#efe8dc');
+  for (let k = 0; k < 5; k++) fillRect(8 + k * 2, -20, 1, 1, '#efe8dc');
   ctx.restore();
 }
 function drawKnight(f) {
@@ -441,26 +441,26 @@ function drawKnight(f) {
   ctx.save();
   ctx.translate(x, y);
   if (f.face < 0) ctx.scale(-1, 1);
-  R(-3 + walk, -6, 3, 6, D);
-  R(1 - walk, -6, 3, 6, D);
-  R(-4, -14, 8, 8, A);
-  R(-4, -14, 8, 1, '#c8d0d8');
-  R(-1, -13, 2, 6, '#a02a2a'); // tabard stripe
-  R(-3, -19, 7, 5, A);
-  R(-1, -17, 5, 1, '#1a1410');
-  R(0, -21, 2, 2, '#c03030');
-  R(1, -22, 3, 1, '#c03030'); // helmet, visor, plume
-  R(-7, -14, 4, 7, '#7a4a24');
-  R(-6, -13, 2, 5, '#c8a030'); // shield
+  fillRect(-3 + walk, -6, 3, 6, D);
+  fillRect(1 - walk, -6, 3, 6, D);
+  fillRect(-4, -14, 8, 8, A);
+  fillRect(-4, -14, 8, 1, '#c8d0d8');
+  fillRect(-1, -13, 2, 6, '#a02a2a'); // tabard stripe
+  fillRect(-3, -19, 7, 5, A);
+  fillRect(-1, -17, 5, 1, '#1a1410');
+  fillRect(0, -21, 2, 2, '#c03030');
+  fillRect(1, -22, 3, 1, '#c03030'); // helmet, visor, plume
+  fillRect(-7, -14, 4, 7, '#7a4a24');
+  fillRect(-6, -13, 2, 5, '#c8a030'); // shield
   // sword: raised during the wind-up, swept down on the strike
   const sw = f.st === 'swing' ? (f.t < 20 ? -1.6 : f.t < 26 ? 0.6 : 0.2) : -0.3;
   ctx.save();
   ctx.translate(4, -11);
   ctx.rotate(sw);
-  R(0, -1, 2, 2, '#5a3a20');
-  R(2, -1, 1, 3, '#c8a030');
-  R(3, 0, 10, 1, '#e8eef4');
-  R(3, -1, 10, 1, '#b9c3cc');
+  fillRect(0, -1, 2, 2, '#5a3a20');
+  fillRect(2, -1, 1, 3, '#c8a030');
+  fillRect(3, 0, 10, 1, '#e8eef4');
+  fillRect(3, -1, 10, 1, '#b9c3cc');
   ctx.restore();
   ctx.restore();
 }
@@ -482,23 +482,23 @@ function drawMammoth(f) {
   ctx.beginPath();
   ctx.ellipse(-8, -20, 8, 5, 0, 0, 7);
   ctx.fill(); // body and hump
-  for (let k = 0; k < 12; k++) R(-15 + k * 2.5, -6 - (k % 3), 1, 4, D); // shaggy fur
-  R(-12 + step, -6, 5, 6, D);
-  R(-4 - step, -6, 5, 6, D);
-  R(4 + step, -6, 5, 6, D);
-  R(-12 + step, -1, 5, 1, '#2a1e14');
-  R(4 + step, -1, 5, 1, '#2a1e14');
+  for (let k = 0; k < 12; k++) fillRect(-15 + k * 2.5, -6 - (k % 3), 1, 4, D); // shaggy fur
+  fillRect(-12 + step, -6, 5, 6, D);
+  fillRect(-4 - step, -6, 5, 6, D);
+  fillRect(4 + step, -6, 5, 6, D);
+  fillRect(-12 + step, -1, 5, 1, '#2a1e14');
+  fillRect(4 + step, -1, 5, 1, '#2a1e14');
   ctx.beginPath();
   ctx.fillStyle = B;
   ctx.ellipse(11, -16, 6, 6, 0, 0, 7);
   ctx.fill();
-  R(13, -18, 1, 1, '#1a1410');
-  R(7, -19, 4, 6, D); // head, eye, ear
+  fillRect(13, -18, 1, 1, '#1a1410');
+  fillRect(7, -19, 4, 6, D); // head, eye, ear
   ctx.save();
   ctx.translate(15, -13);
   ctx.rotate(sw);
-  R(-1, 0, 3, 9, B);
-  R(-1, 8, 3, 1, D);
+  fillRect(-1, 0, 3, 9, B);
+  fillRect(-1, 8, 3, 1, D);
   ctx.restore(); // trunk
   ctx.strokeStyle = '#efe8d8';
   ctx.lineWidth = 2;
@@ -507,8 +507,8 @@ function drawMammoth(f) {
   ctx.quadraticCurveTo(22, -6, 20, -16);
   ctx.stroke(); // tusk
   if (f.st === 'warn' && (frame >> 2) % 2) {
-    R(12, -24, 1, 3, '#ffda6a');
-    R(12, -20, 1, 1, '#ffda6a');
+    fillRect(12, -24, 1, 3, '#ffda6a');
+    fillRect(12, -20, 1, 1, '#ffda6a');
   }
   ctx.restore();
 }
@@ -523,27 +523,27 @@ function drawEraDeco(d) {
       ctx.beginPath();
       ctx.ellipse(ex + 1.5, ey + 3, 2.2, 3, 0, 0, 7);
       ctx.fill();
-      R(ex, ey + 2, 1, 1, '#8a8a6a');
+      fillRect(ex, ey + 2, 1, 1, '#8a8a6a');
     }
-    R(x, y + 14, 16, 2, '#6a5a3a');
+    fillRect(x, y + 14, 16, 2, '#6a5a3a');
     return true;
   }
   if (d.k === 'fossil') {
     const ox = d.sx < 0 ? x + 1 : x + 5;
     ctx.globalAlpha = 0.75;
-    R(ox, y + 8, 10, 1, '#d8d0c0');
-    for (let k = 0; k < 4; k++) R(ox + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
-    R(ox + 9, y + 6, 3, 3, '#d8d0c0');
+    fillRect(ox, y + 8, 10, 1, '#d8d0c0');
+    for (let k = 0; k < 4; k++) fillRect(ox + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
+    fillRect(ox + 9, y + 6, 3, 3, '#d8d0c0');
     ctx.globalAlpha = 1;
     return true;
   }
   if (d.k === 'bigbone') {
-    R(x - 4, y + 12, 24, 2, '#e8e0cc');
-    R(x - 6, y + 10, 4, 6, '#e8e0cc');
-    R(x + 18, y + 10, 4, 6, '#e8e0cc');
-    R(x + 2, y + 6, 2, 6, '#d8d0bc');
-    R(x + 8, y + 5, 2, 7, '#d8d0bc');
-    R(x + 14, y + 6, 2, 6, '#d8d0bc');
+    fillRect(x - 4, y + 12, 24, 2, '#e8e0cc');
+    fillRect(x - 6, y + 10, 4, 6, '#e8e0cc');
+    fillRect(x + 18, y + 10, 4, 6, '#e8e0cc');
+    fillRect(x + 2, y + 6, 2, 6, '#d8d0bc');
+    fillRect(x + 8, y + 5, 2, 7, '#d8d0bc');
+    fillRect(x + 14, y + 6, 2, 6, '#d8d0bc');
     return true;
   }
   return false;
