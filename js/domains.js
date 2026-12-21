@@ -17,8 +17,8 @@ function pickDomain(layer) {
   if (debugOptions && debugOptions.domain) return debugOptions.domain;
   if (debugOptions) return null;
   if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
-  const q = Math.random();
-  return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
+  const roll = Math.random();
+  return roll < 0.11 ? 'philo' : roll < 0.22 ? 'fisher' : roll < 0.29 ? 'traveler' : null;
 }
 // Domain ground: gentle hills around this row, with flat spots for the arrival and the exit door.
 const DOMAIN_GROUND_ROW = 26;
@@ -227,45 +227,50 @@ function updateDomain() {
 
 /* ------------------------------------------------ the bottom of the world */
 function buildBottom() {
-  const ex = Math.round(door.x / TILE_SIZE),
-    ey = Math.round((door.y + 24) / TILE_SIZE) - 1;
+  const doorX = Math.round(door.x / TILE_SIZE),
+    doorY = Math.round((door.y + 24) / TILE_SIZE) - 1;
   door = { x: -999, y: -999, w: 0, h: 0 };
-  for (let y = ey + 1; y < MAP_HEIGHT; y++) {
-    grid[tileIndex(ex, y)] = AIR;
-    protectedTiles[tileIndex(ex, y)] = 1;
-    for (const x of [ex - 1, ex + 1]) grid[tileIndex(x, y)] = GRANITE;
+  for (let y = doorY + 1; y < MAP_HEIGHT; y++) {
+    grid[tileIndex(doorX, y)] = AIR;
+    protectedTiles[tileIndex(doorX, y)] = 1;
+    for (const x of [doorX - 1, doorX + 1]) grid[tileIndex(x, y)] = GRANITE;
   }
-  for (let x = ex - 2; x <= ex + 2; x++) {
-    if (!isSolid(x, ey + 1) && x !== ex) grid[tileIndex(x, ey + 1)] = GRANITE;
+  for (let x = doorX - 2; x <= doorX + 2; x++) {
+    if (!isSolid(x, doorY + 1) && x !== doorX) grid[tileIndex(x, doorY + 1)] = GRANITE;
   }
-  decos = decos.filter(deco => Math.abs(deco.tx - ex) > 1 || deco.ty < ey);
-  decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
-  bottom = { tx: ex, cx: ex * TILE_SIZE + 8, y0: (ey + 1) * TILE_SIZE, ybot: MAP_HEIGHT * TILE_SIZE };
+  decos = decos.filter(deco => Math.abs(deco.tx - doorX) > 1 || deco.ty < doorY);
+  decos.push({ tx: doorX - 1, ty: doorY, k: 'goldhole', sx: 0, sy: 1 });
+  bottom = {
+    tx: doorX,
+    cx: doorX * TILE_SIZE + 8,
+    y0: (doorY + 1) * TILE_SIZE,
+    ybot: MAP_HEIGHT * TILE_SIZE,
+  };
 }
 function drawGoldHole(deco) {
   if (!bottom) return true;
   const x = bottom.cx,
     y0 = bottom.y0,
     y1 = bottom.ybot,
-    p = 0.7 + 0.3 * Math.sin(frame * 0.05);
+    pulse = 0.7 + 0.3 * Math.sin(frame * 0.05);
   const gradient = ctx.createLinearGradient(0, y0, 0, y1);
   gradient.addColorStop(0, 'rgba(255,220,120,0)');
-  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
-  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
+  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * pulse})`);
+  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * pulse})`);
   ctx.fillStyle = gradient;
   ctx.fillRect(x - 8, y0, 16, y1 - y0);
-  const hg = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
-  hg.addColorStop(0, `rgba(255,235,160,${0.5 * p})`);
-  hg.addColorStop(1, 'rgba(255,220,120,0)');
-  ctx.fillStyle = hg;
+  const holeGlow = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
+  holeGlow.addColorStop(0, `rgba(255,235,160,${0.5 * pulse})`);
+  holeGlow.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = holeGlow;
   ctx.fillRect(x - 14, y0 - 14, 28, 28);
   for (let k = 0; k < 6; k++) {
-    const sx = x + Math.sin(frame * 0.03 + k * 1.7) * 5,
-      sy = y1 - ((frame * 0.6 + k * 40) % (y1 - y0));
+    const sparkX = x + Math.sin(frame * 0.03 + k * 1.7) * 5,
+      sparkY = y1 - ((frame * 0.6 + k * 40) % (y1 - y0));
     if ((frame + k * 7) % 30 < 20) {
       ctx.fillStyle = 'rgba(255,250,220,.9)';
-      ctx.fillRect(sx, sy, 1, 1);
-      ctx.fillRect(sx - 1, sy, 3, 0.5);
+      ctx.fillRect(sparkX, sparkY, 1, 1);
+      ctx.fillRect(sparkX - 1, sparkY, 3, 0.5);
     }
   }
   return true;
@@ -284,22 +289,22 @@ function bottomLight(hole, glows) {
 /* ------------------------------------------------ the end */
 TRACKS.ending = {
   bpm: 92,
-  step(t, b, M) {
-    const eighth = M.eighth;
-    const CH = [
+  step(time, beat, music) {
+    const eighth = music.eighth;
+    const chords = [
       [60, 64, 67, 72],
       [57, 60, 64, 69],
       [53, 57, 60, 65],
       [55, 59, 62, 67],
     ];
-    const ci = Math.floor(b / 8) % 4;
-    if (b % 8 === 0) {
-      M.pad(t, CH[ci], eighth * 8, 'triangle', 0.02, 1600);
-      M.bassN(t, CH[ci][0] - 12, eighth * 8, 0.05, true);
+    const chordIndex = Math.floor(beat / 8) % 4;
+    if (beat % 8 === 0) {
+      music.pad(time, chords[chordIndex], eighth * 8, 'triangle', 0.02, 1600);
+      music.bassN(time, chords[chordIndex][0] - 12, eighth * 8, 0.05, true);
     }
-    M.box(t, CH[ci][[0, 1, 2, 3, 2, 1, 2, 3][b % 8]] + 12);
-    if (b % 4 === 2) M.harp(t, CH[ci][3] + 12);
-    if (b % 16 === 0) M.harp(t, CH[ci][0] + 24);
+    music.box(time, chords[chordIndex][[0, 1, 2, 3, 2, 1, 2, 3][beat % 8]] + 12);
+    if (beat % 4 === 2) music.harp(time, chords[chordIndex][3] + 12);
+    if (beat % 16 === 0) music.harp(time, chords[chordIndex][0] + 24);
   },
   tension: false,
 };
