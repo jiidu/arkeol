@@ -956,26 +956,19 @@ function placeWolves(gen) {
     )
       continue;
     if (!isAirOverFloor(x + 1, y) && !isAirOverFloor(x - 1, y)) continue;
-    foes.push({
-      type: 'wolf',
-      x: x * TILE_SIZE + 1,
-      y: (y + 1) * TILE_SIZE - 11.001,
-      w: 14,
-      h: 11,
-      vx: 0,
-      vy: 0,
-      face: random() < 0.5 ? -1 : 1,
-      hp: 3,
-      st: 'idle',
-      cd: 0,
-      jcd: 0,
-      lost: 0,
-      anim: random() * 99,
-      hurt: 0,
-      dead: false,
-      howled: false,
-      turn: 60,
-    });
+    foes.push(
+      newFoe('wolf', x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - 11.001, 14, 11, {
+        face: random() < 0.5 ? -1 : 1,
+        hp: 3,
+        st: 'idle',
+        cd: 0,
+        jcd: 0,
+        lost: 0,
+        anim: random() * 99,
+        howled: false,
+        turn: 60,
+      })
+    );
     wc++;
   }
 }
@@ -1604,66 +1597,43 @@ function chapterName(l) {
     (l > a.length ? ' ' + 'II III IV V'.split(' ')[Math.min(3, Math.floor((l - 1) / a.length) - 1)] : '')
   );
 }
+// Every creature starts at rest and unhurt; the fields each kind adds come in `fields`.
+function newFoe(type, x, y, width, height, fields) {
+  return { type, x, y, w: width, h: height, vx: 0, vy: 0, hurt: 0, dead: false, ...fields };
+}
 function mkSnake(x, y) {
-  return {
-    type: 'snake',
-    x,
-    y,
-    w: 14,
-    h: 7,
-    vx: 0,
-    vy: 0,
+  return newFoe('snake', x, y, 14, 7, {
     face: Math.random() < 0.5 ? -1 : 1,
     hp: 2,
     st: 'slither',
     t: 0,
     cd: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     turn: 120,
-  };
+  });
 }
 function mkMummy(x, y) {
-  return {
-    type: 'mummy',
-    x,
-    y,
-    w: 10,
-    h: 16,
-    vx: 0,
-    vy: 0,
+  return newFoe('mummy', x, y, 10, 16, {
     face: Math.random() < 0.5 ? -1 : 1,
     hp: 4,
     st: 'patrol',
     cd: 0,
     lost: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     pause: 0,
     groan: 0,
-  };
+  });
 }
 function mkSpider(x, y, startState) {
-  return {
-    type: 'spider',
-    x,
-    y,
-    w: 12,
-    h: 9,
-    vx: 0,
-    vy: 0,
+  return newFoe('spider', x, y, 12, 9, {
     st: startState,
     hp: 2,
     cd: 60 + Math.random() * 120,
     hop: 30,
     anim: Math.random() * 99,
     face: 1,
-    dead: false,
     charge: 0,
-    hurt: 0,
-  };
+  });
 }
 function chooseRelic(r) {
   const rr = r || Math.random;

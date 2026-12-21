@@ -19,43 +19,25 @@ Object.assign(sfx, {
 });
 
 function mkAnt(x, y, fire) {
-  return {
-    type: 'ant',
-    x,
-    y,
-    w: 7,
-    h: 4,
-    vx: 0,
-    vy: 0,
+  return newFoe('ant', x, y, 7, 4, {
     st: 'walk',
     hp: 1,
     face: Math.random() < 0.5 ? -1 : 1,
     bite: 0,
     t: Math.random() * 99,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     fire,
-  };
+  });
 }
 function mkScorpion(x, y) {
-  return {
-    type: 'scorpion',
-    x,
-    y,
-    w: 14,
-    h: 8,
-    vx: 0,
-    vy: 0,
+  return newFoe('scorpion', x, y, 14, 8, {
     st: 'walk',
     hp: 3,
     face: Math.random() < 0.5 ? -1 : 1,
     t: 0,
     cd: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
-  };
+  });
 }
 
 function spawnBugs(layer, gen) {

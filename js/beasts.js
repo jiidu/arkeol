@@ -50,75 +50,43 @@ Object.assign(sfx, {
     setTimeout(() => tone(330, 0.5, 'sawtooth', 0.04, -60), 250);
   },
 });
-const mkRaptor = (x, y) => ({
-  type: 'raptor',
-  x,
-  y,
-  w: 12,
-  h: 10,
-  vx: 0,
-  vy: 0,
-  hp: 2,
-  st: 'roam',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
-const mkRex = (x, y) => ({
-  type: 'rex',
-  x,
-  y,
-  w: 28,
-  h: 26,
-  vx: 0,
-  vy: 0,
-  hp: 12,
-  st: 'roam',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: 0,
-  hurt: 0,
-  dead: false,
-  roared: false,
-});
-const mkKnight = (x, y) => ({
-  type: 'knight',
-  x,
-  y,
-  w: 10,
-  h: 18,
-  vx: 0,
-  vy: 0,
-  hp: 5,
-  st: 'guard',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
-const mkMammoth = (x, y) => ({
-  type: 'mammoth',
-  x,
-  y,
-  w: 32,
-  h: 24,
-  vx: 0,
-  vy: 0,
-  hp: 10,
-  st: 'graze',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
+const mkRaptor = (x, y) =>
+  newFoe('raptor', x, y, 12, 10, {
+    hp: 2,
+    st: 'roam',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
+const mkRex = (x, y) =>
+  newFoe('rex', x, y, 28, 26, {
+    hp: 12,
+    st: 'roam',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: 0,
+    roared: false,
+  });
+const mkKnight = (x, y) =>
+  newFoe('knight', x, y, 10, 18, {
+    hp: 5,
+    st: 'guard',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
+const mkMammoth = (x, y) =>
+  newFoe('mammoth', x, y, 32, 24, {
+    hp: 10,
+    st: 'graze',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
 
 function placeOnFloor(gen, w, h, far, count, mk) {
   const { ri, airFloor } = gen;

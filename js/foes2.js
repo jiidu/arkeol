@@ -48,14 +48,7 @@ const cellSolid = (x, y) => isSolid(Math.floor(x / TILE_SIZE), Math.floor(y / TI
 
 /* ------------------------------------------------ factories */
 function mkBat(x, y) {
-  return {
-    type: 'bat',
-    x: x - 2,
-    y,
-    w: 12,
-    h: 8,
-    vx: 0,
-    vy: 0,
+  return newFoe('bat', x - 2, y, 12, 8, {
     hx: x - 2,
     hy: y,
     st: 'sleep',
@@ -63,93 +56,55 @@ function mkBat(x, y) {
     t: 0,
     lost: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     face: 1,
-  };
+  });
 }
 function mkMimic(x, y) {
-  return {
-    type: 'mimic',
-    x,
-    y,
-    w: 12,
-    h: 11,
-    vx: 0,
-    vy: 0,
+  return newFoe('mimic', x, y, 12, 11, {
     st: 'disguise',
     hp: 4,
     t: 0,
     hop: 20,
     lost: 0,
     anim: Math.random() * 999,
-    hurt: 0,
-    dead: false,
     face: 1,
-  };
+  });
 }
 function mkWorm(x, y) {
-  return {
-    type: 'worm',
-    x,
-    y,
-    w: 12,
-    h: 12,
+  return newFoe('worm', x, y, 12, 12, {
     hx: x + 6,
     hy: y + 6,
-    vx: 0,
-    vy: 0,
     st: 'lurk',
     hp: 5,
     cd: 240,
     t: 0,
     trail: [],
     anim: 0,
-    hurt: 0,
-    dead: false,
     face: 1,
-  };
+  });
 }
 function mkFrog(x, y, pz) {
-  return {
-    type: 'frog',
-    x,
-    y,
-    w: 10,
-    h: 7,
-    vx: 0,
-    vy: 0,
+  return newFoe('frog', x, y, 10, 7, {
     st: 'idle',
     hp: pz ? 1 : 2,
     hop: 30 + Math.random() * 90,
     croak: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     face: Math.random() < 0.5 ? -1 : 1,
     pz,
-  };
+  });
 }
 function mkWisp(x, y) {
-  return {
-    type: 'wisp',
-    x,
-    y,
-    w: 8,
-    h: 8,
+  return newFoe('wisp', x, y, 8, 8, {
     hx: x,
     hy: y,
-    vx: 0,
-    vy: 0,
     st: 'drift',
     hp: 1,
     t: 0,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     face: 1,
     fade: 1,
-  };
+  });
 }
 
 function spawnExtraFoes(layer, gen) {

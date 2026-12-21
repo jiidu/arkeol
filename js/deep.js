@@ -416,24 +416,15 @@ function spawnDeep(layer, gen) {
 
 /* ================================================= the dragon */
 function mkDragon(x, y) {
-  return {
-    type: 'dragon',
-    x,
-    y,
-    w: 34,
-    h: 20,
-    vx: 0,
-    vy: 0,
+  return newFoe('dragon', x, y, 34, 20, {
     st: 'sleep',
     hp: 14,
     t: 0,
     cd: 120,
     side: 1,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     face: 1,
-  };
+  });
 }
 Object.assign(sfx, {
   roar: () => {
