@@ -303,6 +303,23 @@ TRACKS.ending = {
   },
   tension: false,
 };
+// The credits fade in from black and start rolling after this many milliseconds.
+const ENDING_ROLL_DELAY_MS = 3500;
+// Everyone met on the way down, in the order the credits name them.
+const ENDING_CAST = [
+  'coffee',
+  'fisher',
+  'harmonica',
+  'knitter',
+  'reader',
+  'stoic',
+  'hippie',
+  'soldier',
+  'traveler',
+  'alien',
+  'baker',
+];
+
 function startEnding() {
   if (ending || state !== 'play') return;
   ending = { t: 0 };
@@ -314,66 +331,63 @@ function startEnding() {
   const element = $('ending');
   element.hidden = false;
   element.classList.remove('roll');
+  // reading the width restarts the CSS fade, which would not run again otherwise
   void element.offsetWidth;
   element.classList.add('black');
+  playEndingMusic();
+  $('endRoll').innerHTML = endingCreditsHtml();
+  setTimeout(() => {
+    element.classList.add('roll');
+  }, ENDING_ROLL_DELAY_MS);
+  $('endBack').addEventListener('click', () => leaveEnding(element));
+}
+function playEndingMusic() {
   try {
     Music.play('ending');
   } catch (error) {
     // the ending must roll even without sound
     console.warn('Arkeol: could not start the ending music.', error);
   }
-  const C = (a, b) => `<p class="${b || ''}">${escapeHtml(a)}</p>`;
-  $('endRoll').innerHTML = [
-    C('ARKEOL', 'eTitle'),
-    C('Arkeol by JP Hakoluoto', 'eBy'),
+}
+function endingCreditsHtml() {
+  const line = (text, className) => `<p class="${className || ''}">${escapeHtml(text)}</p>`;
+  return [
+    line('ARKEOL', 'eTitle'),
+    line('Arkeol by JP Hakoluoto', 'eBy'),
     '<br>',
-    C(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
-    C(
+    line(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
+    line(
       inLanguage(
         'It was warm down there. It smelled of summer and coffee.',
         'Siellä oli lämmintä. Tuoksui kesältä ja kahvilta.'
       )
     ),
     '<br>',
-    C(inLanguage('With', 'Mukana'), 'eHead'),
-    ...[
-      'coffee',
-      'fisher',
-      'harmonica',
-      'knitter',
-      'reader',
-      'stoic',
-      'hippie',
-      'soldier',
-      'traveler',
-      'alien',
-      'baker',
-    ].map(k => C(tr(NPC_TITLE[k]))),
-    C(inLanguage('The merchant', 'Kauppias')),
-    C(inLanguage('The junk dealer', 'Romukauppias')),
+    line(inLanguage('With', 'Mukana'), 'eHead'),
+    ...ENDING_CAST.map(type => line(tr(NPC_TITLE[type]))),
+    line(inLanguage('The merchant', 'Kauppias')),
+    line(inLanguage('The junk dealer', 'Romukauppias')),
     '<br>',
-    C(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
-    C(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
-    C(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
-    C(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
+    line(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
+    line(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
+    line(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
+    line(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
     '<br>',
-    C(inLanguage('and you.', 'ja sinä.'), 'eYou'),
+    line(inLanguage('and you.', 'ja sinä.'), 'eYou'),
     '<br>',
     '<br>',
     `<button type="button" class="btn" id="endBack">${escapeHtml(inLanguage('Back to the surface', 'Takaisin pinnalle'))}</button>`,
   ].join('');
-  setTimeout(() => {
-    element.classList.add('roll');
-  }, 3500);
-  $('endBack').addEventListener('click', () => {
-    element.hidden = true;
-    element.classList.remove('roll', 'black');
-    ending = null;
-    bottom = null;
-    if (typeof unlock === 'function') unlock('theend');
-    recordRun();
-    toMenu();
-  });
+}
+// "Back to the surface": the run is recorded and the game returns to the menu.
+function leaveEnding(element) {
+  element.hidden = true;
+  element.classList.remove('roll', 'black');
+  ending = null;
+  bottom = null;
+  unlock('theend');
+  recordRun();
+  toMenu();
 }
 if (typeof ACHIEVEMENTS !== 'undefined')
   ACHIEVEMENTS.push({
