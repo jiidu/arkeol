@@ -90,15 +90,15 @@ function mkWorm(x, y) {
     face: 1,
   });
 }
-function mkFrog(x, y, pz) {
+function mkFrog(x, y, poisonous) {
   return newFoe('frog', x, y, 10, 7, {
     st: 'idle',
-    hp: pz ? 1 : 2,
+    hp: poisonous ? 1 : 2,
     hop: 30 + Math.random() * 90,
     croak: 0,
     anim: Math.random() * 99,
     face: Math.random() < 0.5 ? -1 : 1,
-    pz,
+    pz: poisonous,
   });
 }
 function mkWisp(x, y) {
@@ -652,8 +652,8 @@ function drawFrog(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
     air = !foe.onGround,
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2;
-  const body = hc ? '#fff' : foe.pz ? '#2a7ad8' : '#4a8a3a',
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2;
+  const body = hurtFlash ? '#fff' : foe.pz ? '#2a7ad8' : '#4a8a3a',
     belly = foe.pz ? '#f0a020' : '#a8c870',
     dark = foe.pz ? '#1a3a7a' : '#2e5a24';
   ctx.save();
@@ -708,50 +708,59 @@ const EXTRA_UPD = {
   wisp: updateWisp,
 };
 const EXTRA_KILL = {
-  frog: f => {
+  frog: foe => {
     sfx.squish();
-    particle(f.x + 5, f.y + 4, f.pz ? ['#2a7ad8', '#f0a020'] : ['#4a8a3a', '#a8c870'], 12, 1.8, 30, 0.2, 1);
-    addMoney(20, f.x + 5, f.y - 4, '#c8e8a0');
+    particle(
+      foe.x + 5,
+      foe.y + 4,
+      foe.pz ? ['#2a7ad8', '#f0a020'] : ['#4a8a3a', '#a8c870'],
+      12,
+      1.8,
+      30,
+      0.2,
+      1
+    );
+    addMoney(20, foe.x + 5, foe.y - 4, '#c8e8a0');
   },
-  bat: f => {
+  bat: foe => {
     sfx.squish();
-    particle(f.x + 4, f.y + 3, ['#4a3a42', '#2a2026', '#a02b24'], 10, 1.8, 30, 0.2, 1);
+    particle(foe.x + 4, foe.y + 3, ['#4a3a42', '#2a2026', '#a02b24'], 10, 1.8, 30, 0.2, 1);
     store.stats.bats = (store.stats.bats || 0) + 1;
-    addMoney(15, f.x + 4, f.y - 4, '#d9c8d0');
+    addMoney(15, foe.x + 4, foe.y - 4, '#d9c8d0');
     if (store.stats.bats >= 10) unlock('bat10');
   },
-  mimic: f => {
+  mimic: foe => {
     sfx.chomp();
-    particle(f.x + 6, f.y + 5, ['#a06a34', '#8a5a2c', '#f2c84b'], 18, 2.2, 40, 0.2, 1.5);
-    addMoney(80, f.x + 6, f.y - 6, '#ffe08a');
+    particle(foe.x + 6, foe.y + 5, ['#a06a34', '#8a5a2c', '#f2c84b'], 18, 2.2, 40, 0.2, 1.5);
+    addMoney(80, foe.x + 6, foe.y - 6, '#ffe08a');
     for (let k = 0; k < 3; k++)
-      addPickup('gold', f.x + 3, f.y, {
+      addPickup('gold', foe.x + 3, foe.y, {
         vx: rand(-1.4, 1.4),
         vy: rand(-3, -1.5),
         value: 60 + ((Math.random() * 5) | 0) * 10,
       });
-    dropMat('wood', f.x + 6, f.y + 2, 2);
+    dropMat('wood', foe.x + 6, foe.y + 2, 2);
     const locked = lockedRecipes();
     if (locked.length && Math.random() < 0.4)
-      addPickup('recipe', f.x + 2, f.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
+      addPickup('recipe', foe.x + 2, foe.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
     unlock('mimic1');
   },
-  worm: f => {
+  worm: foe => {
     sfx.wormRoar();
-    for (const [x, y] of f.trail.filter((_, i) => i % 4 === 0))
+    for (const [x, y] of foe.trail.filter((_, i) => i % 4 === 0))
       particle(x, y, ['#b8706a', '#8a4a46', '#e0a090'], 6, 2, 40, 0.2, 1.5);
-    addMoney(300, f.hx, f.hy - 8, '#ffd0c0');
-    dropMat('bone', f.hx, f.hy, 2);
+    addMoney(300, foe.hx, foe.hy - 8, '#ffd0c0');
+    dropMat('bone', foe.hx, foe.hy, 2);
     unlock('worm1');
     shake = Math.max(shake, 8);
   },
-  wisp: f => {
+  wisp: foe => {
     sfx.wispPop();
-    particle(f.x + 4, f.y + 4, ['#ffffff', '#c8fbff', '#7fe8ff'], 24, 2.4, 46, 0, 1);
-    addMoney(120, f.x + 4, f.y - 6, '#c8fbff');
-    dropMat('spores', f.x + 4, f.y + 4, 2);
+    particle(foe.x + 4, foe.y + 4, ['#ffffff', '#c8fbff', '#7fe8ff'], 24, 2.4, 46, 0, 1);
+    addMoney(120, foe.x + 4, foe.y - 6, '#c8fbff');
+    dropMat('spores', foe.x + 4, foe.y + 4, 2);
     if (player) player.dark = 0;
-    flashes.push({ x: f.x + 4, y: f.y + 4, life: 18, max: 18, r: 4 * TILE_SIZE });
+    flashes.push({ x: foe.x + 4, y: foe.y + 4, life: 18, max: 18, r: 4 * TILE_SIZE });
   },
 };
 
@@ -770,15 +779,15 @@ function drawBat(foe) {
     if (((frame + foe.anim * 10) | 0) % 200 < 30) fillRect(x - 2, y + 3, 1, 2, wing);
     return;
   }
-  const fl = Math.sin(frame * 0.55 + foe.anim),
-    wy = Math.round(fl * 3);
+  const flap = Math.sin(frame * 0.55 + foe.anim),
+    wingY = Math.round(flap * 3);
   ctx.fillStyle = wing;
-  for (const s of [-1, 1]) {
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(x + s, y + 3);
-    ctx.lineTo(x + s * 7, y + 1 - wy);
-    ctx.lineTo(x + s * 5, y + 4 - wy * 0.3);
-    ctx.lineTo(x + s * 3, y + 5);
+    ctx.moveTo(x + side, y + 3);
+    ctx.lineTo(x + side * 7, y + 1 - wingY);
+    ctx.lineTo(x + side * 5, y + 4 - wingY * 0.3);
+    ctx.lineTo(x + side * 3, y + 5);
     ctx.fill();
   }
   fillRect(x - 2, y + 2, 4, 4, body);
@@ -823,27 +832,27 @@ function drawMimic(foe) {
   ctx.restore();
 }
 function drawWorm(foe) {
-  const N = 11;
-  for (let k = N - 1; k >= 0; k--) {
-    const p = foe.trail[Math.min(k * 4, foe.trail.length - 1)];
-    if (!p) continue;
-    const [sx, sy] = p;
-    if (cellSolid(sx, sy)) continue;
-    const r = 6.5 - k * 0.38,
-      c = foe.hurt > 0 ? '#fff' : k % 2 ? '#b8706a' : '#a8605c';
-    ctx.fillStyle = c;
+  const segments = 11;
+  for (let k = segments - 1; k >= 0; k--) {
+    const point = foe.trail[Math.min(k * 4, foe.trail.length - 1)];
+    if (!point) continue;
+    const [segmentX, segmentY] = point;
+    if (cellSolid(segmentX, segmentY)) continue;
+    const radius = 6.5 - k * 0.38,
+      color = foe.hurt > 0 ? '#fff' : k % 2 ? '#b8706a' : '#a8605c';
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, 7);
+    ctx.arc(segmentX, segmentY, radius, 0, 7);
     ctx.fill();
     ctx.strokeStyle = '#5a2a2a';
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,220,210,.35)';
-    ctx.fillRect(sx - r * 0.5, sy - r * 0.7, r * 0.8, 1);
+    ctx.fillRect(segmentX - radius * 0.5, segmentY - radius * 0.7, radius * 0.8, 1);
     if (k === 0) {
       const angle = Math.atan2(foe.vy, foe.vx);
       ctx.save();
-      ctx.translate(sx, sy);
+      ctx.translate(segmentX, segmentY);
       ctx.rotate(angle);
       ctx.fillStyle = '#3a0a10';
       ctx.beginPath();
@@ -851,31 +860,31 @@ function drawWorm(foe) {
       ctx.fill();
       ctx.fillStyle = '#efe8dc';
       for (let i = 0; i < 8; i++) {
-        const b = (i / 8) * Math.PI * 2;
-        ctx.fillRect(3 + Math.cos(b) * 3.6 - 0.5, Math.sin(b) * 3.6 - 0.5, 1, 1);
+        const angle = (i / 8) * Math.PI * 2;
+        ctx.fillRect(3 + Math.cos(angle) * 3.6 - 0.5, Math.sin(angle) * 3.6 - 0.5, 1, 1);
       }
       ctx.restore();
     }
   }
 }
 function drawWisp(foe) {
-  const a = foe.fade,
+  const alpha = foe.fade,
     bob = Math.sin(frame * 0.035 + foe.anim) * 1.2,
     x = foe.x + 4,
     y = foe.y + 4 + bob,
     pul = 0.9 + Math.sin(frame * 0.05 + foe.anim) * 0.1;
   // a soft trail of fading light
-  (foe.trail || []).forEach((q, i) => {
+  (foe.trail || []).forEach((point, i) => {
     const k = 1 - i / 7;
-    ctx.fillStyle = `rgba(140,225,255,${(0.16 * k * a).toFixed(3)})`;
+    ctx.fillStyle = `rgba(140,225,255,${(0.16 * k * alpha).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(q[0], q[1] + bob, 2.6 * k + 0.6, 0, 7);
+    ctx.arc(point[0], point[1] + bob, 2.6 * k + 0.6, 0, 7);
     ctx.fill();
   });
   // halo
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, 11 * pul);
-  gradient.addColorStop(0, `rgba(190,245,255,${0.45 * a})`);
-  gradient.addColorStop(0.45, `rgba(110,210,255,${0.16 * a})`);
+  gradient.addColorStop(0, `rgba(190,245,255,${0.45 * alpha})`);
+  gradient.addColorStop(0.45, `rgba(110,210,255,${0.16 * alpha})`);
   gradient.addColorStop(1, 'rgba(80,180,255,0)');
   ctx.fillStyle = gradient;
   ctx.beginPath();
@@ -883,30 +892,30 @@ function drawWisp(foe) {
   ctx.fill();
   // flame-like body: a teardrop that leans against its motion
   const lean = clamp(-foe.vx * 2.5, -2.5, 2.5);
-  ctx.fillStyle = `rgba(200,248,255,${0.9 * a})`;
+  ctx.fillStyle = `rgba(200,248,255,${0.9 * alpha})`;
   ctx.beginPath();
   ctx.moveTo(x + lean, y - 7);
   ctx.quadraticCurveTo(x + 4.2, y - 1, x, y + 3.8);
   ctx.quadraticCurveTo(x - 4.2, y - 1, x + lean, y - 7);
   ctx.fill();
-  const c = ctx.createRadialGradient(x, y, 0, x, y, 3);
-  c.addColorStop(0, `rgba(255,255,255,${a})`);
-  c.addColorStop(1, `rgba(150,230,255,${0.6 * a})`);
-  ctx.fillStyle = c;
+  const core = ctx.createRadialGradient(x, y, 0, x, y, 3);
+  core.addColorStop(0, `rgba(255,255,255,${alpha})`);
+  core.addColorStop(1, `rgba(150,230,255,${0.6 * alpha})`);
+  ctx.fillStyle = core;
   ctx.beginPath();
   ctx.arc(x, y, 2.8, 0, 7);
   ctx.fill();
   // eyes that watch you when you are near
   if (player && Math.hypot(player.x - foe.x, player.y - foe.y) < 4 * TILE_SIZE && foe.st === 'drift') {
-    const lx = clamp((player.x - foe.x) / 40, -0.8, 0.8),
+    const lookX = clamp((player.x - foe.x) / 40, -0.8, 0.8),
       blink = ((frame + foe.anim * 7) | 0) % 200 < 6;
-    ctx.fillStyle = `rgba(20,50,80,${0.85 * a})`;
+    ctx.fillStyle = `rgba(20,50,80,${0.85 * alpha})`;
     if (blink) {
-      ctx.fillRect(x - 2.2 + lx, y, 1.6, 0.6);
-      ctx.fillRect(x + 0.8 + lx, y, 1.6, 0.6);
+      ctx.fillRect(x - 2.2 + lookX, y, 1.6, 0.6);
+      ctx.fillRect(x + 0.8 + lookX, y, 1.6, 0.6);
     } else {
-      ctx.fillRect(x - 2 + lx, y - 0.8, 1.2, 1.6);
-      ctx.fillRect(x + 1 + lx, y - 0.8, 1.2, 1.6);
+      ctx.fillRect(x - 2 + lookX, y - 0.8, 1.2, 1.6);
+      ctx.fillRect(x + 1 + lookX, y - 0.8, 1.2, 1.6);
     }
   }
 }
