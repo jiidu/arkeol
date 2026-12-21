@@ -8,80 +8,76 @@
 let inDebug = false,
   debugOptions = null; // forced options for the next generated layer {biome, era, shop, junk, bake, dragon}
 
-function debugDoors() {
-  const D = [];
-  // hall A: every layer
-  for (let n = 1; n <= 15; n++)
-    D.push({
-      hall: 0,
-      tag: '' + n,
-      label: () => inLanguage('Layer ', 'Kerros ') + n,
-      go: () => goLayer(n, null),
-    });
-  // hall B: biomes and eras
-  for (const [b, en, fi] of [
-    ['normal', 'Earth', 'Multa'],
-    ['hot', 'Hot', 'Kuuma'],
-    ['cold', 'Ice', 'Jää'],
-    ['moss', 'Moss', 'Sammal'],
-    ['shroom', 'Shrooms', 'Sienet'],
-    ['desert', 'Desert', 'Aavikko'],
-  ])
-    D.push({ hall: 1, label: () => inLanguage(en, fi), go: () => goLayer(4, { biome: b }) });
-  for (const [e, en, fi] of [
-    ['stone', 'Stone Age', 'Kivikausi'],
-    ['roman', 'Rome', 'Rooma'],
-    ['medieval', 'Middle Ages', 'Keskiaika'],
-    ['future', 'Future', 'Tulevaisuus'],
-    ['dino', 'Dinosaurs', 'Dinosaurukset'],
-  ])
-    D.push({ hall: 1, label: () => inLanguage(en, fi), go: () => goLayer(5, { era: e }) });
-  // hall C: people, beasts and the other side
-  D.push({
-    hall: 2,
-    label: () => inLanguage("Sabu's shop", 'Sabun kauppa'),
-    go: () => goLayer(3, { shop: 1 }),
-  });
-  D.push({
-    hall: 2,
-    label: () => inLanguage("Reijo's scrap", 'Reijon romu'),
-    go: () => goLayer(3, { junk: 1 }),
-  });
-  D.push({ hall: 2, label: () => inLanguage('Bakery', 'Leipomo'), go: () => goLayer(3, { bake: 1 }) });
-  D.push({ hall: 2, label: () => inLanguage('Dragon', 'Lohikäärme'), go: () => goLayer(9, { dragon: 1 }) });
-  D.push({
-    hall: 2,
-    label: () => inLanguage('The other side', 'Toinen puoli'),
-    go: () => {
-      state = 'play';
-      enterVoid({ tx: 0, ty: 0 });
-    },
-  });
-  D.push({
-    hall: 2,
-    label: () => inLanguage('Philosopher', 'Filosofi'),
-    go: () => goLayer(5, { domain: 'philo' }),
-  });
-  D.push({
-    hall: 2,
-    label: () => inLanguage('Fisher', 'Kalastaja'),
-    go: () => goLayer(5, { domain: 'fisher' }),
-  });
-  D.push({
-    hall: 2,
-    label: () => inLanguage('Traveller', 'Matkailija'),
-    go: () => goLayer(5, { domain: 'traveler' }),
-  });
-  D.push({ hall: 2, label: () => inLanguage('People', 'Ihmiset'), go: () => goLayer(6, { people: 1 }) });
-  D.push({ hall: 2, label: () => inLanguage('The bottom', 'Pohja'), go: () => goLayer(LAST_LAYER, null) });
-  D.push({
-    hall: 2,
-    label: () => inLanguage('Back to camp', 'Takaisin leiriin'),
-    go: () => goLayer(1, null),
-  });
-  return D;
-}
+// Hall B: one door per biome (on layer 4) and per lost era (on layer 5).
+const DEBUG_BIOME_DOORS = [
+  ['normal', 'Earth', 'Multa'],
+  ['hot', 'Hot', 'Kuuma'],
+  ['cold', 'Ice', 'Jää'],
+  ['moss', 'Moss', 'Sammal'],
+  ['shroom', 'Shrooms', 'Sienet'],
+  ['desert', 'Desert', 'Aavikko'],
+];
+const DEBUG_ERA_DOORS = [
+  ['stone', 'Stone Age', 'Kivikausi'],
+  ['roman', 'Rome', 'Rooma'],
+  ['medieval', 'Middle Ages', 'Keskiaika'],
+  ['future', 'Future', 'Tulevaisuus'],
+  ['dino', 'Dinosaurs', 'Dinosaurukset'],
+];
+// Hall C: people, beasts and the other side, as [English, Finnish, layer, layer options]. The
+// other side has no layer: its door opens the void instead. 'last' is the bottom layer, looked up
+// when the door is used because domains.js, which sets LAST_LAYER, loads after this file.
+const DEBUG_SPECIAL_DOORS = [
+  ["Sabu's shop", 'Sabun kauppa', 3, { shop: 1 }],
+  ["Reijo's scrap", 'Reijon romu', 3, { junk: 1 }],
+  ['Bakery', 'Leipomo', 3, { bake: 1 }],
+  ['Dragon', 'Lohikäärme', 9, { dragon: 1 }],
+  ['The other side', 'Toinen puoli', null, null],
+  ['Philosopher', 'Filosofi', 5, { domain: 'philo' }],
+  ['Fisher', 'Kalastaja', 5, { domain: 'fisher' }],
+  ['Traveller', 'Matkailija', 5, { domain: 'traveler' }],
+  ['People', 'Ihmiset', 6, { people: 1 }],
+  ['The bottom', 'Pohja', 'last', null],
+  ['Back to camp', 'Takaisin leiriin', 1, null],
+];
 
+// The doors of the three debug halls: every layer, then biomes and eras, then special places.
+function debugDoors() {
+  const doors = [];
+  for (let layer = 1; layer <= LAST_LAYER; layer++)
+    doors.push({
+      hall: 0,
+      tag: '' + layer,
+      label: () => inLanguage('Layer ', 'Kerros ') + layer,
+      go: () => goLayer(layer, null),
+    });
+  for (const [biomeName, english, finnish] of DEBUG_BIOME_DOORS)
+    doors.push({
+      hall: 1,
+      label: () => inLanguage(english, finnish),
+      go: () => goLayer(4, { biome: biomeName }),
+    });
+  for (const [eraName, english, finnish] of DEBUG_ERA_DOORS)
+    doors.push({
+      hall: 1,
+      label: () => inLanguage(english, finnish),
+      go: () => goLayer(5, { era: eraName }),
+    });
+  for (const [english, finnish, layer, options] of DEBUG_SPECIAL_DOORS)
+    doors.push({
+      hall: 2,
+      label: () => inLanguage(english, finnish),
+      go:
+        layer === null
+          ? enterVoidFromDebugHall
+          : () => goLayer(layer === 'last' ? LAST_LAYER : layer, options),
+    });
+  return doors;
+}
+function enterVoidFromDebugHall() {
+  state = 'play';
+  enterVoid({ tx: 0, ty: 0 });
+}
 const HALLS = [8, 18, 28]; // ceiling row of each hall; the floor is 4 rows below
 function openDebugRoom() {
   if (state !== 'play' || inVoid) return;
@@ -93,6 +89,7 @@ function openDebugRoom() {
     irisOpen(player.x + 5, player.y + 8, 40);
   });
 }
+// A hidden hall of doors to every layer, biome and dimension, for testing.
 function buildDebugRoom() {
   resetAtmosphere();
   level = 2;
@@ -101,6 +98,27 @@ function buildDebugRoom() {
   debugOptions = null;
   biome = 'normal';
   era = null;
+  resetTilesForDebugRoom();
+  clearPlacedThings();
+  clearMovingThings();
+  levelKills = 0;
+  door = { x: -999, y: -999, w: 0, h: 0 };
+  surface = null;
+  carveDebugHalls();
+  placeDebugDoors();
+  placePlayerInDebugHall();
+  showToast(
+    'DEBUG',
+    inLanguage(
+      'Doors to every layer, biome and dimension',
+      'Ovet kaikkiin kerroksiin, maailmoihin ja ulottuvuuksiin'
+    ),
+    inLanguage('Hidden hall', 'Salainen halli')
+  );
+  Music.play(levelTrack());
+}
+// Solid, protected stone everywhere, already explored, with a bedrock frame.
+function resetTilesForDebugRoom() {
   grid.fill(STONE);
   tileDamage.fill(0);
   tileWebs.fill(0);
@@ -110,12 +128,10 @@ function buildDebugRoom() {
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++)
       if (x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2) grid[tileIndex(x, y)] = BEDROCK;
-  clearPlacedThings();
-  clearMovingThings();
-  levelKills = 0;
-  door = { x: -999, y: -999, w: 0, h: 0 };
-  surface = null;
-  // three halls joined by a ladder shaft on the right, with a little light shaft above the entrance
+}
+// Three halls with brick floors, joined by a ladder shaft on the right, with a little shaft down
+// to the entrance.
+function carveDebugHalls() {
   for (const top of HALLS) {
     for (let y = top; y < top + 4; y++) for (let x = 3; x < MAP_WIDTH - 3; x++) grid[tileIndex(x, y)] = AIR;
     for (let x = 3; x < MAP_WIDTH - 3; x++) grid[tileIndex(x, top + 4)] = BRICK;
@@ -124,28 +140,34 @@ function buildDebugRoom() {
     for (const x of [MAP_WIDTH - 6, MAP_WIDTH - 5]) grid[tileIndex(x, y)] = AIR;
   for (let y = 2; y < HALLS[0]; y++) for (const x of [4, 5]) grid[tileIndex(x, y)] = AIR;
   shaft = { x: 4, y0: 2, y1: HALLS[0] - 1 };
+  const ladderLength = HALLS[2] + 4 - HALLS[0];
   ropes = [
     {
       tx: MAP_WIDTH - 6,
       top: HALLS[0],
-      len: HALLS[2] + 4 - HALLS[0],
-      cur: HALLS[2] + 4 - HALLS[0],
+      len: ladderLength,
+      cur: ladderLength,
       head: HALLS[0] * TILE_SIZE,
       lad: true,
     },
   ];
-  // doors, spaced along each hall, with torches between them
-  const D = debugDoors();
-  for (let h = 0; h < 3; h++) {
-    const list = D.filter(d => d.hall === h),
-      gap = list.length > 12 ? 3 : Math.floor((MAP_WIDTH - 16) / list.length);
-    list.forEach((d, i) => {
-      const tx = 8 + i * gap,
-        fy = HALLS[h] + 3;
-      decos.push({ tx, ty: fy, k: 'ddoor', sx: 0, sy: 1, dd: d });
-      if (i % 2 === 0) decos.push({ tx: tx + Math.floor(gap / 2), ty: fy, k: 'ftorch', sx: 0, sy: 1 });
+}
+// Doors spaced along each hall, with a torch after every other door.
+function placeDebugDoors() {
+  const doors = debugDoors();
+  for (let hall = 0; hall < HALLS.length; hall++) {
+    const hallDoors = doors.filter(door => door.hall === hall),
+      gap = hallDoors.length > 12 ? 3 : Math.floor((MAP_WIDTH - 16) / hallDoors.length),
+      floorRow = HALLS[hall] + 3;
+    hallDoors.forEach((door, i) => {
+      const x = 8 + i * gap;
+      decos.push({ tx: x, ty: floorRow, k: 'ddoor', sx: 0, sy: 1, dd: door });
+      if (i % 2 === 0) decos.push({ tx: x + Math.floor(gap / 2), ty: floorRow, k: 'ftorch', sx: 0, sy: 1 });
     });
   }
+}
+// At the entrance of the first hall, healed, with the camera on them.
+function placePlayerInDebugHall() {
   player.x = 4 * TILE_SIZE + 8;
   player.y = (HALLS[0] + 4) * TILE_SIZE - player.h - 0.01;
   player.vx = player.vy = 0;
@@ -157,15 +179,6 @@ function buildDebugRoom() {
   cam.x = player.x - viewWidth / 2;
   cam.y = player.y - viewHeight / 2;
   clampCam();
-  showToast(
-    'DEBUG',
-    inLanguage(
-      'Doors to every layer, biome and dimension',
-      'Ovet kaikkiin kerroksiin, maailmoihin ja ulottuvuuksiin'
-    ),
-    inLanguage('Hidden hall', 'Salainen halli')
-  );
-  Music.play(levelTrack());
 }
 function goLayer(layer, opts) {
   state = 'trans';
