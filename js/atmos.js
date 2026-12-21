@@ -19,8 +19,8 @@ BIOPAL.desert = [
 function spawnDesertDecor(gen) {
   if (biome !== 'desert' || inVoid) return;
   const { randomInt } = gen;
-  let c = 0;
-  for (let attempt = 0; attempt < 1200 && c < 14; attempt++) {
+  let placed = 0;
+  for (let attempt = 0; attempt < 1200 && placed < 14; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(4, MAP_HEIGHT - 3);
     if (
@@ -39,7 +39,7 @@ function spawnDesertDecor(gen) {
       sy: 1,
       v: randomInt(0, 3),
     });
-    c++;
+    placed++;
   }
 }
 
@@ -47,21 +47,21 @@ function spawnDesertDecor(gen) {
 function drawAtmosDeco(deco) {
   const x = deco.tx * TILE_SIZE,
     y = deco.ty * TILE_SIZE,
-    v = deco.v || 0;
+    variant = deco.v || 0;
   switch (deco.k) {
     case 'cactus': {
-      const g = '#4f8a4a',
-        l = '#6aaa5a';
-      fillRect(x + 6, y + 3, 4, 13, g);
-      fillRect(x + 7, y + 3, 1, 13, l);
-      if (v % 2 === 0) {
-        fillRect(x + 2, y + 7, 4, 2, g);
-        fillRect(x + 2, y + 4, 2, 4, g);
+      const leafColor = '#4f8a4a',
+        leafLight = '#6aaa5a';
+      fillRect(x + 6, y + 3, 4, 13, leafColor);
+      fillRect(x + 7, y + 3, 1, 13, leafLight);
+      if (variant % 2 === 0) {
+        fillRect(x + 2, y + 7, 4, 2, leafColor);
+        fillRect(x + 2, y + 4, 2, 4, leafColor);
       } else {
-        fillRect(x + 10, y + 8, 4, 2, g);
-        fillRect(x + 12, y + 5, 2, 4, g);
+        fillRect(x + 10, y + 8, 4, 2, leafColor);
+        fillRect(x + 12, y + 5, 2, 4, leafColor);
       }
-      if (v === 3) {
+      if (variant === 3) {
         fillRect(x + 7, y + 2, 2, 1, '#ff7aa0');
       }
       for (let k = 0; k < 4; k++) fillRect(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
@@ -83,13 +83,13 @@ function drawAtmosDeco(deco) {
       for (let k = 0; k < 5; k++) fillRect(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
       fillRect(x - 6, y + 6, 40, 4, '#7a4a24');
       fillRect(x - 6, y + 6, 40, 1, '#9a6a3a');
-      for (const wx of [x - 1, x + 27]) {
+      for (const wheelX of [x - 1, x + 27]) {
         ctx.fillStyle = '#5a3a1a';
         ctx.beginPath();
-        ctx.arc(wx, y + 12, 4, 0, 7);
+        ctx.arc(wheelX, y + 12, 4, 0, 7);
         ctx.fill();
-        fillRect(wx - 0.5, y + 8, 1, 8, '#3a2410');
-        fillRect(wx - 4, y + 11.5, 8, 1, '#3a2410');
+        fillRect(wheelX - 0.5, y + 8, 1, 8, '#3a2410');
+        fillRect(wheelX - 4, y + 11.5, 8, 1, '#3a2410');
       }
       fillRect(x + 6, y - 6, 10, 10, '#2a1e14');
       fillRect(x + 7, y - 5, 8, 8, '#c86a3a');
@@ -99,16 +99,16 @@ function drawAtmosDeco(deco) {
       return true;
     }
     case 'camel': {
-      const ch = (frame >> 4) % 2,
-        b = Math.sin(frame * 0.04) * 0.5;
+      const chew = (frame >> 4) % 2,
+        bob = Math.sin(frame * 0.04) * 0.5;
       fillRect(x - 6, y + 3, 18, 7, '#c89a5a');
-      fillRect(x - 3, y - 1 + b, 6, 4, '#c89a5a');
+      fillRect(x - 3, y - 1 + bob, 6, 4, '#c89a5a');
       fillRect(x + 5, y, 5, 4, '#c89a5a');
       fillRect(x + 11, y - 5, 3, 9, '#c89a5a');
       fillRect(x + 11, y - 8, 6, 4, '#c89a5a');
-      fillRect(x + 16, y - 6 + ch, 2, 1, '#8a6a3a');
+      fillRect(x + 16, y - 6 + chew, 2, 1, '#8a6a3a');
       fillRect(x + 14, y - 7, 1, 1, '#2a1e14');
-      for (const lx of [-5, -1, 5, 9]) fillRect(x + lx, y + 10, 2, 6, '#a87a40');
+      for (const legX of [-5, -1, 5, 9]) fillRect(x + legX, y + 10, 2, 6, '#a87a40');
       fillRect(x - 8, y + 4, 2, 4, '#a87a40');
       fillRect(x - 2, y + 2, 10, 2, '#c0392b');
       fillRect(x, y + 2, 2, 3, '#e0b040');
@@ -117,8 +117,8 @@ function drawAtmosDeco(deco) {
     case 'lanternpost': {
       fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
       fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
-      const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
-      fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
+      const flicker = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
+      fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * flicker) | 0},90,1)`);
       fillRect(x + 3, y - 7, 3, 1, '#3a3236');
       return true;
     }
@@ -154,8 +154,8 @@ function seedAtmos() {
   fogSeedLv = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
   fogs = [];
   dust = [];
-  const n = inTent ? 0 : domain ? 4 : 6 + Math.min(6, level >> 1);
-  for (let i = 0; i < n; i++)
+  const fogCount = inTent ? 0 : domain ? 4 : 6 + Math.min(6, level >> 1);
+  for (let i = 0; i < fogCount; i++)
     fogs.push({
       x: Math.random() * MAP_WIDTH * TILE_SIZE,
       y: (4 + Math.random() * (MAP_HEIGHT - 8)) * TILE_SIZE,
@@ -171,7 +171,7 @@ function drawAtmos(x0, x1, y0, y1) {
   if (state === 'menu' && !surface) return;
   const key = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
   if (key !== fogSeedLv) seedAtmos();
-  const C = FOG_COLORS[biome] || FOG_COLORS.normal,
+  const fogColor = FOG_COLORS[biome] || FOG_COLORS.normal,
     deep = Math.min(1, level / 10),
     pcx = player ? player.x + player.w / 2 : 0,
     pcy = player ? player.y + player.h / 2 : 0;
@@ -180,52 +180,53 @@ function drawAtmos(x0, x1, y0, y1) {
     fog.x += fog.vx;
     if (fog.x < -fog.r) fog.x = MAP_WIDTH * TILE_SIZE + fog.r;
     if (fog.x > MAP_WIDTH * TILE_SIZE + fog.r) fog.x = -fog.r;
-    const fy = fog.y + Math.sin(frame * 0.004 + fog.ph) * 10;
+    const fogY = fog.y + Math.sin(frame * 0.004 + fog.ph) * 10;
     if (
       fog.x + fog.r < cam.x ||
       fog.x - fog.r > cam.x + viewWidth ||
-      fy + fog.r < cam.y ||
-      fy - fog.r > cam.y + viewHeight
+      fogY + fog.r < cam.y ||
+      fogY - fog.r > cam.y + viewHeight
     )
       continue;
-    const a =
+    const alpha =
       fog.a *
       (0.6 + deep * 0.6) *
       (0.8 + 0.2 * Math.sin(frame * 0.01 + fog.ph)) *
       (biome === 'desert' || biome === 'cold' ? 0.6 : 1);
-    const gradient = ctx.createRadialGradient(fog.x, fy, 0, fog.x, fy, fog.r);
-    gradient.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
-    gradient.addColorStop(1, `rgba(${C},0)`);
+    const gradient = ctx.createRadialGradient(fog.x, fogY, 0, fog.x, fogY, fog.r);
+    gradient.addColorStop(0, `rgba(${fogColor},${alpha.toFixed(3)})`);
+    gradient.addColorStop(1, `rgba(${fogColor},0)`);
     ctx.fillStyle = gradient;
-    ctx.fillRect(fog.x - fog.r, fy - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
+    ctx.fillRect(fog.x - fog.r, fogY - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
   }
   // low mist that hugs the floors
   if (!inTent) {
-    const t = frame * 0.02;
+    const time = frame * 0.02;
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         if (grid[tileIndex(x, y)] !== AIR || !isSolid(x, y + 1) || openSkyTiles[tileIndex(x, y)]) continue;
-        const a = (0.05 + 0.04 * Math.sin(t + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
-        ctx.fillStyle = `rgba(${C},${a.toFixed(3)})`;
+        const alpha = (0.05 + 0.04 * Math.sin(time + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
+        ctx.fillStyle = `rgba(${fogColor},${alpha.toFixed(3)})`;
         ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
-        ctx.fillStyle = `rgba(${C},${(a * 0.5).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${fogColor},${(alpha * 0.5).toFixed(3)})`;
         ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 6, TILE_SIZE, 4);
       }
   }
   // dust motes that catch the lamp light
-  for (const m of dust) {
-    const wx =
+  for (const mote of dust) {
+    const moteX =
         cam.x +
-        ((((m.x * viewWidth + frame * 0.08 * m.z + Math.sin(frame * 0.01 + m.ph) * 6) % viewWidth) +
+        ((((mote.x * viewWidth + frame * 0.08 * mote.z + Math.sin(frame * 0.01 + mote.ph) * 6) % viewWidth) +
           viewWidth) %
           viewWidth),
-      wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
-    const distance = Math.hypot(wx - pcx, wy - pcy),
+      moteY =
+        cam.y + ((((mote.y * viewHeight + frame * 0.05 * mote.z) % viewHeight) + viewHeight) % viewHeight);
+    const distance = Math.hypot(moteX - pcx, moteY - pcy),
       lit = Math.max(0, 1 - distance / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
     if (lit <= 0.02 && !surface) continue;
-    const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
-    ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;
-    ctx.fillRect(wx, wy, m.z > 1 ? 1.5 : 1, m.z > 1 ? 1.5 : 1);
+    const alpha = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + mote.ph));
+    ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${alpha.toFixed(2)})`;
+    ctx.fillRect(moteX, moteY, mote.z > 1 ? 1.5 : 1, mote.z > 1 ? 1.5 : 1);
   }
   // now and then a little dust trickles from the ceiling
   if (!surface && !inTent && frame % 40 === 0 && player) {
@@ -240,7 +241,7 @@ function drawAtmos(x0, x1, y0, y1) {
           vy: rand(0.2, 0.5),
           life: 60,
           max: 60,
-          col: `rgba(${C},.6)`,
+          col: `rgba(${fogColor},.6)`,
           g: 0.01,
           sz: 1,
         });
