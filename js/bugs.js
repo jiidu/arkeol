@@ -90,7 +90,7 @@ function spawnBugs(layer, gen) {
 /* ants: wander, then swarm toward you and nip; easy to squash */
 function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, 0.3, 6);
   if (foe.bite > 0) foe.bite--;
   const chase =
     (sees && dist < 6 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 120 && (dx || dy));
@@ -133,7 +133,7 @@ function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
 /* scorpions: creep closer, raise the tail (that is your warning), then sting */
 function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, 0.3, 6);
   if (foe.cd > 0) foe.cd--;
   const near = Math.abs(dx) < 1.9 * TILE_SIZE && Math.abs(dy) < 14;
   if (foe.st === 'walk') {

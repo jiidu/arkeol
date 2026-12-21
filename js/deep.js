@@ -491,7 +491,7 @@ function updateDragon(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
 }
 function dragonSleep(foe, dist, sees, foeCenterX, foeCenterY) {
   foe.vx = 0;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, 0.3, 6);
   move(foe);
   if (foe.hitY) foe.vy = 0;
   // a puff of smoke from the nostrils

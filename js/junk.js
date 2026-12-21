@@ -289,7 +289,7 @@ function wearWeapon(w) {
 }
 function updateTossed() {
   for (const thrown of tossed) {
-    thrown.vy = Math.min(thrown.vy + 0.25, 6);
+    applyGravity(thrown, 0.25, 6);
     thrown.x += thrown.vx;
     thrown.y += thrown.vy;
     thrown.rot += thrown.vr;

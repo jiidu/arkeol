@@ -128,9 +128,6 @@ function spawnEraFoes(layer, gen) {
 }
 
 /* ------------------------------------------------ behaviour */
-const applyGravity = (foe, gravity = 0.32) => {
-  foe.vy = Math.min(foe.vy + gravity, 7);
-};
 const edgeAhead = foe => {
   const aheadX = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
     aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
@@ -147,7 +144,7 @@ function stompable(foe, stomper, foeCenterX, h, dmg) {
 }
 function updateRaptor(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe);
+  applyGravity(foe, 0.32, 7);
   if (foe.cd > 0) foe.cd--;
   const hunt = (sees && dist < 8 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 150 && (dx || dy));
   if (foe.onGround) {
@@ -178,7 +175,7 @@ function updateRaptor(foe, dx, dy, dist, sees, foeCenterX) {
 }
 function updateRex(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  applyGravity(foe, 0.35);
+  applyGravity(foe, 0.35, 7);
   if (foe.cd > 0) foe.cd--;
   const hunt =
     (sees && dist < 10 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 240 && (dx || dy));
@@ -237,7 +234,7 @@ function updateRex(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
 }
 function updateKnight(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe);
+  applyGravity(foe, 0.32, 7);
   if (foe.cd > 0) foe.cd--;
   const hunt = (sees && dist < 7 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 180 && (dx || dy));
   if (foe.st === 'swing') {
@@ -277,7 +274,7 @@ function updateKnight(foe, dx, dy, dist, sees, foeCenterX) {
 }
 function updateMammoth(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  applyGravity(foe, 0.35);
+  applyGravity(foe, 0.35, 7);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'graze') {
     if (foe.t % 240 === 0 && Math.random() < 0.5) foe.face *= -1;

@@ -996,7 +996,7 @@ function swim(holdingUp, cx, headUnderwater) {
     particle(cx, player.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
   }
   if (holdingUp) player.vy -= 0.12;
-  player.vy = Math.min(player.vy + 0.12, 1.5);
+  applyGravity(player, 0.12, 1.5);
   player.peak = player.y;
 }
 const GRAVITY = 0.33;
@@ -1010,7 +1010,7 @@ function jumpAndFall() {
   }
   // letting go of jump early makes a lower jump (a vent launch is not cut short)
   if (!held.jump && player.vy < -2 && !(player.launch > 0)) player.vy *= 0.84;
-  player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
+  applyGravity(player, GRAVITY, MAX_FALL_SPEED);
 }
 // Fall heights in tiles, measured from the highest point of the jump or fall.
 const HARD_LANDING_TILES = 3;
@@ -1796,7 +1796,7 @@ function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY)
 }
 function updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY) {
   const wet = inWaterAt(foeCenterX, foeCenterY);
-  spider.vy = Math.min(spider.vy + (wet ? 0.1 : 0.3), wet ? 1.5 : 7);
+  applyGravity(spider, wet ? 0.1 : 0.3, wet ? 1.5 : 7);
   if (spider.onGround) {
     spider.vx *= 0.8;
     spider.hop--;
@@ -1846,7 +1846,7 @@ const WOLF_GRAVITY = 0.33;
 const WOLF_MAX_FALL_SPEED = 7.5;
 function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX) {
   const wet = inWaterAt(foeCenterX, foeCenterY);
-  wolf.vy = Math.min(wolf.vy + (wet ? 0.1 : WOLF_GRAVITY), wet ? 1.6 : WOLF_MAX_FALL_SPEED);
+  applyGravity(wolf, wet ? 0.1 : WOLF_GRAVITY, wet ? 1.6 : WOLF_MAX_FALL_SPEED);
   wolf.jcd--;
   let threat = 0;
   if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, foeCenterX);
@@ -1963,7 +1963,7 @@ function wolfChase(wolf, dx, dy, sees) {
   return threat;
 }
 function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
-  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+  applyGravity(foe, 0.33, 7.5);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'slither') {
     if (
@@ -2142,7 +2142,7 @@ function spitFireballFromLava() {
 // too many bounces, or when it hits the player.
 function updateFireball(fireball) {
   fireball.life++;
-  fireball.vy = Math.min(fireball.vy + 0.22, 7);
+  applyGravity(fireball, 0.22, 7);
   const speedYBeforeMove = fireball.vy,
     speedXBeforeMove = fireball.vx;
   move(fireball);
@@ -2176,7 +2176,7 @@ function updateFireball(fireball) {
   }
 }
 function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
-  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+  applyGravity(foe, 0.33, 7.5);
   if (foe.st === 'patrol') {
     if (sees && dist < 7 * TILE_SIZE) {
       foe.st = 'chase';
@@ -2255,7 +2255,7 @@ function updateDrips() {
         drip.vy = 1;
       }
     } else {
-      drip.vy = Math.min(drip.vy + 0.42, 9);
+      applyGravity(drip, 0.42, 9);
       drip.y += drip.vy;
       const box = { x: drip.x + 1, y: drip.y, w: 6, h: 12 };
       if (state === 'play' && !player.dead && overlap(player, box)) {
@@ -2324,7 +2324,7 @@ function updateRocks() {
   for (const rock of rocks) {
     rock.t++;
     const wet = inWaterAt(rock.x + 3, rock.y + 3);
-    rock.vy = Math.min(rock.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
+    applyGravity(rock, wet ? 0.12 : 0.3, wet ? 1.4 : 7);
     const startVx = rock.vx,
       startVy = rock.vy,
       distance = Math.hypot(startVx, startVy);

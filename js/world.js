@@ -72,6 +72,11 @@ function boxHits(x, y, w, h) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isSolid(tx, ty)) return true;
   return false;
 }
+// Speeds up a fall by `gravity` each step, up to `maxFallSpeed`. Each kind of thing has its own
+// values: heavy creatures fall faster, and things in water sink slowly.
+function applyGravity(entity, gravity, maxFallSpeed) {
+  entity.vy = Math.min(entity.vy + gravity, maxFallSpeed);
+}
 function move(entity) {
   entity.hitX = 0;
   entity.hitY = 0;

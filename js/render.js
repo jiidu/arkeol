@@ -824,7 +824,7 @@ function drawLeaves() {
     const leaf = leaves[i];
     leaf.t++;
     if (!leaf.rest) {
-      leaf.vy = Math.min(leaf.vy + 0.004, 0.32);
+      applyGravity(leaf, 0.004, 0.32);
       const wind = windAt(leaf.tx);
       leaf.x += wind * 0.35 + Math.sin(leaf.t * 0.07 + leaf.ph) * 0.38;
       leaf.y += leaf.vy + Math.cos(leaf.t * 0.07 + leaf.ph) * 0.08;

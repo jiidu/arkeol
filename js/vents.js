@@ -197,7 +197,7 @@ function launchPlayerWithSteam(dx, dy) {
 function pushPlayerWithSteam(dx, dy) {
   player.vx = clamp(player.vx + dx * 0.45, -3.2, 3.2);
   if (dy < 0) player.vy = Math.max(Math.min(player.vy - 0.55, -0.4), -3.8);
-  else if (dy > 0) player.vy = Math.min(player.vy + 0.4, 5);
+  else if (dy > 0) applyGravity(player, 0.4, 5);
 }
 
 function drawVent(vent) {

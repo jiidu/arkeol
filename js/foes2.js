@@ -348,7 +348,7 @@ function keepBatOutOfShop(foe) {
   }
 }
 function updateMimic(foe, dx, dy, dist, sees, foeCenterX) {
-  foe.vy = Math.min(foe.vy + 0.3, 7);
+  applyGravity(foe, 0.3, 7);
   if (foe.st === 'disguise') {
     foe.vx = 0;
     move(foe);
@@ -607,7 +607,7 @@ function wispFlee(foe, dx, playerCenterX, playerCenterY) {
 
 function updateFrog(foe, dx, dy, dist, sees, foeCenterX) {
   const wet = inWaterAt(foeCenterX, foe.y + foe.h / 2);
-  foe.vy = Math.min(foe.vy + (wet ? 0.12 : 0.28), wet ? 1.6 : 7);
+  applyGravity(foe, wet ? 0.12 : 0.28, wet ? 1.6 : 7);
   if (foe.croak > 0) foe.croak--;
   else if (Math.random() < 0.004 && dist < 12 * TILE_SIZE) {
     foe.croak = 30;
