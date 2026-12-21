@@ -4,7 +4,14 @@
   foes2.js – bats, mimic chests, burrowing worms and will-o'-the-wisps
 */
 'use strict';
+// The last loud noise (a broken tile, an explosion): where and in which frame.
 let lastNoise = { x: 0, y: 0, f: -999 };
+// Sleeping creatures wake to a noise up to this many frames old.
+const SLEEPER_NOISE_STEPS = 4;
+// Whether a noise no older than `freshSteps` frames was made within `range` pixels of (x, y).
+function heardNoise(x, y, range, freshSteps) {
+  return frame - lastNoise.f < freshSteps && Math.hypot(lastNoise.x - x, lastNoise.y - y) < range;
+}
 Object.assign(sfx, {
   batScreech: () => {
     tone(3400, 0.05, 'square', 0.012, 1800);
@@ -108,90 +115,125 @@ function mkWisp(x, y) {
 }
 
 function spawnExtraFoes(layer, gen) {
-  const { ri, r, airFloor, far, sy } = gen;
-  // bats roost in little groups under ceilings
-  const nG = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
-  let g = 0;
-  for (let attempt = 0; attempt < 2000 && g < nG; attempt++) {
-    const x = ri(3, MAP_WIDTH - 4),
-      y = ri(sy + 2, MAP_HEIGHT - 5);
-    if (
-      grid[tileIndex(x, y)] !== AIR ||
-      protectedTiles[tileIndex(x, y)] ||
-      !isSolid(x, y - 1) ||
-      isSolid(x, y + 1) ||
-      isSolid(x, y + 2) ||
-      isWater(x, y) ||
-      !far(x, y, 10)
-    )
-      continue;
-    let n = 0;
-    for (let dx = -2; dx <= 2 && n < 2 + ri(0, 2); dx++) {
+  spawnBatRoosts(layer, gen);
+  if (layer >= 3) spawnMimics(layer, gen);
+  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || gen.random() < 0.55)) spawnWorm(gen);
+  spawnFrogs(layer, gen);
+  if (layer >= 4) spawnWisps(gen);
+}
+// Bats roost in little groups of two to four under ceilings with room below.
+function spawnBatRoosts(layer, gen) {
+  const { randomInt, farFromStart, shaftBottom } = gen;
+  const roostCount = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
+  const isRoostSpot = (x, y) =>
+    grid[tileIndex(x, y)] === AIR && !protectedTiles[tileIndex(x, y)] && isSolid(x, y - 1);
+  placeAtRandomTiles(
+    gen,
+    {
+      count: roostCount,
+      attempts: 2000,
+      columns: [3, MAP_WIDTH - 4],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 5],
+    },
+    (x, y) => {
       if (
-        grid[tileIndex(x + dx, y)] === AIR &&
-        !protectedTiles[tileIndex(x + dx, y)] &&
-        isSolid(x + dx, y - 1)
-      ) {
-        foes.push(mkBat((x + dx) * TILE_SIZE + 4, y * TILE_SIZE + 0.5));
-        n++;
+        !isRoostSpot(x, y) ||
+        isSolid(x, y + 1) ||
+        isSolid(x, y + 2) ||
+        isWater(x, y) ||
+        !farFromStart(x, y, 10)
+      )
+        return false;
+      let bats = 0;
+      for (let dx = -2; dx <= 2 && bats < 2 + randomInt(0, 2); dx++) {
+        if (isRoostSpot(x + dx, y)) {
+          foes.push(mkBat((x + dx) * TILE_SIZE + 4, y * TILE_SIZE + 0.5));
+          bats++;
+        }
       }
+      return true;
     }
-    g++;
-  }
-  // a mimic sits where a chest would be
-  if (layer >= 3) {
-    const nM = (r() < 0.55 ? 1 : 0) + (layer >= 6 && r() < 0.35 ? 1 : 0);
-    let m = 0;
-    for (let attempt = 0; attempt < 1500 && m < nM; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 2, MAP_HEIGHT - 3);
-      if (!airFloor(x, y) || !far(x, y, 10) || isWater(x, y)) continue;
+  );
+}
+// A mimic sits where a chest would be.
+function spawnMimics(layer, gen) {
+  const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const mimicCount = (random() < 0.55 ? 1 : 0) + (layer >= 6 && random() < 0.35 ? 1 : 0);
+  placeAtRandomTiles(
+    gen,
+    {
+      count: mimicCount,
+      attempts: 1500,
+      columns: [2, MAP_WIDTH - 3],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (!isAirOverFloor(x, y) || !farFromStart(x, y, 10) || isWater(x, y)) return false;
       foes.push(mkMimic(x * TILE_SIZE + 2, (y + 1) * TILE_SIZE - 11.001));
-      m++;
+      return true;
     }
-  }
-  // one burrowing worm in soft ground
-  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || r() < 0.55)) {
-    for (let attempt = 0; attempt < 1500; attempt++) {
-      const x = ri(4, MAP_WIDTH - 5),
-        y = ri(Math.max(sy + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
-      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !far(x, y, 16)) continue;
+  );
+}
+// One burrowing worm in soft ground, in the lower part of the layer.
+function spawnWorm(gen) {
+  const { farFromStart, shaftBottom } = gen;
+  const lowerPart = Math.max(shaftBottom + 6, (MAP_HEIGHT * 0.35) | 0);
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 1500, columns: [4, MAP_WIDTH - 5], rows: [lowerPart, MAP_HEIGHT - 4] },
+    (x, y) => {
+      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !farFromStart(x, y, 16)) return false;
       foes.push(mkWorm(x * TILE_SIZE + 2, y * TILE_SIZE + 2));
-      break;
+      return true;
     }
-  }
-  // leaping frogs in damp, green places (the bright ones are poisonous)
-  {
-    const nF =
-      biome === 'moss'
-        ? 3 + Math.floor(layer / 3)
-        : biome === 'normal'
-          ? 1 + (layer > 2 ? 1 : 0)
-          : biome === 'shroom'
-            ? 1
-            : 0;
-    let fc = 0;
-    for (let attempt = 0; attempt < 1500 && fc < nF; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 2, MAP_HEIGHT - 3);
-      if (!airFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !far(x, y, 10)) continue;
-      foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && r() < 0.4));
-      fc++;
+  );
+}
+// Leaping frogs in damp, green places; in moss some are bright and poisonous.
+function spawnFrogs(layer, gen) {
+  const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const frogCount =
+    biome === 'moss'
+      ? 3 + Math.floor(layer / 3)
+      : biome === 'normal'
+        ? 1 + (layer > 2 ? 1 : 0)
+        : biome === 'shroom'
+          ? 1
+          : 0;
+  placeAtRandomTiles(
+    gen,
+    {
+      count: frogCount,
+      attempts: 1500,
+      columns: [2, MAP_WIDTH - 3],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !farFromStart(x, y, 10)) return false;
+      foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && random() < 0.4));
+      return true;
     }
-  }
-  // will-o'-the-wisps in the deep
-  if (layer >= 4) {
-    const nW = 1 + (r() < 0.4 ? 1 : 0);
-    let w = 0;
-    for (let attempt = 0; attempt < 1500 && w < nW; attempt++) {
-      const x = ri(3, MAP_WIDTH - 4),
-        y = ri(Math.max(sy + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
-      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y) || !far(x, y, 14))
-        continue;
+  );
+}
+// One or two will-o'-the-wisps floating in the open, deep in the layer.
+function spawnWisps(gen) {
+  const { random, farFromStart, shaftBottom } = gen;
+  const wispCount = 1 + (random() < 0.4 ? 1 : 0);
+  const lowerPart = Math.max(shaftBottom + 4, (MAP_HEIGHT * 0.35) | 0);
+  placeAtRandomTiles(
+    gen,
+    { count: wispCount, attempts: 1500, columns: [3, MAP_WIDTH - 4], rows: [lowerPart, MAP_HEIGHT - 4] },
+    (x, y) => {
+      if (
+        grid[tileIndex(x, y)] !== AIR ||
+        protectedTiles[tileIndex(x, y)] ||
+        isWater(x, y) ||
+        !farFromStart(x, y, 14)
+      )
+        return false;
       foes.push(mkWisp(x * TILE_SIZE + 4, y * TILE_SIZE + 4));
-      w++;
+      return true;
     }
-  }
+  );
 }
 
 /* ------------------------------------------------ behaviour (each returns how much it adds to the music's tension) */
@@ -212,77 +254,33 @@ function wakeBat(bat) {
       foe.vy = 1;
     }
 }
+/* Bats sleep under ceilings until they see the player close by or hear a noise, then circle the
+   player, flee after a bite or when they near the shop, and fly home when they lose the player. */
+const BAT_WAKE_SIGHT = 3.6 * TILE_SIZE;
+const BAT_WAKE_HEARING = 6 * TILE_SIZE;
+const BAT_GIVE_UP_STEPS = 300;
+const BAT_MAX_SPEED = 1.35;
+const BAT_FLEE_MAX_SPEED = 1.3;
+
 function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
   if (foe.st === 'sleep') {
     foe.vx = foe.vy = 0;
-    if (
-      (sees && dist < 3.6 * TILE_SIZE) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 6 * TILE_SIZE)
-    )
+    if ((sees && dist < BAT_WAKE_SIGHT) || heardNoise(fcx, fcy, BAT_WAKE_HEARING, SLEEPER_NOISE_STEPS))
       wakeBat(foe);
     return 0;
   }
   foe.t++;
-  if (foe.st === 'fly') {
-    const tx = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
-      ty = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
-    if (foe.t % 150 > 100) {
-      foe.vx *= 0.86;
-      foe.vy *= 0.86;
-    } else {
-      foe.vx += (tx - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
-      foe.vy += (ty - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
-    }
-    if (!sees) {
-      if (++foe.lost > 300) foe.st = 'home';
-    } else foe.lost = 0;
-  } else if (foe.st === 'flee') {
+  if (foe.st === 'fly') batCirclePlayer(foe, fcx + dx, fcy + dy, sees, fcx, fcy);
+  else if (foe.st === 'flee') {
     foe.vx += -Math.sign(dx) * 0.06;
     foe.vy -= 0.05;
     if (foe.t > 110) {
       foe.st = 'fly';
       foe.t = 0;
     }
-  } else {
-    const hx = foe.hx - fcx,
-      hy = foe.hy - fcy,
-      distance = Math.hypot(hx, hy);
-    foe.vx += (hx / (distance || 1)) * 0.08;
-    foe.vy += (hy / (distance || 1)) * 0.08;
-    if (distance < 3) {
-      foe.x = foe.hx;
-      foe.y = foe.hy;
-      foe.st = 'sleep';
-      foe.lost = 0;
-      return 0;
-    }
-    if (sees && dist < 5 * TILE_SIZE) foe.st = 'fly';
-  }
-  const sp = Math.hypot(foe.vx, foe.vy),
-    mx = foe.st === 'flee' ? 1.3 : 1.35;
-  if (sp > mx) {
-    foe.vx *= mx / sp;
-    foe.vy *= mx / sp;
-  }
-  if (shop) {
-    const nx = foe.x + foe.w / 2 + foe.vx * 4,
-      ny = foe.y + foe.h / 2 + foe.vy * 4;
-    if (
-      nx > shop.x0 * TILE_SIZE &&
-      nx < (shop.x0 + shop.w) * TILE_SIZE &&
-      ny > shop.y0 * TILE_SIZE &&
-      ny < (shop.y0 + shop.h) * TILE_SIZE
-    ) {
-      foe.vx *= -1;
-      foe.vy *= -1;
-      if (foe.st === 'fly') {
-        foe.st = 'flee';
-        foe.t = 0;
-      }
-    }
-  }
+  } else if (batFlyHome(foe, sees, dist, fcx, fcy)) return 0;
+  limitBatSpeed(foe);
+  if (shop) keepBatOutOfShop(foe);
   move(foe);
   if (foe.hitX) foe.vx *= -0.6;
   if (foe.hitY) foe.vy *= -0.6;
@@ -293,6 +291,58 @@ function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
     foe.t = 0;
   }
   return foe.st === 'fly' ? 0.3 : 0;
+}
+// Swoops around a point above the player, pausing now and then; goes home after losing the player.
+function batCirclePlayer(foe, pcx, pcy, sees, fcx, fcy) {
+  const targetX = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
+    targetY = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
+  if (foe.t % 150 > 100) {
+    foe.vx *= 0.86;
+    foe.vy *= 0.86;
+  } else {
+    foe.vx += (targetX - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
+    foe.vy += (targetY - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
+  }
+  if (!sees) {
+    if (++foe.lost > BAT_GIVE_UP_STEPS) foe.st = 'home';
+  } else foe.lost = 0;
+}
+// Flies back to its roost and falls asleep there (returns true then), unless it sees the player again.
+function batFlyHome(foe, sees, dist, fcx, fcy) {
+  const toHomeX = foe.hx - fcx,
+    toHomeY = foe.hy - fcy,
+    distance = Math.hypot(toHomeX, toHomeY);
+  foe.vx += (toHomeX / (distance || 1)) * 0.08;
+  foe.vy += (toHomeY / (distance || 1)) * 0.08;
+  if (distance < 3) {
+    foe.x = foe.hx;
+    foe.y = foe.hy;
+    foe.st = 'sleep';
+    foe.lost = 0;
+    return true;
+  }
+  if (sees && dist < 5 * TILE_SIZE) foe.st = 'fly';
+  return false;
+}
+function limitBatSpeed(foe) {
+  const speed = Math.hypot(foe.vx, foe.vy),
+    maxSpeed = foe.st === 'flee' ? BAT_FLEE_MAX_SPEED : BAT_MAX_SPEED;
+  if (speed > maxSpeed) {
+    foe.vx *= maxSpeed / speed;
+    foe.vy *= maxSpeed / speed;
+  }
+}
+// The shop is a safe place: a bat about to fly in turns back, and an attacking one flees.
+function keepBatOutOfShop(foe) {
+  const aheadX = foe.x + foe.w / 2 + foe.vx * 4,
+    aheadY = foe.y + foe.h / 2 + foe.vy * 4;
+  if (!isInShopArea(aheadX, aheadY)) return;
+  foe.vx *= -1;
+  foe.vy *= -1;
+  if (foe.st === 'fly') {
+    foe.st = 'flee';
+    foe.t = 0;
+  }
 }
 function updateMimic(foe, dx, dy, dist, sees, fcx) {
   foe.vy = Math.min(foe.vy + 0.3, 7);
@@ -338,105 +388,136 @@ function updateMimic(foe, dx, dy, dist, sees, fcx) {
   }
   return 0.6;
 }
+/* The worm tunnels through rock towards a spot under the player, rumbles when close below a
+   player standing on the ground, then bursts out in an arc and dives back in. */
+const WORM_HUNT_RANGE = 13 * TILE_SIZE;
+const WORM_TUNNEL_SPEED = 0.7;
+// The worm aims this far below the player, so it comes up from beneath.
+const WORM_AIM_BELOW = 4 * TILE_SIZE;
+const WORM_RUMBLE_STEPS = 55;
+const WORM_LUNGE_SPEED = 3.7;
+const WORM_LUNGE_GRAVITY = 0.11;
+const WORM_TRAIL_LENGTH = 44;
+
 function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
   foe.anim++;
-  if (foe.st === 'lurk') {
-    foe.cd--;
-    if (dist < 13 * TILE_SIZE && (dx || dy)) {
-      const tx = pcx,
-        ty = pcy + 4 * TILE_SIZE,
-        angle = Math.atan2(ty - foe.hy, tx - foe.hx),
-        nx = foe.hx + Math.cos(angle) * 0.7,
-        ny = foe.hy + Math.sin(angle) * 0.7;
-      if (cellSolid(nx, ny) || !cellSolid(foe.hx, foe.hy)) {
-        foe.hx = nx;
-        foe.hy = ny;
-      } else {
-        const b = angle + (Math.random() < 0.5 ? 1.4 : -1.4),
-          bx = foe.hx + Math.cos(b) * 0.7,
-          by = foe.hy + Math.sin(b) * 0.7;
-        if (cellSolid(bx, by)) {
-          foe.hx = bx;
-          foe.hy = by;
-        }
-      }
-    }
-    if (
-      foe.cd <= 0 &&
-      Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
-      foe.hy > pcy &&
-      foe.hy - pcy < 7 * TILE_SIZE &&
-      player.onGround &&
-      !player.dead &&
-      cellSolid(foe.hx, foe.hy)
-    ) {
-      foe.st = 'rumble';
-      foe.t = 55;
-      sfx.rumble();
-    }
-  } else if (foe.st === 'rumble') {
-    shake = Math.max(shake, 2.2);
-    if (foe.t % 6 === 0) {
-      const tx = Math.floor(foe.hx / TILE_SIZE);
-      let ty = Math.floor(foe.hy / TILE_SIZE);
-      while (ty > 0 && isSolid(tx, ty)) ty--;
-      particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
-    }
-    if (--foe.t <= 0) {
-      const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
-      foe.vx = Math.cos(angle) * 3.7;
-      foe.vy = Math.sin(angle) * 3.7;
-      foe.st = 'lunge';
-      foe.t = 0;
-      sfx.wormRoar();
-      shake = Math.max(shake, 6);
-    }
-  } else {
-    foe.t++;
-    foe.vy += 0.11;
-    foe.hx += foe.vx;
-    foe.hy += foe.vy;
-    const tx = Math.floor(foe.hx / TILE_SIZE),
-      ty = Math.floor(foe.hy / TILE_SIZE);
-    if (isSoftRock(tx, ty)) breakTile(tx, ty, true);
-    if (
-      foe.hx < TILE_SIZE ||
-      foe.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
-      foe.hy < TILE_SIZE ||
-      foe.hy > (MAP_HEIGHT - 1) * TILE_SIZE
-    ) {
-      foe.hx = clamp(foe.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
-      foe.hy = clamp(foe.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
-      foe.st = 'lurk';
-      foe.cd = 240;
-    } else if ((foe.t > 22 && cellSolid(foe.hx, foe.hy)) || foe.t > 110) {
-      foe.st = 'lurk';
-      foe.cd = 260 + Math.random() * 160;
-    }
-  }
+  if (foe.st === 'lurk') wormLurk(foe, dx, dy, dist, pcx, pcy);
+  else if (foe.st === 'rumble') wormRumble(foe, pcx, pcy);
+  else wormLunge(foe);
   foe.trail.unshift([foe.hx, foe.hy]);
-  if (foe.trail.length > 44) foe.trail.length = 44;
+  if (foe.trail.length > WORM_TRAIL_LENGTH) foe.trail.length = WORM_TRAIL_LENGTH;
   foe.x = foe.hx - 6;
   foe.y = foe.hy - 6;
   foe.face = foe.vx >= 0 ? 1 : -1;
-  if (foe.st === 'lunge' && state === 'play') {
-    for (let k = 0; k < foe.trail.length; k += 4) {
-      const [sx, sy] = foe.trail[k];
-      if (
-        sx > player.x - 3 &&
-        sx < player.x + player.w + 3 &&
-        sy > player.y - 3 &&
-        sy < player.y + player.h + 3
-      ) {
-        hurt(1, 'cWorm', sx);
-        break;
-      }
-    }
-  }
+  if (foe.st === 'lunge' && state === 'play') wormBitesPlayer(foe);
   return foe.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
 }
+function wormLurk(foe, dx, dy, dist, pcx, pcy) {
+  foe.cd--;
+  if (dist < WORM_HUNT_RANGE && (dx || dy)) tunnelTowards(foe, pcx, pcy + WORM_AIM_BELOW);
+  if (
+    foe.cd <= 0 &&
+    Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
+    foe.hy > pcy &&
+    foe.hy - pcy < 7 * TILE_SIZE &&
+    player.onGround &&
+    !player.dead &&
+    cellSolid(foe.hx, foe.hy)
+  ) {
+    foe.st = 'rumble';
+    foe.t = WORM_RUMBLE_STEPS;
+    sfx.rumble();
+  }
+}
+// Moves the head one step towards the target while staying inside rock; when the straight way
+// leaves the rock it tries a turn to one side instead.
+function tunnelTowards(foe, targetX, targetY) {
+  const angle = Math.atan2(targetY - foe.hy, targetX - foe.hx),
+    nextX = foe.hx + Math.cos(angle) * WORM_TUNNEL_SPEED,
+    nextY = foe.hy + Math.sin(angle) * WORM_TUNNEL_SPEED;
+  if (cellSolid(nextX, nextY) || !cellSolid(foe.hx, foe.hy)) {
+    foe.hx = nextX;
+    foe.hy = nextY;
+    return;
+  }
+  const turned = angle + (Math.random() < 0.5 ? 1.4 : -1.4),
+    turnedX = foe.hx + Math.cos(turned) * WORM_TUNNEL_SPEED,
+    turnedY = foe.hy + Math.sin(turned) * WORM_TUNNEL_SPEED;
+  if (cellSolid(turnedX, turnedY)) {
+    foe.hx = turnedX;
+    foe.hy = turnedY;
+  }
+}
+// The ground shakes and dust rises from the surface above; then the worm lunges at the player.
+function wormRumble(foe, pcx, pcy) {
+  shake = Math.max(shake, 2.2);
+  if (foe.t % 6 === 0) {
+    const tx = Math.floor(foe.hx / TILE_SIZE);
+    let ty = Math.floor(foe.hy / TILE_SIZE);
+    while (ty > 0 && isSolid(tx, ty)) ty--;
+    particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
+  }
+  if (--foe.t <= 0) {
+    const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
+    foe.vx = Math.cos(angle) * WORM_LUNGE_SPEED;
+    foe.vy = Math.sin(angle) * WORM_LUNGE_SPEED;
+    foe.st = 'lunge';
+    foe.t = 0;
+    sfx.wormRoar();
+    shake = Math.max(shake, 6);
+  }
+}
+// Flies in an arc through soft rock until it is back inside rock, leaves the map or tires.
+function wormLunge(foe) {
+  foe.t++;
+  foe.vy += WORM_LUNGE_GRAVITY;
+  foe.hx += foe.vx;
+  foe.hy += foe.vy;
+  const tx = Math.floor(foe.hx / TILE_SIZE),
+    ty = Math.floor(foe.hy / TILE_SIZE);
+  if (isSoftRock(tx, ty)) breakTile(tx, ty, true);
+  const outsideMap =
+    foe.hx < TILE_SIZE ||
+    foe.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
+    foe.hy < TILE_SIZE ||
+    foe.hy > (MAP_HEIGHT - 1) * TILE_SIZE;
+  if (outsideMap) {
+    foe.hx = clamp(foe.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
+    foe.hy = clamp(foe.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
+    foe.st = 'lurk';
+    foe.cd = 240;
+  } else if ((foe.t > 22 && cellSolid(foe.hx, foe.hy)) || foe.t > 110) {
+    foe.st = 'lurk';
+    foe.cd = 260 + Math.random() * 160;
+  }
+}
+// Any part of the body (every fourth trail point) touching the player bites once.
+function wormBitesPlayer(foe) {
+  for (let k = 0; k < foe.trail.length; k += 4) {
+    const [segmentX, segmentY] = foe.trail[k];
+    if (
+      segmentX > player.x - 3 &&
+      segmentX < player.x + player.w + 3 &&
+      segmentY > player.y - 3 &&
+      segmentY < player.y + player.h + 3
+    ) {
+      hurt(1, 'cWorm', segmentX);
+      return;
+    }
+  }
+}
+/* A wisp drifts around its home spot, follows the player it sees, steals the player's light on
+   touch, then flees, fades out and reappears somewhere far away. */
+const WISP_NOTICE_RANGE = 7 * TILE_SIZE;
+const WISP_CHASE_STEPS = 90;
+// How long the stolen light stays dimmed, in frames.
+const WISP_DARKNESS_STEPS = 720;
+const WISP_FADE_OUT_STEPS = 110;
+const WISP_RESPAWN_DISTANCE = 14 * TILE_SIZE;
+const WISP_TRAIL_LENGTH = 7;
+
 function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.t++;
   const pcx = fcx + dx,
@@ -444,64 +525,14 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.vx = foe.vx || 0;
   foe.vy = foe.vy || 0;
   if (foe.fade < 1) foe.fade = Math.min(1, foe.fade + 0.02);
-  if (sees && dist < 7 * TILE_SIZE && !player.dead) foe.chase = 90;
+  if (sees && dist < WISP_NOTICE_RANGE && !player.dead) foe.chase = WISP_CHASE_STEPS;
   else if (foe.chase > 0) foe.chase--;
-  if (foe.st === 'drift') {
-    let tx = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
-      ty = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
-    if (foe.chase > 0) {
-      tx = pcx;
-      ty = pcy - 4;
-    }
-    // smooth steering: ease toward a desired velocity instead of stepping straight at the target
-    const ax = tx - fcx,
-      ay = ty - fcy,
-      d = Math.hypot(ax, ay) || 1,
-      top = foe.chase > 0 ? 0.5 : 0.28,
-      sp = top * Math.min(1, d / 18);
-    foe.vx += ((ax / d) * sp - foe.vx) * 0.035;
-    foe.vy += ((ay / d) * sp - foe.vy) * 0.035;
-    foe.x += foe.vx;
-    foe.y += foe.vy;
-    if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
-      player.dark = 720;
-      sfx.wispSteal();
-      floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
-      foe.st = 'flee';
-      foe.t = 0;
-      particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
-    }
-  } else {
-    foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
-    foe.vy += (-0.45 - foe.vy) * 0.05;
-    foe.x += foe.vx;
-    foe.y += foe.vy;
-    foe.fade = Math.max(0, 1 - foe.t / 110);
-    if (foe.t > 110) {
-      for (let attempt = 0; attempt < 200; attempt++) {
-        const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
-          y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
-        if (
-          grid[tileIndex(x, y)] === AIR &&
-          Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > 14 * TILE_SIZE
-        ) {
-          foe.x = foe.hx = x * TILE_SIZE + 4;
-          foe.y = foe.hy = y * TILE_SIZE + 4;
-          break;
-        }
-      }
-      foe.st = 'drift';
-      foe.t = 0;
-      foe.fade = 0;
-      foe.vx = foe.vy = 0;
-      foe.chase = 0;
-      foe.trail = [];
-    }
-  }
+  if (foe.st === 'drift') wispDrift(foe, pcx, pcy, fcx, fcy);
+  else wispFlee(foe, dx, pcx, pcy);
   foe.trail = foe.trail || [];
   if (foe.t % 3 === 0) {
     foe.trail.unshift([foe.x + 4, foe.y + 4]);
-    if (foe.trail.length > 7) foe.trail.length = 7;
+    if (foe.trail.length > WISP_TRAIL_LENGTH) foe.trail.length = WISP_TRAIL_LENGTH;
   }
   if (frame % 14 === 0)
     parts.push({
@@ -516,6 +547,59 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
       sz: 1,
     });
   return 0;
+}
+function wispDrift(foe, pcx, pcy, fcx, fcy) {
+  let targetX = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
+    targetY = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
+  if (foe.chase > 0) {
+    targetX = pcx;
+    targetY = pcy - 4;
+  }
+  // smooth steering: ease toward a desired velocity instead of stepping straight at the target
+  const toTargetX = targetX - fcx,
+    toTargetY = targetY - fcy,
+    distance = Math.hypot(toTargetX, toTargetY) || 1,
+    topSpeed = foe.chase > 0 ? 0.5 : 0.28,
+    speed = topSpeed * Math.min(1, distance / 18);
+  foe.vx += ((toTargetX / distance) * speed - foe.vx) * 0.035;
+  foe.vy += ((toTargetY / distance) * speed - foe.vy) * 0.035;
+  foe.x += foe.vx;
+  foe.y += foe.vy;
+  if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
+    player.dark = WISP_DARKNESS_STEPS;
+    sfx.wispSteal();
+    floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
+    foe.st = 'flee';
+    foe.t = 0;
+    particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
+  }
+}
+// Rises away from the player while fading, then starts drifting again far away.
+function wispFlee(foe, dx, pcx, pcy) {
+  foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
+  foe.vy += (-0.45 - foe.vy) * 0.05;
+  foe.x += foe.vx;
+  foe.y += foe.vy;
+  foe.fade = Math.max(0, 1 - foe.t / WISP_FADE_OUT_STEPS);
+  if (foe.t <= WISP_FADE_OUT_STEPS) return;
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
+      y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
+    if (
+      grid[tileIndex(x, y)] === AIR &&
+      Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > WISP_RESPAWN_DISTANCE
+    ) {
+      foe.x = foe.hx = x * TILE_SIZE + 4;
+      foe.y = foe.hy = y * TILE_SIZE + 4;
+      break;
+    }
+  }
+  foe.st = 'drift';
+  foe.t = 0;
+  foe.fade = 0;
+  foe.vx = foe.vy = 0;
+  foe.chase = 0;
+  foe.trail = [];
 }
 
 function updateFrog(foe, dx, dy, dist, sees, fcx) {
@@ -641,32 +725,15 @@ const EXTRA_KILL = {
     particle(f.x + 6, f.y + 5, ['#a06a34', '#8a5a2c', '#f2c84b'], 18, 2.2, 40, 0.2, 1.5);
     addMoney(80, f.x + 6, f.y - 6, '#ffe08a');
     for (let k = 0; k < 3; k++)
-      pickups.push({
-        x: f.x + 3,
-        y: f.y,
-        w: 6,
-        h: 5,
+      addPickup('gold', f.x + 3, f.y, {
         vx: rand(-1.4, 1.4),
         vy: rand(-3, -1.5),
-        kind: 'gold',
         value: 60 + ((Math.random() * 5) | 0) * 10,
-        t: 0,
       });
     dropMat('wood', f.x + 6, f.y + 2, 2);
     const locked = lockedRecipes();
     if (locked.length && Math.random() < 0.4)
-      pickups.push({
-        x: f.x + 2,
-        y: f.y,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: -2,
-        kind: 'recipe',
-        rid: pickRandom(locked).id,
-        value: 0,
-        t: 0,
-      });
+      addPickup('recipe', f.x + 2, f.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
     unlock('mimic1');
   },
   worm: f => {

@@ -126,6 +126,8 @@ const hash = (x, y) => {
 };
 const clamp = (value, min, max) => (value < min ? min : value > max ? max : value);
 const rand = (min, max) => min + Math.random() * (max - min);
+// A whole number from min to max, both included.
+const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const pickRandom = list => list[Math.floor(Math.random() * list.length)];
 const formatMoney = amount => '$' + Math.round(amount).toLocaleString(LANG === 'fi' ? 'fi-FI' : 'en-US');
 

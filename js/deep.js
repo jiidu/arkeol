@@ -344,7 +344,7 @@ const SCRAWL = {
   ],
 };
 function spawnDeep(layer, gen) {
-  const { ri, r, airFloor, far, sy } = gen;
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   era = null;
   if (inVoid) {
     spawnVoidDecor(gen);
@@ -352,8 +352,8 @@ function spawnDeep(layer, gen) {
   }
   const put = (where, k, extra) => {
     for (let attempt = 0; attempt < 600; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 1, MAP_HEIGHT - 3);
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(shaftBottom + 1, MAP_HEIGHT - 3);
       if (
         grid[tileIndex(x, y)] !== AIR ||
         protectedTiles[tileIndex(x, y)] ||
@@ -362,55 +362,57 @@ function spawnDeep(layer, gen) {
       )
         continue;
       if (where === 'floor') {
-        if (!airFloor(x, y)) continue;
+        if (!isAirOverFloor(x, y)) continue;
         if (k === 'column' || k === 'armor' || k === 'holo') {
           if (grid[tileIndex(x, y - 1)] !== AIR) continue;
         }
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), ...extra });
+        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), ...extra });
         return true;
       }
       const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
       if (!s) continue;
-      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: ri(0, 3), ...extra });
+      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), ...extra });
       return true;
     }
     return false;
   };
   // a layer that has slipped out of its own time
-  if ((debugOptions && debugOptions.era) || (layer >= 3 && r() < 0.4)) {
+  if ((debugOptions && debugOptions.era) || (layer >= 3 && random() < 0.4)) {
     era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
-    const n = 8 + ri(0, 6);
+    const n = 8 + randomInt(0, 6);
     for (let i = 0; i < n; i++) {
       const [k, w] = pickRandom(ERADECO[era]);
       put(w, k);
     }
-    for (let i = 0; i < 1 + (r() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
+    for (let i = 0; i < 1 + (random() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
   }
   // the deeper you go, the worse it gets
   if (layer >= 5) {
-    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + ri(0, 4);
+    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + randomInt(0, 4);
     for (let i = 0; i < n; i++) {
       const k = pickRandom(
         layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
       );
-      put('wall', k, { txt: ri(0, 8) });
+      put('wall', k, { txt: randomInt(0, 8) });
     }
   }
   // the dragon sleeps only far below
-  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
-    for (let attempt = 0; attempt < 2000; attempt++) {
-      const x = ri(4, MAP_WIDTH - 8),
-        y = ri(sy + 4, MAP_HEIGHT - 4);
-      if (!far(x, y, 18)) continue;
-      let ok = true;
-      for (let yy = y - 3; yy <= y && ok; yy++)
-        for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-          if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
-      for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-      if (!ok) continue;
-      foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
-      break;
-    }
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && random() < (layer >= 10 ? 0.45 : 0.28))) {
+    placeAtRandomTiles(
+      gen,
+      { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [shaftBottom + 4, MAP_HEIGHT - 4] },
+      (x, y) => {
+        if (!farFromStart(x, y, 18)) return false;
+        let ok = true;
+        for (let yy = y - 3; yy <= y && ok; yy++)
+          for (let xx = x - 1; xx <= x + 3 && ok; xx++)
+            if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
+        for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
+        if (!ok) return false;
+        foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
+        return true;
+      }
+    );
   }
 }
 
@@ -454,98 +456,113 @@ Object.assign(sfx, {
     );
   },
 });
+/* The dragon sleeps on the floor, snoring smoke, until it sees or hears the player. Awake, it
+   circles above the player and now and then breathes a fan of five fireballs. */
+const DRAGON_WAKE_SIGHT = 8 * TILE_SIZE;
+const DRAGON_WAKE_HEARING = 5 * TILE_SIZE;
+const DRAGON_FIRE_RANGE = 11 * TILE_SIZE;
+const DRAGON_MAX_SPEED = 1.6;
+// Steps spent drawing breath before the fire comes out.
+const DRAGON_INHALE_STEPS = 48;
+const DRAGON_FIREBALL_SPEED = 4.2;
+// Angle between the fireballs of one breath, in radians.
+const DRAGON_FIRE_SPREAD = 0.16;
+
 function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
   foe.anim++;
-  if (foe.st === 'sleep') {
-    foe.vx = 0;
-    foe.vy = Math.min(foe.vy + 0.3, 6);
-    move(foe);
-    if (foe.hitY) foe.vy = 0;
-    if (frame % 70 === 0)
-      parts.push({
-        x: fcx + foe.face * 14,
-        y: foe.y + 4,
-        vx: 0.1,
-        vy: -0.3,
-        life: 60,
-        max: 60,
-        col: 'rgba(160,160,160,.5)',
-        g: -0.002,
-        sz: 2,
-      });
-    if (
-      (sees && dist < 8 * TILE_SIZE) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE)
-    )
-      wakeDragon(foe);
-    return dist < 10 * TILE_SIZE ? 0.2 : 0;
-  }
+  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, fcx, fcy);
   foe.cd--;
-  if (foe.st === 'fly') {
-    if (foe.anim % 420 === 0) foe.side *= -1;
-    const tx = pcx + foe.side * 70,
-      ty = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
-    foe.vx += clamp((tx - fcx) * 0.004, -0.08, 0.08);
-    foe.vy += clamp((ty - fcy) * 0.004, -0.08, 0.08);
-    const distance = Math.hypot(foe.vx, foe.vy);
-    if (distance > 1.6) {
-      foe.vx *= 1.6 / distance;
-      foe.vy *= 1.6 / distance;
-    }
-    foe.face = Math.sign(dx) || foe.face;
-    if (foe.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
-      foe.st = 'breath';
-      foe.t = 48;
-      sfx.inhale();
-    }
-  } else if (foe.st === 'breath') {
-    foe.vx *= 0.9;
-    foe.vy *= 0.9;
-    foe.face = Math.sign(dx) || foe.face;
-    foe.t--;
-    const mx = fcx + foe.face * 17,
-      my = foe.y + 6;
-    if (frame % 3 === 0)
-      parts.push({
-        x: mx,
-        y: my,
-        vx: foe.face * rand(0.2, 0.6),
-        vy: rand(-0.3, 0.1),
-        life: 20,
-        max: 20,
-        col: pickRandom(['#ffb347', '#ff6a1a', '#fff1b0']),
-        g: -0.01,
-        sz: 1,
-      });
-    if (foe.t <= 0) {
-      const angle = Math.atan2(pcy - my, pcx - mx);
-      for (let k = -2; k <= 2; k++) {
-        const a = angle + k * 0.16,
-          s = 4.2;
-        fireballs.push({
-          x: mx - 3,
-          y: my - 3,
-          w: 6,
-          h: 6,
-          vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s,
-          b: 2,
-          life: 120,
-        });
-      }
-      sfx.whoosh();
-      shake = Math.max(shake, 4);
-      foe.st = 'fly';
-      foe.cd = 190 + Math.random() * 60;
-    }
-  }
+  if (foe.st === 'fly') dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy);
+  else if (foe.st === 'breath') dragonBreathe(foe, dx, pcx, pcy, fcx);
   move(foe);
   if (foe.hitX) foe.vx *= -0.5;
   if (foe.hitY) foe.vy *= -0.5;
   if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', fcx);
   return 1;
+}
+function dragonSleep(foe, dist, sees, fcx, fcy) {
+  foe.vx = 0;
+  foe.vy = Math.min(foe.vy + 0.3, 6);
+  move(foe);
+  if (foe.hitY) foe.vy = 0;
+  // a puff of smoke from the nostrils
+  if (frame % 70 === 0)
+    parts.push({
+      x: fcx + foe.face * 14,
+      y: foe.y + 4,
+      vx: 0.1,
+      vy: -0.3,
+      life: 60,
+      max: 60,
+      col: 'rgba(160,160,160,.5)',
+      g: -0.002,
+      sz: 2,
+    });
+  if ((sees && dist < DRAGON_WAKE_SIGHT) || heardNoise(fcx, fcy, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS))
+    wakeDragon(foe);
+  return dist < 10 * TILE_SIZE ? 0.2 : 0;
+}
+// Hovers above and to one side of the player, switching sides now and then, and starts a breath
+// when it is ready and the player is in sight.
+function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
+  if (foe.anim % 420 === 0) foe.side *= -1;
+  const targetX = pcx + foe.side * 70,
+    targetY = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
+  foe.vx += clamp((targetX - fcx) * 0.004, -0.08, 0.08);
+  foe.vy += clamp((targetY - fcy) * 0.004, -0.08, 0.08);
+  const speed = Math.hypot(foe.vx, foe.vy);
+  if (speed > DRAGON_MAX_SPEED) {
+    foe.vx *= DRAGON_MAX_SPEED / speed;
+    foe.vy *= DRAGON_MAX_SPEED / speed;
+  }
+  foe.face = Math.sign(dx) || foe.face;
+  if (foe.cd <= 0 && sees && dist < DRAGON_FIRE_RANGE) {
+    foe.st = 'breath';
+    foe.t = DRAGON_INHALE_STEPS;
+    sfx.inhale();
+  }
+}
+// Slows down with sparks at the mouth, then breathes five fireballs at the player.
+function dragonBreathe(foe, dx, pcx, pcy, fcx) {
+  foe.vx *= 0.9;
+  foe.vy *= 0.9;
+  foe.face = Math.sign(dx) || foe.face;
+  foe.t--;
+  const mouthX = fcx + foe.face * 17,
+    mouthY = foe.y + 6;
+  if (frame % 3 === 0)
+    parts.push({
+      x: mouthX,
+      y: mouthY,
+      vx: foe.face * rand(0.2, 0.6),
+      vy: rand(-0.3, 0.1),
+      life: 20,
+      max: 20,
+      col: pickRandom(['#ffb347', '#ff6a1a', '#fff1b0']),
+      g: -0.01,
+      sz: 1,
+    });
+  if (foe.t > 0) return;
+  const aim = Math.atan2(pcy - mouthY, pcx - mouthX);
+  for (let k = -2; k <= 2; k++) {
+    const angle = aim + k * DRAGON_FIRE_SPREAD;
+    fireballs.push({
+      x: mouthX - 3,
+      y: mouthY - 3,
+      w: 6,
+      h: 6,
+      vx: Math.cos(angle) * DRAGON_FIREBALL_SPEED,
+      vy: Math.sin(angle) * DRAGON_FIREBALL_SPEED,
+      b: 2,
+      life: 120,
+    });
+  }
+  sfx.whoosh();
+  shake = Math.max(shake, 4);
+  foe.st = 'fly';
+  foe.cd = 190 + Math.random() * 60;
 }
 function wakeDragon(foe) {
   if (foe.st !== 'sleep') return;
@@ -928,31 +945,14 @@ EXTRA_KILL.dragon = f => {
   addMoney(1500, f.x + 17, f.y - 10, '#ffd27a');
   for (let k = 0; k < 3; k++) {
     const gi = 4 + ((Math.random() * 3) | 0);
-    pickups.push({
-      x: f.x + 10 + k * 5,
-      y: f.y,
-      w: 7,
-      h: 6,
+    addPickup('gem', f.x + 10 + k * 5, f.y, {
       vx: rand(-1.5, 1.5),
       vy: rand(-3.5, -2),
-      kind: 'gem',
       gid: Math.min(6, gi),
       value: GEMS[Math.min(6, gi)].v,
-      t: 0,
     });
   }
   const rel = chooseRelic();
-  pickups.push({
-    x: f.x + 16,
-    y: f.y,
-    w: 8,
-    h: 8,
-    vx: 0,
-    vy: -3,
-    kind: 'relic',
-    rid: rel.id,
-    value: rel.value,
-    t: 0,
-  });
+  addPickup('relic', f.x + 16, f.y, { vy: -3, rid: rel.id, value: rel.value });
   unlock('dragon1');
 };

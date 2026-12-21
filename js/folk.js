@@ -584,14 +584,14 @@ function drawBakerPortrait(c) {
 }
 
 function spawnBakery(layer, gen) {
-  const { ri, r, freeRect, protRect } = gen;
-  if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || r() > 0.4))) return;
+  const { randomInt, random, isFreeRect, protectRect } = gen;
+  if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || random() > 0.4))) return;
   for (let attempt = 0; attempt < 300; attempt++) {
     const w = 9,
       h = 5,
-      x0 = ri(3, MAP_WIDTH - w - 3),
-      y0 = ri(9, MAP_HEIGHT - h - 6);
-    if (!freeRect(x0, y0, w, h)) continue;
+      x0 = randomInt(3, MAP_WIDTH - w - 3),
+      y0 = randomInt(9, MAP_HEIGHT - h - 6);
+    if (!isFreeRect(x0, y0, w, h)) continue;
     if (shop && Math.abs(x0 - shop.x0) < 18 && Math.abs(y0 - shop.y0) < 10) continue;
     if (junk && Math.abs(x0 - junk.x0) < 16 && Math.abs(y0 - junk.y0) < 10) continue;
     for (let y = y0; y < y0 + h; y++)
@@ -612,7 +612,7 @@ function spawnBakery(layer, gen) {
         if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
       }
     }
-    protRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
+    protectRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
     const bx = x0 + 3,
       fy = y0 + h - 1;
     npcs.push({

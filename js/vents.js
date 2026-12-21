@@ -33,136 +33,171 @@ function ventMouth(vent) {
         : [x + 8, y + 16];
 }
 
+// A vent waits, hisses a warning, then blows steam for a while.
+const VENT_WARNING_STEPS = 50;
+const WEAK_BLAST_STEPS = 70;
+const STRONG_BLAST_STEPS = 46;
+// A strong vent launches the player this fast; weak ones only push.
+const STRONG_LAUNCH_SIDEWAYS = 6.5;
+const STRONG_LAUNCH_VERTICAL = 9.5;
+
 function spawnVents(layer, gen) {
-  const { ri, r, sy } = gen;
+  const { randomInt, random, shaftBottom } = gen;
   if (layer < 2 && !inVoid) return;
-  const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
-  let c = 0;
-  for (let attempt = 0; attempt < 2500 && c < n; attempt++) {
-    const x = ri(2, MAP_WIDTH - 3),
-      y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
-    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-    // floors are the most common, then walls, then ceilings
-    const pick = r();
-    let sx = 0,
-      syy = 0;
-    if (pick < 0.55 && isSolid(x, y + 1)) syy = 1;
-    else if (pick < 0.85 && (isSolid(x - 1, y) || isSolid(x + 1, y))) sx = isSolid(x - 1, y) ? -1 : 1;
-    else if (isSolid(x, y - 1)) syy = -1;
-    else continue;
-    const d = { tx: x, ty: y, k: 'vent', sx, sy: syy },
-      [dx, dy] = ventDir(d);
-    let room = 0;
-    for (let k = 0; k < 4; k++) {
-      if (grid[tileIndex(x + dx * k, y + dy * k)] !== AIR) break;
-      room++;
+  const ventCount = biome === 'hot' ? 6 + randomInt(0, 2) : biome === 'cold' ? 2 : 3 + randomInt(0, 2);
+  placeAtRandomTiles(
+    gen,
+    {
+      count: ventCount,
+      attempts: 2500,
+      columns: [2, MAP_WIDTH - 3],
+      rows: [Math.max(3, shaftBottom), MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+      const vent = ventOnNearbySurface(x, y, random());
+      if (!vent || !hasRoomToBlow(vent)) return false;
+      if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6))
+        return false;
+      vent.strong = random() < 0.35;
+      vent.t = randomInt(60, 400);
+      vent.st = 'rest';
+      vent.len = (vent.strong ? 6 : 3.5) * TILE_SIZE;
+      decos.push(vent);
+      return true;
     }
-    if (room < 3) continue;
-    if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6)) continue;
-    d.strong = r() < 0.35;
-    d.t = ri(60, 400);
-    d.st = 'rest';
-    d.len = (d.strong ? 6 : 3.5) * TILE_SIZE;
-    decos.push(d);
-    c++;
+  );
+}
+// A vent set into the floor, a wall or the ceiling next to (x, y): floors are the most common, then
+// walls, then ceilings. `pick` is a random number from 0 to 1. Null if there is no surface to use.
+function ventOnNearbySurface(x, y, pick) {
+  let supportX = 0,
+    supportY = 0;
+  if (pick < 0.55 && isSolid(x, y + 1)) supportY = 1;
+  else if (pick < 0.85 && (isSolid(x - 1, y) || isSolid(x + 1, y))) supportX = isSolid(x - 1, y) ? -1 : 1;
+  else if (isSolid(x, y - 1)) supportY = -1;
+  else return null;
+  return { tx: x, ty: y, k: 'vent', sx: supportX, sy: supportY };
+}
+// At least three open tiles in the direction the steam blows.
+function hasRoomToBlow(vent) {
+  const [dx, dy] = ventDir(vent);
+  let room = 0;
+  for (let k = 0; k < 4; k++) {
+    if (grid[tileIndex(vent.tx + dx * k, vent.ty + dy * k)] !== AIR) break;
+    room++;
   }
+  return room >= 3;
 }
-
+// The area the steam covers: from the mouth out to the vent's reach, 12 px wide.
 function ventBox(vent) {
-  const [mx, my] = ventMouth(vent),
+  const [mouthX, mouthY] = ventMouth(vent),
     [dx, dy] = ventDir(vent),
-    L = vent.len,
-    W = 12;
+    reach = vent.len,
+    width = 12;
   return dx
-    ? { x: dx > 0 ? mx : mx - L, y: my - W / 2, w: L, h: W }
-    : { x: mx - W / 2, y: dy > 0 ? my : my - L, w: W, h: L };
+    ? { x: dx > 0 ? mouthX : mouthX - reach, y: mouthY - width / 2, w: reach, h: width }
+    : { x: mouthX - width / 2, y: dy > 0 ? mouthY : mouthY - reach, w: width, h: reach };
 }
-
 function updateVents() {
   if (!player) return;
-  const near = d =>
-    Math.abs(d.tx * TILE_SIZE - player.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - player.y) < viewHeight;
   for (const deco of decos) {
     if (deco.k !== 'vent' || deco.dead) continue;
     deco.t--;
-    const [mx, my] = ventMouth(deco),
-      [dx, dy] = ventDir(deco);
     if (deco.st === 'rest') {
       if (deco.t <= 0) {
         deco.st = 'warn';
-        deco.t = 50;
-        if (near(deco)) sfx.ventHiss();
+        deco.t = VENT_WARNING_STEPS;
+        if (isNearPlayer(deco)) sfx.ventHiss();
       }
-    } else if (deco.st === 'warn') {
-      if (frame % 5 === 0)
-        parts.push({
-          x: mx + rand(-2, 2),
-          y: my + rand(-2, 2),
-          vx: dx * 0.4 + rand(-0.15, 0.15),
-          vy: dy * 0.4 - 0.15,
-          life: 30,
-          max: 30,
-          col: 'rgba(235,240,245,.5)',
-          g: -0.003,
-          sz: 1,
-        });
-      if (deco.t <= 0) {
-        deco.st = 'blast';
-        deco.t = deco.strong ? 46 : 70;
-        deco.hit = false;
-        if (near(deco)) {
-          deco.strong ? sfx.ventBoom() : sfx.ventBlast();
-          if (deco.strong) shake = Math.max(shake, 3);
-        }
-      }
-    } else {
-      const k = deco.t / (deco.strong ? 46 : 70);
-      for (let i = 0; i < (deco.strong ? 4 : 2); i++) {
-        const sp = (deco.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
-        parts.push({
-          x: mx + rand(-3, 3) * (dy ? 1 : 0.3),
-          y: my + rand(-3, 3) * (dx ? 1 : 0.3),
-          vx: dx * sp + rand(-0.35, 0.35),
-          vy: dy * sp + rand(-0.35, 0.35) - 0.05,
-          life: 22 + Math.random() * 16,
-          max: 38,
-          col: pickRandom(['rgba(240,244,248,.75)', 'rgba(220,228,236,.6)', 'rgba(255,255,255,.85)']),
-          g: -0.004,
-          sz: 2,
-        });
-      }
-      const box = ventBox(deco);
-      if (state === 'play' && !player.dead && overlap(player, box)) {
-        if (deco.strong) {
-          if (!deco.hit) {
-            deco.hit = true;
-            player.climb = null;
-            player.vx = dx * 6.5 + (dy ? player.vx * 0.3 : 0);
-            player.vy = dy ? dy * 9.5 : -3.4;
-            player.safeFall = true;
-            player.peak = player.y;
-            player.launch = dy ? 40 : 34;
-            sfx.jump && sfx.jump();
-            floatText(player.x + player.w / 2, player.y - 8, LANG === 'fi' ? 'Fiuuh!' : 'Whoosh!', '#e8f0f8');
-          }
-        } else {
-          player.vx = clamp(player.vx + dx * 0.45, -3.2, 3.2);
-          if (dy < 0) player.vy = Math.max(Math.min(player.vy - 0.55, -0.4), -3.8);
-          else if (dy > 0) player.vy = Math.min(player.vy + 0.4, 5);
-        }
-      }
-      // loose things get blown about too
-      for (const rock of rocks)
-        if (overlap(rock, box)) {
-          rock.vx = (rock.vx || 0) + dx * 0.3;
-          rock.vy = (rock.vy || 0) + dy * 0.3;
-        }
-      if (deco.t <= 0) {
-        deco.st = 'rest';
-        deco.t = deco.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
-      }
+    } else if (deco.st === 'warn') ventWarn(deco);
+    else ventBlast(deco);
+  }
+}
+// Whether a vent is within about a screen of the player, close enough to be heard.
+function isNearPlayer(vent) {
+  return (
+    Math.abs(vent.tx * TILE_SIZE - player.x) < viewWidth &&
+    Math.abs(vent.ty * TILE_SIZE - player.y) < viewHeight
+  );
+}
+// Wisps of steam, then the blast starts.
+function ventWarn(vent) {
+  const [mouthX, mouthY] = ventMouth(vent),
+    [dx, dy] = ventDir(vent);
+  if (frame % 5 === 0)
+    parts.push({
+      x: mouthX + rand(-2, 2),
+      y: mouthY + rand(-2, 2),
+      vx: dx * 0.4 + rand(-0.15, 0.15),
+      vy: dy * 0.4 - 0.15,
+      life: 30,
+      max: 30,
+      col: 'rgba(235,240,245,.5)',
+      g: -0.003,
+      sz: 1,
+    });
+  if (vent.t > 0) return;
+  vent.st = 'blast';
+  vent.t = vent.strong ? STRONG_BLAST_STEPS : WEAK_BLAST_STEPS;
+  vent.hit = false;
+  if (isNearPlayer(vent)) {
+    vent.strong ? sfx.ventBoom() : sfx.ventBlast();
+    if (vent.strong) shake = Math.max(shake, 3);
+  }
+}
+// Steam pours out, pushing or launching the player and blowing loose rocks about.
+function ventBlast(vent) {
+  const [mouthX, mouthY] = ventMouth(vent),
+    [dx, dy] = ventDir(vent);
+  for (let i = 0; i < (vent.strong ? 4 : 2); i++) {
+    const speed = (vent.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
+    parts.push({
+      x: mouthX + rand(-3, 3) * (dy ? 1 : 0.3),
+      y: mouthY + rand(-3, 3) * (dx ? 1 : 0.3),
+      vx: dx * speed + rand(-0.35, 0.35),
+      vy: dy * speed + rand(-0.35, 0.35) - 0.05,
+      life: 22 + Math.random() * 16,
+      max: 38,
+      col: pickRandom(['rgba(240,244,248,.75)', 'rgba(220,228,236,.6)', 'rgba(255,255,255,.85)']),
+      g: -0.004,
+      sz: 2,
+    });
+  }
+  const box = ventBox(vent);
+  if (state === 'play' && !player.dead && overlap(player, box)) {
+    if (!vent.strong) pushPlayerWithSteam(dx, dy);
+    else if (!vent.hit) {
+      vent.hit = true;
+      launchPlayerWithSteam(dx, dy);
     }
   }
+  for (const rock of rocks)
+    if (overlap(rock, box)) {
+      rock.vx = (rock.vx || 0) + dx * 0.3;
+      rock.vy = (rock.vy || 0) + dy * 0.3;
+    }
+  if (vent.t <= 0) {
+    vent.st = 'rest';
+    vent.t = vent.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
+  }
+}
+// A strong vent throws the player once per blast; the fall that follows does no harm.
+function launchPlayerWithSteam(dx, dy) {
+  player.climb = null;
+  player.vx = dx * STRONG_LAUNCH_SIDEWAYS + (dy ? player.vx * 0.3 : 0);
+  player.vy = dy ? dy * STRONG_LAUNCH_VERTICAL : -3.4;
+  player.safeFall = true;
+  player.peak = player.y;
+  player.launch = dy ? 40 : 34;
+  sfx.jump && sfx.jump();
+  floatText(player.x + player.w / 2, player.y - 8, inLanguage('Whoosh!', 'Fiuuh!'), '#e8f0f8');
+}
+// A weak vent pushes the player along while they stand in the steam.
+function pushPlayerWithSteam(dx, dy) {
+  player.vx = clamp(player.vx + dx * 0.45, -3.2, 3.2);
+  if (dy < 0) player.vy = Math.max(Math.min(player.vy - 0.55, -0.4), -3.8);
+  else if (dy > 0) player.vy = Math.min(player.vy + 0.4, 5);
 }
 
 function drawVent(vent) {

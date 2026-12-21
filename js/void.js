@@ -374,25 +374,25 @@ function voidOverlay() {
 }
 /* decorations of the other side, filled in by spawnDeep when inVoid */
 function spawnVoidDecor(gen) {
-  const { ri, airFloor } = gen;
+  const { randomInt, isAirOverFloor } = gen;
   const put = (k, wall, n) => {
     let c = 0;
     for (let attempt = 0; attempt < 900 && c < n; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(3, MAP_HEIGHT - 3);
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(3, MAP_HEIGHT - 3);
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
       if (wall === 'floor') {
-        if (!airFloor(x, y)) continue;
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), txt: ri(0, 8) });
+        if (!isAirOverFloor(x, y)) continue;
+        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), txt: randomInt(0, 8) });
         c++;
       } else if (wall === 'ceil') {
         if (!isSolid(x, y - 1)) continue;
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: -1, v: 1 + ri(0, 2), txt: 0 });
+        decos.push({ tx: x, ty: y, k, sx: 0, sy: -1, v: 1 + randomInt(0, 2), txt: 0 });
         c++;
       } else {
         const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
         if (!s) continue;
-        decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: ri(0, 3), txt: ri(0, 8) });
+        decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), txt: randomInt(0, 8) });
         c++;
       }
     }
@@ -407,7 +407,7 @@ function spawnVoidDecor(gen) {
   put('skulls', 'floor', 10);
   put('bones', 'floor', 8);
   put('tally', 'wall', 4);
-  spawnTentacles(ri);
+  spawnTentacles(randomInt);
 }
 
 /* ================================================= demon weapons */
@@ -456,7 +456,6 @@ const DEMON_FIRE = {
     p.wcd = WEAPONS.scythe.cd;
     p.scy = 14;
     sfx.scythe();
-    const bx = p.face > 0 ? p.x + p.w - 4 : p.x - 30;
     hitStuff({ x: p.face > 0 ? p.x + p.w - 4 : p.x - 38, y: p.y - 12, w: 42, h: p.h + 16 }, 6, cx, 'whip');
     startMelee(p.face, 40, 6, 'whip');
     for (let k = 0; k < 10; k++)
@@ -1259,14 +1258,14 @@ let corruptedTiles = null;
 function spawnCorruption(layer, gen) {
   corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   if (inVoid || layer < 9) return;
-  const { ri } = gen,
+  const { randomInt } = gen,
     k = Math.min(1, (layer - 8) / 5);
   // creeping patches of the other side's rock
   const blobs = 2 + Math.round(k * 7);
   for (let b = 0; b < blobs; b++) {
-    const cx = ri(3, MAP_WIDTH - 4),
-      cy = ri(6, MAP_HEIGHT - 4),
-      r = 2 + ri(0, 2) + Math.round(k * 3);
+    const cx = randomInt(3, MAP_WIDTH - 4),
+      cy = randomInt(6, MAP_HEIGHT - 4),
+      r = 2 + randomInt(0, 2) + Math.round(k * 3);
     for (let y = cy - r; y <= cy + r; y++)
       for (let x = cx - r; x <= cx + r; x++) {
         if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1) continue;
@@ -1275,47 +1274,49 @@ function spawnCorruption(layer, gen) {
       }
   }
   const put = (kind, n, extra) => {
-    let c = 0;
-    for (let attempt = 0; attempt < 1500 && c < n; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(4, MAP_HEIGHT - 3);
-      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-      const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-      if (!s) continue;
-      decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
-      c++;
-    }
+    placeAtRandomTiles(
+      gen,
+      { count: n, attempts: 1500, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+      (x, y) => {
+        if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+        const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+        if (!s) return false;
+        decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
+        return true;
+      }
+    );
   };
   put('eyes', 4 + Math.round(k * 18));
   put('bigeye', 1 + Math.round(k * 5));
   put('vein', 6 + Math.round(k * 16));
-  let c = 0;
   const nT = Math.round(k * 12) + 1;
-  for (let attempt = 0; attempt < 2000 && c < nT; attempt++) {
-    const x = ri(2, MAP_WIDTH - 3),
-      y = ri(4, MAP_HEIGHT - 3);
-    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-    let sx = 0,
-      sy = 0;
-    if (isSolid(x - 1, y)) sx = -1;
-    else if (isSolid(x + 1, y)) sx = 1;
-    else if (isSolid(x, y - 1)) sy = -1;
-    else continue;
-    decos.push({
-      tx: x,
-      ty: y,
-      k: 'tentacle',
-      sx,
-      sy,
-      len: 14 + ri(0, 14),
-      ph: Math.random() * 99,
-      reach: 0,
-      cd: ri(0, 300),
-      grab: 0,
-      weak: layer < 10,
-    });
-    c++;
-  }
+  placeAtRandomTiles(
+    gen,
+    { count: nT, attempts: 2000, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    (x, y) => {
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+      let sx = 0,
+        sy = 0;
+      if (isSolid(x - 1, y)) sx = -1;
+      else if (isSolid(x + 1, y)) sx = 1;
+      else if (isSolid(x, y - 1)) sy = -1;
+      else return false;
+      decos.push({
+        tx: x,
+        ty: y,
+        k: 'tentacle',
+        sx,
+        sy,
+        len: 14 + randomInt(0, 14),
+        ph: Math.random() * 99,
+        reach: 0,
+        cd: randomInt(0, 300),
+        grab: 0,
+        weak: layer < 10,
+      });
+      return true;
+    }
+  );
 }
 const corruptAt = i => !!(corruptedTiles && corruptedTiles[i]);
 function drawSeep() {

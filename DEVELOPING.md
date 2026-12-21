@@ -167,8 +167,10 @@ no image files.
 8. ropes and ladders
 9. a final pass that settles loose sand
 
-It uses a seeded RNG `r()` and the helpers `ri(a, b)`, `airFloor(x, y)`, `far(x, y, d)`, `freeRect(...)` and
-`protRect(...)`. Use those, not `Math.random()`, for anything that shapes the layout. `buildLevel()` then
+The steps share a `gen` context, which every content hook also receives as `spawnX(layer, gen)`. It holds a
+seeded RNG `random()` and the helpers `randomInt(a, b)`, `isAirOverFloor(x, y)`, `farFromStart(x, y, d)`,
+`isFreeRect(...)` and `protectRect(...)`, plus the layout so far (`shaftX`, `shaftBottom`, `exitX`, …). Use
+those, not `Math.random()`, for anything that shapes the layout. `buildLevel()` then
 resets the per-level arrays, places the player and shows the chapter title.
 
 ### Side trips

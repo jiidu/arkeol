@@ -18,11 +18,11 @@ BIOPAL.desert = [
 ];
 function spawnDesertDecor(gen) {
   if (biome !== 'desert' || inVoid) return;
-  const { ri } = gen;
+  const { randomInt } = gen;
   let c = 0;
   for (let attempt = 0; attempt < 1200 && c < 14; attempt++) {
-    const x = ri(2, MAP_WIDTH - 3),
-      y = ri(4, MAP_HEIGHT - 3);
+    const x = randomInt(2, MAP_WIDTH - 3),
+      y = randomInt(4, MAP_HEIGHT - 3);
     if (
       grid[tileIndex(x, y)] !== AIR ||
       protectedTiles[tileIndex(x, y)] ||
@@ -37,7 +37,7 @@ function spawnDesertDecor(gen) {
       k: pickRandom(['cactus', 'bones', 'amphora', 'cactus', 'skullsand']),
       sx: 0,
       sy: 1,
-      v: ri(0, 3),
+      v: randomInt(0, 3),
     });
     c++;
   }

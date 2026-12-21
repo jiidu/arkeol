@@ -20,27 +20,62 @@ function pickDomain(layer) {
   const q = Math.random();
   return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
 }
+// Domain ground: gentle hills around this row, with flat spots for the arrival and the exit door.
+const DOMAIN_GROUND_ROW = 26;
+const DOMAIN_ARRIVAL_X = 5;
+
 function buildDomain(kind) {
   lastDomainLv = level;
-  const ph = Math.random() * 9;
+  const phase = Math.random() * 9;
   createTileArrays(AIR, true);
   clearPlacedThings();
-  biome = 'normal';
+  biome = kind === 'traveler' ? 'desert' : 'normal';
   era = null;
-  const top = new Int16Array(MAP_WIDTH);
-  for (let x = 0; x < MAP_WIDTH; x++)
-    top[x] = 26 + Math.round(Math.sin(x * 0.13 + ph) * 2 + Math.sin(x * 0.29 + ph * 2) * 1);
-  const ex = MAP_WIDTH - 7,
-    cx = Math.floor(MAP_WIDTH / 2);
-  for (const x of [ex - 1, ex, ex + 1, 4, 5, 6]) top[x] = top[ex];
-  for (let x = 4; x <= 6; x++) top[x] = top[5];
-  if (kind === 'traveler') biome = 'desert';
+  const exitX = MAP_WIDTH - 7,
+    centerX = Math.floor(MAP_WIDTH / 2);
+  const top = shapeDomainGround(phase, exitX);
   let pond = null;
   if (kind === 'fisher') {
-    const h = top[cx];
-    for (let x = cx - 8; x <= cx + 8; x++) top[x] = h;
-    pond = { x0: cx - 5, x1: cx + 5, y: h };
+    const pondRow = flattenGround(top, centerX, 8);
+    pond = { x0: centerX - 5, x1: centerX + 5, y: pondRow };
   }
+  fillDomainTiles(top);
+  if (pond) fillPond(pond);
+  surface = { top, ground: Math.max(...top) };
+  clouds = makeClouds(8, Math.random);
+  shaft = { x: -20, y0: 0, y1: 0 };
+  door = { x: exitX * TILE_SIZE, y: top[exitX] * TILE_SIZE - 24, w: 16, h: 24 };
+  plantDomainMeadow(kind, top, exitX, centerX, pond);
+  if (kind === 'traveler') placeTravelerCamp(top, centerX);
+  else if (kind === 'philo') placePhilosopher(top, centerX);
+  else placeFisher(top, pond);
+  decorateAllNpcs();
+  domain = {
+    kind,
+    px: DOMAIN_ARRIVAL_X * TILE_SIZE + 2,
+    py: top[DOMAIN_ARRIVAL_X] * TILE_SIZE,
+    lastWx: frame,
+  };
+  return { sx: DOMAIN_ARRIVAL_X };
+}
+// The ground row of each column, with flat ground at the exit door and where the player arrives.
+function shapeDomainGround(phase, exitX) {
+  const top = new Int16Array(MAP_WIDTH);
+  for (let x = 0; x < MAP_WIDTH; x++)
+    top[x] =
+      DOMAIN_GROUND_ROW + Math.round(Math.sin(x * 0.13 + phase) * 2 + Math.sin(x * 0.29 + phase * 2) * 1);
+  for (const x of [exitX - 1, exitX, exitX + 1, 4, 5, 6]) top[x] = top[exitX];
+  for (let x = 4; x <= 6; x++) top[x] = top[5];
+  return top;
+}
+// Levels the ground to the height at centerX for `halfWidth` columns each way; returns that row.
+function flattenGround(top, centerX, halfWidth) {
+  const row = top[centerX];
+  for (let x = centerX - halfWidth; x <= centerX + halfWidth; x++) top[x] = row;
+  return row;
+}
+// Open sky above the ground, then dirt, stone and granite, inside a bedrock frame.
+function fillDomainTiles(top) {
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = tileIndex(x, y);
@@ -56,109 +91,86 @@ function buildDomain(kind) {
       }
       grid[i] = y < top[x] + 3 ? DIRT : y < top[x] + 10 ? STONE : GRANITE;
     }
-  if (pond)
-    for (let y = pond.y; y < pond.y + 3; y++)
-      for (let x = pond.x0; x <= pond.x1; x++) {
-        if (y === pond.y + 2 && (x === pond.x0 || x === pond.x1)) continue;
-        grid[tileIndex(x, y)] = WATER;
-      }
-  const ground = Math.max(...top);
-  surface = { top, ground };
-  clouds = [];
-  for (let i = 0; i < 8; i++)
-    clouds.push({
-      x: Math.random() * MAP_WIDTH * TILE_SIZE,
-      y: Math.random() * 60 + 10,
-      w: 30 + Math.random() * 50,
-      s: 0.05 + Math.random() * 0.12,
-    });
-  shaft = { x: -20, y0: 0, y1: 0 };
-  door = { x: ex * TILE_SIZE, y: top[ex] * TILE_SIZE - 24, w: 16, h: 24 };
-  // meadow: trees, flowers and sprouts
+}
+// Three rows of water with the bottom corners left as shore.
+function fillPond(pond) {
+  for (let y = pond.y; y < pond.y + 3; y++)
+    for (let x = pond.x0; x <= pond.x1; x++) {
+      if (y === pond.y + 2 && (x === pond.x0 || x === pond.x1)) continue;
+      grid[tileIndex(x, y)] = WATER;
+    }
+}
+// Trees, flowers and sprouts, or cactuses in the desert, away from the door, the arrival and the pond.
+function plantDomainMeadow(kind, top, exitX, centerX, pond) {
+  const plant = (x, plantKind, variant) =>
+    decos.push({ tx: x, ty: top[x] - 1, k: plantKind, sx: 0, sy: 1, v: variant });
   for (let x = 2; x < MAP_WIDTH - 2; x++) {
-    if (Math.abs(x - ex) < 3 || x < 8 || (pond && x >= pond.x0 - 2 && x <= pond.x1 + 2)) continue;
+    if (Math.abs(x - exitX) < 3 || x < 8 || (pond && x >= pond.x0 - 2 && x <= pond.x1 + 2)) continue;
     const h = hash(x, 91 + level);
     if (kind === 'traveler') {
-      if (Math.abs(x - cx) < 9) continue;
-      if (h % 9 === 0) decos.push({ tx: x, ty: top[x] - 1, k: 'cactus', sx: 0, sy: 1, v: (h >> 8) & 3 });
-      else if (h % 5 === 0) decos.push({ tx: x, ty: top[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (h >> 8) & 3 });
+      // the camp in the middle stays clear
+      if (Math.abs(x - centerX) < 9) continue;
+      if (h % 9 === 0) plant(x, 'cactus', (h >> 8) & 3);
+      else if (h % 5 === 0) plant(x, 'sprout', (h >> 8) & 3);
       continue;
     }
-    if (h % 7 === 0) decos.push({ tx: x, ty: top[x] - 1, k: 'tree', sx: 0, sy: 1, v: (h >> 8) & 3 });
-    else if (h % 3 === 0) decos.push({ tx: x, ty: top[x] - 1, k: 'flowers', sx: 0, sy: 1, v: (h >> 4) & 3 });
-    else if (h % 4 === 1) decos.push({ tx: x, ty: top[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (h >> 8) & 3 });
+    if (h % 7 === 0) plant(x, 'tree', (h >> 8) & 3);
+    else if (h % 3 === 0) plant(x, 'flowers', (h >> 4) & 3);
+    else if (h % 4 === 1) plant(x, 'sprout', (h >> 8) & 3);
   }
-  // the host
-  if (kind === 'traveler') {
-    const h = top[cx];
-    for (let x = cx - 8; x <= cx + 8; x++) {
-      top[x] = h;
-      for (let y = 0; y < MAP_HEIGHT - 1; y++) {
-        const i = tileIndex(x, y);
-        if (y < h) {
-          grid[i] = AIR;
-          openSkyTiles[i] = 1;
-        } else grid[i] = y < h + 3 ? DIRT : STONE;
-      }
+}
+// The host of a domain stands facing the arrival; fields the kinds differ in come in `fields`.
+function addDomainHost(type, tileX, groundRow, fields) {
+  npcs.push({
+    type,
+    name: '',
+    x: tileX * TILE_SIZE + 8,
+    y: groundRow * TILE_SIZE,
+    face: -1,
+    gift: false,
+    li: 0,
+    anim: 0,
+    wx: 0,
+    wy: 0,
+    domain: true,
+    ...fields,
+  });
+}
+// The traveler's caravan camp on flat ground in the middle.
+function placeTravelerCamp(top, centerX) {
+  const groundRow = flattenGround(top, centerX, 8);
+  for (let x = centerX - 8; x <= centerX + 8; x++)
+    for (let y = 0; y < MAP_HEIGHT - 1; y++) {
+      const i = tileIndex(x, y);
+      if (y < groundRow) {
+        grid[i] = AIR;
+        openSkyTiles[i] = 1;
+      } else grid[i] = y < groundRow + 3 ? DIRT : STONE;
     }
-    decos.push(
-      { tx: cx - 6, ty: h - 1, k: 'caravan', sx: 0, sy: 1 },
-      { tx: cx - 2, ty: h - 1, k: 'campfire', sx: 0, sy: 1 },
-      { tx: cx + 5, ty: h - 1, k: 'camel', sx: 0, sy: 1 },
-      { tx: cx - 1, ty: h - 1, k: 'rug', sx: 0, sy: 1 },
-      { tx: cx + 3, ty: h - 1, k: 'lanternpost', sx: 0, sy: 1 },
-      { tx: cx - 8, ty: h - 1, k: 'suitcase', sx: 0, sy: 1 }
-    );
-    npcs.push({
-      type: 'traveler',
-      name: '',
-      x: (cx + 1) * TILE_SIZE + 8,
-      y: h * TILE_SIZE,
-      face: -1,
-      gift: false,
-      li: 0,
-      anim: 0,
-      wx: 0,
-      wy: 0,
-      domain: true,
-      decorated: true,
-    });
-  } else if (kind === 'philo') {
-    const nx = cx + 2;
-    npcs.push({
-      type: Math.random() < 0.5 ? 'hippie' : 'stoic',
-      name: '',
-      x: nx * TILE_SIZE + 8,
-      y: top[nx] * TILE_SIZE,
-      face: -1,
-      gift: false,
-      li: 0,
-      anim: Math.random() * 99,
-      wx: 0,
-      wy: 0,
-      domain: true,
-    });
-  } else {
-    const nx = pond.x1 + 1;
-    npcs.push({
-      type: 'fisher',
-      name: '',
-      x: nx * TILE_SIZE + 8,
-      y: top[nx] * TILE_SIZE,
-      face: -1,
-      gift: false,
-      li: 0,
-      anim: 0,
-      wx: (pond.x1 - 1) * TILE_SIZE + 8,
-      wy: pond.y * TILE_SIZE + 3,
-      domain: true,
-    });
-    for (const x of [pond.x0 - 1, pond.x0 - 2])
-      decos.push({ tx: x, ty: top[x] - 1, k: 'reeds', sx: 0, sy: 1 });
-  }
-  decorateAllNpcs();
-  domain = { kind, px: 5 * TILE_SIZE + 2, py: top[5] * TILE_SIZE, lastWx: frame };
-  return { sx: 5 };
+  for (const [offsetX, propKind] of [
+    [-6, 'caravan'],
+    [-2, 'campfire'],
+    [5, 'camel'],
+    [-1, 'rug'],
+    [3, 'lanternpost'],
+    [-8, 'suitcase'],
+  ])
+    decos.push({ tx: centerX + offsetX, ty: groundRow - 1, k: propKind, sx: 0, sy: 1 });
+  addDomainHost('traveler', centerX + 1, groundRow, { decorated: true });
+}
+function placePhilosopher(top, centerX) {
+  const hostX = centerX + 2;
+  const type = Math.random() < 0.5 ? 'hippie' : 'stoic';
+  addDomainHost(type, hostX, top[hostX], { anim: Math.random() * 99 });
+}
+// The fisher stands at the pond's edge with the line in the water, among reeds.
+function placeFisher(top, pond) {
+  const hostX = pond.x1 + 1;
+  addDomainHost('fisher', hostX, top[hostX], {
+    wx: (pond.x1 - 1) * TILE_SIZE + 8,
+    wy: pond.y * TILE_SIZE + 3,
+  });
+  for (const x of [pond.x0 - 1, pond.x0 - 2]) decos.push({ tx: x, ty: top[x] - 1, k: 'reeds', sx: 0, sy: 1 });
 }
 function domainArrive() {
   if (!domain) return;

@@ -40,6 +40,11 @@ Done:
   `clearMovingThings()` and `createTileArrays()` for every kind of layer, `newFoe()` for all
   creatures, the wardrobe row helpers, the run recap word table, and the far-hill outline. Shop
   items that were deleted at load are gone.
+- Level generation hooks receive the shared `gen` context with its descriptive names, and random
+  placement goes through `placeAtRandomTiles()`. Pickups are made with `addPickup()`.
+- Long functions split into named steps: `spawnSecrets()`, `buildDomain()`,
+  `collectLightSources()`, `spawnExtraFoes()`, `placeDwellers()`, `updateSurface()`, the steam
+  vents, the worm, bat, wisp and dragon updates, and `makePuzzle()` (now a table of puzzle kinds).
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
 
@@ -48,9 +53,10 @@ Still to do, file by file:
 - Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
   1100 are left, most of them in drawing code.
 - Replace magic numbers with named constants that explain the value.
-- Split the remaining long functions. Most are long lists of drawing cases (`buildIcons()`,
-  `drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`), which would become one
-  small function per case.
+- Split the remaining long functions: game logic such as `fireWeapon()`, `collect()` and
+  `updateTentacles()`, the UI builders (`renderCraft()`, `hud()`,
+  `renderHotbar()`), and long lists of drawing cases (`buildIcons()`, `drawPhoto()`,
+  `drawDeepDeco()`, the decoration groups in `render.js`).
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
 variables with the same name are left alone, check that each file's global declarations and uses
