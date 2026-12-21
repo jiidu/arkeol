@@ -3052,78 +3052,102 @@ function clampCam() {
 }
 
 /* =========================================================== ranged weapons */
+// Weapons that fire a single projectile. Speeds are in pixels per step; the muzzle flash radius is
+// in tiles.
+const SINGLE_SHOT_WEAPONS = {
+  bow: { speed: 7, gravity: 0.13, damage: 2, kind: 'arrow', life: 240, sound: 'bow' },
+  xbow: { speed: 11, gravity: 0.03, damage: 3.5, kind: 'bolt', life: 240, sound: 'xbow', shake: 2 },
+  pistol: {
+    speed: 10,
+    gravity: 0,
+    damage: 1.6,
+    kind: 'bullet',
+    life: 70,
+    sound: 'pistol',
+    shake: 2,
+    flash: 3,
+  },
+};
+// How far in front of the player a shot starts, in pixels.
+const MUZZLE_DISTANCE = 9;
+const SHOTGUN_PELLETS = 6;
+// Waiting time before trying again after a dry fire, in steps.
+const DRY_FIRE_WAIT = 30;
+
 function fireWeapon(aim, cx) {
-  const p = player,
-    w = currentWeapon(),
-    d = WEAPONS[w];
-  if (DEMON_FIRE[w]) {
-    if (d.am && !(p[d.am] > 0)) {
-      p.wcd = 30;
-      sfx.click();
-      floatText(cx, p.y - 8, t('noSouls'), '#c7d3d9');
-      return;
-    }
-    if (d.am) p[d.am]--;
-    DEMON_FIRE[w](aim, cx);
+  const weapon = currentWeapon(),
+    weaponInfo = WEAPONS[weapon],
+    ammoKind = weaponInfo.am;
+  if (DEMON_FIRE[weapon]) {
+    if (ammoKind && !(player[ammoKind] > 0)) return dryFire(cx, t('noSouls'));
+    if (ammoKind) player[ammoKind]--;
+    DEMON_FIRE[weapon](aim, cx);
     renderHotbar();
     return;
   }
-  if (w === 'whip') {
-    p.wcd = d.cd;
-    p.whip = 10;
-    sfx.whip();
-    const bx = p.face > 0 ? p.x + p.w - 2 : p.x - 30;
-    startMelee(p.face, 32, 2, 'whip');
-    hitStuff({ x: bx, y: p.y - 4, w: 32, h: p.h + 4 }, 2, cx, 'whip');
-    return;
-  }
-  if (d.am && p[d.am] <= 0) {
-    p.wcd = 30;
-    sfx.click();
-    floatText(cx, p.y - 8, d.am === 'arrows' ? t('noArrows') : t('noAmmo'), '#c7d3d9');
-    return;
-  }
-  if (d.am) p[d.am]--;
-  p.wcd = d.cd;
-  setTimeout(() => wearWeapon(w), 0);
-  const ca = Math.cos(aim.ang),
-    sa = Math.sin(aim.ang),
-    mx = cx + ca * 9,
-    my = p.y + 6 + sa * 9;
-  if (w === 'bow') {
-    shots.push({ x: mx, y: my, vx: ca * 7, vy: sa * 7, g: 0.13, dmg: 2, k: 'arrow', life: 240 });
-    sfx.bow();
-  } else if (w === 'xbow') {
-    shots.push({ x: mx, y: my, vx: ca * 11, vy: sa * 11, g: 0.03, dmg: 3.5, k: 'bolt', life: 240 });
-    sfx.xbow();
-    shake = Math.max(shake, 2);
-  } else if (w === 'pistol') {
-    shots.push({ x: mx, y: my, vx: ca * 10, vy: sa * 10, g: 0, dmg: 1.6, k: 'bullet', life: 70 });
-    sfx.pistol();
-    flashes.push({ x: mx, y: my, life: 5, max: 5, r: 3 * TILE_SIZE });
-    shake = Math.max(shake, 2);
-  } else {
-    for (let k = 0; k < 6; k++) {
-      const an = aim.ang + rand(-0.2, 0.2),
-        sp = rand(7, 9);
-      shots.push({
-        x: mx,
-        y: my,
-        vx: Math.cos(an) * sp,
-        vy: Math.sin(an) * sp,
-        g: 0.05,
-        dmg: 1.4,
-        k: 'pellet',
-        life: 22,
-      });
-    }
-    sfx.shot();
-    shake = Math.max(shake, 5);
-    flashes.push({ x: mx, y: my, life: 6, max: 6, r: 4 * TILE_SIZE });
-    particle(mx, my, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
-    p.vx -= ca * 2.2;
-  }
+  if (weapon === 'whip') return crackWhip(weaponInfo, cx);
+  if (ammoKind && player[ammoKind] <= 0)
+    return dryFire(cx, ammoKind === 'arrows' ? t('noArrows') : t('noAmmo'));
+  if (ammoKind) player[ammoKind]--;
+  player.wcd = weaponInfo.cd;
+  setTimeout(() => wearWeapon(weapon), 0);
+  const muzzleX = cx + Math.cos(aim.ang) * MUZZLE_DISTANCE,
+    muzzleY = player.y + 6 + Math.sin(aim.ang) * MUZZLE_DISTANCE;
+  if (SINGLE_SHOT_WEAPONS[weapon]) fireSingleShot(SINGLE_SHOT_WEAPONS[weapon], aim.ang, muzzleX, muzzleY);
+  else fireShotgun(aim.ang, muzzleX, muzzleY);
   renderHotbar();
+}
+// Out of ammunition: a click, a short wait and a note above the player.
+function dryFire(cx, message) {
+  player.wcd = DRY_FIRE_WAIT;
+  sfx.click();
+  floatText(cx, player.y - 8, message, '#c7d3d9');
+}
+// The whip hits everything in a short reach in front of the player.
+function crackWhip(weaponInfo, cx) {
+  player.wcd = weaponInfo.cd;
+  player.whip = 10;
+  sfx.whip();
+  const reachX = player.face > 0 ? player.x + player.w - 2 : player.x - 30;
+  startMelee(player.face, 32, 2, 'whip');
+  hitStuff({ x: reachX, y: player.y - 4, w: 32, h: player.h + 4 }, 2, cx, 'whip');
+}
+function fireSingleShot(shot, angle, muzzleX, muzzleY) {
+  shots.push({
+    x: muzzleX,
+    y: muzzleY,
+    vx: Math.cos(angle) * shot.speed,
+    vy: Math.sin(angle) * shot.speed,
+    g: shot.gravity,
+    dmg: shot.damage,
+    k: shot.kind,
+    life: shot.life,
+  });
+  sfx[shot.sound]();
+  if (shot.flash) flashes.push({ x: muzzleX, y: muzzleY, life: 5, max: 5, r: shot.flash * TILE_SIZE });
+  if (shot.shake) shake = Math.max(shake, shot.shake);
+}
+// A spread of short-lived pellets, a big flash and a kick back.
+function fireShotgun(angle, muzzleX, muzzleY) {
+  for (let i = 0; i < SHOTGUN_PELLETS; i++) {
+    const pelletAngle = angle + rand(-0.2, 0.2),
+      speed = rand(7, 9);
+    shots.push({
+      x: muzzleX,
+      y: muzzleY,
+      vx: Math.cos(pelletAngle) * speed,
+      vy: Math.sin(pelletAngle) * speed,
+      g: 0.05,
+      dmg: 1.4,
+      k: 'pellet',
+      life: 22,
+    });
+  }
+  sfx.shot();
+  shake = Math.max(shake, 5);
+  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: 4 * TILE_SIZE });
+  particle(muzzleX, muzzleY, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
+  player.vx -= Math.cos(angle) * 2.2;
 }
 function updateShots() {
   for (const shot of shots) {
