@@ -549,70 +549,95 @@ function isInShopArea(x, y) {
   );
 }
 // The main trader's shop, carved into the rock when this layer has one.
+// Sabu's shop: a walled room with open doorways at both ends of its floor.
+const SHOP_WIDTH = 13;
+const SHOP_HEIGHT = 6;
+// How far the passages dug from the doorways reach into the rock, in tiles.
+const SHOP_PASSAGE_LENGTH = 3;
+
+// Layer 2 always has Sabu's shop; deeper layers have it most of the time.
 function placeShop(gen) {
-  const { layer, random, randomInt, protectRect, isFreeRect } = gen;
-  // Sabu's shop
-  if (!inVoid && ((debugOptions && debugOptions.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) {
-    for (let attempt = 0; attempt < 300; attempt++) {
-      const w = 13,
-        h = 6,
-        x0 = randomInt(3, MAP_WIDTH - w - 3),
-        y0 = randomInt(9, MAP_HEIGHT - h - 8);
-      if (!isFreeRect(x0, y0, w, h)) continue;
-      for (let y = y0; y < y0 + h; y++)
-        for (let x = x0; x < x0 + w; x++) {
-          const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[tileIndex(x, y)] = wall ? SHOP_WALL : AIR;
-        }
-      for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
-      for (let k = 1; k <= 3; k++)
-        for (const dy of [h - 3, h - 2]) {
-          for (const xx of [x0 - k, x0 + w - 1 + k])
-            if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK) grid[tileIndex(xx, y0 + dy)] = AIR;
-        }
-      for (let k = 1; k <= 3; k++) {
-        for (const xx of [x0 - k, x0 + w - 1 + k]) {
-          const yy = y0 + h - 1;
-          if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
-        }
-      }
-      protectRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
-      const mx = x0 + Math.floor(w / 2);
+  const { layer, random } = gen;
+  if (inVoid) return;
+  if (!((debugOptions && debugOptions.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) return;
+  placeAtRandomTiles(
+    gen,
+    {
+      count: 1,
+      attempts: 300,
+      columns: [3, MAP_WIDTH - SHOP_WIDTH - 3],
+      rows: [9, MAP_HEIGHT - SHOP_HEIGHT - 8],
+    },
+    (left, top) => {
+      if (!gen.isFreeRect(left, top, SHOP_WIDTH, SHOP_HEIGHT)) return false;
+      buildShopRoom(left, top);
+      gen.protectRect(left - 4, top - 1, left + SHOP_WIDTH + 3, top + SHOP_HEIGHT);
+      const middleColumn = left + Math.floor(SHOP_WIDTH / 2);
       shop = {
-        x0,
-        y0,
-        w,
-        h,
-        merchant: { x: mx * TILE_SIZE + 1, y: (y0 + h - 1) * TILE_SIZE - 18, w: 14, h: 18 },
+        x0: left,
+        y0: top,
+        w: SHOP_WIDTH,
+        h: SHOP_HEIGHT,
+        merchant: {
+          x: middleColumn * TILE_SIZE + 1,
+          y: (top + SHOP_HEIGHT - 1) * TILE_SIZE - 18,
+          w: 14,
+          h: 18,
+        },
         stock: null,
         greeted: false,
       };
-      for (let x = x0 + 1; x < x0 + w - 1; x += 2)
-        decos.push({ tx: x, ty: y0 + 1, k: x % 4 === 1 ? 'herbs' : 'chimes', sx: 0, sy: -1, v: x % 3 });
-      decos.push(
-        { tx: mx, ty: y0 + 1, k: 'mask', sx: 0, sy: 0 },
-        { tx: mx - 3, ty: y0 + 2, k: 'potions', sx: 0, sy: 0, v: 1 },
-        { tx: mx + 3, ty: y0 + 2, k: 'potions', sx: 0, sy: 0, v: 2 },
-        { tx: x0 + 1, ty: y0 + 1, k: 'cweb', sx: -1, sy: -1 },
-        { tx: x0 + w - 2, ty: y0 + 1, k: 'cweb', sx: 1, sy: -1 }
-      );
-      const fl = y0 + h - 2;
-      decos.push(
-        { tx: x0 + 1, ty: fl, k: 'bigplant', sx: 0, sy: 1 },
-        { tx: x0 + w - 2, ty: fl, k: 'bigplant', sx: 0, sy: 1 },
-        { tx: x0 + 2, ty: fl, k: 'skullcandle', sx: 0, sy: 1 },
-        { tx: x0 + w - 3, ty: fl, k: 'skullcandle', sx: 0, sy: 1 },
-        { tx: mx - 2, ty: fl, k: 'crystals', sx: 0, sy: 1, v: 1 },
-        { tx: mx + 2, ty: fl, k: 'incense', sx: 0, sy: 1 },
-        { tx: x0 + 3, ty: fl, k: 'drum', sx: 0, sy: 1 },
-        { tx: x0 + w - 4, ty: fl, k: 'candle', sx: 0, sy: 1, v: 0 },
-        { tx: mx - 4, ty: fl, k: 'candle', sx: 0, sy: 1, v: 1 },
-        { tx: mx + 4, ty: fl, k: 'rugpile', sx: 0, sy: 1 },
-        { tx: x0 + 4, ty: fl, k: 'skulls', sx: 0, sy: 1 }
-      );
-      break;
+      decorateShop(left, top, middleColumn);
+      return true;
     }
-  }
+  );
+}
+// Walls, two-tile doorways at both ends, and short passages out of them with a stone floor.
+function buildShopRoom(left, top) {
+  const right = left + SHOP_WIDTH - 1,
+    floorRow = top + SHOP_HEIGHT - 1,
+    doorwayRows = [floorRow - 2, floorRow - 1];
+  for (let y = top; y <= floorRow; y++)
+    for (let x = left; x <= right; x++) {
+      const wall = y === top || y === floorRow || x === left || x === right;
+      grid[tileIndex(x, y)] = wall ? SHOP_WALL : AIR;
+    }
+  for (const x of [left, right]) for (const y of doorwayRows) grid[tileIndex(x, y)] = AIR;
+  for (let step = 1; step <= SHOP_PASSAGE_LENGTH; step++)
+    for (const y of doorwayRows)
+      for (const x of [left - step, right + step])
+        if (grid[tileIndex(x, y)] !== BEDROCK) grid[tileIndex(x, y)] = AIR;
+  for (let step = 1; step <= SHOP_PASSAGE_LENGTH; step++)
+    for (const x of [left - step, right + step])
+      if (grid[tileIndex(x, floorRow)] === AIR) grid[tileIndex(x, floorRow)] = STONE;
+}
+// Herbs and chimes from the ceiling, a mask and potions on the back wall, and the merchant's
+// things on the floor.
+function decorateShop(left, top, middleColumn) {
+  const right = left + SHOP_WIDTH - 1;
+  for (let x = left + 1; x < right; x += 2)
+    decos.push({ tx: x, ty: top + 1, k: x % 4 === 1 ? 'herbs' : 'chimes', sx: 0, sy: -1, v: x % 3 });
+  decos.push(
+    { tx: middleColumn, ty: top + 1, k: 'mask', sx: 0, sy: 0 },
+    { tx: middleColumn - 3, ty: top + 2, k: 'potions', sx: 0, sy: 0, v: 1 },
+    { tx: middleColumn + 3, ty: top + 2, k: 'potions', sx: 0, sy: 0, v: 2 },
+    { tx: left + 1, ty: top + 1, k: 'cweb', sx: -1, sy: -1 },
+    { tx: right - 1, ty: top + 1, k: 'cweb', sx: 1, sy: -1 }
+  );
+  const floorRow = top + SHOP_HEIGHT - 2;
+  decos.push(
+    { tx: left + 1, ty: floorRow, k: 'bigplant', sx: 0, sy: 1 },
+    { tx: right - 1, ty: floorRow, k: 'bigplant', sx: 0, sy: 1 },
+    { tx: left + 2, ty: floorRow, k: 'skullcandle', sx: 0, sy: 1 },
+    { tx: right - 2, ty: floorRow, k: 'skullcandle', sx: 0, sy: 1 },
+    { tx: middleColumn - 2, ty: floorRow, k: 'crystals', sx: 0, sy: 1, v: 1 },
+    { tx: middleColumn + 2, ty: floorRow, k: 'incense', sx: 0, sy: 1 },
+    { tx: left + 3, ty: floorRow, k: 'drum', sx: 0, sy: 1 },
+    { tx: right - 3, ty: floorRow, k: 'candle', sx: 0, sy: 1, v: 0 },
+    { tx: middleColumn - 4, ty: floorRow, k: 'candle', sx: 0, sy: 1, v: 1 },
+    { tx: middleColumn + 4, ty: floorRow, k: 'rugpile', sx: 0, sy: 1 },
+    { tx: left + 4, ty: floorRow, k: 'skulls', sx: 0, sy: 1 }
+  );
 }
 // Hidden interactive content (secrets.js).
 function placeSecrets(gen) {
