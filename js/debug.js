@@ -207,9 +207,9 @@ function nearTent() {
       Math.abs(deco.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
   );
 }
-function debugHint(p, cx) {
+function debugHint(figure, cx) {
   if (!inDebug) return '';
-  const cy = p.y + p.h / 2;
+  const cy = figure.y + figure.h / 2;
   for (const deco of decos) {
     if (deco.k !== 'ddoor') continue;
     if (
@@ -235,10 +235,10 @@ function drawDebugDoor(doorway) {
   ctx.fillRect(x + 5, y + 7, 6, 17);
   ctx.font = '6px "Pixelify Sans", monospace';
   ctx.textAlign = 'center';
-  const lb = doorway.dd.tag || doorway.dd.label();
+  const label = doorway.dd.tag || doorway.dd.label();
   ctx.fillStyle = '#000';
-  ctx.fillText(lb, x + 8.5, y - 6.5);
+  ctx.fillText(label, x + 8.5, y - 6.5);
   ctx.fillStyle = '#cfe8ff';
-  ctx.fillText(lb, x + 8, y - 7);
+  ctx.fillText(label, x + 8, y - 7);
   ctx.textAlign = 'left';
 }
