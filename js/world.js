@@ -334,7 +334,8 @@ function shapeSurfaceAndCaves(gen) {
   if (layer === 1) {
     for (let x = 0; x < MAP_WIDTH; x++)
       surfaceTop[x] = SURFACE_HEIGHT + Math.round((graniteNoise(x / 10, 3.3) - 0.5) * SURFACE_HILL_HEIGHT);
-    const flatStart = shaftX - 4;
+    // flat ground for the dig camp (placeSurfaceCamp) and the shaft
+    const flatStart = shaftX - CAMP_FROM_SHAFT;
     if (flatStart > 4) {
       const h = surfaceTop[flatStart];
       for (let x = flatStart - 4; x <= shaftX - 1; x++) surfaceTop[x] = h;
@@ -551,12 +552,19 @@ function setUpPlacement(gen) {
     grid[tileIndex(x, y)] === AIR && isSolid(x, y + 1) && !protectedTiles[tileIndex(x, y)];
   Object.assign(gen, { protectRect, farFromStart, isFreeRect, isAirOverFloor });
 }
-// The dig camp, the derrick, trees and clouds on the surface layer.
+// The dig camp, the derrick, trees and clouds on the surface layer. The camp stands CAMP_FROM_SHAFT
+// columns left of the shaft; trees (every TREE_EVERY-th column by hash) and sprouts grow elsewhere,
+// leaving the camp and the shaft clear.
+const CAMP_FROM_SHAFT = 4;
+const SHAFT_CLEAR_RADIUS = 5;
+const CAMP_CLEAR_WIDTH = 9;
+const TREE_EVERY = 9;
+const SPROUT_EVERY = 3;
+const SURFACE_CLOUDS = 7;
 function placeSurfaceCamp(gen) {
   const { layer, random, shaftX, surfaceTop, groundLevel } = gen;
   if (layer === 1) {
-    // a little dig camp on the surface
-    const camp = shaftX - 4;
+    const camp = shaftX - CAMP_FROM_SHAFT;
     if (camp > 4) {
       decos.push({ tx: camp, ty: surfaceTop[camp] - 1, k: 'tent', sx: 0, sy: 1 });
       decos.push(
@@ -567,14 +575,15 @@ function placeSurfaceCamp(gen) {
     }
     decos.push({ tx: shaftX, ty: groundLevel - 1, k: 'derrick', sx: 0, sy: 0 });
     for (let x = 2; x < MAP_WIDTH - 2; x++) {
-      if (Math.abs(x - shaftX) < 5 || (x >= shaftX - 9 && x <= shaftX)) continue;
+      if (Math.abs(x - shaftX) < SHAFT_CLEAR_RADIUS || (x >= shaftX - CAMP_CLEAR_WIDTH && x <= shaftX))
+        continue;
       const hashed = hash(x, 77);
-      if (hashed % 9 === 0)
+      if (hashed % TREE_EVERY === 0)
         decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'tree', sx: 0, sy: 1, v: (hashed >> 8) & 3 });
-      else if (hashed % 3 === 0)
+      else if (hashed % SPROUT_EVERY === 0)
         decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (hashed >> 8) & 3 });
     }
-    clouds = makeClouds(7, random);
+    clouds = makeClouds(SURFACE_CLOUDS, random);
   }
 }
 // Clouds drifting across the sky at different heights, sizes and speeds.
@@ -620,15 +629,22 @@ const SHOP_HEIGHT = 6;
 const SHOP_PASSAGE_LENGTH = 3;
 
 // Layer 2 always has Sabu's shop; deeper layers have it most of the time.
+const SHOP_LAYER = 2;
+const DEEP_SHOP_CHANCE = 0.7;
+const SHOP_TRIES = 300;
 function placeShop(gen) {
   const { layer, random } = gen;
   if (inVoid) return;
-  if (!((debugOptions && debugOptions.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) return;
+  // the debug room's shop switch skips the chance roll, so test it first
+  const wantsShop =
+    (debugOptions && debugOptions.shop) ||
+    (layer >= SHOP_LAYER && (layer === SHOP_LAYER || random() < DEEP_SHOP_CHANCE));
+  if (!wantsShop) return;
   placeAtRandomTiles(
     gen,
     {
       count: 1,
-      attempts: 300,
+      attempts: SHOP_TRIES,
       columns: [3, MAP_WIDTH - SHOP_WIDTH - 3],
       rows: [9, MAP_HEIGHT - SHOP_HEIGHT - 8],
     },
@@ -964,14 +980,19 @@ function placeWaterBasins(gen) {
   }
   Object.assign(gen, { basins });
 }
-// The friendly people who live on this layer.
 // People who live underground: who comes depends on the layer and luck, and each gets a quiet spot
 // away from the others, the start and the exit.
+const DWELLER_TRIES = 900;
 function placeDwellers(gen) {
   for (const type of chooseDwellers(gen)) {
     placeAtRandomTiles(
       gen,
-      { count: 1, attempts: 900, columns: [3, MAP_WIDTH - 4], rows: [gen.shaftBottom, MAP_HEIGHT - 3] },
+      {
+        count: 1,
+        attempts: DWELLER_TRIES,
+        columns: [3, MAP_WIDTH - 4],
+        rows: [gen.shaftBottom, MAP_HEIGHT - 3],
+      },
       (x, y) => {
         if (!isGoodDwellerSpot(gen, x, y, type)) return false;
         let face = gen.random() < 0.5 ? -1 : 1,
