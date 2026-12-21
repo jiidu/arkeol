@@ -180,16 +180,24 @@ function healPlayer(hearts) {
   player.hp = Math.min(MAX_HEARTS, player.hp + hearts);
   player.maxHp = Math.max(player.maxHp, player.hp);
 }
+// After a hit the player cannot be hurt again for this many steps, and is knocked away from
+// what hit them. On death the body hops up and the game-over screen follows after a pause.
+const HURT_INVULNERABLE_STEPS = 80;
+const HURT_SHAKE = 7;
+const HURT_KNOCK_BACK_SPEED = 2.6;
+const HURT_KNOCK_UP_SPEED = 3;
+const DEATH_HOP_SPEED = 4;
+const GAME_OVER_DELAY_MS = 1400;
 function hurt(damage, why, fromX) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
   player.hp -= damage;
-  player.inv = 80;
-  shake = Math.max(shake, 7);
+  player.inv = HURT_INVULNERABLE_STEPS;
+  shake = Math.max(shake, HURT_SHAKE);
   sfx.hurt();
   player.climb = null;
   if (fromX !== undefined) {
-    player.vx = (player.x + player.w / 2 < fromX ? -1 : 1) * 2.6;
-    player.vy = -3;
+    player.vx = (player.x + player.w / 2 < fromX ? -1 : 1) * HURT_KNOCK_BACK_SPEED;
+    player.vy = -HURT_KNOCK_UP_SPEED;
   }
   particle(player.x + player.w / 2, player.y + player.h / 2, ['#e2483d', '#a02b24'], 10, 2.5, 30, 0.2, 1.5);
   $('hurt').style.opacity = 1;
@@ -198,9 +206,9 @@ function hurt(damage, why, fromX) {
     player.dead = true;
     player.cause = why;
     state = 'dead';
-    player.vy = -4;
+    player.vy = -DEATH_HOP_SPEED;
     player.line = null;
-    setTimeout(gameOver, 1400);
+    setTimeout(gameOver, GAME_OVER_DELAY_MS);
   }
 }
 function damageFoe(foe, dmg, fromX, how) {
@@ -1623,8 +1631,14 @@ const FOOD = {
   berryR: { en: 'the red berries', fi: 'punaiset marjat' },
   berryB: { en: 'the blue berries', fi: 'siniset marjat' },
 };
+// Purple mushrooms make the world swim for TRIP_STEPS; one that puffs spores rests for a while
+// before it can puff again. Red mushrooms give HASTE_STEPS of speed; blue berries ease poison.
+const SPORE_PUFF_REST_STEPS = 720;
+const TRIP_STEPS = 900;
+const HASTE_STEPS = 1200;
+const BLUE_BERRY_POISON_CURE = 200;
 function puffSpores(food) {
-  food.cd = 720;
+  food.cd = SPORE_PUFF_REST_STEPS;
   const x = food.x + 5,
     y = food.y + 3;
   noise(0.6, 0.07, 700, 'bandpass');
@@ -1641,7 +1655,7 @@ function puffSpores(food) {
       g: -0.004,
       sz: 2,
     });
-  player.trip = Math.max(player.trip || 0, 900);
+  player.trip = Math.max(player.trip || 0, TRIP_STEPS);
   floatText(x, y - 10, t('fxTrip'), '#d8a0ff');
 }
 function eatFood(food) {
@@ -1649,11 +1663,11 @@ function eatFood(food) {
   const cx = player.x + player.w / 2;
   sfx.eat();
   if (food.kind === 'mushR') {
-    player.haste = 1200;
+    player.haste = HASTE_STEPS;
     floatText(cx, player.y - 10, t('fxHaste'), '#ffb347');
     particle(cx, player.y + 4, ['#ffb347', '#fff1b0'], 12, 1.8, 24, 0, 1);
   } else if (food.kind === 'mushP') {
-    player.trip = 900;
+    player.trip = TRIP_STEPS;
     floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
     particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
   } else if (food.kind === 'berryR') {
@@ -1661,7 +1675,7 @@ function eatFood(food) {
     floatText(cx, player.y - 10, t('plusHeart'), '#ff8a7a');
   } else {
     if (player.hp < MAX_HEARTS) healPlayer(1);
-    player.poison = Math.max(0, (player.poison || 0) - 200);
+    player.poison = Math.max(0, (player.poison || 0) - BLUE_BERRY_POISON_CURE);
     floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
 }
@@ -2700,22 +2714,38 @@ function updateRocks() {
   }
   rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
+// A spider aims its venom near the player, not at them: it lands up to this far to either side,
+// and this far above or below. The flight takes longer the farther it goes (one step per
+// SPIT_PIXELS_PER_STEP, within the limits), varied by the random share.
+const SPIT_MISS_X = 26;
+const SPIT_MISS_UP = 10;
+const SPIT_MISS_DOWN = 8;
+const SPIT_PIXELS_PER_STEP = 2.6;
+const SPIT_MIN_FLIGHT_STEPS = 18;
+const SPIT_MAX_FLIGHT_STEPS = 40;
+const SPIT_FLIGHT_MIN_SHARE = 0.8;
+const SPIT_FLIGHT_MAX_SHARE = 1.25;
+// Steps before the spider can spit again: the first value plus up to the spread.
+const SPIT_COOLDOWN = 230;
+const SPIT_COOLDOWN_SPREAD = 160;
 function spit(foe) {
   const spitX = foe.x + foe.w / 2,
     spitY = foe.y + (foe.st === 'hang' ? foe.h : 2);
-  const dx = player.x + player.w / 2 - spitX + rand(-26, 26),
-    dy = player.y + player.h / 2 - spitY + rand(-10, 8);
+  const dx = player.x + player.w / 2 - spitX + rand(-SPIT_MISS_X, SPIT_MISS_X),
+    dy = player.y + player.h / 2 - spitY + rand(-SPIT_MISS_UP, SPIT_MISS_DOWN);
   const dist = Math.hypot(dx, dy);
-  const flightSteps = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
-    gravity = 0.18;
+  const flightSteps =
+    clamp(dist / SPIT_PIXELS_PER_STEP, SPIT_MIN_FLIGHT_STEPS, SPIT_MAX_FLIGHT_STEPS) *
+    rand(SPIT_FLIGHT_MIN_SHARE, SPIT_FLIGHT_MAX_SHARE);
+  // the drop must arc under the same gravity that updateAcidDrops() applies
   acids.push({
     x: spitX,
     y: spitY,
     vx: dx / flightSteps,
-    vy: dy / flightSteps - 0.5 * gravity * flightSteps,
+    vy: dy / flightSteps - 0.5 * ACID_GRAVITY * flightSteps,
     life: 0,
   });
-  foe.cd = 230 + Math.random() * 160;
+  foe.cd = SPIT_COOLDOWN + Math.random() * SPIT_COOLDOWN_SPREAD;
   lastEnemyShot = frame;
   sfx.spit();
 }
@@ -3629,6 +3659,20 @@ const FISH = [
   { n: { en: 'Goldfish', fi: 'Kultakala' }, v: 900, w: 3, c: '#f2c84b' },
   { n: 'relic', w: 3 },
 ];
+// The cast aims at the cursor, or at the nearest open water surface in front of the player: within
+// this many tiles ahead, up and down (a tile up or down counts half as far as one ahead).
+const CAST_SEARCH_AHEAD = 8;
+const CAST_SEARCH_UP = 3;
+const CAST_SEARCH_DOWN = 5;
+const CAST_HEIGHT_WEIGHT = 0.5;
+// The float flies one step per CAST_PIXELS_PER_STEP, within the limits; with nowhere to aim it is
+// just tossed forward.
+const CAST_PIXELS_PER_STEP = 4;
+const CAST_MIN_FLIGHT_STEPS = 14;
+const CAST_MAX_FLIGHT_STEPS = 40;
+const CAST_TOSS_SPEED = 2.2;
+const CAST_TOSS_UP_SPEED = 2;
+const LINE_GRAVITY = 0.2;
 function useRod(src, cx) {
   const angler = player;
   if (!angler.rod) {
@@ -3650,12 +3694,12 @@ function useRod(src, cx) {
       let best = 1e9;
       const anglerTileX = Math.floor(cx / TILE_SIZE),
         anglerTileY = Math.floor(angler.y / TILE_SIZE);
-      for (let dy = -3; dy <= 5; dy++)
-        for (let distance = 1; distance <= 8; distance++) {
+      for (let dy = -CAST_SEARCH_UP; dy <= CAST_SEARCH_DOWN; dy++)
+        for (let distance = 1; distance <= CAST_SEARCH_AHEAD; distance++) {
           const x = anglerTileX + angler.face * distance,
             y = anglerTileY + dy;
           if (isWater(x, y) && !isWater(x, y - 1) && !isSolid(x, y - 1)) {
-            const score = distance + Math.abs(dy) * 0.5;
+            const score = distance + Math.abs(dy) * CAST_HEIGHT_WEIGHT;
             if (score < best) {
               best = score;
               tx = x * TILE_SIZE + 8;
@@ -3667,12 +3711,16 @@ function useRod(src, cx) {
     if (tx !== null) {
       const dx = tx - (cx + angler.face * 12),
         dy = ty - (angler.y - 4),
-        flightSteps = clamp(Math.hypot(dx, dy) / 4, 14, 40);
+        flightSteps = clamp(
+          Math.hypot(dx, dy) / CAST_PIXELS_PER_STEP,
+          CAST_MIN_FLIGHT_STEPS,
+          CAST_MAX_FLIGHT_STEPS
+        );
       vx = dx / flightSteps;
-      vy = dy / flightSteps - 0.5 * 0.2 * flightSteps;
+      vy = dy / flightSteps - 0.5 * LINE_GRAVITY * flightSteps;
     } else {
-      vx = angler.face * 2.2;
-      vy = -2;
+      vx = angler.face * CAST_TOSS_SPEED;
+      vy = -CAST_TOSS_UP_SPEED;
     }
     if (angler.slot !== 2) selectSlot(2);
     angler.line = { x: rodTipX, y: rodTipY, vx, vy, st: 'fly', t: 0, wait: 0 };
@@ -3683,15 +3731,28 @@ function useRod(src, cx) {
   else sfx.reel();
   angler.line = null;
 }
+// The line snaps when the float is farther than this; a cast that finds no water gives up after
+// LINE_MAX_FLIGHT_STEPS.
+const LINE_MAX_LENGTH = 12 * TILE_SIZE;
+const LINE_MAX_FLIGHT_STEPS = 200;
+// Steps the float waits for a bite (the first wait can be longer), and how long a bite lasts.
+const BITE_MIN_WAIT = 150;
+const BITE_MAX_FIRST_WAIT = 460;
+const BITE_MAX_WAIT = 420;
+const BITE_STEPS = 50;
+// A fished-out spot says so after this pause.
+const NO_BITES_NOTE_DELAY_MS = 2600;
+// A wait so long that a fished-out spot never bites.
+const NEVER_BITES = 1e9;
 function updateLine(cx) {
   const line = player.line;
   if (!line) return;
-  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > 12 * TILE_SIZE) {
+  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > LINE_MAX_LENGTH) {
     player.line = null;
     return;
   }
   if (line.st === 'fly') {
-    line.vy += 0.2;
+    line.vy += LINE_GRAVITY;
     line.x += line.vx;
     line.y += line.vy;
     const tx = Math.floor(line.x / TILE_SIZE),
@@ -3701,16 +3762,16 @@ function updateLine(cx) {
       while (isWater(tx, surfaceRow - 1)) surfaceRow--;
       line.y = surfaceRow * TILE_SIZE + 3;
       line.st = 'float';
-      line.wait = rand(150, 460);
+      line.wait = rand(BITE_MIN_WAIT, BITE_MAX_FIRST_WAIT);
       if (spotLeft(line.x, line.y) <= 0) {
-        line.wait = 1e9;
+        line.wait = NEVER_BITES;
         setTimeout(() => {
           if (player.line === line) floatText(line.x, line.y - 10, t('noBites'), '#c7d3d9');
-        }, 2600);
+        }, NO_BITES_NOTE_DELAY_MS);
       }
       sfx.splash();
       particle(line.x, line.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
-    } else if (isSolid(tx, ty) || ++line.t > 200) {
+    } else if (isSolid(tx, ty) || ++line.t > LINE_MAX_FLIGHT_STEPS) {
       player.line = null;
       floatText(cx, player.y - 8, t('noWater'), '#c7d3d9');
     }
@@ -3723,7 +3784,7 @@ function updateLine(cx) {
       line.wait--;
       if (line.wait <= 0) {
         line.st = 'bite';
-        line.t = 50;
+        line.t = BITE_STEPS;
         sfx.plop();
         particle(line.x, line.y, '#cfeaff', 5, 1, 12, 0.1, 1);
       }
@@ -3731,12 +3792,15 @@ function updateLine(cx) {
       line.t--;
       if (line.t <= 0) {
         line.st = 'float';
-        line.wait = rand(150, 420);
+        line.wait = rand(BITE_MIN_WAIT, BITE_MAX_WAIT);
         floatText(line.x, line.y - 8, t('bait'), '#c7d3d9');
       }
     }
   }
 }
+// The catch is thrown towards the player, reaching them in about this many steps, with a hop.
+const CATCH_FLIGHT_STEPS = 40;
+const CATCH_HOP_SPEED = 6;
 function catchFish(line) {
   spotCaught(line.x, line.y);
   const total = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
@@ -3754,16 +3818,16 @@ function catchFish(line) {
   if (fish.n === 'relic') {
     const relic = chooseRelic();
     addPickup('relic', line.x - 4, line.y - 6, {
-      vx: dx / 40,
-      vy: dy / 40 - 6,
+      vx: dx / CATCH_FLIGHT_STEPS,
+      vy: dy / CATCH_FLIGHT_STEPS - CATCH_HOP_SPEED,
       rid: relic.id,
       value: relic.value,
     });
     floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else
     addPickup('fish', line.x - 4, line.y - 6, {
-      vx: dx / 40,
-      vy: dy / 40 - 6,
+      vx: dx / CATCH_FLIGHT_STEPS,
+      vy: dy / CATCH_FLIGHT_STEPS - CATCH_HOP_SPEED,
       fname: fish.n,
       value: fish.v,
       col: fish.c,
