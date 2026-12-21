@@ -94,8 +94,8 @@ const GEMS = [
   },
 ];
 const hexOf = color => '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
-TEX[DIAMOND] = GEMS.map((gem, i) =>
-  tex(
+TILE_TEXTURES[DIAMOND] = GEMS.map((gem, i) =>
+  makeTexture(
     (px, r) => {
       stoneFill(px, r, [92, 94, 106]);
       cluster(px, r, gem.c, 3);
@@ -269,7 +269,7 @@ function placeFire() {
   particle(tx * TILE_SIZE + 8, fy * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
-function updRegen() {
+function updateRegen() {
   if (!(player.regen > 0)) return;
   player.regen--;
   if (frame % 14 === 0)
@@ -355,8 +355,8 @@ function spawnDeep(layer, gen) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(sy + 1, MAP_HEIGHT - 3);
       if (
-        grid[idx(x, y)] !== AIR ||
-        prot[idx(x, y)] ||
+        grid[tileIndex(x, y)] !== AIR ||
+        protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
         decos.some(deco => deco.tx === x && deco.ty === y)
       )
@@ -364,7 +364,7 @@ function spawnDeep(layer, gen) {
       if (where === 'floor') {
         if (!airFloor(x, y)) continue;
         if (k === 'column' || k === 'armor' || k === 'holo') {
-          if (grid[idx(x, y - 1)] !== AIR) continue;
+          if (grid[tileIndex(x, y - 1)] !== AIR) continue;
         }
         decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), ...extra });
         return true;
@@ -377,8 +377,8 @@ function spawnDeep(layer, gen) {
     return false;
   };
   // a layer that has slipped out of its own time
-  if ((DBG && DBG.era) || (layer >= 3 && r() < 0.4)) {
-    era = (DBG && DBG.era) || pickRandom(ERAS);
+  if ((debugOptions && debugOptions.era) || (layer >= 3 && r() < 0.4)) {
+    era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
     const n = 8 + ri(0, 6);
     for (let i = 0; i < n; i++) {
       const [k, w] = pickRandom(ERADECO[era]);
@@ -397,7 +397,7 @@ function spawnDeep(layer, gen) {
     }
   }
   // the dragon sleeps only far below
-  if ((DBG && DBG.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
     for (let a = 0; a < 2000; a++) {
       const x = ri(4, MAP_WIDTH - 8),
         y = ri(sy + 4, MAP_HEIGHT - 4);
@@ -405,7 +405,7 @@ function spawnDeep(layer, gen) {
       let ok = true;
       for (let yy = y - 3; yy <= y && ok; yy++)
         for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-          if (grid[idx(xx, yy)] !== AIR || prot[idx(xx, yy)]) ok = false;
+          if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
       for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
       if (!ok) continue;
       foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
@@ -450,7 +450,7 @@ Object.assign(sfx, {
     setTimeout(() => noise(1.1, 0.025, 3000, 'bandpass'), 500);
   },
   farScream: () => {
-    if (!AC || muted) return;
+    if (!audioContext || muted) return;
     tone(900, 1.6, 'sine', 0.012, -500);
     tone(1200, 1.2, 'sine', 0.006, -700);
   },
@@ -463,7 +463,7 @@ Object.assign(sfx, {
     );
   },
 });
-function updDragon(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
   foe.anim++;
@@ -916,8 +916,8 @@ function deepLight(hole, glows) {
 }
 /* ambient dread in the deep */
 let nextDread = 0;
-function updDeep() {
-  updRegen();
+function updateDeep() {
+  updateRegen();
   if (level < 6 || domain || state !== 'play') return;
   if (!nextDread) nextDread = frame + 1800;
   if (frame < nextDread) return;
@@ -928,7 +928,7 @@ function updDeep() {
   else sfx.musicbox();
 }
 
-EXTRA_UPD.dragon = updDragon;
+EXTRA_UPD.dragon = updateDragon;
 EXTRA_DRAW.dragon = drawDragon;
 EXTRA_KILL.dragon = f => {
   sfx.roar();

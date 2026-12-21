@@ -51,16 +51,16 @@ document.querySelectorAll('[data-lang]').forEach(b =>
 /* =========================================================== loop */
 function step() {
   frame++;
-  updSurface();
+  updateSurface();
   if (state === 'play') {
     introInput();
     updatePlayer();
     updateWorld();
-    updTossed();
-    updSecrets();
-    updDeep();
-    updVoid();
-    updHorror();
+    updateTossed();
+    updateSecrets();
+    updateDeep();
+    updateVoid();
+    updateHorror();
     if (frame % 30 === 0) checkAch();
   } else if (state === 'dead') {
     player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
@@ -74,25 +74,25 @@ function step() {
   Music.tension += ((state === 'play' ? Music.target : 0) - Music.tension) * 0.01;
   for (const k in hit) hit[k] = false;
 }
-let last = performance.now(),
-  acc = 0;
+let lastFrameTime = performance.now(),
+  stepAccumulator = 0;
 function loop(now) {
-  acc += Math.min(100, now - last);
-  last = now;
+  stepAccumulator += Math.min(100, now - lastFrameTime);
+  lastFrameTime = now;
   const frozen =
     state === 'pause' || state === 'modal' || state === 'shop' || state === 'craft' || state === 'term';
   try {
     if (!frozen) {
-      while (acc >= 1000 / 60) {
+      while (stepAccumulator >= 1000 / 60) {
         step();
-        acc -= 1000 / 60;
+        stepAccumulator -= 1000 / 60;
       }
-    } else acc = 0;
+    } else stepAccumulator = 0;
     document.body.classList.toggle('inMenu', state === 'menu');
     render();
     if (player && state !== 'menu') hud();
   } catch (err) {
-    acc = 0;
+    stepAccumulator = 0;
     if (!loop.warned) {
       loop.warned = true;
       console.error(err);
@@ -221,7 +221,7 @@ function start(data) {
   $('toast').classList.remove('on');
   applyLang();
   cam.x = shaft.x * TILE_SIZE - viewWidth / 2;
-  cam.y = (surf ? surf.ground * TILE_SIZE : 0) - viewHeight * 0.45;
+  cam.y = (surface ? surface.ground * TILE_SIZE : 0) - viewHeight * 0.45;
   clampCam();
   if (data && data.alive && data.P) {
     newGame();
@@ -232,7 +232,7 @@ function start(data) {
     renderHotbar();
   }
   requestAnimationFrame(tt => {
-    last = tt;
+    lastFrameTime = tt;
     loop(tt);
   });
 }

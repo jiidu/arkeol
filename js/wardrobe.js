@@ -45,7 +45,7 @@ const NECKS = [
   { id: 'tie', n: { en: 'Necktie', fi: 'Solmio' } },
 ];
 const WCATS = { d: DYES, h: HATS, t: TOPS, n: NECKS };
-const WALL = [
+const WARDROBE_ITEM_KEYS = [
   ...DYES.map(dye => 'd:' + dye.id),
   ...HATS.map(hat => 'h:' + hat.id),
   ...TOPS.map(top => 't:' + top.id),
@@ -58,8 +58,8 @@ const HAIRS = [
   { id: 'red', c: '#8a3a1a' },
   { id: 'grey', c: '#9a948a' },
 ];
-const hairC = id => (HAIRS.find(hair => hair.id === id) || HAIRS[0]).c;
-const WDEF = {
+const hairColor = id => (HAIRS.find(hair => hair.id === id) || HAIRS[0]).c;
+const DEFAULT_LOOK = {
   body: 'm',
   skin: '#e2b48a',
   hair: 'brown',
@@ -77,15 +77,15 @@ store.wardrobe = store.wardrobe || { own: {}, look: {} };
   if (saved && saved.wardrobe) store.wardrobe = saved.wardrobe;
   const w = store.wardrobe;
   w.own = w.own || {};
-  w.look = Object.assign({}, WDEF, w.look || {});
+  w.look = Object.assign({}, DEFAULT_LOOK, w.look || {});
   for (const k in WCATS) for (const it of WCATS[k]) if (it.start) w.own[k + ':' + it.id] = 1;
 })();
-const wOwn = key => !!store.wardrobe.own[key];
+const ownsWardrobeItem = key => !!store.wardrobe.own[key];
 const wItem = key => {
   const [k, id] = key.split(':');
   return WCATS[k].find(x => x.id === id);
 };
-const dyeC = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
+const dyeColor = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   let r = n >> 16,
@@ -116,24 +116,26 @@ const SKINS = [
 ];
 Object.assign(STR.en, { wSkin: 'Skin', wSkinPick: 'Any colour' });
 Object.assign(STR.fi, { wSkin: 'Iho', wSkinPick: 'Mikä tahansa väri' });
-function look() {
+function currentLook() {
   const L = store.wardrobe.look;
   return {
     sk: /^#[0-9a-f]{6}$/i.test(L.skin || '') ? L.skin : '#e2b48a',
     body: L.body || 'm',
-    hc2: hairC(L.hair),
+    hc2: hairColor(L.hair),
     hat: L.hat,
-    hc: dyeC(L.hatC),
+    hc: dyeColor(L.hatC),
     top: L.top,
-    tc: dyeC(L.topC),
-    pc: dyeC(L.pants),
+    tc: dyeColor(L.topC),
+    pc: dyeColor(L.pants),
     neck: L.neck,
-    nc: dyeC(L.neckC),
+    nc: dyeColor(L.neckC),
   };
 }
 /* pick something not yet found; dyes are the most common find */
 function randomCosmetic(only) {
-  const pool = WALL.filter(k => !wOwn(k) && !wItem(k).shop && (!only || only.includes(k[0])));
+  const pool = WARDROBE_ITEM_KEYS.filter(
+    k => !ownsWardrobeItem(k) && !wItem(k).shop && (!only || only.includes(k[0]))
+  );
   if (!pool.length) return null;
   const w = pool.map(k => (k[0] === 'd' ? 3 : 1)),
     sum = w.reduce((a, b) => a + b, 0);
@@ -145,13 +147,13 @@ function randomCosmetic(only) {
   return pool[0];
 }
 function gainCosmetic(key, x, y) {
-  if (!key || wOwn(key)) return false;
+  if (!key || ownsWardrobeItem(key)) return false;
   store.wardrobe.own[key] = 1;
   save();
   const it = wItem(key),
     name = tr(it.n) + (key[0] === 'd' ? ' ' + t('wDyeSuffix') : '');
   sfx.relic();
-  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeC(it.id) : '#ffe7a8');
+  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeColor(it.id) : '#ffe7a8');
   const el = document.createElement('div');
   el.className = 'achT clothesT';
   el.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
@@ -373,8 +375,8 @@ function renderWardrobe() {
   const L = store.wardrobe.look,
     box = $('wRows');
   box.innerHTML = '';
-  const own = WALL.filter(wOwn).length;
-  $('wProg').textContent = t('wProg', own, WALL.length);
+  const own = WARDROBE_ITEM_KEYS.filter(ownsWardrobeItem).length;
+  $('wProg').textContent = t('wProg', own, WARDROBE_ITEM_KEYS.length);
   const row = (label, cat, list, field) => {
     const r = document.createElement('div');
     r.className = 'wRow';
@@ -386,7 +388,7 @@ function renderWardrobe() {
     opts.className = 'wOpts';
     for (const it of list) {
       const key = cat + ':' + it.id,
-        have = wOwn(key),
+        have = ownsWardrobeItem(key),
         b = document.createElement('button');
       b.type = 'button';
       if (cat === 'd') {

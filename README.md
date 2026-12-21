@@ -32,13 +32,15 @@ Done:
 - `render.js`: the 959-line `render()` is a list of drawing steps from back to front, then the
   lighting and the screen effects; the camera follow is `followCamera()`. `drawDeco()` hands each
   decoration to one of six themed groups (`DECO_GROUPS`).
+- Short global names in the other files are descriptive (`TILE_TEXTURES`, `audioContext`,
+  `protectedTiles`, `tileIndex`, `hasLineOfSight`, `debugOptions`, …), every `updX` function is
+  `updateX`, and loop variables and function parameters are named after what they hold.
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
-- Rename remaining short global names defined in other files, and short local names inside
-  functions.
+- Rename the remaining short local variables inside functions (`const h = …`, `let k`, …).
 - Replace magic numbers with named constants that explain the value.
 - Split long functions such as `drawPlayer()` and `drawTree()` into smaller ones.
 - Remove remaining duplicated code.

@@ -140,17 +140,18 @@ function spawnSecrets(layer, gen) {
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
           const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[idx(x, y)] = wall ? VAULT : AIR;
+          grid[tileIndex(x, y)] = wall ? VAULT : AIR;
         }
       const door = [];
       for (const dy of [h - 3, h - 2]) {
-        grid[idx(dx, y0 + dy)] = VAULT_DOOR;
+        grid[tileIndex(dx, y0 + dy)] = VAULT_DOOR;
         door.push([dx, y0 + dy]);
       }
       for (let k = 1; k <= 3; k++) {
         const xx = dx + side * k;
-        for (const dy of [h - 3, h - 2]) if (grid[idx(xx, y0 + dy)] !== BEDROCK) grid[idx(xx, y0 + dy)] = AIR;
-        if (!isSolid(xx, y0 + h - 1)) grid[idx(xx, y0 + h - 1)] = STONE;
+        for (const dy of [h - 3, h - 2])
+          if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK) grid[tileIndex(xx, y0 + dy)] = AIR;
+        if (!isSolid(xx, y0 + h - 1)) grid[tileIndex(xx, y0 + h - 1)] = STONE;
       }
       protRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
       const v = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
@@ -224,8 +225,8 @@ function spawnSecrets(layer, gen) {
           y = ri(sy, MAP_HEIGHT - 3);
         const dd = Math.hypot(x - dx, y - (y0 + h - 2));
         if (dd < 3 || dd > (b < 2000 ? 8 : 12)) continue;
-        if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
-        if (airFloor(x, y) && grid[idx(x, y - 1)] === AIR && r() < 0.6) {
+        if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
+        if (airFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && r() < 0.6) {
           v.lever = { tx: x, ty: y, k: 'lever' };
           decos.push({ tx: x, ty: y, k: 'lever', sx: 0, sy: 1, on: 0 });
         } else {
@@ -239,7 +240,7 @@ function spawnSecrets(layer, gen) {
       if (!v.lever) {
         const lx = dx + side * 3,
           ly = y0 + h - 2;
-        if (grid[idx(lx, ly)] === AIR && isSolid(lx, ly + 1)) {
+        if (grid[tileIndex(lx, ly)] === AIR && isSolid(lx, ly + 1)) {
           v.lever = { tx: lx, ty: ly, k: 'lever' };
           decos.push({ tx: lx, ty: ly, k: 'lever', sx: 0, sy: 1, on: 0 });
         }
@@ -258,8 +259,8 @@ function spawnSecrets(layer, gen) {
     if (
       !airFloor(x, y) ||
       !airFloor(x + 1, y) ||
-      grid[idx(x, y - 1)] !== AIR ||
-      grid[idx(x + 1, y - 1)] !== AIR ||
+      grid[tileIndex(x, y - 1)] !== AIR ||
+      grid[tileIndex(x + 1, y - 1)] !== AIR ||
       !far(x, y, 8) ||
       isWater(x, y)
     )
@@ -352,14 +353,14 @@ function pullLever(v) {
   floatText(player.x + 5, player.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
   unlock('vault1');
 }
-function updSecrets() {
+function updateSecrets() {
   for (const vault of vaults) {
     if (!vault.opening || vault.open) continue;
     vault.opening++;
     if (vault.opening % 14 === 0) {
-      const c = vault.door.find(([x, y]) => grid[idx(x, y)] === VAULT_DOOR);
+      const c = vault.door.find(([x, y]) => grid[tileIndex(x, y)] === VAULT_DOOR);
       if (c) {
-        grid[idx(c[0], c[1])] = AIR;
+        grid[tileIndex(c[0], c[1])] = AIR;
         particle(
           c[0] * TILE_SIZE + 8,
           c[1] * TILE_SIZE + 8,
@@ -526,8 +527,8 @@ function dbLines(db, first) {
         const { tx, ty } = v.lever;
         for (let y = ty - 2; y <= ty + 2; y++)
           for (let x = tx - 2; x <= tx + 2; x++)
-            if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT) seen[idx(x, y)] = 1;
-        for (const [x, y] of v.door) seen[idx(x, y)] = 1;
+            if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT) seen[tileIndex(x, y)] = 1;
+        for (const [x, y] of v.door) seen[tileIndex(x, y)] = 1;
         if (!mapOn) toggleMap();
         else drawMini();
       }

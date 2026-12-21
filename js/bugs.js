@@ -91,7 +91,7 @@ function spawnBugs(layer, gen) {
 }
 
 /* ants: wander, then swarm toward you and nip; easy to squash */
-function updAnt(foe, dx, dy, dist, sees, fcx) {
+function updateAnt(foe, dx, dy, dist, sees, fcx) {
   foe.t++;
   foe.vy = Math.min(foe.vy + 0.3, 6);
   if (foe.bite > 0) foe.bite--;
@@ -134,7 +134,7 @@ function updAnt(foe, dx, dy, dist, sees, fcx) {
 }
 
 /* scorpions: creep closer, raise the tail (that is your warning), then sting */
-function updScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.t++;
   foe.vy = Math.min(foe.vy + 0.3, 6);
   if (foe.cd > 0) foe.cd--;
@@ -291,7 +291,7 @@ function drawScorpion(foe) {
   ctx.restore();
 }
 
-Object.assign(EXTRA_UPD, { ant: updAnt, scorpion: updScorpion });
+Object.assign(EXTRA_UPD, { ant: updateAnt, scorpion: updateScorpion });
 Object.assign(EXTRA_DRAW, { ant: drawAnt, scorpion: drawScorpion });
 Object.assign(EXTRA_KILL, {
   ant: f => {

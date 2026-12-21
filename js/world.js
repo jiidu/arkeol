@@ -6,10 +6,10 @@
 /* =========================================================== world state */
 let grid,
   tileDamage,
-  webA,
+  tileWebs,
   seen,
-  prot,
-  skyA,
+  protectedTiles,
+  openSkyTiles,
   level = 1,
   state = 'menu',
   frame = 0;
@@ -42,7 +42,7 @@ let npcs = [],
   shop,
   levelKills = 0,
   waterAwake = true;
-let surf = null,
+let surface = null,
   shaft = null,
   clouds = [],
   motes = [],
@@ -53,16 +53,17 @@ let cam = { x: 0, y: 0 },
   relicsRun = 0,
   mapOn = false,
   underwaterT = 0;
-const idx = (x, y) => y * MAP_WIDTH + x;
+const tileIndex = (x, y) => y * MAP_WIDTH + x;
 const tileAt = (x, y) =>
   y >= MAP_HEIGHT && typeof bottom !== 'undefined' && bottom && x === bottom.tx
     ? AIR
     : x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT
       ? BEDROCK
-      : grid[idx(x, y)];
+      : grid[tileIndex(x, y)];
 const isSolid = (x, y) => IS_SOLID[tileAt(x, y)] === 1;
 const isWater = (x, y) => tileAt(x, y) === WATER;
-const isSky = (x, y) => x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && skyA[idx(x, y)] === 1;
+const isSky = (x, y) =>
+  x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && openSkyTiles[tileIndex(x, y)] === 1;
 function boxHits(x, y, w, h) {
   const x0 = Math.floor(x / TILE_SIZE),
     x1 = Math.floor((x + w - 0.001) / TILE_SIZE),
@@ -103,7 +104,7 @@ function move(entity) {
     entity.onGround = true;
 }
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-function los(x0, y0, x1, y1) {
+function hasLineOfSight(x0, y0, x1, y1) {
   const d = Math.hypot(x1 - x0, y1 - y0),
     n = Math.ceil(d / 3);
   for (let i = 1; i < n; i++) {
@@ -182,7 +183,7 @@ function newPlayer() {
     souls: 0,
   };
 }
-const NT = ['coffee', 'fisher', 'harmonica', 'knitter', 'reader'];
+const DWELLER_TYPES = ['coffee', 'fisher', 'harmonica', 'knitter', 'reader'];
 // Builds a whole layer into the shared world globals, step by step. Every step that shapes the
 // layout draws from one seeded generator (random / randomInt), never from Math.random, and the steps
 // must stay in this order because each one consumes the generator and sees what earlier ones built.
@@ -241,8 +242,8 @@ function genLevel(layer) {
 // deeper layers never repeat the biome of the layer above.
 function chooseBiome(layer, randomInt) {
   if (inVoid) biome = 'void';
-  else if (DBG && DBG.biome) {
-    biome = DBG.biome;
+  else if (debugOptions && debugOptions.biome) {
+    biome = debugOptions.biome;
     lastBiome = biome;
   } else {
     if (layer === 1) biome = 'normal';
@@ -274,22 +275,23 @@ function shapeSurfaceAndCaves(gen) {
   const shaftBottom = layer === 1 ? groundLevel + 6 : 5;
   let caveMap = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   for (let y = 0; y < MAP_HEIGHT; y++)
-    for (let x = 0; x < MAP_WIDTH; x++) caveMap[idx(x, y)] = isMapEdge(x, y) ? 1 : random() < 0.535 ? 1 : 0;
+    for (let x = 0; x < MAP_WIDTH; x++)
+      caveMap[tileIndex(x, y)] = isMapEdge(x, y) ? 1 : random() < 0.535 ? 1 : 0;
   for (let it = 0; it < 5; it++) {
     const n = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
     for (let y = 0; y < MAP_HEIGHT; y++)
       for (let x = 0; x < MAP_WIDTH; x++) {
         if (isMapEdge(x, y)) {
-          n[idx(x, y)] = 1;
+          n[tileIndex(x, y)] = 1;
           continue;
         }
         let c = 0;
         for (let j = -1; j <= 1; j++)
           for (let i = -1; i <= 1; i++) {
             if (!i && !j) continue;
-            c += caveMap[idx(x + i, y + j)];
+            c += caveMap[tileIndex(x + i, y + j)];
           }
-        n[idx(x, y)] = caveMap[idx(x, y)] ? (c >= 4 ? 1 : 0) : c >= 5 ? 1 : 0;
+        n[tileIndex(x, y)] = caveMap[tileIndex(x, y)] ? (c >= 4 ? 1 : 0) : c >= 5 ? 1 : 0;
       }
     caveMap = n;
   }
@@ -301,13 +303,13 @@ function carveTunnels(gen) {
   const { random, randomInt, isMapEdge, shaftX, surfaceTop, shaftBottom, caveMap } = gen;
   // solid crust right under the surface
   for (let x = 0; x < MAP_WIDTH; x++)
-    for (let y = surfaceTop[x]; y < surfaceTop[x] + 3 && y < MAP_HEIGHT; y++) caveMap[idx(x, y)] = 1;
+    for (let y = surfaceTop[x]; y < surfaceTop[x] + 3 && y < MAP_HEIGHT; y++) caveMap[tileIndex(x, y)] = 1;
   const carve = (x, y, rad) => {
     for (let j = -rad; j <= rad; j++)
       for (let i = -rad; i <= rad; i++) {
         const xx = x + i,
           yy = y + j;
-        if (!isMapEdge(xx, yy) && Math.abs(i) + Math.abs(j) <= rad) caveMap[idx(xx, yy)] = 0;
+        if (!isMapEdge(xx, yy) && Math.abs(i) + Math.abs(j) <= rad) caveMap[tileIndex(xx, yy)] = 0;
       }
   };
   let exitX;
@@ -341,10 +343,10 @@ function carveTunnels(gen) {
     }
   }
   for (let y = shaftBottom - 1; y <= shaftBottom + 1; y++)
-    for (let x = shaftX - 2; x <= shaftX + 3; x++) caveMap[idx(x, y)] = 0;
-  for (let x = shaftX - 2; x <= shaftX + 3; x++) caveMap[idx(x, shaftBottom + 2)] = 1;
+    for (let x = shaftX - 2; x <= shaftX + 3; x++) caveMap[tileIndex(x, y)] = 0;
+  for (let x = shaftX - 2; x <= shaftX + 3; x++) caveMap[tileIndex(x, shaftBottom + 2)] = 1;
   for (let y = exitY - 2; y <= exitY; y++)
-    for (let x = exitX - 2; x <= exitX + 2; x++) caveMap[idx(x, y)] = 0;
+    for (let x = exitX - 2; x <= exitX + 2; x++) caveMap[tileIndex(x, y)] = 0;
   Object.assign(gen, { exitX, exitY });
 }
 // Turns the cave shape into tiles: sky, bedrock edges, air, and dirt, stone, granite or sand by depth
@@ -353,16 +355,16 @@ function fillTiles(gen) {
   const { layer, random, rockNoise, graniteNoise, sandNoise, surfaceTop, caveMap } = gen;
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
-  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  tileWebs = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  protectedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  openSkyTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
-      const i = idx(x, y);
+      const i = tileIndex(x, y);
       if (layer === 1 && y < surfaceTop[x]) {
         grid[i] = AIR;
-        skyA[i] = 1;
+        openSkyTiles[i] = 1;
         continue;
       }
       if (x === 0 || y === 0 || x === MAP_WIDTH - 1 || y === MAP_HEIGHT - 1) {
@@ -389,10 +391,10 @@ function digDropShaft(gen) {
   // the drop shaft: two tiles wide, from the light down to the first cavern
   for (let y = layer === 1 ? 0 : 0; y < shaftBottom; y++)
     for (const x of [shaftX, shaftX + 1]) {
-      grid[idx(x, y)] = AIR;
-      if (layer === 1 && y < surfaceTop[x]) skyA[idx(x, y)] = 1;
+      grid[tileIndex(x, y)] = AIR;
+      if (layer === 1 && y < surfaceTop[x]) openSkyTiles[tileIndex(x, y)] = 1;
     }
-  for (let x = exitX - 2; x <= exitX + 2; x++) grid[idx(x, exitY + 1)] = STONE;
+  for (let x = exitX - 2; x <= exitX + 2; x++) grid[tileIndex(x, exitY + 1)] = STONE;
   {
     let mv = true,
       n = 0;
@@ -401,18 +403,18 @@ function digDropShaft(gen) {
       n++;
       for (let y = MAP_HEIGHT - 2; y >= 1; y--)
         for (let x = 1; x < MAP_WIDTH - 1; x++) {
-          const i = idx(x, y);
-          if (grid[i] === SAND && grid[idx(x, y + 1)] === AIR) {
-            grid[idx(x, y + 1)] = SAND;
+          const i = tileIndex(x, y);
+          if (grid[i] === SAND && grid[tileIndex(x, y + 1)] === AIR) {
+            grid[tileIndex(x, y + 1)] = SAND;
             grid[i] = AIR;
             mv = true;
           }
         }
     }
     for (let y = 0; y < shaftBottom; y++)
-      for (const x of [shaftX, shaftX + 1]) if (grid[idx(x, y)] === SAND) grid[idx(x, y)] = AIR;
+      for (const x of [shaftX, shaftX + 1]) if (grid[tileIndex(x, y)] === SAND) grid[tileIndex(x, y)] = AIR;
   }
-  surf = layer === 1 ? { top: surfaceTop, ground: groundLevel } : null;
+  surface = layer === 1 ? { top: surfaceTop, ground: groundLevel } : null;
   if (layer === 1) firstGround = groundLevel;
   shaft = { x: shaftX, y0: layer === 1 ? groundLevel : 0, y1: shaftBottom };
 }
@@ -423,21 +425,23 @@ function setUpPlacement(gen) {
   const protectRect = (x0, y0, x1, y1) => {
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++)
-        if (x > 0 && y >= 0 && x < MAP_WIDTH - 1 && y < MAP_HEIGHT - 1) prot[idx(x, y)] = 1;
+        if (x > 0 && y >= 0 && x < MAP_WIDTH - 1 && y < MAP_HEIGHT - 1) protectedTiles[tileIndex(x, y)] = 1;
   };
   protectRect(shaftX - 3, 0, shaftX + 4, shaftBottom + 3);
   protectRect(exitX - 3, exitY - 3, exitX + 3, exitY + 1);
   for (let x = 0; x < MAP_WIDTH; x++)
-    for (let y = 0; y < (layer === 1 ? surfaceTop[x] + 2 : 2); y++) prot[idx(x, y)] = 1;
+    for (let y = 0; y < (layer === 1 ? surfaceTop[x] + 2 : 2); y++) protectedTiles[tileIndex(x, y)] = 1;
   const farFromStart = (x, y, d) => Math.hypot(x - shaftX, y - shaftBottom) > d;
   const isFreeRect = (x0, y0, w, h) => {
     for (let y = y0 - 2; y < y0 + h + 2; y++)
       for (let x = x0 - 2; x < x0 + w + 2; x++) {
-        if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1 || prot[idx(x, y)]) return false;
+        if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1 || protectedTiles[tileIndex(x, y)])
+          return false;
       }
     return true;
   };
-  const isAirOverFloor = (x, y) => grid[idx(x, y)] === AIR && isSolid(x, y + 1) && !prot[idx(x, y)];
+  const isAirOverFloor = (x, y) =>
+    grid[tileIndex(x, y)] === AIR && isSolid(x, y + 1) && !protectedTiles[tileIndex(x, y)];
   Object.assign(gen, { protectRect, farFromStart, isFreeRect, isAirOverFloor });
 }
 // Empties the per-layer lists before they are filled again.
@@ -489,7 +493,7 @@ function placeSurfaceCamp(gen) {
 function placeShop(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Sabu's shop
-  if (!inVoid && ((DBG && DBG.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) {
+  if (!inVoid && ((debugOptions && debugOptions.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) {
     for (let a = 0; a < 300; a++) {
       const w = 13,
         h = 6,
@@ -499,18 +503,18 @@ function placeShop(gen) {
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
           const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[idx(x, y)] = wall ? SHOP_WALL : AIR;
+          grid[tileIndex(x, y)] = wall ? SHOP_WALL : AIR;
         }
-      for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[idx(x0 + dx, y0 + dy)] = AIR;
+      for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
       for (let k = 1; k <= 3; k++)
         for (const dy of [h - 3, h - 2]) {
           for (const xx of [x0 - k, x0 + w - 1 + k])
-            if (grid[idx(xx, y0 + dy)] !== BEDROCK) grid[idx(xx, y0 + dy)] = AIR;
+            if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK) grid[tileIndex(xx, y0 + dy)] = AIR;
         }
       for (let k = 1; k <= 3; k++) {
         for (const xx of [x0 - k, x0 + w - 1 + k]) {
           const yy = y0 + h - 1;
-          if (grid[idx(xx, yy)] === AIR) grid[idx(xx, yy)] = STONE;
+          if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
         }
       }
       protectRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
@@ -569,7 +573,7 @@ function placeSecrets(gen) {
 function placeScrapStallAndBakery(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Reijo's scrap stall: a low nook with an oil-drum fire
-  if (!inVoid && ((DBG && DBG.junk) || (layer >= 2 && random() < 0.5))) {
+  if (!inVoid && ((debugOptions && debugOptions.junk) || (layer >= 2 && random() < 0.5))) {
     for (let a = 0; a < 300; a++) {
       const w = 9,
         h = 5,
@@ -580,18 +584,19 @@ function placeScrapStallAndBakery(gen) {
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
           const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[idx(x, y)] = wall ? (y === y0 + h - 1 ? STONE : DIRT) : AIR;
+          grid[tileIndex(x, y)] = wall ? (y === y0 + h - 1 ? STONE : DIRT) : AIR;
         }
-      for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[idx(x0 + dx, y0 + dy)] = AIR;
+      for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
       for (let k = 1; k <= 3; k++)
         for (const dy of [h - 3, h - 2]) {
           for (const xx of [x0 - k, x0 + w - 1 + k])
-            if (grid[idx(xx, y0 + dy)] !== BEDROCK && !prot[idx(xx, y0 + dy)]) grid[idx(xx, y0 + dy)] = AIR;
+            if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(xx, y0 + dy)])
+              grid[tileIndex(xx, y0 + dy)] = AIR;
         }
       for (let k = 1; k <= 3; k++) {
         for (const xx of [x0 - k, x0 + w - 1 + k]) {
           const yy = y0 + h - 1;
-          if (grid[idx(xx, yy)] === AIR) grid[idx(xx, yy)] = STONE;
+          if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
         }
       }
       protectRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
@@ -630,7 +635,7 @@ function placeRelicChamber(gen) {
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
           const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[idx(x, y)] = wall ? (random() < 0.3 ? GLYPH : BRICK) : AIR;
+          grid[tileIndex(x, y)] = wall ? (random() < 0.3 ? GLYPH : BRICK) : AIR;
         }
       protectRect(x0, y0, x0 + w - 1, y0 + h - 1);
       const cx = x0 + 4,
@@ -665,8 +670,8 @@ function placeRelicChamber(gen) {
         const side = random() < 0.5 ? -1 : 1;
         const px = cx + side,
           tx = side < 0 ? x0 : x0 + w - 1;
-        grid[idx(px, fy + 1)] = PRESSURE_PLATE;
-        grid[idx(tx, fy)] = side < 0 ? TRAP_RIGHT : TRAP_LEFT;
+        grid[tileIndex(px, fy + 1)] = PRESSURE_PLATE;
+        grid[tileIndex(tx, fy)] = side < 0 ? TRAP_RIGHT : TRAP_LEFT;
         links.push({ tx, ty: fy, dir: -side, px, py: fy + 1, pressed: false, anim: 0 });
       }
       break;
@@ -682,9 +687,9 @@ function placeOreVeins(gen) {
         y = randomInt(ymin, MAP_HEIGHT - 3),
         len = randomInt(lenA, lenB);
       for (let j = 0; j < len; j++) {
-        const i = idx(x, y),
+        const i = tileIndex(x, y),
           tt = grid[i];
-        if (!prot[i] && (tt === DIRT || tt === STONE || tt === GRANITE)) grid[i] = type;
+        if (!protectedTiles[i] && (tt === DIRT || tt === STONE || tt === GRANITE)) grid[i] = type;
         const d = randomInt(0, 3);
         x = clamp(x + [1, -1, 0, 0][d], 1, MAP_WIDTH - 2);
         y = clamp(y + [0, 0, 1, -1][d], 1, MAP_HEIGHT - 2);
@@ -696,9 +701,14 @@ function placeOreVeins(gen) {
   if (biome === 'cold')
     for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
-        const i = idx(x, y),
+        const i = tileIndex(x, y),
           tt = grid[i];
-        if ((tt === DIRT || tt === STONE) && grid[idx(x, y - 1)] === AIR && !prot[i] && random() < 0.35)
+        if (
+          (tt === DIRT || tt === STONE) &&
+          grid[tileIndex(x, y - 1)] === AIR &&
+          !protectedTiles[i] &&
+          random() < 0.35
+        )
           grid[i] = ICE;
       }
 }
@@ -710,25 +720,31 @@ function placeWaterBasins(gen) {
   for (let a = 0; a < 500 && basins.length < 2 + (layer % 3); a++) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(Math.floor(MAP_HEIGHT * 0.25), MAP_HEIGHT - 4);
-    if (grid[idx(x, y)] !== AIR || !isSolid(x, y + 1) || prot[idx(x, y)] || !farFromStart(x, y, 8)) continue;
+    if (
+      grid[tileIndex(x, y)] !== AIR ||
+      !isSolid(x, y + 1) ||
+      protectedTiles[tileIndex(x, y)] ||
+      !farFromStart(x, y, 8)
+    )
+      continue;
     let rows = 0,
       tp = null;
     for (let yy = y; yy > y - 4; yy--) {
       let l = x,
         rr = x;
       const sup = c => isSolid(c, yy + 1) || IS_LIQUID[tileAt(c, yy + 1)];
-      if (grid[idx(x, yy)] !== AIR) break;
-      while (grid[idx(l - 1, yy)] === AIR && sup(l - 1) && x - l < 14) l--;
-      while (grid[idx(rr + 1, yy)] === AIR && sup(rr + 1) && rr - x < 14) rr++;
+      if (grid[tileIndex(x, yy)] !== AIR) break;
+      while (grid[tileIndex(l - 1, yy)] === AIR && sup(l - 1) && x - l < 14) l--;
+      while (grid[tileIndex(rr + 1, yy)] === AIR && sup(rr + 1) && rr - x < 14) rr++;
       if (!isSolid(l - 1, yy) || !isSolid(rr + 1, yy) || rr - l > 13) break;
       let bad = false;
-      for (let c = l; c <= rr; c++) if (prot[idx(c, yy)]) bad = true;
+      for (let c = l; c <= rr; c++) if (protectedTiles[tileIndex(c, yy)]) bad = true;
       if (bad) break;
-      for (let c = l; c <= rr; c++) grid[idx(c, yy)] = biome === 'hot' ? LAVA : WATER;
+      for (let c = l; c <= rr; c++) grid[tileIndex(c, yy)] = biome === 'hot' ? LAVA : WATER;
       rows++;
       tp = { y: yy, l, rr };
     }
-    if (rows && biome === 'cold') for (let c = tp.l; c <= tp.rr; c++) grid[idx(c, tp.y)] = ICE;
+    if (rows && biome === 'cold') for (let c = tp.l; c <= tp.rr; c++) grid[tileIndex(c, tp.y)] = ICE;
     if (rows) {
       basins.push(tp);
       if ((biome === 'normal' || biome === 'moss') && random() < 0.75) {
@@ -752,7 +768,7 @@ function placeDwellers(gen) {
   // underground dwellers
   const want = [];
   if (inVoid) {
-  } else if (DBG && DBG.people) {
+  } else if (debugOptions && debugOptions.people) {
     want.push('soldier', 'traveler', 'alien', 'hippie');
   } else if (layer === 1) {
     if (random() < 0.5) want.push('coffee');
@@ -768,7 +784,7 @@ function placeDwellers(gen) {
     )
       want.push('fisher');
     if (layer >= 4 && random() < 0.11) want.push('alien');
-    const pool = NT.filter(
+    const pool = DWELLER_TYPES.filter(
       q => q !== 'fisher' || ((biome === 'normal' || biome === 'moss' || biome === 'desert') && basins.length)
     );
     if (random() < 0.45) {
@@ -788,8 +804,8 @@ function placeDwellers(gen) {
       let ok = true;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 0; dy++) {
-          const i = idx(x + dx, y + dy);
-          if (grid[i] !== AIR || prot[i]) ok = false;
+          const i = tileIndex(x + dx, y + dy);
+          if (grid[i] !== AIR || protectedTiles[i]) ok = false;
         }
         if (!IS_SOLID[tileAt(x + dx, y + 1)] && type !== 'fisher') ok = false;
       }
@@ -842,8 +858,9 @@ function placeArrowTraps(gen) {
   for (let a = 0; a < 900 && links.length < nTraps; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || grid[idx(x, y - 1)] !== AIR || prot[idx(x, y)]) continue;
-    const f = grid[idx(x, y + 1)];
+    if (grid[tileIndex(x, y)] !== AIR || grid[tileIndex(x, y - 1)] !== AIR || protectedTiles[tileIndex(x, y)])
+      continue;
+    const f = grid[tileIndex(x, y + 1)];
     if (f !== DIRT && f !== STONE) continue;
     if (!farFromStart(x, y, 8) || Math.hypot(x - exitX, y - exitY) < 4) continue;
     const dir = random() < 0.5 ? -1 : 1;
@@ -859,8 +876,8 @@ function placeArrowTraps(gen) {
     if (!ok) continue;
     const tx = x + dir * k;
     if (links.some(link => Math.abs(link.px - x) < 3 && Math.abs(link.py - (y + 1)) < 2)) continue;
-    grid[idx(tx, y)] = dir > 0 ? TRAP_LEFT : TRAP_RIGHT;
-    grid[idx(x, y + 1)] = PRESSURE_PLATE;
+    grid[tileIndex(tx, y)] = dir > 0 ? TRAP_LEFT : TRAP_RIGHT;
+    grid[tileIndex(x, y + 1)] = PRESSURE_PLATE;
     links.push({ tx, ty: y, dir: -dir, px: x, py: y + 1, pressed: false, anim: 0 });
   }
 }
@@ -872,10 +889,10 @@ function placeSpiders(gen) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
-      grid[idx(x, y)] !== AIR ||
+      grid[tileIndex(x, y)] !== AIR ||
       !isSolid(x, y - 1) ||
       isSolid(x, y + 1) ||
-      prot[idx(x, y)] ||
+      protectedTiles[tileIndex(x, y)] ||
       !farFromStart(x, y, 13)
     )
       continue;
@@ -883,8 +900,13 @@ function placeSpiders(gen) {
       continue;
     foes.push(mkSpider(x * TILE_SIZE + 2, y * TILE_SIZE + 0.01, 'hang'));
     for (const dx of [-1, 1])
-      if (grid[idx(x + dx, y)] === AIR && isSolid(x + dx, y - 1) && !prot[idx(x + dx, y)] && random() < 0.6)
-        webA[idx(x + dx, y)] = isSolid(x + dx * 2, y) ? (dx < 0 ? 1 : 2) : 3;
+      if (
+        grid[tileIndex(x + dx, y)] === AIR &&
+        isSolid(x + dx, y - 1) &&
+        !protectedTiles[tileIndex(x + dx, y)] &&
+        random() < 0.6
+      )
+        tileWebs[tileIndex(x + dx, y)] = isSolid(x + dx * 2, y) ? (dx < 0 ? 1 : 2) : 3;
   }
 }
 // Wolves, away from the start.
@@ -895,7 +917,12 @@ function placeWolves(gen) {
   for (let a = 0; a < 1500 && wc < nW; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
-    if (!isAirOverFloor(x, y) || grid[idx(x, y - 1)] !== AIR || !farFromStart(x, y, 15) || isWater(x, y))
+    if (
+      !isAirOverFloor(x, y) ||
+      grid[tileIndex(x, y - 1)] !== AIR ||
+      !farFromStart(x, y, 15) ||
+      isWater(x, y)
+    )
       continue;
     if (!isAirOverFloor(x + 1, y) && !isAirOverFloor(x - 1, y)) continue;
     foes.push({
@@ -946,7 +973,12 @@ function placeMummies(gen) {
     for (let a = 0; a < 1500 && mc < nM; a++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
-      if (!isAirOverFloor(x, y) || grid[idx(x, y - 1)] !== AIR || !farFromStart(x, y, 15) || isWater(x, y))
+      if (
+        !isAirOverFloor(x, y) ||
+        grid[tileIndex(x, y - 1)] !== AIR ||
+        !farFromStart(x, y, 15) ||
+        isWater(x, y)
+      )
         continue;
       foes.push(mkMummy(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 16.001));
       mc++;
@@ -986,12 +1018,12 @@ function placeDrips(gen) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 4);
     if (
-      grid[idx(x, y)] !== AIR ||
+      grid[tileIndex(x, y)] !== AIR ||
       !isSolid(x, y - 1) ||
       isSolid(x, y + 1) ||
       isSolid(x, y + 2) ||
       isSolid(x, y + 3) ||
-      prot[idx(x, y)] ||
+      protectedTiles[tileIndex(x, y)] ||
       !farFromStart(x, y, 6)
     )
       continue;
@@ -1069,12 +1101,13 @@ function placeWebs(gen) {
   for (let a = 0; a < 800 && webs < 12 + layer * 2; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3),
-      i = idx(x, y);
-    if (webA[i] || grid[i] !== AIR || !isSolid(x, y - 1) || prot[i] || !farFromStart(x, y, 6)) continue;
-    if (isSolid(x - 1, y)) webA[i] = 1;
-    else if (isSolid(x + 1, y)) webA[i] = 2;
-    else if (random() < 0.3) webA[i] = 3;
-    if (webA[i]) webs++;
+      i = tileIndex(x, y);
+    if (tileWebs[i] || grid[i] !== AIR || !isSolid(x, y - 1) || protectedTiles[i] || !farFromStart(x, y, 6))
+      continue;
+    if (isSolid(x - 1, y)) tileWebs[i] = 1;
+    else if (isSolid(x + 1, y)) tileWebs[i] = 2;
+    else if (random() < 0.3) tileWebs[i] = 3;
+    if (tileWebs[i]) webs++;
   }
 }
 // Supply crates.
@@ -1139,8 +1172,8 @@ function decorateCaveSurfaces(gen) {
   const { layer } = gen;
   for (let y = 2; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
-      const i = idx(x, y);
-      if (grid[i] !== AIR || prot[i]) continue;
+      const i = tileIndex(x, y);
+      if (grid[i] !== AIR || protectedTiles[i]) continue;
       const up = tileAt(x, y - 1),
         dn = tileAt(x, y + 1);
       const h = hash(x + layer * 131, y);
@@ -1165,8 +1198,8 @@ function decorateBiomePlants(gen) {
   if (biome === 'moss' || biome === 'shroom')
     for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
-        const i = idx(x, y);
-        if (grid[i] !== AIR || prot[i]) continue;
+        const i = tileIndex(x, y);
+        if (grid[i] !== AIR || protectedTiles[i]) continue;
         const h = hash(x * 7 + layer, y * 3),
           q = (h % 1000) / 1000;
         if (biome === 'moss' && isSolid(x, y - 1) && !isSolid(x, y + 1) && q < 0.2)
@@ -1185,8 +1218,8 @@ function addExtraLife(gen) {
   motes = [];
   for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
-      const i = idx(x, y);
-      if (grid[i] !== AIR || prot[i] || taken.has(x + ',' + y) || isWater(x, y)) continue;
+      const i = tileIndex(x, y);
+      if (grid[i] !== AIR || protectedTiles[i] || taken.has(x + ',' + y) || isWater(x, y)) continue;
       const up = tileAt(x, y - 1),
         dn = tileAt(x, y + 1),
         h = hash(x * 13 + layer * 7, y * 29) >>> 0,
@@ -1246,7 +1279,7 @@ function placeSupportBeams(gen) {
   const ceilH = (x, y) => {
     for (let h = 1; h <= 4; h++) {
       if (isSolid(x, y - h)) return h;
-      if (prot[idx(x, y - h)]) return 0;
+      if (protectedTiles[tileIndex(x, y - h)]) return 0;
     }
     return 0;
   };
@@ -1254,7 +1287,12 @@ function placeSupportBeams(gen) {
     const x = randomInt(2, MAP_WIDTH - 5),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
-      ![0, 1, 2].every(dx => grid[idx(x + dx, y)] === AIR && !prot[idx(x + dx, y)] && isSolid(x + dx, y + 1))
+      ![0, 1, 2].every(
+        dx =>
+          grid[tileIndex(x + dx, y)] === AIR &&
+          !protectedTiles[tileIndex(x + dx, y)] &&
+          isSolid(x + dx, y + 1)
+      )
     )
       continue;
     const h1 = ceilH(x, y),
@@ -1278,8 +1316,8 @@ function placeRemnants(gen) {
       k = REM[randomInt(0, REM.length - 1)];
     if (k === 'mark') {
       if (
-        grid[idx(x, y)] === AIR &&
-        !prot[idx(x, y)] &&
+        grid[tileIndex(x, y)] === AIR &&
+        !protectedTiles[tileIndex(x, y)] &&
         isSolid(x, y + 1) === false &&
         !decos.some(deco => deco.tx === x && deco.ty === y)
       ) {
@@ -1304,8 +1342,8 @@ function placeWallMarkings(gen) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (
-        grid[idx(x, y)] !== AIR ||
-        prot[idx(x, y)] ||
+        grid[tileIndex(x, y)] !== AIR ||
+        protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
         !(isSolid(x - 1, y) || isSolid(x + 1, y)) ||
         decos.some(deco => deco.tx === x && deco.ty === y)
@@ -1320,8 +1358,8 @@ function placeWallMarkings(gen) {
         const x = randomInt(2, MAP_WIDTH - 3),
           y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
         if (
-          grid[idx(x, y)] !== AIR ||
-          prot[idx(x, y)] ||
+          grid[tileIndex(x, y)] !== AIR ||
+          protectedTiles[tileIndex(x, y)] ||
           isWater(x, y) ||
           !isSolid(x, y - 1) ||
           isSolid(x, y + 1) ||
@@ -1341,7 +1379,7 @@ function placeGnats(gen) {
   for (let a = 0; a < 400 && gnats.length < 3 + randomInt(0, 2); a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-    if (!isAirOverFloor(x, y) || grid[idx(x, y - 1)] !== AIR) continue;
+    if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR) continue;
     gnats.push({
       x: x * TILE_SIZE + 8,
       y: y * TILE_SIZE + 4,
@@ -1360,7 +1398,7 @@ function placeWallTorches(gen) {
   for (let a = 0; a < 400 && tc < 3 + (layer >> 1); a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)]) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)]) continue;
     const sd = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
     if (!sd || !isSolid(x, y + 2)) continue;
     decos.push({ tx: x, ty: y, k: 'torch', sx: sd, sy: 0 });
@@ -1379,7 +1417,7 @@ function placeAbandonedCamps(gen) {
         y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
       if (
         ![-1, 0, 1].every(dx => isAirOverFloor(x + dx, y)) ||
-        grid[idx(x, y - 1)] !== AIR ||
+        grid[tileIndex(x, y - 1)] !== AIR ||
         !farFromStart(x, y, 6) ||
         isWater(x, y)
       )
@@ -1461,7 +1499,7 @@ function finishLevel(gen) {
   for (let a = 0; a < 3000 && natRopes.length < 3 + randomInt(0, 2); a++) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(shaftBottom + 1, MAP_HEIGHT - 8);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     const side =
       isSolid(x - 1, y + 1) && !isSolid(x - 1, y) ? -1 : isSolid(x + 1, y + 1) && !isSolid(x + 1, y) ? 1 : 0;
     if (!side) continue; // a ledge to stand on beside the drop
@@ -1491,9 +1529,9 @@ function finishLevel(gen) {
   pendingRopes = natRopes;
   for (let y = 1; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
-      const i = idx(x, y);
+      const i = tileIndex(x, y);
       if (grid[i] === SAND) {
-        const b = grid[idx(x, y + 1)];
+        const b = grid[tileIndex(x, y + 1)];
         if (b === AIR || IS_LIQUID[b]) grid[i] = DIRT;
       }
     }
@@ -1711,7 +1749,7 @@ function newGame() {
   store.runs = (store.runs || 0) + 1;
   save();
   inDebug = false;
-  DBG = null;
+  debugOptions = null;
   inTent = false;
   tentSnap = null;
   player = newPlayer();

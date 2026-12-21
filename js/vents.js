@@ -41,7 +41,7 @@ function spawnVents(layer, gen) {
   for (let a = 0; a < 2500 && c < n; a++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     // floors are the most common, then walls, then ceilings
     const pick = r();
     let sx = 0,
@@ -54,7 +54,7 @@ function spawnVents(layer, gen) {
       [dx, dy] = ventDir(d);
     let room = 0;
     for (let k = 0; k < 4; k++) {
-      if (grid[idx(x + dx * k, y + dy * k)] !== AIR) break;
+      if (grid[tileIndex(x + dx * k, y + dy * k)] !== AIR) break;
       room++;
     }
     if (room < 3) continue;
@@ -78,7 +78,7 @@ function ventBox(vent) {
     : { x: mx - W / 2, y: dy > 0 ? my : my - L, w: W, h: L };
 }
 
-function updVents() {
+function updateVents() {
   if (!player) return;
   const near = d =>
     Math.abs(d.tx * TILE_SIZE - player.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - player.y) < viewHeight;

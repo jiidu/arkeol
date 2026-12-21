@@ -4,7 +4,7 @@
 */
 'use strict';
 /* =========================================================== textures */
-function tex(fn, seed) {
+function makeTexture(fn, seed) {
   const c = makeCanvas(TILE_SIZE, TILE_SIZE),
     g = c.getContext('2d'),
     id = g.createImageData(TILE_SIZE, TILE_SIZE),
@@ -23,24 +23,24 @@ function tex(fn, seed) {
   g.putImageData(id, 0, 0);
   return c;
 }
-const vary = (color, r, a) => {
+const varyColor = (color, r, a) => {
   const d = (r() - 0.5) * 2 * a;
   return [color[0] + d, color[1] + d, color[2] + d];
 };
-const add = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
+const brighten = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
 function stoneFill(px, r, base) {
-  for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(base, r, 8));
+  for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(base, r, 8));
   for (let k = 0; k < 6; k++) {
     const bx = r() * TILE_SIZE,
       by = r() * TILE_SIZE,
       dk = r() < 0.55 ? -15 : 11;
     for (let j = 0; j < 4; j++)
-      px(bx + ((r() * 3) | 0) - 1, by + ((r() * 3) | 0) - 1, vary(add(base, dk), r, 3));
+      px(bx + ((r() * 3) | 0) - 1, by + ((r() * 3) | 0) - 1, varyColor(brighten(base, dk), r, 3));
   }
   let cx = r() * TILE_SIZE,
     cy = r() * TILE_SIZE;
   for (let j = 0; j < 5; j++) {
-    px(cx, cy, add(base, -32));
+    px(cx, cy, brighten(base, -32));
     cx += r() < 0.6 ? 1 : 0;
     cy += r() < 0.5 ? 1 : 0;
   }
@@ -63,7 +63,7 @@ function brickFill(px, r, base, mortar) {
       const row = y >> 2,
         off = (row % 2) * 4;
       const m = y % 4 === 3 || (x + off) % 8 === 7;
-      px(x, y, m ? vary(mortar, r, 4) : vary(base, r, 7));
+      px(x, y, m ? varyColor(mortar, r, 4) : varyColor(base, r, 7));
     }
 }
 const STONE_C = [108, 110, 121],
@@ -71,10 +71,10 @@ const STONE_C = [108, 110, 121],
   BED_C = [40, 38, 46],
   SAND_C = [190, 152, 98],
   GRAN_C = [72, 68, 80];
-const TEX = [];
-TEX[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(DIRT_C, r, 7));
+const TILE_TEXTURES = [];
+TILE_TEXTURES[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(DIRT_C, r, 7));
     for (let k = 0; k < 22; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [92, 61, 37] : [140, 99, 63]);
     if (r() < 0.8) {
@@ -86,9 +86,11 @@ TEX[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
     }
   }, 100 + v)
 );
-TEX[STONE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v => tex((px, r) => stoneFill(px, r, STONE_C), 200 + v));
-TEX[GOLD] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[STONE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => stoneFill(px, r, STONE_C), 200 + v)
+);
+TILE_TEXTURES[GOLD] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, STONE_C);
     cluster(
       px,
@@ -102,8 +104,8 @@ TEX[GOLD] = [0, 1, 2, 3].map(v =>
     );
   }, 300 + v)
 );
-TEX[DIAMOND] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[DIAMOND] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, [92, 94, 106]);
     cluster(
       px,
@@ -117,40 +119,40 @@ TEX[DIAMOND] = [0, 1, 2, 3].map(v =>
     );
   }, 400 + v)
 );
-TEX[BEDROCK] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[BEDROCK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y += 2)
       for (let x = 0; x < TILE_SIZE; x += 2) {
-        const c = r() < 0.2 ? [60, 56, 68] : r() < 0.3 ? [24, 22, 29] : vary(BED_C, r, 4);
+        const c = r() < 0.2 ? [60, 56, 68] : r() < 0.3 ? [24, 22, 29] : varyColor(BED_C, r, 4);
         px(x, y, c);
         px(x + 1, y, c);
         px(x, y + 1, c);
-        px(x + 1, y + 1, add(c, -4));
+        px(x + 1, y + 1, brighten(c, -4));
       }
   }, 500 + v)
 );
-TEX[PRESSURE_PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[PRESSURE_PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, STONE_C);
-    for (let x = 2; x < 14; x++) px(x, 3, add(STONE_C, -17));
-    px(2, 1, add(STONE_C, -14));
-    px(2, 2, add(STONE_C, -14));
-    px(13, 1, add(STONE_C, -14));
-    px(13, 2, add(STONE_C, -14));
+    for (let x = 2; x < 14; x++) px(x, 3, brighten(STONE_C, -17));
+    px(2, 1, brighten(STONE_C, -14));
+    px(2, 2, brighten(STONE_C, -14));
+    px(13, 1, brighten(STONE_C, -14));
+    px(13, 2, brighten(STONE_C, -14));
   }, 200 + v)
 );
 function trapTex(dir) {
-  return tex(
+  return makeTexture(
     (px, r) => {
       const b = [86, 88, 98];
       stoneFill(px, r, b);
       for (let i = 0; i < TILE_SIZE; i++) {
-        px(i, 0, add(b, 18));
-        px(0, i, add(b, 14));
-        px(i, 15, add(b, -30));
-        px(15, i, add(b, -24));
+        px(i, 0, brighten(b, 18));
+        px(0, i, brighten(b, 14));
+        px(i, 15, brighten(b, -30));
+        px(15, i, brighten(b, -24));
       }
-      for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) px(x, y, add(b, -12));
+      for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) px(x, y, brighten(b, -12));
       px(6, 6, [30, 26, 28]);
       px(9, 6, [30, 26, 28]);
       px(7, 9, [30, 26, 28]);
@@ -161,11 +163,13 @@ function trapTex(dir) {
     600 + (dir > 0 ? 1 : 0)
   );
 }
-TEX[TRAP_LEFT] = [trapTex(-1)];
-TEX[TRAP_RIGHT] = [trapTex(1)];
-TEX[BRICK] = [0, 1, 2, 3].map(v => tex((px, r) => brickFill(px, r, SAND_C, [120, 92, 58]), 1000 + v));
-TEX[GLYPH] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[TRAP_LEFT] = [trapTex(-1)];
+TILE_TEXTURES[TRAP_RIGHT] = [trapTex(1)];
+TILE_TEXTURES[BRICK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => brickFill(px, r, SAND_C, [120, 92, 58]), 1000 + v)
+);
+TILE_TEXTURES[GLYPH] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     brickFill(px, r, SAND_C, [120, 92, 58]);
     const d = [92, 66, 38];
     const G = [
@@ -236,8 +240,8 @@ TEX[GLYPH] = [0, 1, 2, 3].map(v =>
     for (const [x, y] of G) px(x, y, d);
   }, 1100 + v)
 );
-TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     brickFill(px, r, [168, 112, 74], [96, 62, 40]);
     if (v === 0)
       for (let x = 0; x < TILE_SIZE; x++) {
@@ -246,18 +250,18 @@ TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
       }
   }, 1200 + v)
 );
-TEX[GRANITE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[GRANITE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, GRAN_C);
     for (let k = 0; k < 14; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [150, 104, 112] : [34, 32, 40]);
     for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [200, 196, 206]);
   }, 1300 + v)
 );
-const BG0 = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+const BACKGROUND_TEXTURES = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     const b = [34, 27, 25];
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 4));
     for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [26, 20, 19]);
     for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, [29, 23, 21]);
   }, 700 + v)
@@ -266,45 +270,45 @@ const BG0 = [0, 1, 2, 3].map(v =>
 function biomeSet(dc, sc, gc, speck, seed) {
   return {
     [DIRT]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex((px, r) => {
-        for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(dc, r, 7));
+      makeTexture((px, r) => {
+        for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(dc, r, 7));
         for (let k = 0; k < 22; k++)
-          px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? add(dc, -24) : add(dc, 20));
+          px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? brighten(dc, -24) : brighten(dc, 20));
         for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
       }, seed + v)
     ),
-    [STONE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v => tex((px, r) => stoneFill(px, r, sc), seed + 10 + v)),
+    [STONE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v => makeTexture((px, r) => stoneFill(px, r, sc), seed + 10 + v)),
     [GRANITE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex(
+      makeTexture(
         (px, r) => {
           stoneFill(px, r, gc);
           for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
-          for (let k = 0; k < 8; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(gc, -30));
+          for (let k = 0; k < 8; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, brighten(gc, -30));
         },
         seed + 20 + v
       )
     ),
     [PRESSURE_PLATE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex(
+      makeTexture(
         (px, r) => {
           stoneFill(px, r, sc);
-          for (let x = 2; x < 14; x++) px(x, 3, add(sc, -17));
-          px(2, 1, add(sc, -14));
-          px(2, 2, add(sc, -14));
-          px(13, 1, add(sc, -14));
-          px(13, 2, add(sc, -14));
+          for (let x = 2; x < 14; x++) px(x, 3, brighten(sc, -17));
+          px(2, 1, brighten(sc, -14));
+          px(2, 2, brighten(sc, -14));
+          px(13, 1, brighten(sc, -14));
+          px(13, 2, brighten(sc, -14));
         },
         seed + 10 + v
       )
     ),
   };
 }
-const TEXB = {
+const BIOME_TILE_TEXTURES = {
   normal: {
-    [DIRT]: TEX[DIRT],
-    [STONE]: TEX[STONE],
-    [GRANITE]: TEX[GRANITE],
-    [PRESSURE_PLATE]: TEX[PRESSURE_PLATE],
+    [DIRT]: TILE_TEXTURES[DIRT],
+    [STONE]: TILE_TEXTURES[STONE],
+    [GRANITE]: TILE_TEXTURES[GRANITE],
+    [PRESSURE_PLATE]: TILE_TEXTURES[PRESSURE_PLATE],
   },
   hot: biomeSet([150, 76, 48], [98, 72, 68], [58, 40, 42], [255, 150, 60], 2000),
   cold: biomeSet([100, 98, 112], [122, 140, 162], [72, 86, 108], [236, 244, 255], 2100),
@@ -313,16 +317,16 @@ const TEXB = {
 };
 const bgSet = (b, seed) =>
   [0, 1, 2, 3].map(v =>
-    tex((px, r) => {
-      for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
-      for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(b, -8));
-      for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, add(b, -5));
+    makeTexture((px, r) => {
+      for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 4));
+      for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, brighten(b, -8));
+      for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, brighten(b, -5));
     }, seed + v)
   );
-TEX[ICE] = [0, 1].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[ICE] = [0, 1].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary([168, 212, 238], r, 6));
+      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([168, 212, 238], r, 6));
     for (let k = 0; k < 3; k++) {
       let x = r() * TILE_SIZE,
         y = r() * TILE_SIZE;
@@ -335,13 +339,13 @@ TEX[ICE] = [0, 1].map(v =>
     for (let k = 0; k < 6; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [120, 170, 214]);
   }, 2200 + v)
 );
-TEX[VAULT] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[VAULT] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const edge = x === 0 || y === 0,
           dk = x === TILE_SIZE - 1 || y === TILE_SIZE - 1;
-        px(x, y, edge ? [92, 98, 110] : dk ? [30, 32, 40] : vary([58, 62, 72], r, 4));
+        px(x, y, edge ? [92, 98, 110] : dk ? [30, 32, 40] : varyColor([58, 62, 72], r, 4));
       }
     for (const [x, y] of [
       [2, 2],
@@ -355,11 +359,11 @@ TEX[VAULT] = [0, 1, 2, 3].map(v =>
     if (v === 1) for (let x = 4; x < 12; x++) px(x, 8, [44, 46, 56]);
   }, 1700 + v)
 );
-TEX[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
-        px(x, y, vary([74, 66, 52], r, 4));
+        px(x, y, varyColor([74, 66, 52], r, 4));
         if (x % 4 === 0) px(x, y, [44, 38, 30]);
       }
     for (let x = 0; x < TILE_SIZE; x++) {
@@ -373,10 +377,10 @@ TEX[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
     px(8, 8, [140, 110, 40]);
   }, 1800 + v)
 );
-TEX[SAND] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[SAND] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     const b = [208, 184, 134];
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 6));
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 6));
     for (let k = 0; k < 26; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [182, 158, 110] : [228, 208, 160]);
     for (let k = 0; k < 4; k++) {
@@ -387,7 +391,7 @@ TEX[SAND] = [0, 1, 2, 3].map(v =>
     for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.4) px(x, (v * 4 + 7) % TILE_SIZE, [196, 170, 122]);
   }, 3300 + v)
 );
-const SNOW = [0, 1, 2, 3].map(v => {
+const SNOW_TEXTURES = [0, 1, 2, 3].map(v => {
   const c = makeCanvas(TILE_SIZE, 5),
     g = c.getContext('2d'),
     r = mulberry32(2300 + v);
@@ -400,7 +404,7 @@ const SNOW = [0, 1, 2, 3].map(v => {
   }
   return c;
 });
-const ASH = [0, 1, 2, 3].map(v => {
+const ASH_TEXTURES = [0, 1, 2, 3].map(v => {
   const c = makeCanvas(TILE_SIZE, 3),
     g = c.getContext('2d'),
     r = mulberry32(2400 + v);
@@ -413,8 +417,8 @@ const ASH = [0, 1, 2, 3].map(v => {
   }
   return c;
 });
-const BGS = {
-  normal: BG0,
+const BIOME_BACKGROUNDS = {
+  normal: BACKGROUND_TEXTURES,
   hot: bgSet([46, 24, 20], 2500),
   cold: bgSet([24, 30, 42], 2600),
   moss: bgSet([22, 32, 20], 2900),
@@ -433,7 +437,7 @@ const MOSSB = [0, 1, 2, 3].map(v => {
   }
   return c;
 });
-const MYC = [0, 1, 2, 3].map(v => {
+const MYCELIUM_TEXTURES = [0, 1, 2, 3].map(v => {
   const c = makeCanvas(TILE_SIZE, 4),
     g = c.getContext('2d'),
     r = mulberry32(3200 + v);
@@ -449,8 +453,10 @@ const MYC = [0, 1, 2, 3].map(v => {
   }
   return c;
 });
-const BGB = [0, 1].map(v => tex((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v));
-const MOSS = [0, 1, 2, 3].map(v => {
+const BRICK_BACKGROUNDS = [0, 1].map(v =>
+  makeTexture((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v)
+);
+const MOSS_TEXTURES = [0, 1, 2, 3].map(v => {
   const c = makeCanvas(TILE_SIZE, 4),
     g = c.getContext('2d'),
     r = mulberry32(800 + v);
@@ -498,7 +504,7 @@ const CRACK = [1, 2, 3].map(st => {
   }
   return c;
 });
-const WEB = [null, 1, 2, 3].map(v => {
+const WEB_TEXTURES = [null, 1, 2, 3].map(v => {
   if (!v) return null;
   const c = makeCanvas(TILE_SIZE, TILE_SIZE),
     g = c.getContext('2d');

@@ -131,7 +131,8 @@ function placeOnFloor(gen, w, h, far, count, mk) {
     const tw = Math.ceil(w / TILE_SIZE),
       th = Math.ceil(h / TILE_SIZE);
     for (let yy = y - th + 1; yy <= y && ok; yy++)
-      for (let xx = x; xx < x + tw && ok; xx++) if (grid[idx(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
+      for (let xx = x; xx < x + tw && ok; xx++)
+        if (grid[tileIndex(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
     for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
     if (!ok) continue;
     foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
@@ -153,7 +154,7 @@ function spawnEraFoes(layer, gen) {
 }
 
 /* ------------------------------------------------ behaviour */
-const gnd = (foe, g = 0.32) => {
+const applyGravity = (foe, g = 0.32) => {
   foe.vy = Math.min(foe.vy + g, 7);
 };
 const edgeAhead = foe => {
@@ -170,9 +171,9 @@ function stompable(foe, P0, fcx, h, dmg) {
   }
   return false;
 }
-function updRaptor(foe, dx, dy, dist, sees, fcx) {
+function updateRaptor(foe, dx, dy, dist, sees, fcx) {
   foe.t++;
-  gnd(foe);
+  applyGravity(foe);
   if (foe.cd > 0) foe.cd--;
   const hunt = (sees && dist < 8 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 150 && (dx || dy));
   if (foe.onGround) {
@@ -200,9 +201,9 @@ function updRaptor(foe, dx, dy, dist, sees, fcx) {
   if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
   return hunt ? 0.45 : 0;
 }
-function updRex(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateRex(foe, dx, dy, dist, sees, fcx, fcy) {
   foe.t++;
-  gnd(foe, 0.35);
+  applyGravity(foe, 0.35);
   if (foe.cd > 0) foe.cd--;
   const hunt =
     (sees && dist < 10 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 240 && (dx || dy));
@@ -259,9 +260,9 @@ function updRex(foe, dx, dy, dist, sees, fcx, fcy) {
   }
   return hunt ? 1 : 0;
 }
-function updKnight(foe, dx, dy, dist, sees, fcx) {
+function updateKnight(foe, dx, dy, dist, sees, fcx) {
   foe.t++;
-  gnd(foe);
+  applyGravity(foe);
   if (foe.cd > 0) foe.cd--;
   const hunt = (sees && dist < 7 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 180 && (dx || dy));
   if (foe.st === 'swing') {
@@ -298,9 +299,9 @@ function updKnight(foe, dx, dy, dist, sees, fcx) {
   if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
   return hunt ? 0.6 : 0;
 }
-function updMammoth(foe, dx, dy, dist, sees, fcx) {
+function updateMammoth(foe, dx, dy, dist, sees, fcx) {
   foe.t++;
-  gnd(foe, 0.35);
+  applyGravity(foe, 0.35);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'graze') {
     if (foe.t % 240 === 0 && Math.random() < 0.5) foe.face *= -1;
@@ -550,7 +551,12 @@ function drawEraDeco(deco) {
   return false;
 }
 
-Object.assign(EXTRA_UPD, { raptor: updRaptor, rex: updRex, knight: updKnight, mammoth: updMammoth });
+Object.assign(EXTRA_UPD, {
+  raptor: updateRaptor,
+  rex: updateRex,
+  knight: updateKnight,
+  mammoth: updateMammoth,
+});
 Object.assign(EXTRA_DRAW, { raptor: drawRaptor, rex: drawRex, knight: drawKnight, mammoth: drawMammoth });
 Object.assign(EXTRA_KILL, {
   raptor: f => {

@@ -6,7 +6,7 @@
 */
 'use strict';
 let inDebug = false,
-  DBG = null; // DBG: forced options for the next generated layer {biome, era, shop, junk, bake, dragon}
+  debugOptions = null; // forced options for the next generated layer {biome, era, shop, junk, bake, dragon}
 
 function debugDoors() {
   const D = [];
@@ -98,18 +98,18 @@ function buildDebugRoom() {
   level = 2;
   genLevel(2);
   inDebug = true;
-  DBG = null;
+  debugOptions = null;
   biome = 'normal';
   era = null;
   grid.fill(STONE);
   tileDamage.fill(0);
-  webA.fill(0);
-  prot.fill(1);
+  tileWebs.fill(0);
+  protectedTiles.fill(1);
   seen.fill(1);
-  if (skyA) skyA.fill(0);
+  if (openSkyTiles) openSkyTiles.fill(0);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++)
-      if (x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2) grid[idx(x, y)] = BEDROCK;
+      if (x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2) grid[tileIndex(x, y)] = BEDROCK;
   decos = [];
   springs = [];
   foes = [];
@@ -140,15 +140,15 @@ function buildDebugRoom() {
   flashes = [];
   levelKills = 0;
   door = { x: -999, y: -999, w: 0, h: 0 };
-  surf = null;
+  surface = null;
   // three halls joined by a ladder shaft on the right, with a little light shaft above the entrance
   for (const top of HALLS) {
-    for (let y = top; y < top + 4; y++) for (let x = 3; x < MAP_WIDTH - 3; x++) grid[idx(x, y)] = AIR;
-    for (let x = 3; x < MAP_WIDTH - 3; x++) grid[idx(x, top + 4)] = BRICK;
+    for (let y = top; y < top + 4; y++) for (let x = 3; x < MAP_WIDTH - 3; x++) grid[tileIndex(x, y)] = AIR;
+    for (let x = 3; x < MAP_WIDTH - 3; x++) grid[tileIndex(x, top + 4)] = BRICK;
   }
   for (let y = HALLS[0]; y < HALLS[2] + 4; y++)
-    for (const x of [MAP_WIDTH - 6, MAP_WIDTH - 5]) grid[idx(x, y)] = AIR;
-  for (let y = 2; y < HALLS[0]; y++) for (const x of [4, 5]) grid[idx(x, y)] = AIR;
+    for (const x of [MAP_WIDTH - 6, MAP_WIDTH - 5]) grid[tileIndex(x, y)] = AIR;
+  for (let y = 2; y < HALLS[0]; y++) for (const x of [4, 5]) grid[tileIndex(x, y)] = AIR;
   shaft = { x: 4, y0: 2, y1: HALLS[0] - 1 };
   ropes = [
     {
@@ -198,10 +198,10 @@ function goLayer(layer, opts) {
   sfx.door();
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 30, () => {
     inDebug = false;
-    DBG = opts;
+    debugOptions = opts;
     level = layer;
     buildLevel();
-    DBG = null;
+    debugOptions = null;
     state = 'play';
     cam.x = player.x + 5 - viewWidth / 2;
     cam.y = player.y + 20 - viewHeight / 2;
@@ -211,7 +211,7 @@ function goLayer(layer, opts) {
   });
 }
 function nearTent() {
-  if (!player || level !== 1 || !surf) return false;
+  if (!player || level !== 1 || !surface) return false;
   const cx = player.x + player.w / 2;
   return decos.some(
     deco =>

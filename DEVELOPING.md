@@ -47,7 +47,7 @@ it. Calls made later, at runtime, can go in any direction.
 | --- | --- | --- |
 | 1 | `i18n.js` | `VERSION`, `LANG`, the `STR.en` / `STR.fi` string tables, `t()` |
 | 2 | `core.js` | Tile constants and tables, canvas setup and resize, utilities, the persistent `store` |
-| 3 | `art.js` | Procedural tile textures (`TEX`, `TEXB`), background tiles, UI icons (`ICON`) |
+| 3 | `art.js` | Procedural tile textures (`TILE_TEXTURES`, `BIOME_TILE_TEXTURES`), background tiles, UI icons (`ICON`) |
 | 4 | `lore.js` | Collectible texts, photographs and relics, and their drawing routines **(contains spoilers)** |
 | 5 | `wardrobe.js` | Clothes, dyes, character looks, the wardrobe screen |
 | 6 | `craft.js` | Materials, recipes, harvesting, workbenches, placeable items, the crafting screen |
@@ -59,20 +59,20 @@ it. Calls made later, at runtime, can go in any direction.
 | 12 | `render.js` | Drawing: tiles, decorations, entities, player, lighting, minimap, HUD |
 | 13 | `foes2.js` | Additional enemy types, plugged in through the `EXTRA_*` tables |
 | 14 | `bugs.js` | Ant columns and scorpions (also registered through `EXTRA_*`) |
-| 15 | `vents.js` | Steam vents in floors, walls and ceilings (`spawnVents`, `updVents`, `drawVent`); strong ones launch the player (`player.launch`) |
+| 15 | `vents.js` | Steam vents in floors, walls and ceilings (`spawnVents`, `updateVents`, `drawVent`); strong ones launch the player (`player.launch`) |
 | 16 | `junk.js` | Second trader, wearable weapons, fishing spots, start-of-run setup, iris transitions |
 | 17 | `secrets.js` | Interactive hidden content **(contains spoilers)** |
 | 18 | `deep.js` | Late-layer content: gem types, keepsakes, campfires, layer themes, depth atmosphere **(contains spoilers)** |
 | 19 | `beasts.js` | Era creatures: raptors and a tyrant lizard (dinosaur era, `ERAS` gets `'dino'`), knights, a mammoth and a dragon (medieval era); `spawnEraFoes` |
 | 20 | `surface.js` | The world above: seasons, time of day, sun/moon, weather and its sounds |
-| 21 | `void.js` | World snapshots for side trips, special weapons, wooden blocks, the main trader's look, the short "horror moments" (`startHorror`, `updHorror`, `drawHorror`), the other side seeping into layers 9+ (`spawnCorruption`, `corA`) and `resetAtmosphere()`, called whenever a layer is built **(contains spoilers)** |
-| 22 | `folk.js` | Character voices and typewriter speech (`showTalk`, `shopSay`, `VOICE`), extra dialogue, the tea philosopher, the bakery (`BAKE_ITEMS`), visible fish (`fishes`), the small crafting reminder beside the hotbar (`updCraftTip`); defines the final `talkTo` |
-| 23 | `debug.js` | Hidden test hall: press **End** at the tent on the surface. Doors to every layer, biome, era, trader, the dragon and the other side (`buildDebugRoom`, `goLayer`, forced options in `DBG`) |
+| 21 | `void.js` | World snapshots for side trips, special weapons, wooden blocks, the main trader's look, the short "horror moments" (`startHorror`, `updateHorror`, `drawHorror`), the other side seeping into layers 9+ (`spawnCorruption`, `corruptedTiles`) and `resetAtmosphere()`, called whenever a layer is built **(contains spoilers)** |
+| 22 | `folk.js` | Character voices and typewriter speech (`showTalk`, `shopSay`, `VOICE`), extra dialogue, the tea philosopher, the bakery (`BAKE_ITEMS`), visible fish (`fishes`), the small crafting reminder beside the hotbar (`updateCraftTip`); defines the final `talkTo` |
+| 23 | `debug.js` | Hidden test hall: press **End** at the tent on the surface. Doors to every layer, biome, era, trader, the dragon and the other side (`buildDebugRoom`, `goLayer`, forced options in `debugOptions`) |
 | 24 | `tent.js` | Inside the camp tent (E at the tent): calm music (`TRACKS.tent`), relic shelf, photo board, wardrobe trunk, a cot, and the layer album (`store.shots`, `store.maxLayer`, `openAlbum`) for jumping to any layer already reached |
-| 25 | `people.js` | Generic titles (`NPC_TITLE`, `npcTitle`), the lost soldier, the traveller, the visitor (laser drill and laser pistol), the flower philosopher, nature around each character (`decorateNpc`), deep warnings (`WARN`) and rumours about the bottom |
+| 25 | `people.js` | Generic titles (`NPC_TITLE`, `npcTitle`), the lost soldier, the traveller, the visitor (laser drill and laser pistol), the flower philosopher, nature around each character (`decorateNpc`), deep warnings (`DEEP_WARNINGS`) and rumours about the bottom |
 | 26 | `domains.js` | Open-sky rest layers (`pickDomain`, `buildDomain`, `domainArrive`), the last layer `LAST_LAYER` with its golden hole (`buildBottom`) and the ending (`startEnding`) **(contains spoilers)** |
 | 27 | `atmos.js` | Drifting fog, floor mist and dust motes (`drawAtmos`), the sunken desert biome, caravan props, and the present-minded lines everyone speaks (`SAY`) |
-| 28 | `tutorial.js` | The field-note tutorial at the start of every run (`TUT` steps, each with a `done()` test; turned off in Settings, key `arkeol-tutorial`) |
+| 28 | `tutorial.js` | The field-note tutorial at the start of every run (`TUTORIAL_STEPS` steps, each with a `done()` test; turned off in Settings, key `arkeol-tutorial`) |
 | 29 | `pad.js` | Gamepad support (standard mapping) |
 | 30 | `main.js` | Language switching, the main loop, menu wiring, settings |
 
@@ -85,15 +85,15 @@ Every file starts with the same GPL header and `'use strict';`. Keep both in new
 ### Coordinates and tiles
 
 - The world is a grid of `MAP_WIDTH × MAP_HEIGHT` tiles (58 × 54). Each tile is `TILE_SIZE = 16` world pixels.
-- `grid` (a typed array) holds tile ids. Use `idx(x, y)`, `tileAt(x, y)`, `isSolid(x, y)` and `isWater(x, y)`
+- `grid` (a typed array) holds tile ids. Use `tileIndex(x, y)`, `tileAt(x, y)`, `isSolid(x, y)` and `isWater(x, y)`
   instead of indexing directly.
 - Tile ids are constants in `core.js` (`AIR`, `DIRT`, `STONE`, `BEDROCK`, …). Each id has an entry in three
   parallel arrays:
   - `TILE_HP[id]`: how much digging damage breaks it (`Infinity` = unbreakable)
   - `IS_SOLID[id]`: 1 if solid
   - `IS_LIQUID[id]`: 1 if liquid
-- Other per-tile arrays: `tileDamage` (accumulated damage), `webA` (spider webs), `seen` (minimap fog), `prot`
-  (protected by level generation: no random content is placed there), `skyA` (open sky on the surface).
+- Other per-tile arrays: `tileDamage` (accumulated damage), `tileWebs` (spider webs), `seen` (minimap fog), `protectedTiles`
+  (protected by level generation: no random content is placed there), `openSkyTiles` (open sky on the surface).
 
 ### Entities
 
@@ -133,7 +133,7 @@ its state there, and handle **Escape** for it in `input.js`.
 
 `main.js` runs a fixed 60 Hz simulation step (`step()`) with an accumulator, and renders once per animation
 frame. In `play`, a step calls `updatePlayer()`, `updateWorld()` (which includes enemies, liquids, sand and
-particles) and the small update hooks (`updTossed`, `updSecrets`, `updDeep`); `updSurface()` runs in every state so the sky keeps turning on the title screen. `frame` counts steps and is the
+particles) and the small update hooks (`updateTossed`, `updateSecrets`, `updateDeep`); `updateSurface()` runs in every state so the sky keeps turning on the title screen. `frame` counts steps and is the
 clock for all animation.
 
 The loop body is wrapped in `try/catch`. If something throws, the error is logged once to the console and the
@@ -263,7 +263,7 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `c
 
 1. Add a constant in `core.js`.
 2. Extend `TILE_HP`, `IS_SOLID` and `IS_LIQUID`.
-3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILE_BREAK_COLORS` in `game.js` (break particles) and the minimap colour in `drawMini()`.
+3. Add a texture to `TILE_TEXTURES` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILE_BREAK_COLORS` in `game.js` (break particles) and the minimap colour in `drawMini()`.
 4. If the tile must never break, also guard it in `breakTile()`.
 
 ### Add a music track
@@ -273,7 +273,7 @@ select it from `levelTrack()` or call `Music.play()`.
 
 ### Add an achievement
 
-Add `{id, n:{en,fi}, d:{en,fi}}` to `ACH` (`ui.js`) and call `unlock(id)` where it is earned.
+Add `{id, n:{en,fi}, d:{en,fi}}` to `ACHIEVEMENTS` (`ui.js`) and call `unlock(id)` where it is earned.
 
 ---
 
@@ -296,7 +296,7 @@ Add `{id, n:{en,fi}, d:{en,fi}}` to `ACH` (`ui.js`) and call `unlock(id)` where 
 ## Testing
 
 For manual testing there is a hidden **debug hall**: start a run, stand at the tent and press **End**. Each door builds a
-fresh layer with forced options (`DBG.biome`, `DBG.era`, `DBG.shop`, `DBG.junk`, `DBG.bake`, `DBG.dragon`), so you can
+fresh layer with forced options (`debugOptions.biome`, `debugOptions.era`, `debugOptions.shop`, `debugOptions.junk`, `debugOptions.bake`, `debugOptions.dragon`), so you can
 jump straight to the content you are working on. The other side's door returns you to the hall.
 
 There is no automated test suite in the repository. A practical approach that has worked well during

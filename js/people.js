@@ -44,15 +44,15 @@ Object.assign(STR.fi, {
   lvl: (l, bn, sh, jk) => `${bn}${sh ? ' · täällä on kauppias' : ''}${jk ? ' · romukauppias myy romua' : ''}`,
   drill3: 'Laserpora',
 });
-SABU.hi.en = SABU.hi.en.map(s => s.replace('Hilda the baker', 'The baker'));
-SABU.hi.fi = SABU.hi.fi.map(s => s.replace('Leipuri-Hilda', 'Leipuri'));
+TRADER_LINES.hi.en = TRADER_LINES.hi.en.map(s => s.replace('Hilda the baker', 'The baker'));
+TRADER_LINES.hi.fi = TRADER_LINES.hi.fi.map(s => s.replace('Leipuri-Hilda', 'Leipuri'));
 VOICE.soldier = { p: 128, w: 'triangle' };
 VOICE.traveler = { p: 210, w: 'square' };
 VOICE.alien = { p: 620, w: 'sine' };
 VOICE.hippie = { p: 175, w: 'sine' };
 
 /* ================================================= below the fifth layer, people start asking why you go on */
-const WARN = {
+const DEEP_WARNINGS = {
   en: [
     'Below here, people stop coming back. What are you looking for down there?',
     'Is it gold you want? Or just the next door? There is always a next door.',
@@ -93,7 +93,7 @@ const RUMOUR = {
 };
 function extraLine(npc) {
   if (npc.type === 'alien' || npc.type === 'stoic' || npc.type === 'hippie') return null;
-  if (level >= 6 && Math.random() < 0.25) return pickRandom(tr(WARN));
+  if (level >= 6 && Math.random() < 0.25) return pickRandom(tr(DEEP_WARNINGS));
   return null;
 }
 
@@ -233,7 +233,7 @@ function alienTalk(npc) {
   el.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(inLanguage('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
   el.hidden = false;
   clearTimeout(talkHideTimer);
-  for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);
+  for (let k = 0; k < 8; k++) setTimeout(() => speechBlip(VOICE.alien), k * 70);
   talkHideTimer = setTimeout(() => (el.hidden = true), 4200);
   checkAch();
 }
@@ -420,7 +420,7 @@ function decorateNpc(npc) {
     const x = tx + dx;
     if (x < 1 || x >= MAP_WIDTH - 1) continue;
     if (
-      grid[idx(x, ty)] !== AIR ||
+      grid[tileIndex(x, ty)] !== AIR ||
       !isSolid(x, ty + 1) ||
       decos.some(deco => deco.tx === x && deco.ty === ty)
     )
@@ -573,15 +573,15 @@ function peopleLight(hole, glows) {
       glows.push([npc.x, npc.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
     }
 }
-function updPeople() {
+function updatePeople() {
   for (const npc of npcs) {
     if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
-    updDog(npc);
+    updateDog(npc);
     if (npc.type === 'soldier' && frame % 90 === 0) {
       const tx = Math.floor(npc.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
         ty = Math.round(npc.y / TILE_SIZE) - 1;
       if (
-        grid[idx(tx, ty)] === AIR &&
+        grid[tileIndex(tx, ty)] === AIR &&
         isSolid(tx, ty + 1) &&
         !decos.some(deco => deco.tx === tx && deco.ty === ty) &&
         decos.filter(deco => deco.k === 'flowers').length < 40
@@ -837,7 +837,7 @@ function giveDog(n) {
     home: n.x,
   };
 }
-function updDog(n) {
+function updateDog(n) {
   const d = n.dog;
   if (!d) return;
   d.t++;
@@ -905,7 +905,7 @@ const inViewWorld = (x, y) =>
   x > cam.x - 30 && x < cam.x + viewWidth + 30 && y > cam.y - 30 && y < cam.y + viewHeight + 30;
 
 /* ================================================= sitting by a fire mends you */
-function updFireRest() {
+function updateFireRest() {
   if (!player || player.dead || player.hp >= player.maxHp || frame % 24) return;
   const cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;

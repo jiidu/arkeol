@@ -127,7 +127,7 @@ function releaseAttachedToTile(tile, tx, ty, cx, cy) {
 function breakTile(tx, ty, quiet, byAcid) {
   const tile = tileAt(tx, ty);
   if (!IS_SOLID[tile] || UNBREAKABLE_TILES.has(tile)) return;
-  const index = idx(tx, ty);
+  const index = tileIndex(tx, ty);
   grid[index] = AIR;
   tileDamage[index] = 0;
   const cx = tx * TILE_SIZE + TILE_SIZE / 2,
@@ -156,7 +156,7 @@ function damageTile(tx, ty, amount) {
     }
     return true;
   }
-  const index = idx(tx, ty);
+  const index = tileIndex(tx, ty);
   tileDamage[index] += amount;
   if (tileDamage[index] >= TILE_HP[tile]) breakTile(tx, ty);
   return true;
@@ -317,8 +317,8 @@ function keyAim() {
     D = held.down,
     cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;
-  if (typeof PAD !== 'undefined' && PAD.aim !== null) {
-    const an = PAD.aim,
+  if (typeof gamepad !== 'undefined' && gamepad.aim !== null) {
+    const an = gamepad.aim,
       hx = cx + Math.cos(an) * 14,
       hy = cy + Math.sin(an) * 14;
     return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: an, hx, hy };
@@ -432,9 +432,9 @@ function hitStuff(box, dmg, fromX, how) {
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       if (x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT) continue;
-      const i = idx(x, y);
-      if (webA[i]) {
-        webA[i] = 0;
+      const i = tileIndex(x, y);
+      if (tileWebs[i]) {
+        tileWebs[i] = 0;
         any = true;
         sfx.cut();
         particle(x * TILE_SIZE + 8, y * TILE_SIZE + 6, 'rgba(230,232,240,.8)', 8, 1.2, 24, 0.03, 1);
@@ -552,7 +552,7 @@ function explode(x, y) {
     for (let tx = Math.floor((x - R) / TILE_SIZE); tx <= Math.floor((x + R) / TILE_SIZE); tx++) {
       if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= R) continue;
       if (IS_SOLID[tileAt(tx, ty)]) breakTile(tx, ty, true);
-      if (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT) webA[idx(tx, ty)] = 0;
+      if (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT) tileWebs[tileIndex(tx, ty)] = 0;
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
@@ -950,7 +950,7 @@ function isTouchingWeb() {
     lastRow = Math.floor((player.y + player.h) / TILE_SIZE);
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++)
-      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && webA[idx(x, y)]) return true;
+      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && tileWebs[tileIndex(x, y)]) return true;
   return false;
 }
 // Up grabs a rope; so does down while in the air. Moving off the rope lets go.
@@ -1063,7 +1063,7 @@ function land(cx) {
   if (shaftLand) player.safeShaft = false;
   if (player.safeFall || shaftLand) {
     // a safe fall from the surface stays safe until the player is below the ground line
-    if (!(level === 1 && player.y / TILE_SIZE <= surf.ground)) player.safeFall = false;
+    if (!(level === 1 && player.y / TILE_SIZE <= surface.ground)) player.safeFall = false;
     if (fallTiles > HARD_LANDING_TILES) {
       sfx.land();
       shake = Math.max(shake, 4);
@@ -1078,7 +1078,7 @@ function landedInStartShaft(cx) {
     level === 1 &&
     shaft &&
     Math.abs(cx / TILE_SIZE - shaft.x - 1) < 3 &&
-    player.y / TILE_SIZE > surf.ground
+    player.y / TILE_SIZE > surface.ground
   );
 }
 // Pixels walked between two footstep sounds.
@@ -1749,8 +1749,8 @@ function foeSeesPlayer(fcx, fcy, pcx, pcy, dist) {
   return (
     !player.dead &&
     dist < FOE_SIGHT_RANGE &&
-    los(fcx, fcy - 2, pcx, pcy - 2) &&
-    los(fcx, fcy + 2, pcx, pcy + 2)
+    hasLineOfSight(fcx, fcy - 2, pcx, pcy - 2) &&
+    hasLineOfSight(fcx, fcy + 2, pcx, pcy + 2)
   );
 }
 // Enemies only know what they have seen or heard: a remembered position, never the live one.
@@ -2268,7 +2268,7 @@ function updateDrips() {
         player.y > drip.y &&
         player.y - drip.y < 9 * TILE_SIZE &&
         onScreen(drip.x + 4, drip.y + 4) &&
-        los(drip.x + 4, drip.y + 12, pcx, player.y + 4)
+        hasLineOfSight(drip.x + 4, drip.y + 12, pcx, player.y + 4)
       ) {
         drip.st = 'shake';
         drip.t = 26;
@@ -2423,9 +2423,9 @@ function sandStep() {
     py1 = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
-      const i = idx(x, y);
+      const i = tileIndex(x, y);
       if (grid[i] !== SAND) continue;
-      const b = idx(x, y + 1),
+      const b = tileIndex(x, y + 1),
         bt = grid[b];
       if (
         (bt === AIR || bt === WATER) &&
@@ -2452,10 +2452,10 @@ function waterStep() {
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
     for (let k = 1; k < MAP_WIDTH - 1; k++) {
       const x = flip ? k : MAP_WIDTH - 1 - k,
-        i = idx(x, y);
+        i = tileIndex(x, y);
       const lq = grid[i];
       if (!IS_LIQUID[lq] || stamp[i]) continue;
-      const b = idx(x, y + 1);
+      const b = tileIndex(x, y + 1);
       if (grid[b] === AIR) {
         grid[b] = lq;
         grid[i] = AIR;
@@ -2470,18 +2470,18 @@ function waterStep() {
           if (!open[si]) continue;
           const s = si ^ flip ? 1 : -1;
           const xx = x + s * d;
-          if (xx < 1 || xx > MAP_WIDTH - 2 || grid[idx(xx, y)] !== AIR) {
+          if (xx < 1 || xx > MAP_WIDTH - 2 || grid[tileIndex(xx, y)] !== AIR) {
             open[si] = false;
             continue;
           }
-          if (grid[idx(xx, y + 1)] === AIR) {
+          if (grid[tileIndex(xx, y + 1)] === AIR) {
             go = s;
             break;
           }
         }
       }
       if (go) {
-        const j = idx(x + go, y);
+        const j = tileIndex(x + go, y);
         grid[j] = lq;
         grid[i] = AIR;
         stamp[j] = 1;
@@ -2622,7 +2622,7 @@ function updateAcidPuddles() {
       puddle.life = 0;
       continue;
     }
-    const index = idx(puddle.tx, puddle.ty);
+    const index = tileIndex(puddle.tx, puddle.ty);
     tileDamage[index] += acidEatRate(tile);
     if (tileDamage[index] >= TILE_HP[tile]) {
       breakTile(puddle.tx, puddle.ty, true, true);
@@ -2937,7 +2937,7 @@ function sprayFromSprings() {
 }
 // Dust floating in the light of the drop shaft: sunlit on the surface layer, dimmer below.
 function driftShaftDust() {
-  if (surf && frame % 5 === 0)
+  if (surface && frame % 5 === 0)
     parts.push({
       x: shaft.x * TILE_SIZE + rand(0, 32),
       y: shaft.y0 * TILE_SIZE + rand(0, (shaft.y1 - shaft.y0) * TILE_SIZE),
@@ -2949,7 +2949,7 @@ function driftShaftDust() {
       g: 0,
       sz: 1,
     });
-  else if (!surf && frame % 9 === 0)
+  else if (!surface && frame % 9 === 0)
     parts.push({
       x: shaft.x * TILE_SIZE + rand(0, 32),
       y: rand(0, shaft.y1 * TILE_SIZE),
@@ -3101,7 +3101,7 @@ function markSeen() {
   for (let y = cy - r; y <= cy + r; y++)
     for (let x = cx - r; x <= cx + r; x++)
       if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
-        seen[idx(x, y)] = 1;
+        seen[tileIndex(x, y)] = 1;
 }
 function clampCam() {
   const mw = MAP_WIDTH * TILE_SIZE,
@@ -3563,7 +3563,7 @@ const NPC_TYPES = {
 let talkHideTimer = 0;
 /* showTalk and talkTo live in folk.js (voices, tea, bakery) */
 function updateNpcs() {
-  updFolk();
+  updateFolk();
   for (const npc of npcs) {
     npc.anim++;
     if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;

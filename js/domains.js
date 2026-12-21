@@ -14,8 +14,8 @@ let domain = null,
 /* ------------------------------------------------ which layers open up to the sky */
 function pickDomain(layer) {
   if (inVoid) return null;
-  if (DBG && DBG.domain) return DBG.domain;
-  if (DBG) return null;
+  if (debugOptions && debugOptions.domain) return debugOptions.domain;
+  if (debugOptions) return null;
   if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
   const q = Math.random();
   return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
@@ -25,11 +25,11 @@ function buildDomain(kind) {
   const ph = Math.random() * 9;
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
-  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  tileWebs = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
-  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
-  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  protectedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
+  openSkyTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   decos = [];
   springs = [];
   foes = [];
@@ -65,15 +65,15 @@ function buildDomain(kind) {
   }
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
-      const i = idx(x, y);
+      const i = tileIndex(x, y);
       if (x === 0 || x === MAP_WIDTH - 1 || y === MAP_HEIGHT - 1) {
         grid[i] = BEDROCK;
-        if (y < top[x]) skyA[i] = 1;
+        if (y < top[x]) openSkyTiles[i] = 1;
         continue;
       }
       if (y < top[x]) {
         grid[i] = AIR;
-        skyA[i] = 1;
+        openSkyTiles[i] = 1;
         continue;
       }
       grid[i] = y < top[x] + 3 ? DIRT : y < top[x] + 10 ? STONE : GRANITE;
@@ -82,10 +82,10 @@ function buildDomain(kind) {
     for (let y = pond.y; y < pond.y + 3; y++)
       for (let x = pond.x0; x <= pond.x1; x++) {
         if (y === pond.y + 2 && (x === pond.x0 || x === pond.x1)) continue;
-        grid[idx(x, y)] = WATER;
+        grid[tileIndex(x, y)] = WATER;
       }
   const ground = Math.max(...top);
-  surf = { top, ground };
+  surface = { top, ground };
   clouds = [];
   for (let i = 0; i < 8; i++)
     clouds.push({
@@ -116,10 +116,10 @@ function buildDomain(kind) {
     for (let x = cx - 8; x <= cx + 8; x++) {
       top[x] = h;
       for (let y = 0; y < MAP_HEIGHT - 1; y++) {
-        const i = idx(x, y);
+        const i = tileIndex(x, y);
         if (y < h) {
           grid[i] = AIR;
-          skyA[i] = 1;
+          openSkyTiles[i] = 1;
         } else grid[i] = y < h + 3 ? DIRT : STONE;
       }
     }
@@ -197,9 +197,9 @@ function domainArrive() {
   clampCam();
   rollSky();
   if (domain.kind === 'traveler') {
-    SKY.season = 'summer';
-    SKY.weather = 'clear';
-    SKY.wint = SKY.target = 0;
+    skyState.season = 'summer';
+    skyState.weather = 'clear';
+    skyState.wint = skyState.target = 0;
   }
   showToast(
     domain.kind === 'philo'
@@ -214,7 +214,7 @@ function domainArrive() {
   Music.play('camp');
 }
 /* the weather and the season keep turning in the fisher's domain */
-function updDomain() {
+function updateDomain() {
   if (domain && domain.kind === 'fisher' && frame - domain.lastWx > 2400) {
     domain.lastWx = frame;
     rollSky();
@@ -241,12 +241,12 @@ function buildBottom() {
     ey = Math.round((door.y + 24) / TILE_SIZE) - 1;
   door = { x: -999, y: -999, w: 0, h: 0 };
   for (let y = ey + 1; y < MAP_HEIGHT; y++) {
-    grid[idx(ex, y)] = AIR;
-    prot[idx(ex, y)] = 1;
-    for (const x of [ex - 1, ex + 1]) grid[idx(x, y)] = GRANITE;
+    grid[tileIndex(ex, y)] = AIR;
+    protectedTiles[tileIndex(ex, y)] = 1;
+    for (const x of [ex - 1, ex + 1]) grid[tileIndex(x, y)] = GRANITE;
   }
   for (let x = ex - 2; x <= ex + 2; x++) {
-    if (!isSolid(x, ey + 1) && x !== ex) grid[idx(x, ey + 1)] = GRANITE;
+    if (!isSolid(x, ey + 1) && x !== ex) grid[tileIndex(x, ey + 1)] = GRANITE;
   }
   decos = decos.filter(deco => Math.abs(deco.tx - ex) > 1 || deco.ty < ey);
   decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
@@ -385,8 +385,8 @@ function startEnding() {
     toMenu();
   });
 }
-if (typeof ACH !== 'undefined')
-  ACH.push({
+if (typeof ACHIEVEMENTS !== 'undefined')
+  ACHIEVEMENTS.push({
     id: 'theend',
     n: { en: 'Bottom of the World', fi: 'Maailman pohja' },
     d: { en: 'Find what waits at the very bottom.', fi: 'Löydä se, mikä odottaa aivan pohjalla.' },

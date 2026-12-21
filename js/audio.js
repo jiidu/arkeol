@@ -4,7 +4,7 @@
 */
 'use strict';
 /* =========================================================== audio */
-let AC = null,
+let audioContext = null,
   muted = false;
 let musicVol = 0.7,
   sfxVol = 1,
@@ -33,81 +33,81 @@ function saveSettings() {
 const Echo = {
   in: null,
   init() {
-    if (this.in || !AC) return;
-    this.in = AC.createGain();
+    if (this.in || !audioContext) return;
+    this.in = audioContext.createGain();
     this.in.gain.value = 0.4;
     const mk2 = (dt, fb, cut) => {
-      const d = AC.createDelay(1);
+      const d = audioContext.createDelay(1);
       d.delayTime.value = dt;
-      const g = AC.createGain();
+      const g = audioContext.createGain();
       g.gain.value = fb;
-      const f = AC.createBiquadFilter();
+      const f = audioContext.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = cut;
       d.connect(f).connect(g).connect(d);
       this.in.connect(d);
-      const o = AC.createGain();
+      const o = audioContext.createGain();
       o.gain.value = 0.55;
-      f.connect(o).connect(AC.destination);
+      f.connect(o).connect(audioContext.destination);
       return o;
     };
     mk2(0.19, 0.36, 1700);
     mk2(0.31, 0.28, 1100);
   },
   wet(v) {
-    if (this.in) this.in.gain.setTargetAtTime(v, AC.currentTime, 0.5);
+    if (this.in) this.in.gain.setTargetAtTime(v, audioContext.currentTime, 0.5);
   },
 };
 function ensureAudio() {
-  if (!AC) {
+  if (!audioContext) {
     try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) {
-      AC = null;
+      audioContext = null;
     }
   }
-  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
-  if (AC) {
+  if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  if (audioContext) {
     Music.init();
     Ambient.init();
     Echo.init();
   }
 }
 function tone(frequency, duration, type, vol, slide) {
-  if (!AC || muted) return;
-  const t = AC.currentTime,
-    o = AC.createOscillator(),
-    g = AC.createGain();
+  if (!audioContext || muted) return;
+  const t = audioContext.currentTime,
+    o = audioContext.createOscillator(),
+    g = audioContext.createGain();
   o.type = type || 'square';
   o.frequency.setValueAtTime(frequency, t);
   if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, frequency + slide), t + duration);
   g.gain.setValueAtTime(Math.max(0.0001, (vol || 0.05) * sfxVol), t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  o.connect(g).connect(AC.destination);
+  o.connect(g).connect(audioContext.destination);
   o.start(t);
   o.stop(t + duration + 0.02);
 }
-let NB = null;
+let cachedNoiseBuffer = null;
 function noiseBuf() {
-  if (!NB) {
-    NB = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
-    const a = NB.getChannelData(0);
+  if (!cachedNoiseBuffer) {
+    cachedNoiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+    const a = cachedNoiseBuffer.getChannelData(0);
     for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
   }
-  return NB;
+  return cachedNoiseBuffer;
 }
 function noise(duration, vol, freq, type) {
-  if (!AC || muted) return;
-  const t = AC.currentTime,
-    s = AC.createBufferSource(),
-    f = AC.createBiquadFilter(),
-    g = AC.createGain();
+  if (!audioContext || muted) return;
+  const t = audioContext.currentTime,
+    s = audioContext.createBufferSource(),
+    f = audioContext.createBiquadFilter(),
+    g = audioContext.createGain();
   s.buffer = noiseBuf();
   f.type = type || 'lowpass';
   f.frequency.value = freq || 1200;
   g.gain.setValueAtTime(Math.max(0.0001, vol * sfxVol), t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-  s.connect(f).connect(g).connect(AC.destination);
+  s.connect(f).connect(g).connect(audioContext.destination);
   if (Echo.in) g.connect(Echo.in);
   s.start(t, Math.random() * 1.5);
   s.stop(t + duration + 0.02);
@@ -223,12 +223,12 @@ const sfx = {
     tone(80, 0.12, 'sine', 0.08, -30);
   },
   howl: () => {
-    if (!AC || muted) return;
-    const t = AC.currentTime,
-      o = AC.createOscillator(),
-      v = AC.createOscillator(),
-      vg = AC.createGain(),
-      g = AC.createGain();
+    if (!audioContext || muted) return;
+    const t = audioContext.currentTime,
+      o = audioContext.createOscillator(),
+      v = audioContext.createOscillator(),
+      vg = audioContext.createGain(),
+      g = audioContext.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(360, t);
     o.frequency.linearRampToValueAtTime(620, t + 0.5);
@@ -240,7 +240,7 @@ const sfx = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(0.05 * sfxVol + 0.0001, t + 0.3);
     g.gain.linearRampToValueAtTime(0.0001, t + 1.8);
-    o.connect(g).connect(AC.destination);
+    o.connect(g).connect(audioContext.destination);
     if (Music.rev) g.connect(Music.rev);
     o.start(t);
     v.start(t);
@@ -248,10 +248,10 @@ const sfx = {
     v.stop(t + 1.9);
   },
   groan: (vv = 1) => {
-    if (!AC || muted) return;
-    const t0 = AC.currentTime,
-      g = AC.createGain(),
-      f = AC.createBiquadFilter();
+    if (!audioContext || muted) return;
+    const t0 = audioContext.currentTime,
+      g = audioContext.createGain(),
+      f = audioContext.createBiquadFilter();
     f.type = 'bandpass';
     f.Q.value = 4;
     f.frequency.setValueAtTime(380, t0);
@@ -261,20 +261,20 @@ const sfx = {
     g.gain.linearRampToValueAtTime(0.14 * vv * sfxVol + 0.0001, t0 + 0.25);
     g.gain.linearRampToValueAtTime(0.0001, t0 + 1.8);
     f.connect(g);
-    g.connect(AC.destination);
+    g.connect(audioContext.destination);
     if (Music.rev) g.connect(Music.rev);
     for (const [fr, d] of [
       [68, 0],
       [71, 8],
       [102, -6],
     ]) {
-      const o = AC.createOscillator();
+      const o = audioContext.createOscillator();
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(fr, t0);
       o.frequency.linearRampToValueAtTime(fr * 0.8, t0 + 1.7);
       o.detune.value = d;
-      const lfo = AC.createOscillator(),
-        lg = AC.createGain();
+      const lfo = audioContext.createOscillator(),
+        lg = audioContext.createGain();
       lfo.frequency.value = 7;
       lg.gain.value = 22;
       lfo.connect(lg).connect(o.detune);
@@ -284,15 +284,15 @@ const sfx = {
       o.stop(t0 + 1.9);
       lfo.stop(t0 + 1.9);
     }
-    const s = AC.createBufferSource();
+    const s = audioContext.createBufferSource();
     s.buffer = noiseBuf();
-    const nf = AC.createBiquadFilter();
+    const nf = audioContext.createBiquadFilter();
     nf.type = 'bandpass';
     nf.frequency.value = 900;
-    const ng = AC.createGain();
+    const ng = audioContext.createGain();
     ng.gain.setValueAtTime(0.05 * vv * sfxVol + 0.0001, t0);
     ng.gain.linearRampToValueAtTime(0.0001, t0 + 1.6);
-    s.connect(nf).connect(ng).connect(AC.destination);
+    s.connect(nf).connect(ng).connect(audioContext.destination);
     s.start(t0);
     s.stop(t0 + 1.7);
   },
@@ -305,11 +305,11 @@ const sfx = {
     tone(180, 0.2, 'triangle', 0.03, 140);
   },
   step: ft => {
-    if (!AC || muted) return;
-    const t0 = AC.currentTime,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    if (!audioContext || muted) return;
+    const t0 = audioContext.currentTime,
+      s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'bandpass';
     const soft = ft === DIRT,
@@ -320,19 +320,19 @@ const sfx = {
     g.gain.setValueAtTime((soft ? 0.09 : 0.12) * sfxVol + 0.0001, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + (soft ? 0.09 : 0.06));
     s.connect(f).connect(g);
-    g.connect(AC.destination);
+    g.connect(audioContext.destination);
     if (Echo.in) g.connect(Echo.in);
     s.start(t0, Math.random() * 1.5);
     s.stop(t0 + 0.12);
-    const o = AC.createOscillator(),
-      og = AC.createGain();
+    const o = audioContext.createOscillator(),
+      og = audioContext.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(soft ? 90 : 150, t0);
     o.frequency.exponentialRampToValueAtTime(48, t0 + 0.07);
     og.gain.setValueAtTime(0.05 * sfxVol + 0.0001, t0);
     og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
     o.connect(og);
-    og.connect(AC.destination);
+    og.connect(audioContext.destination);
     if (Echo.in) og.connect(Echo.in);
     o.start(t0);
     o.stop(t0 + 0.1);
@@ -380,11 +380,11 @@ const sfx = {
     }
   },
   ambGust: () => {
-    if (!AC || muted) return;
-    const t0 = AC.currentTime,
-      s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    if (!audioContext || muted) return;
+    const t0 = audioContext.currentTime,
+      s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     s.loop = true;
     f.type = 'bandpass';
@@ -395,18 +395,18 @@ const sfx = {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.linearRampToValueAtTime(0.06 * sfxVol + 0.0001, t0 + 1.2);
     g.gain.linearRampToValueAtTime(0.0001, t0 + 3.1);
-    s.connect(f).connect(g).connect(AC.destination);
+    s.connect(f).connect(g).connect(audioContext.destination);
     if (Echo.in) g.connect(Echo.in);
     s.start(t0);
     s.stop(t0 + 3.2);
   },
   ambWhisper: () => {
-    if (!AC || muted) return;
-    const t0 = AC.currentTime;
+    if (!audioContext || muted) return;
+    const t0 = audioContext.currentTime;
     for (let i = 0; i < 3; i++) {
-      const s = AC.createBufferSource(),
-        f = AC.createBiquadFilter(),
-        g = AC.createGain();
+      const s = audioContext.createBufferSource(),
+        f = audioContext.createBiquadFilter(),
+        g = audioContext.createGain();
       s.buffer = noiseBuf();
       f.type = 'bandpass';
       f.Q.value = 9;
@@ -416,7 +416,7 @@ const sfx = {
       g.gain.setValueAtTime(0.0001, st);
       g.gain.linearRampToValueAtTime(0.05 * sfxVol + 0.0001, st + 0.08);
       g.gain.linearRampToValueAtTime(0.0001, st + 0.34);
-      s.connect(f).connect(g).connect(AC.destination);
+      s.connect(f).connect(g).connect(audioContext.destination);
       if (Echo.in) g.connect(Echo.in);
       s.start(st, Math.random());
       s.stop(st + 0.4);
@@ -468,7 +468,7 @@ const sfx = {
    desert   – D hijaz: drone, oud-like plucks and a frame-drum groove
    campfire – D major lullaby: music-box arpeggios and soft bass
    In-game tracks add a heartbeat layer when enemies are close. */
-const mtof = midiNote => 440 * Math.pow(2, (midiNote - 69) / 12);
+const midiToFrequency = midiNote => 440 * Math.pow(2, (midiNote - 69) / 12);
 const TRACKS = {
   theme: {
     bpm: 72,
@@ -959,37 +959,37 @@ const Music = {
   bus: null,
   eighth: 0.3,
   init() {
-    if (this.started || !AC) return;
+    if (this.started || !audioContext) return;
     this.started = true;
-    const m = (this.master = AC.createGain());
+    const m = (this.master = audioContext.createGain());
     m.gain.value = 0;
-    m.connect(AC.destination);
-    m.gain.setTargetAtTime(this.enabled ? 0.7 * musicVol : 0, AC.currentTime + 0.1, 1.5);
-    const len = (AC.sampleRate * 3.4) | 0,
-      ir = AC.createBuffer(2, len, AC.sampleRate);
+    m.connect(audioContext.destination);
+    m.gain.setTargetAtTime(this.enabled ? 0.7 * musicVol : 0, audioContext.currentTime + 0.1, 1.5);
+    const len = (audioContext.sampleRate * 3.4) | 0,
+      ir = audioContext.createBuffer(2, len, audioContext.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = ir.getChannelData(c);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
     }
-    const rv = (this.rev = AC.createConvolver());
+    const rv = (this.rev = audioContext.createConvolver());
     rv.buffer = ir;
-    const rg = AC.createGain();
+    const rg = audioContext.createGain();
     rg.gain.value = 0.55;
     rv.connect(rg).connect(m);
-    const dl = (this.delay = AC.createDelay(2));
+    const dl = (this.delay = audioContext.createDelay(2));
     dl.delayTime.value = 0.66;
-    const fb = AC.createGain();
+    const fb = audioContext.createGain();
     fb.gain.value = 0.36;
-    const dlf = AC.createBiquadFilter();
+    const dlf = audioContext.createBiquadFilter();
     dlf.type = 'lowpass';
     dlf.frequency.value = 2000;
     dl.connect(dlf).connect(fb).connect(dl);
-    const dg = AC.createGain();
+    const dg = audioContext.createGain();
     dg.gain.value = 0.4;
     dlf.connect(dg);
     dg.connect(m);
     dg.connect(rv);
-    this.tb = AC.createGain();
+    this.tb = audioContext.createGain();
     this.tb.gain.value = 1;
     this.tb.connect(m);
     this.switchTo(this.want, true);
@@ -998,7 +998,7 @@ const Music = {
   lockUntil: 0,
   play(name) {
     this.want = name;
-    if (this.started && AC && AC.currentTime < this.lockUntil) return;
+    if (this.started && audioContext && audioContext.currentTime < this.lockUntil) return;
     if (this.started && name !== this.track) this.switchTo(name);
   },
   hero(after) {
@@ -1009,12 +1009,12 @@ const Music = {
       return;
     }
     this.switchTo('hero');
-    this.lockUntil = AC.currentTime + TRACKS.hero.len * this.eighth + 0.3;
+    this.lockUntil = audioContext.currentTime + TRACKS.hero.len * this.eighth + 0.3;
   },
   switchTo(name, first) {
     const old = this.bus;
     if (old) {
-      old.gain.setTargetAtTime(0, AC.currentTime, 0.7);
+      old.gain.setTargetAtTime(0, audioContext.currentTime, 0.7);
       setTimeout(() => {
         try {
           old.disconnect();
@@ -1023,10 +1023,10 @@ const Music = {
         }
       }, 5000);
     }
-    const bus = AC.createGain();
+    const bus = audioContext.createGain();
     bus.gain.value = first ? 1 : 0;
     bus.connect(this.master);
-    if (!first) bus.gain.setTargetAtTime(1, AC.currentTime + 0.4, 0.8);
+    if (!first) bus.gain.setTargetAtTime(1, audioContext.currentTime + 0.4, 0.8);
     this.bus = bus;
     this.track = name;
     this.beat = 0;
@@ -1037,23 +1037,24 @@ const Music = {
     this.mi = null;
     this.motif = null;
     this.eighth = 60 / TRACKS[name].bpm / 2;
-    this.delay.delayTime.setTargetAtTime(this.eighth * 3, AC.currentTime, 0.1);
-    this.next = AC.currentTime + 0.25;
+    this.delay.delayTime.setTargetAtTime(this.eighth * 3, audioContext.currentTime, 0.1);
+    this.next = audioContext.currentTime + 0.25;
   },
   setEnabled(v) {
     this.enabled = v;
     this.applyVol();
   },
   applyVol() {
-    if (this.master) this.master.gain.setTargetAtTime(this.enabled ? 0.7 * musicVol : 0, AC.currentTime, 0.3);
+    if (this.master)
+      this.master.gain.setTargetAtTime(this.enabled ? 0.7 * musicVol : 0, audioContext.currentTime, 0.3);
   },
   restAt: 0,
   restUntil: 0,
   resting: false,
   tick() {
-    if (!AC || !this.started) return;
+    if (!audioContext || !this.started) return;
     {
-      const now = AC.currentTime,
+      const now = audioContext.currentTime,
         lvl = TRACKS[this.track] && TRACKS[this.track].tension && state === 'play';
       if (!this.restAt) this.restAt = now + 80 + Math.random() * 70;
       if (!this.resting && lvl && now > this.restAt && this.tension < 0.3) {
@@ -1066,17 +1067,17 @@ const Music = {
         if (this.bus) this.bus.gain.setTargetAtTime(1, now, 2.5);
       }
     }
-    if (this.lockUntil && AC.currentTime >= this.lockUntil) {
+    if (this.lockUntil && audioContext.currentTime >= this.lockUntil) {
       this.lockUntil = 0;
       if (this.want !== this.track) this.switchTo(this.want);
     }
     if (this.afterHero && this.track === 'hero' && !this.lockUntil) {
-      this.lockUntil = AC.currentTime + TRACKS.hero.len * this.eighth;
+      this.lockUntil = audioContext.currentTime + TRACKS.hero.len * this.eighth;
       this.want = this.afterHero;
       this.afterHero = null;
     }
-    if (this.next < AC.currentTime - 1) this.next = AC.currentTime + 0.05;
-    while (this.next < AC.currentTime + 0.35) {
+    if (this.next < audioContext.currentTime - 1) this.next = audioContext.currentTime + 0.05;
+    while (this.next < audioContext.currentTime + 0.35) {
       if (this.enabled && !this.resting) {
         const tr = TRACKS[this.track];
         tr.step(this.next, this.beat, this);
@@ -1091,7 +1092,7 @@ const Music = {
     }
   },
   env(t, peak, att, dur, rel) {
-    const g = AC.createGain();
+    const g = audioContext.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + att);
     g.gain.setValueAtTime(peak, t + Math.max(att, dur - 0.05));
@@ -1099,7 +1100,7 @@ const Music = {
     return g;
   },
   pad(t, notes, dur, type, vol, cut) {
-    const f = AC.createBiquadFilter();
+    const f = audioContext.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.value = cut;
     const g = this.env(t, vol, Math.min(2.4, dur * 0.3), dur, 2.5);
@@ -1108,9 +1109,9 @@ const Music = {
     g.connect(this.rev);
     for (const note of notes)
       for (const d of [-7, 7]) {
-        const o = AC.createOscillator();
+        const o = audioContext.createOscillator();
         o.type = type;
-        o.frequency.value = mtof(note);
+        o.frequency.value = midiToFrequency(note);
         o.detune.value = d;
         o.connect(f);
         o.start(t);
@@ -1118,20 +1119,20 @@ const Music = {
       }
   },
   bassN(t, n, dur, vol, slow) {
-    const o = AC.createOscillator(),
+    const o = audioContext.createOscillator(),
       g = this.env(t, vol, slow ? 1.2 : 0.02, dur, slow ? 1 : 0.15);
     o.type = 'sine';
-    o.frequency.value = mtof(n);
+    o.frequency.value = midiToFrequency(n);
     o.connect(g).connect(this.bus);
     o.start(t);
     o.stop(t + dur + 1.2);
   },
   pluck(t, scale, type, vol, dec) {
     this.last = clamp(this.last + Math.floor(Math.random() * 5) - 2, 0, scale.length - 1);
-    const o = AC.createOscillator(),
-      g = AC.createGain();
+    const o = audioContext.createOscillator(),
+      g = audioContext.createGain();
     o.type = type;
-    o.frequency.value = mtof(scale[this.last]);
+    o.frequency.value = midiToFrequency(scale[this.last]);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
@@ -1143,14 +1144,14 @@ const Music = {
     o.stop(t + dec + 0.1);
   },
   bell(t, n) {
-    const f = mtof(n);
+    const f = midiToFrequency(n);
     for (const [m, v] of [
       [1, 0.03],
       [2.76, 0.012],
       [5.4, 0.006],
     ]) {
-      const o = AC.createOscillator(),
-        g = AC.createGain();
+      const o = audioContext.createOscillator(),
+        g = audioContext.createGain();
       o.type = 'sine';
       o.frequency.value = f * m;
       g.gain.setValueAtTime(v, t);
@@ -1163,7 +1164,7 @@ const Music = {
     }
   },
   brass(t, n, dur) {
-    const f = AC.createBiquadFilter();
+    const f = audioContext.createBiquadFilter();
     f.type = 'lowpass';
     f.Q.value = 2;
     f.frequency.setValueAtTime(420, t);
@@ -1174,12 +1175,12 @@ const Music = {
     g.connect(this.bus);
     g.connect(this.rev);
     for (const d of [-6, 0, 6]) {
-      const o = AC.createOscillator();
+      const o = audioContext.createOscillator();
       o.type = 'sawtooth';
-      o.frequency.value = mtof(n);
+      o.frequency.value = midiToFrequency(n);
       o.detune.value = d;
-      const vib = AC.createOscillator(),
-        vg = AC.createGain();
+      const vib = audioContext.createOscillator(),
+        vg = audioContext.createGain();
       vib.frequency.value = 5.5;
       vg.gain.value = dur > 0.6 ? 4 : 0;
       vib.connect(vg).connect(o.detune);
@@ -1191,11 +1192,11 @@ const Music = {
     }
   },
   timp(t, n, vol) {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
+    const o = audioContext.createOscillator(),
+      g = audioContext.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(mtof(n) * 1.05, t);
-    o.frequency.exponentialRampToValueAtTime(mtof(n), t + 0.1);
+    o.frequency.setValueAtTime(midiToFrequency(n) * 1.05, t);
+    o.frequency.exponentialRampToValueAtTime(midiToFrequency(n), t + 0.1);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
     o.connect(g);
@@ -1205,9 +1206,9 @@ const Music = {
     o.stop(t + 1.25);
   },
   snare(t, vol) {
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'bandpass';
     f.frequency.value = 2200;
@@ -1221,8 +1222,8 @@ const Music = {
     s.stop(t + 0.14);
   },
   doum(t, vol) {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
+    const o = audioContext.createOscillator(),
+      g = audioContext.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(110, t);
     o.frequency.exponentialRampToValueAtTime(52, t + 0.25);
@@ -1234,9 +1235,9 @@ const Music = {
     o.stop(t + 0.45);
   },
   tek(t, vol) {
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'bandpass';
     f.frequency.value = 3200;
@@ -1250,11 +1251,11 @@ const Music = {
     s.stop(t + 0.08);
   },
   oud(t, n) {
-    const f = AC.createBiquadFilter();
+    const f = audioContext.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.setValueAtTime(2400, t);
     f.frequency.exponentialRampToValueAtTime(700, t + 0.4);
-    const g = AC.createGain();
+    const g = audioContext.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(0.05, t + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
@@ -1263,26 +1264,26 @@ const Music = {
     g.connect(this.delay);
     g.connect(this.rev);
     for (const m of [1, 2]) {
-      const o = AC.createOscillator();
+      const o = audioContext.createOscillator();
       o.type = m === 1 ? 'sawtooth' : 'triangle';
-      o.frequency.setValueAtTime(mtof(n) * m * 1.012, t);
-      o.frequency.exponentialRampToValueAtTime(mtof(n) * m, t + 0.05);
+      o.frequency.setValueAtTime(midiToFrequency(n) * m * 1.012, t);
+      o.frequency.exponentialRampToValueAtTime(midiToFrequency(n) * m, t + 0.05);
       o.connect(f);
       o.start(t);
       o.stop(t + 1);
     }
   },
   flute(t, n, dur) {
-    const f = mtof(n),
+    const f = midiToFrequency(n),
       g = this.env(t, 0.042, 0.09, dur, 0.35);
     g.connect(this.bus);
     g.connect(this.rev);
     g.connect(this.delay);
-    const o = AC.createOscillator(),
-      o2 = AC.createOscillator(),
-      vib = AC.createOscillator(),
-      vg = AC.createGain(),
-      g2 = AC.createGain();
+    const o = audioContext.createOscillator(),
+      o2 = audioContext.createOscillator(),
+      vib = audioContext.createOscillator(),
+      vg = audioContext.createGain(),
+      g2 = audioContext.createGain();
     o.type = 'sine';
     o2.type = 'triangle';
     o.frequency.value = f;
@@ -1302,9 +1303,9 @@ const Music = {
     o.stop(t + dur + 0.4);
     o2.stop(t + dur + 0.4);
     vib.stop(t + dur + 0.4);
-    const s = AC.createBufferSource(),
-      bf = AC.createBiquadFilter(),
-      bg = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      bf = audioContext.createBiquadFilter(),
+      bg = audioContext.createGain();
     s.buffer = noiseBuf();
     bf.type = 'bandpass';
     bf.frequency.value = f * 2;
@@ -1320,10 +1321,10 @@ const Music = {
       [1, 'triangle', 0.022],
       [2, 'sine', 0.006],
     ]) {
-      const o = AC.createOscillator(),
-        g = AC.createGain();
+      const o = audioContext.createOscillator(),
+        g = audioContext.createGain();
       o.type = ty;
-      o.frequency.value = mtof(n) * m;
+      o.frequency.value = midiToFrequency(n) * m;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
@@ -1335,8 +1336,8 @@ const Music = {
     }
   },
   wind(t, dur) {
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
       g = this.env(t, 0.02, dur * 0.4, dur * 0.6, dur * 0.4);
     s.buffer = noiseBuf();
     s.loop = true;
@@ -1356,10 +1357,10 @@ const Music = {
       [1, 0.03],
       [4, 0.006],
     ]) {
-      const o = AC.createOscillator(),
-        g = AC.createGain();
+      const o = audioContext.createOscillator(),
+        g = audioContext.createGain();
       o.type = 'sine';
-      o.frequency.value = mtof(n) * m;
+      o.frequency.value = midiToFrequency(n) * m;
       g.gain.setValueAtTime(v, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + (m === 1 ? 1.6 : 0.3));
       o.connect(g);
@@ -1371,9 +1372,9 @@ const Music = {
   },
   crackle(t) {
     for (let i = 0; i < 3; i++) {
-      const s = AC.createBufferSource(),
-        f = AC.createBiquadFilter(),
-        g = AC.createGain();
+      const s = audioContext.createBufferSource(),
+        f = audioContext.createBiquadFilter(),
+        g = audioContext.createGain();
       s.buffer = noiseBuf();
       f.type = 'highpass';
       f.frequency.value = 3000;
@@ -1386,8 +1387,8 @@ const Music = {
     }
   },
   tom(t, f0, vol) {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
+    const o = audioContext.createOscillator(),
+      g = audioContext.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(f0 * 1.7, t);
     o.frequency.exponentialRampToValueAtTime(f0, t + 0.09);
@@ -1398,9 +1399,9 @@ const Music = {
     g.connect(this.rev);
     o.start(t);
     o.stop(t + 0.6);
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      ng = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      ng = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'lowpass';
     f.frequency.value = 900;
@@ -1411,11 +1412,11 @@ const Music = {
     s.stop(t + 0.1);
   },
   guitar(t, n, vol) {
-    const f = AC.createBiquadFilter();
+    const f = audioContext.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.setValueAtTime(3400, t);
     f.frequency.exponentialRampToValueAtTime(700, t + 0.5);
-    const g = AC.createGain();
+    const g = audioContext.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
@@ -1427,10 +1428,10 @@ const Music = {
       ['triangle', 2, 0.3],
       ['sine', 1, 1],
     ]) {
-      const o = AC.createOscillator(),
-        og = AC.createGain();
+      const o = audioContext.createOscillator(),
+        og = audioContext.createGain();
       o.type = ty;
-      o.frequency.value = mtof(n) * m;
+      o.frequency.value = midiToFrequency(n) * m;
       o.detune.value = (Math.random() - 0.5) * 7;
       og.gain.value = v;
       o.connect(og).connect(f);
@@ -1441,8 +1442,8 @@ const Music = {
   cricket(t) {
     const f = 4200 + Math.random() * 700;
     for (let k = 0; k < 3; k++) {
-      const o = AC.createOscillator(),
-        g = AC.createGain(),
+      const o = audioContext.createOscillator(),
+        g = audioContext.createGain(),
         tt = t + k * 0.055;
       o.type = 'sine';
       o.frequency.value = f;
@@ -1456,9 +1457,9 @@ const Music = {
     }
   },
   cymbal(t, vol) {
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'highpass';
     f.frequency.value = 5000;
@@ -1482,8 +1483,8 @@ const Music = {
     this.fRest = b + d + (Math.random() < 0.3 ? 4 : 0);
   },
   thump(t, ten) {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
+    const o = audioContext.createOscillator(),
+      g = audioContext.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(95, t);
     o.frequency.exponentialRampToValueAtTime(42, t + 0.3);
@@ -1494,9 +1495,9 @@ const Music = {
     o.stop(t + 0.4);
   },
   hat(t, ten) {
-    const s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
+    const s = audioContext.createBufferSource(),
+      f = audioContext.createBiquadFilter(),
+      g = audioContext.createGain();
     s.buffer = noiseBuf();
     f.type = 'highpass';
     f.frequency.value = 7000;
@@ -1510,21 +1511,21 @@ const Music = {
 const Ambient = {
   g: null,
   init() {
-    if (this.g || !AC) return;
-    const s = AC.createBufferSource();
+    if (this.g || !audioContext) return;
+    const s = audioContext.createBufferSource();
     s.buffer = noiseBuf();
     s.loop = true;
-    const f = AC.createBiquadFilter();
+    const f = audioContext.createBiquadFilter();
     f.type = 'bandpass';
     f.frequency.value = 900;
     f.Q.value = 0.5;
-    this.g = AC.createGain();
+    this.g = audioContext.createGain();
     this.g.gain.value = 0;
-    s.connect(f).connect(this.g).connect(AC.destination);
+    s.connect(f).connect(this.g).connect(audioContext.destination);
     s.start();
   },
   set(v) {
-    if (this.g) this.g.gain.setTargetAtTime(muted ? 0 : v * sfxVol, AC.currentTime, 0.25);
+    if (this.g) this.g.gain.setTargetAtTime(muted ? 0 : v * sfxVol, audioContext.currentTime, 0.25);
   },
 };
 const TRACKSETS = {

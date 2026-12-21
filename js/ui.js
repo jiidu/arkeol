@@ -4,7 +4,7 @@
 */
 'use strict';
 /* =========================================================== achievements */
-const ACH = [
+const ACHIEVEMENTS = [
   {
     id: 'first_gold',
     n: { en: 'First Nugget', fi: 'Ensimmäinen hippu' },
@@ -190,7 +190,7 @@ const ACH = [
 ];
 function unlock(id) {
   if (store.ach[id]) return;
-  const a = ACH.find(achievement => achievement.id === id);
+  const a = ACHIEVEMENTS.find(achievement => achievement.id === id);
   if (!a) return;
   store.ach[id] = Date.now();
   save();
@@ -379,7 +379,7 @@ function renderAch() {
   const g = $('achGrid');
   g.innerHTML = '';
   let n = 0;
-  const list = [...ACH].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
+  const list = [...ACHIEVEMENTS].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
   for (const a of list) {
     const got = !!store.ach[a.id];
     if (got) n++;
@@ -391,7 +391,7 @@ function renderAch() {
     g.appendChild(d);
   }
   const s = store.stats;
-  $('achProg').textContent = t('achProg', n, ACH.length, s.blocks, s.spiders, s.wolves, s.bombs);
+  $('achProg').textContent = t('achProg', n, ACHIEVEMENTS.length, s.blocks, s.spiders, s.wolves, s.bombs);
 }
 
 /* =========================================================== shop */
@@ -650,7 +650,7 @@ const SHOP_ITEMS = [
     p: 600,
     ic: 'fez',
     once: true,
-    ok: () => !wOwn('h:fez'),
+    ok: () => !ownsWardrobeItem('h:fez'),
     buy: () => gainCosmetic('h:fez'),
   },
   {
@@ -687,7 +687,7 @@ const SHOP_ITEMS = [
     },
   },
 ];
-const SABU = {
+const TRADER_LINES = {
   hi: {
     en: [
       'Welcome, digger. Sabu has traded in these tunnels longer than anyone remembers.',
@@ -754,7 +754,7 @@ for (const id of ['pistol', 'gun', 'ammo', 'drill0', 'drill']) {
   const i = SHOP_ITEMS.findIndex(item => item.id === id);
   if (i >= 0) SHOP_ITEMS.splice(i, 1);
 }
-const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : SABU);
+const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : TRADER_LINES);
 function openShop(which) {
   const S = which || shop;
   if (!S || state !== 'play') return;

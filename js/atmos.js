@@ -6,8 +6,8 @@
 */
 'use strict';
 /* ================================================= the sunken desert */
-TEXB.desert = biomeSet([164, 124, 76], [150, 122, 86], [120, 90, 60], [230, 200, 140], 4100);
-BGS.desert = bgSet([58, 42, 26], 4200);
+BIOME_TILE_TEXTURES.desert = biomeSet([164, 124, 76], [150, 122, 86], [120, 90, 60], [230, 200, 140], 4100);
+BIOME_BACKGROUNDS.desert = bgSet([58, 42, 26], 4200);
 TRACKSETS.desert = ['desert', 'desert2'];
 Object.assign(STR.en, { b_desert: 'Sunken desert' });
 Object.assign(STR.fi, { b_desert: 'Hautautunut aavikko' });
@@ -24,8 +24,8 @@ function spawnDesertDecor(gen) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(4, MAP_HEIGHT - 3);
     if (
-      grid[idx(x, y)] !== AIR ||
-      prot[idx(x, y)] ||
+      grid[tileIndex(x, y)] !== AIR ||
+      protectedTiles[tileIndex(x, y)] ||
       !isSolid(x, y + 1) ||
       isWater(x, y) ||
       decos.some(deco => deco.tx === x && deco.ty === y)
@@ -137,7 +137,7 @@ function atmosLight(hole, glows) {
 }
 
 /* ================================================= fog, ground mist and dust in the air */
-const FOGC = {
+const FOG_COLORS = {
   normal: '205,190,165',
   hot: '255,150,90',
   cold: '205,225,255',
@@ -168,10 +168,10 @@ function seedAtmos() {
     dust.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.9, ph: Math.random() * 9 });
 }
 function drawAtmos(x0, x1, y0, y1) {
-  if (state === 'menu' && !surf) return;
+  if (state === 'menu' && !surface) return;
   const key = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
   if (key !== fogSeedLv) seedAtmos();
-  const C = FOGC[biome] || FOGC.normal,
+  const C = FOG_COLORS[biome] || FOG_COLORS.normal,
     deep = Math.min(1, level / 10),
     pcx = player ? player.x + player.w / 2 : 0,
     pcy = player ? player.y + player.h / 2 : 0;
@@ -204,7 +204,7 @@ function drawAtmos(x0, x1, y0, y1) {
     const t = frame * 0.02;
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
-        if (grid[idx(x, y)] !== AIR || !isSolid(x, y + 1) || skyA[idx(x, y)]) continue;
+        if (grid[tileIndex(x, y)] !== AIR || !isSolid(x, y + 1) || openSkyTiles[tileIndex(x, y)]) continue;
         const a = (0.05 + 0.04 * Math.sin(t + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
         ctx.fillStyle = `rgba(${C},${a.toFixed(3)})`;
         ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
@@ -222,13 +222,13 @@ function drawAtmos(x0, x1, y0, y1) {
       wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
     const d = Math.hypot(wx - pcx, wy - pcy),
       lit = Math.max(0, 1 - d / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
-    if (lit <= 0.02 && !surf) continue;
+    if (lit <= 0.02 && !surface) continue;
     const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;
     ctx.fillRect(wx, wy, m.z > 1 ? 1.5 : 1, m.z > 1 ? 1.5 : 1);
   }
   // now and then a little dust trickles from the ceiling
-  if (!surf && !inTent && frame % 40 === 0 && player) {
+  if (!surface && !inTent && frame % 40 === 0 && player) {
     const tx = Math.floor((pcx + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
       ty = Math.floor((pcy - rand(20, viewHeight / 2)) / TILE_SIZE);
     if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
@@ -383,7 +383,7 @@ REIJO.no = {
     'Vähän jää vajjaaksi. Tule takas ku taskut on täyvemmät. Ei kiirettä.',
   ],
 };
-SABU.no = {
+TRADER_LINES.no = {
   en: [
     'Your pockets are lighter than your judgement.',
     'Come back later. The goods will wait, and so will I.',

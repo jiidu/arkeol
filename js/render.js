@@ -41,7 +41,7 @@ function stepDust(p) {
     });
 }
 function drawPlayer(p = player) {
-  const o = look(),
+  const o = currentLook(),
     SC = sleeveC(o),
     moving = p.onGround && Math.abs(p.vx) > 0.3;
   if (p.inv > 0 && !p.dead && (frame >> 2) % 2) return;
@@ -606,7 +606,7 @@ function drawTree(x, y, variant, tx) {
   }
   fillRect(cx - 4, base - 2, 9, 2, tc);
   fillRect(cx - 5, base - 1, 11, 1, kind === 'birch' ? '#bdb5a3' : '#3a2618'); // root flare
-  const SEA = surf ? SKY.season : 'summer';
+  const SEA = surface ? skyState.season : 'summer';
   if (SEA === 'winter' && kind !== 'pine') {
     ctx.strokeStyle = tc;
     ctx.lineWidth = 1;
@@ -727,7 +727,7 @@ function drawTree(x, y, variant, tx) {
   }
 }
 function drawLeaves() {
-  if (!surf) {
+  if (!surface) {
     leaves.length = 0;
     return;
   }
@@ -1642,7 +1642,7 @@ function drawCampDeco(deco, x, y, variant) {
       ctx.lineTo(x + 8, y + 3);
       ctx.lineTo(x + 1, y + 12);
       ctx.fill();
-      const nl = surf && skyNow().dl < 0.6;
+      const nl = surface && skyNow().dl < 0.6;
       fillRect(x + 8, y - 1, 1, 3, '#3a3236');
       fillRect(x + 7, y + 2, 3, 4, nl ? '#ffd27a' : '#8a7a5a');
       fillRect(x + 7, y + 2, 3, 1, '#3a3236');
@@ -1705,7 +1705,7 @@ function followCamera(pcx, pcy) {
     lookX = clamp((cursor.x - pcx) * MOUSE_LOOK_SHARE, -MOUSE_LOOK_MAX, MOUSE_LOOK_MAX);
   }
   if (state === 'menu') {
-    const targetY = (surf ? surf.ground * TILE_SIZE : shaft.y1 * TILE_SIZE) - viewHeight * 0.45;
+    const targetY = (surface ? surface.ground * TILE_SIZE : shaft.y1 * TILE_SIZE) - viewHeight * 0.45;
     cam.x += (shaft.x * TILE_SIZE - viewWidth / 2 - cam.x) * MENU_CAMERA_EASE;
     cam.y += (targetY - cam.y) * MENU_CAMERA_EASE;
   } else if (state !== 'trans') {
@@ -1770,16 +1770,21 @@ function render() {
 function drawBackground(view) {
   const { firstColumn, lastColumn, firstRow, lastRow } = view;
   // sky, sun or moon, hills, clouds and weather (layer 1) – surface.js
-  if (surf) drawSky();
+  if (surface) drawSky();
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      const i = idx(x, y),
+      const i = tileIndex(x, y),
         tt = grid[i];
-      if (IS_SOLID[tt] || skyA[i]) continue;
+      if (IS_SOLID[tt] || openSkyTiles[i]) continue;
       ctx.drawImage(
-        prot[i] && shop && x >= shop.x0 && x < shop.x0 + shop.w && y >= shop.y0 && y < shop.y0 + shop.h
-          ? BGB[hash(x, y) & 1]
-          : BGS[horrorOn() || corruptAt(i) ? 'void' : biome][hash(x, y) & 3],
+        protectedTiles[i] &&
+          shop &&
+          x >= shop.x0 &&
+          x < shop.x0 + shop.w &&
+          y >= shop.y0 &&
+          y < shop.y0 + shop.h
+          ? BRICK_BACKGROUNDS[hash(x, y) & 1]
+          : BIOME_BACKGROUNDS[horrorOn() || corruptAt(i) ? 'void' : biome][hash(x, y) & 3],
         x * TILE_SIZE,
         y * TILE_SIZE
       );
@@ -1908,13 +1913,13 @@ function drawTiles(view) {
   const { firstColumn, lastColumn, firstRow, lastRow } = view;
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      const i = idx(x, y),
+      const i = tileIndex(x, y),
         tt = grid[i];
       if (!IS_SOLID[tt]) continue;
-      const arr = TEXB[horrorOn() || corruptAt(i) ? 'void' : biome][tt] || TEX[tt],
+      const arr = BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tt] || TILE_TEXTURES[tt],
         hh = hash(x, y);
       ctx.drawImage(
-        tt === DIAMOND ? TEX[DIAMOND][gemTypeAt(x, y)] : arr[hh % arr.length],
+        tt === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : arr[hh % arr.length],
         x * TILE_SIZE,
         y * TILE_SIZE
       );
@@ -1928,14 +1933,15 @@ function drawTiles(view) {
       if (!isSolid(x, y - 1) && !IS_LIQUID[tileAt(x, y - 1)]) {
         const soil = tt === DIRT || tt === STONE || tt === GRANITE;
         if (biome === 'moss' && soil) ctx.drawImage(MOSSB[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'shroom' && soil) ctx.drawImage(MYC[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
+        else if (biome === 'shroom' && soil)
+          ctx.drawImage(MYCELIUM_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
         else if (biome === 'cold' && (tt === DIRT || tt === STONE || tt === GRANITE))
-          ctx.drawImage(SNOW[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
+          ctx.drawImage(SNOW_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
         else if (biome === 'hot' && tt === DIRT)
-          ctx.drawImage(ASH[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
+          ctx.drawImage(ASH_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
         else if (tt === DIRT)
           ctx.drawImage(
-            isSky(x, y - 1) ? GRASS[hash(y, x) & 3] : MOSS[hash(y, x) & 3],
+            isSky(x, y - 1) ? GRASS[hash(y, x) & 3] : MOSS_TEXTURES[hash(y, x) & 3],
             x * TILE_SIZE,
             y * TILE_SIZE
           );
@@ -1974,8 +1980,8 @@ function drawWebsAndProps(view) {
   const { firstColumn, lastColumn, firstRow, lastRow, inView } = view;
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      const w = webA[idx(x, y)];
-      if (w) ctx.drawImage(WEB[w], x * TILE_SIZE, y * TILE_SIZE);
+      const w = tileWebs[tileIndex(x, y)];
+      if (w) ctx.drawImage(WEB_TEXTURES[w], x * TILE_SIZE, y * TILE_SIZE);
     }
   for (const puddle of puddles) {
     const a = Math.min(1, puddle.life / 60);
@@ -2275,7 +2281,7 @@ function drawLiquids(view) {
   drawFish();
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      if (grid[idx(x, y)] !== LAVA) continue;
+      if (grid[tileIndex(x, y)] !== LAVA) continue;
       const top = !IS_LIQUID[tileAt(x, y - 1)] && !isSolid(x, y - 1);
       fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 3 : 0), TILE_SIZE, TILE_SIZE - (top ? 3 : 0), '#c8401a');
       fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 6 : 3), TILE_SIZE, 3, '#e2601e');
@@ -2289,7 +2295,7 @@ function drawLiquids(view) {
     }
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      if (grid[idx(x, y)] !== WATER) continue;
+      if (grid[tileIndex(x, y)] !== WATER) continue;
       const top = !isWater(x, y - 1) && !isSolid(x, y - 1);
       ctx.fillStyle = 'rgba(38,104,180,.58)';
       ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 3 : 0), TILE_SIZE, TILE_SIZE - (top ? 3 : 0));
@@ -2376,12 +2382,12 @@ function lightFromSurface(view) {
   // daylight from the surface and the glow falling down the shaft
   const shaftLeft = shaft.x * TILE_SIZE,
     shaftRight = (shaft.x + 2) * TILE_SIZE;
-  if (surf) {
+  if (surface) {
     const DL = skyDL(),
-      gy = (surf.ground + 4) * TILE_SIZE;
+      gy = (surface.ground + 4) * TILE_SIZE;
     const g = lightCtx.createLinearGradient(0, 0, 0, gy);
     g.addColorStop(0, `rgba(0,0,0,${DL})`);
-    g.addColorStop(((surf.ground - 2) * TILE_SIZE) / gy, `rgba(0,0,0,${DL})`);
+    g.addColorStop(((surface.ground - 2) * TILE_SIZE) / gy, `rgba(0,0,0,${DL})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     lightCtx.fillStyle = g;
     lightCtx.fillRect(0, 0, MAP_WIDTH * TILE_SIZE, gy);
@@ -2390,7 +2396,7 @@ function lightFromSurface(view) {
     const y0s = shaft.y0 * TILE_SIZE,
       y1s = (shaft.y1 + 4) * TILE_SIZE;
     const g = lightCtx.createLinearGradient(0, y0s, 0, y1s);
-    const a0 = surf ? skyDL() : 0.75;
+    const a0 = surface ? skyDL() : 0.75;
     g.addColorStop(0, `rgba(0,0,0,${a0})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     lightCtx.fillStyle = g;
@@ -2400,7 +2406,7 @@ function lightFromSurface(view) {
     lightCtx.lineTo(shaftRight + 1.2 * TILE_SIZE, y1s);
     lightCtx.lineTo(shaftLeft - 1.2 * TILE_SIZE, y1s);
     lightCtx.fill();
-    hole((shaftLeft + shaftRight) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surf ? 0.8 : 0.55);
+    hole((shaftLeft + shaftRight) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surface ? 0.8 : 0.55);
   }
   Object.assign(view, { shaftLeft, shaftRight });
 }
@@ -2467,7 +2473,7 @@ function collectLightSources(view) {
       const f = 1 + Math.sin(frame * 0.23) * 0.05 + Math.sin(frame * 0.61) * 0.03;
       hole(x, y - 2, 5.5 * TILE_SIZE * f, 0.95);
       glows.push([x, y - 2, 4 * TILE_SIZE * f, 'rgba(255,130,40,.22)']);
-    } else if (deco.k === 'tent' && surf && skyNow().dl < 0.6) {
+    } else if (deco.k === 'tent' && surface && skyNow().dl < 0.6) {
       hole(x + 1, y + 3, 2.6 * TILE_SIZE, 0.8);
       glows.push([x + 1, y + 3, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
     } else if (deco.k === 'lantern') {
@@ -2557,7 +2563,7 @@ function collectLightSources(view) {
     hole(spring.tx * TILE_SIZE + 8, (spring.ty * TILE_SIZE + fallBottom(spring)) / 2, 2 * TILE_SIZE, 0.25);
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x += 2) {
-      if (grid[idx(x, y)] === LAVA && !IS_LIQUID[tileAt(x, y - 1)]) {
+      if (grid[tileIndex(x, y)] === LAVA && !IS_LIQUID[tileAt(x, y - 1)]) {
         hole(x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2.6 * TILE_SIZE, 0.75);
         glows.push([x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2 * TILE_SIZE, 'rgba(255,110,30,.22)']);
       }
@@ -2594,7 +2600,7 @@ function drawGlows(view) {
     const y0s = shaft.y0 * TILE_SIZE,
       y1s = (shaft.y1 + 3) * TILE_SIZE;
     const g = ctx.createLinearGradient(0, y0s, 0, y1s);
-    g.addColorStop(0, surf ? 'rgba(255,214,150,.22)' : 'rgba(255,200,130,.16)');
+    g.addColorStop(0, surface ? 'rgba(255,214,150,.22)' : 'rgba(255,200,130,.16)');
     g.addColorStop(1, 'rgba(255,190,120,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -2603,7 +2609,7 @@ function drawGlows(view) {
     ctx.lineTo(shaftRight + 1 * TILE_SIZE, y1s);
     ctx.lineTo(shaftLeft - 1 * TILE_SIZE, y1s);
     ctx.fill();
-    if (!surf) glow((shaftLeft + shaftRight) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
+    if (!surface) glow((shaftLeft + shaftRight) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
   }
   if (state !== 'menu') glow(pcx + player.face * 3, pcy - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
   glow(door.x + 8, door.y + 12, 2.5 * TILE_SIZE, 'rgba(255,150,60,.16)');
@@ -2630,7 +2636,7 @@ function drawGemSparkles(view) {
   const { firstColumn, lastColumn, firstRow, lastRow } = view;
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      if (grid[idx(x, y)] !== DIAMOND) continue;
+      if (grid[tileIndex(x, y)] !== DIAMOND) continue;
       const h = hash(x, y),
         ph = (frame + h) % 110;
       if (ph < 10) {
@@ -2830,8 +2836,8 @@ function drawMini() {
   g.fillRect(0, 0, c.width, c.height);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
-      const i = idx(x, y);
-      if (skyA[i]) {
+      const i = tileIndex(x, y);
+      if (openSkyTiles[i]) {
         g.fillStyle = '#5a6a8a';
         g.fillRect(x * sc, y * sc, sc, sc);
         continue;
@@ -2868,15 +2874,15 @@ function drawMini() {
                                   : '#5a5058';
       g.fillRect(x * sc, y * sc, sc, sc);
     }
-  if (seen[idx(Math.floor(door.x / TILE_SIZE), Math.floor((door.y + 16) / TILE_SIZE))]) {
+  if (seen[tileIndex(Math.floor(door.x / TILE_SIZE), Math.floor((door.y + 16) / TILE_SIZE))]) {
     g.fillStyle = '#ffb347';
     g.fillRect((door.x / TILE_SIZE) * sc - 1, (door.y / TILE_SIZE) * sc, sc + 2, sc * 2);
   }
-  if (junk && seen[idx(junk.x0 + 3, junk.y0 + 3)]) {
+  if (junk && seen[tileIndex(junk.x0 + 3, junk.y0 + 3)]) {
     g.fillStyle = '#c8a030';
     g.fillRect((junk.x0 + 3) * sc - 2, (junk.y0 + 2) * sc, 6, 6);
   }
-  if (shop && seen[idx(shop.x0 + 6, shop.y0 + 3)]) {
+  if (shop && seen[tileIndex(shop.x0 + 6, shop.y0 + 3)]) {
     g.fillStyle = '#3d5fb8';
     g.fillRect((shop.x0 + 6) * sc - 2, (shop.y0 + 2) * sc, 6, 6);
   }

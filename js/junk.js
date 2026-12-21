@@ -148,7 +148,7 @@ const JUNK_ITEMS = [
     p: 300,
     ic: 'm_scrap',
     once: true,
-    ok: () => !wOwn('h:hardhat'),
+    ok: () => !ownsWardrobeItem('h:hardhat'),
     buy: () => gainCosmetic('h:hardhat'),
   },
 ];
@@ -287,7 +287,7 @@ function wearWeapon(w) {
     showSlotName();
   }
 }
-function updTossed() {
+function updateTossed() {
   for (const thrown of tossed) {
     thrown.vy = Math.min(thrown.vy + 0.25, 6);
     thrown.x += thrown.vx;
@@ -337,10 +337,10 @@ function spotCaught(x, y) {
 
 /* ------------------------------------------------ opening walk: out of the tent and into the shaft */
 function startAtTent() {
-  if (!surf || !shaft) return;
+  if (!surface || !shaft) return;
   const tx = shaft.x - 4;
   player.x = tx * TILE_SIZE + 3;
-  player.y = surf.top[tx] * TILE_SIZE - player.h - 0.01;
+  player.y = surface.top[tx] * TILE_SIZE - player.h - 0.01;
   player.vx = 0;
   player.vy = 0;
   player.face = 1;
@@ -362,14 +362,14 @@ function introInput() {
     if (player.onGround && Math.abs(player.vx) < 0.2 && introT > 80 && introT % 20 === 0)
       hit.jump = held.jump = true;
   }
-  if (player.y > surf.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
+  if (player.y > surface.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
   return true;
 }
 function skipIntro() {
   if (!introT) return;
   introT = 0;
   player.x = shaft.x * TILE_SIZE + TILE_SIZE - player.w / 2;
-  player.y = surf.ground * TILE_SIZE + 2;
+  player.y = surface.ground * TILE_SIZE + 2;
   player.vx = 0;
   player.vy = 0.5;
   releaseAll();

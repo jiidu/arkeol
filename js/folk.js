@@ -24,7 +24,7 @@ sfx.tea = () => {
   setTimeout(() => tone(880, 0.35, 'sine', 0.035, 120), 140);
   setTimeout(() => noise(0.5, 0.03, 1800, 'bandpass'), 60);
 };
-function blip(v) {
+function speechBlip(v) {
   const f = v.p * (0.8 + Math.random() * 0.6);
   tone(f, 0.055, v.w, v.w === 'sawtooth' ? 0.014 : 0.024, (Math.random() - 0.45) * f * 0.7);
 }
@@ -35,7 +35,7 @@ function typeInto(element, text, voiceKey, done) {
   element.textContent = '';
   element._tw = setInterval(() => {
     const n = Math.min(text.length, i + 2);
-    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(text[k]) && k % 3 === 0) blip(v);
+    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(text[k]) && k % 3 === 0) speechBlip(v);
     i = n;
     element.textContent = text.slice(0, i);
     if (i >= text.length) {
@@ -60,7 +60,7 @@ function shopSay(txt) {
 }
 
 /* ================================================= more to say for everybody */
-const MORE = {
+const EXTRA_DIALOGUE = {
   coffeeOld: {
     en: [
       'Never trust anyone who drinks lukewarm coffee. Or a wolf. Wolves do not drink coffee at all.',
@@ -136,10 +136,10 @@ const MORE = {
     ],
   },
 };
-for (const k in MORE) {
+for (const k in EXTRA_DIALOGUE) {
   if (!NPC_TYPES[k]) continue;
-  NPC_TYPES[k].lines.en.push(...MORE[k].en);
-  NPC_TYPES[k].lines.fi.push(...MORE[k].fi);
+  NPC_TYPES[k].lines.en.push(...EXTRA_DIALOGUE[k].en);
+  NPC_TYPES[k].lines.fi.push(...EXTRA_DIALOGUE[k].fi);
 }
 REIJO.hi.en.push(
   "This one's from an Egyptian merchant. Well, from his bin.",
@@ -157,14 +157,14 @@ REIJO.hi.fi.push(
 );
 REIJO.buy.en.push('Lovely. Now you look like a proper scrap professional.');
 REIJO.buy.fi.push('Kaunista. Nyt näytät oikealta romuammattilaiselta.');
-SABU.hi.en.push(
+TRADER_LINES.hi.en.push(
   'The scarab rolls the sun across the sky. Sabu rolls prices. Both are ancient work.',
   'I have sold lamps to pharaohs and ropes to astronauts. You are somewhere in between.',
   'Do not mind the eyes on the walls. They only watch the shoplifters.',
   'Have you met the tea man? He gives tea away. For free. I do not understand him.',
   'Hilda the baker buys her honey from me. Her baklava is almost as old as my recipe.'
 );
-SABU.hi.fi.push(
+TRADER_LINES.hi.fi.push(
   'Skarabee vierittää aurinkoa taivaan halki. Sabu vierittää hintoja. Kumpikin on ikivanhaa työtä.',
   'Olen myynyt lamppuja faaraoille ja köysiä astronauteille. Sinä olet jossain siltä väliltä.',
   'Älä välitä seinien silmistä. Ne vahtivat vain varkaita.',
@@ -294,7 +294,7 @@ function talkTo(npc) {
     save();
     const k =
       npc.type === 'knitter'
-        ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !wOwn(k)) || randomCosmetic()
+        ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !ownsWardrobeItem(k)) || randomCosmetic()
         : Math.random() < 0.4
           ? randomCosmetic()
           : null;
@@ -585,7 +585,7 @@ function drawBakerPortrait(c) {
 
 function spawnBakery(layer, gen) {
   const { ri, r, freeRect, protRect } = gen;
-  if (inVoid || (!(DBG && DBG.bake) && (layer < 2 || r() > 0.4))) return;
+  if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || r() > 0.4))) return;
   for (let a = 0; a < 300; a++) {
     const w = 9,
       h = 5,
@@ -597,18 +597,19 @@ function spawnBakery(layer, gen) {
     for (let y = y0; y < y0 + h; y++)
       for (let x = x0; x < x0 + w; x++) {
         const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-        grid[idx(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
+        grid[tileIndex(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
       }
-    for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[idx(x0 + dx, y0 + dy)] = AIR;
+    for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
     for (let k = 1; k <= 3; k++)
       for (const dy of [h - 3, h - 2]) {
         for (const xx of [x0 - k, x0 + w - 1 + k])
-          if (grid[idx(xx, y0 + dy)] !== BEDROCK && !prot[idx(xx, y0 + dy)]) grid[idx(xx, y0 + dy)] = AIR;
+          if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(xx, y0 + dy)])
+            grid[tileIndex(xx, y0 + dy)] = AIR;
       }
     for (let k = 1; k <= 3; k++) {
       for (const xx of [x0 - k, x0 + w - 1 + k]) {
         const yy = y0 + h - 1;
-        if (grid[idx(xx, yy)] === AIR) grid[idx(xx, yy)] = STONE;
+        if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
       }
     }
     protRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
@@ -850,7 +851,7 @@ function spawnAmbientFish() {
   const cells = [];
   for (let y = 1; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++)
-      if (grid[idx(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
+      if (grid[tileIndex(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
   const n = cells.length < 4 ? 0 : Math.min(18, Math.max(1, Math.floor(cells.length / 6)));
   for (let k = 0; k < n; k++) {
     const [x, y] = cells[(Math.random() * cells.length) | 0];
@@ -870,7 +871,7 @@ function spawnAmbientFish() {
     });
   }
 }
-function updFish() {
+function updateFish() {
   if (!fishes.length) return;
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
@@ -947,10 +948,10 @@ function drawFish() {
 }
 
 /* ================================================= per-frame */
-function updFolk() {
+function updateFolk() {
   if (!player) return;
   if (player.cozy > 0) player.cozy--;
-  if (frame % 20 === 0) updCraftTip();
+  if (frame % 20 === 0) updateCraftTip();
   for (const npc of npcs) {
     if (npc.type !== 'stoic' || Math.abs(npc.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
@@ -981,12 +982,12 @@ function updFolk() {
         sz: 1,
       });
   }
-  updFish();
-  updVents();
-  updPeople();
-  updDomain();
-  updTutorial();
-  updFireRest();
+  updateFish();
+  updateVents();
+  updatePeople();
+  updateDomain();
+  updateTutorial();
+  updateFireRest();
 }
 
 Object.assign(STR.en, {
@@ -1007,7 +1008,7 @@ Object.assign(STR.fi, {
 });
 
 /* ================================================= a small crafting reminder beside the hotbar */
-function updCraftTip() {
+function updateCraftTip() {
   let el = $('craftTip');
   if (!el) {
     el = document.createElement('button');

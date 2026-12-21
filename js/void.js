@@ -15,10 +15,10 @@ function snapWorld() {
   return {
     grid,
     dmgA: tileDamage,
-    webA,
+    tileWebs,
     seen,
-    prot,
-    skyA,
+    protectedTiles,
+    openSkyTiles,
     decos,
     springs,
     foes,
@@ -34,7 +34,7 @@ function snapWorld() {
     drips,
     rocks,
     motes,
-    surf,
+    surface,
     shaft,
     door,
     biome,
@@ -53,7 +53,7 @@ function snapWorld() {
     tossed,
     fishSpots,
     fishes,
-    corA,
+    corruptedTiles,
     levelTime,
     clouds,
     levelKills,
@@ -64,10 +64,10 @@ function snapWorld() {
 function restoreWorld(snapshot) {
   grid = snapshot.grid;
   tileDamage = snapshot.dmgA;
-  webA = snapshot.webA;
+  tileWebs = snapshot.tileWebs;
   seen = snapshot.seen;
-  prot = snapshot.prot;
-  skyA = snapshot.skyA;
+  protectedTiles = snapshot.protectedTiles;
+  openSkyTiles = snapshot.openSkyTiles;
   decos = snapshot.decos;
   springs = snapshot.springs;
   foes = snapshot.foes;
@@ -83,7 +83,7 @@ function restoreWorld(snapshot) {
   drips = snapshot.drips;
   rocks = snapshot.rocks;
   motes = snapshot.motes;
-  surf = snapshot.surf;
+  surface = snapshot.surface;
   shaft = snapshot.shaft;
   door = snapshot.door;
   biome = snapshot.biome;
@@ -102,7 +102,7 @@ function restoreWorld(snapshot) {
   tossed = snapshot.tossed;
   fishSpots = snapshot.fishSpots;
   fishes = snapshot.fishes || [];
-  corA = snapshot.corA || null;
+  corruptedTiles = snapshot.corruptedTiles || null;
   levelTime = snapshot.levelTime;
   clouds = snapshot.clouds;
   levelKills = snapshot.levelKills;
@@ -114,24 +114,24 @@ function restoreWorld(snapshot) {
 }
 
 /* ================================================= look and sound of the other side */
-BGS.void = bgSet([12, 4, 8], 3300);
-TEXB.void = biomeSet([44, 14, 22], [36, 20, 30], [22, 10, 18], [120, 20, 34], 3500);
-TEXB.void[SAND] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+BIOME_BACKGROUNDS.void = bgSet([12, 4, 8], 3300);
+BIOME_TILE_TEXTURES.void = biomeSet([44, 14, 22], [36, 20, 30], [22, 10, 18], [120, 20, 34], 3500);
+BIOME_TILE_TEXTURES.void[SAND] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary([40, 22, 26], r, 5));
+      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([40, 22, 26], r, 5));
     for (let k = 0; k < 20; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [26, 12, 16] : [70, 30, 36]);
   }, 3600 + v)
 );
-TEXB.void[BRICK] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => brickFill(px, r, [52, 24, 30], [22, 8, 12]), 3700 + v)
+BIOME_TILE_TEXTURES.void[BRICK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => brickFill(px, r, [52, 24, 30], [22, 8, 12]), 3700 + v)
 );
-TEXB.void[GLYPH] = TEXB.void[BRICK];
-TEXB.void[ICE] = [0, 1].map(v =>
-  tex((px, r) => {
+BIOME_TILE_TEXTURES.void[GLYPH] = BIOME_TILE_TEXTURES.void[BRICK];
+BIOME_TILE_TEXTURES.void[ICE] = [0, 1].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary([46, 30, 52], r, 5));
+      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([46, 30, 52], r, 5));
     for (let k = 0; k < 6; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [110, 70, 120]);
   }, 3800 + v)
 );
@@ -264,11 +264,11 @@ function placeDemonChest(sx) {
     const x = 2 + Math.floor(Math.random() * (MAP_WIDTH - 5)),
       y = 6 + Math.floor(Math.random() * (MAP_HEIGHT - 9));
     if (
-      grid[idx(x, y)] !== AIR ||
-      grid[idx(x + 1, y)] !== AIR ||
+      grid[tileIndex(x, y)] !== AIR ||
+      grid[tileIndex(x + 1, y)] !== AIR ||
       !isSolid(x, y + 1) ||
       !isSolid(x + 1, y + 1) ||
-      grid[idx(x, y - 1)] !== AIR ||
+      grid[tileIndex(x, y - 1)] !== AIR ||
       isWater(x, y)
     )
       continue;
@@ -281,8 +281,8 @@ function placeDemonChest(sx) {
   if (!best) best = { x: sx + 3, y: 8 };
   demon = { tx: best.x, ty: best.y, open: false };
   decos.push({ tx: best.x, ty: best.y, k: 'demonchest', sx: 0, sy: 1 });
-  prot[idx(best.x, best.y)] = 1;
-  prot[idx(best.x + 1, best.y)] = 1;
+  protectedTiles[tileIndex(best.x, best.y)] = 1;
+  protectedTiles[tileIndex(best.x + 1, best.y)] = 1;
 }
 function openDemon() {
   if (!demon || demon.open) return;
@@ -308,8 +308,8 @@ function openDemon() {
   }
   // the way back opens beside the chest
   let px = demon.tx + 3;
-  if (!(grid[idx(px, demon.ty)] === AIR && isSolid(px, demon.ty + 1))) px = demon.tx - 2;
-  if (!(grid[idx(px, demon.ty)] === AIR)) px = demon.tx;
+  if (!(grid[tileIndex(px, demon.ty)] === AIR && isSolid(px, demon.ty + 1))) px = demon.tx - 2;
+  if (!(grid[tileIndex(px, demon.ty)] === AIR)) px = demon.tx;
   decos.push({ tx: px, ty: demon.ty, k: 'vportal', sx: 0, sy: 0, born: frame });
   setTimeout(() => floatText(px * TILE_SIZE + 8, demon.ty * TILE_SIZE - 14, t('voidOpen'), '#d8a0ff'), 900);
 }
@@ -347,9 +347,9 @@ function voidHint(p, cx) {
   }
   return '';
 }
-function updVoid() {
+function updateVoid() {
   if (!inVoid) return;
-  updTentacles();
+  updateTentacles();
   if (frame % 3 === 0)
     parts.push({
       x: cam.x + Math.random() * viewWidth,
@@ -390,7 +390,7 @@ function spawnVoidDecor(gen) {
     for (let a = 0; a < 900 && c < n; a++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(3, MAP_HEIGHT - 3);
-      if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
       if (wall === 'floor') {
         if (!airFloor(x, y)) continue;
         decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), txt: ri(0, 8) });
@@ -605,13 +605,13 @@ function drawDemonShot(shot) {
 }
 
 /* ================================================= wooden blocks */
-TEX[PLANK] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[PLANK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const row = Math.floor(y / 4),
           b = [142, 98, 56];
-        px(x, y, vary(b, r, 6));
+        px(x, y, varyColor(b, r, 6));
         if (y % 4 === 3) px(x, y, [84, 56, 30]);
         if ((x + row * 5 + v * 3) % 11 === 0) px(x, y, [96, 64, 34]);
       }
@@ -629,7 +629,7 @@ function placePlank(src, cx) {
     if (Math.hypot(m.x - cx, m.y - (p.y + p.h / 2)) > 4.5 * TILE_SIZE) return false;
     tx = Math.floor(m.x / TILE_SIZE);
     ty = Math.floor(m.y / TILE_SIZE);
-  } else if (held.up || held.down || (typeof PAD !== 'undefined' && PAD.aim !== null)) {
+  } else if (held.up || held.down || (typeof gamepad !== 'undefined' && gamepad.aim !== null)) {
     const a = keyAim();
     tx = a.tx;
     ty = a.ty;
@@ -643,14 +643,14 @@ function placePlank(src, cx) {
     ty < 1 ||
     tx >= MAP_WIDTH - 1 ||
     ty >= MAP_HEIGHT - 1 ||
-    grid[idx(tx, ty)] !== AIR ||
-    prot[idx(tx, ty)]
+    grid[tileIndex(tx, ty)] !== AIR ||
+    protectedTiles[tileIndex(tx, ty)]
   )
     return false;
   const box = { x: tx * TILE_SIZE, y: ty * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
   if (overlap(box, p) || foes.some(foe => !foe.dead && overlap(box, foe))) return false;
-  grid[idx(tx, ty)] = PLANK;
-  tileDamage[idx(tx, ty)] = 0;
+  grid[tileIndex(tx, ty)] = PLANK;
+  tileDamage[tileIndex(tx, ty)] = 0;
   p.planks--;
   sfx.knock();
   particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#9a6a3a', '#c49a62'], 6, 1, 14, 0.1, 1);
@@ -668,13 +668,13 @@ ICON.plank = pixIcon(p => {
 });
 
 /* ================================================= the main trader's shop: candles, herbs, bones and smoke */
-TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const log = Math.floor(y / 5),
           edge = y % 5 === 4;
-        px(x, y, edge ? [30, 20, 14] : vary([74 + log * 6, 50 + log * 3, 32], r, 6));
+        px(x, y, edge ? [30, 20, 14] : varyColor([74 + log * 6, 50 + log * 3, 32], r, 6));
       }
     if (v === 1) for (let k = 0; k < 5; k++) px(3 + k * 2, 7, [150, 40, 30]);
     if (v === 2) {
@@ -684,14 +684,14 @@ TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
     }
   }, 2100 + v)
 );
-BGB[0] = tex((px, r) => {
+BRICK_BACKGROUNDS[0] = makeTexture((px, r) => {
   for (let y = 0; y < TILE_SIZE; y++)
-    for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(x % 8 === 0 ? [34, 24, 18] : [52, 36, 26], r, 5));
+    for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [52, 36, 26], r, 5));
   for (let k = 0; k < 3; k++) px(4 + k * 3, 5 + k, [120, 40, 30]);
 }, 2200);
-BGB[1] = tex((px, r) => {
+BRICK_BACKGROUNDS[1] = makeTexture((px, r) => {
   for (let y = 0; y < TILE_SIZE; y++)
-    for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(x % 8 === 0 ? [34, 24, 18] : [48, 34, 24], r, 5));
+    for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [48, 34, 24], r, 5));
   px(9, 9, [150, 130, 90]);
   px(10, 9, [150, 130, 90]);
 }, 2201);
@@ -935,7 +935,7 @@ function spawnTentacles(ri) {
   for (let a = 0; a < 3000 && n < 34; a++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(3, MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     let sx = 0,
       sy = 0;
     if (isSolid(x - 1, y)) sx = -1;
@@ -1026,7 +1026,7 @@ function drawTentacle(tentacle) {
     ctx.fillRect(tx - 0.5, ty - 0.5, 1, 1);
   }
 }
-function updTentacles() {
+function updateTentacles() {
   if (!player) return;
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
@@ -1067,7 +1067,11 @@ function updTentacles() {
       continue;
     }
     const want =
-      deco.cd <= 0 && dist < deco.len * 2.6 + 12 && !player.dead && state === 'play' && los(bx, by, pcx, pcy);
+      deco.cd <= 0 &&
+      dist < deco.len * 2.6 + 12 &&
+      !player.dead &&
+      state === 'play' &&
+      hasLineOfSight(bx, by, pcx, pcy);
     deco.reach = want ? Math.min(1, deco.reach + 0.025) : Math.max(0, deco.reach - 0.03);
     if (want && deco.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper) sfx.whisper();
     const tp = deco.tip;
@@ -1231,7 +1235,7 @@ function startHorror() {
   tone(46, 1.2, 'sawtooth', 0.06, -12);
   noise(0.4, 0.06, 240, 'lowpass');
 }
-function updHorror() {
+function updateHorror() {
   if (inTent || domain) {
     horror = null;
     return;
@@ -1249,7 +1253,7 @@ function updHorror() {
     return;
   }
   if (inVoid || inDebug || !player || state !== 'play') return;
-  if (level >= 9) updTentacles();
+  if (level >= 9) updateTentacles();
   if (!nextHorror) nextHorror = frame + 3600 + Math.random() * 5400;
   if (level >= 3 && frame >= nextHorror && levelTime > 900) startHorror();
 }
@@ -1261,9 +1265,9 @@ function resetAtmosphere() {
 }
 
 /* ================================================= below the eighth layer the other side starts seeping through */
-let corA = null;
+let corruptedTiles = null;
 function spawnCorruption(layer, gen) {
-  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   if (inVoid || layer < 9) return;
   const { ri } = gen,
     k = Math.min(1, (layer - 8) / 5);
@@ -1277,7 +1281,7 @@ function spawnCorruption(layer, gen) {
       for (let x = cx - r; x <= cx + r; x++) {
         if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1) continue;
         const d = Math.hypot(x - cx, y - cy) + (hash(x, y) % 100) / 60;
-        if (d < r) corA[idx(x, y)] = 1;
+        if (d < r) corruptedTiles[tileIndex(x, y)] = 1;
       }
   }
   const put = (kind, n, extra) => {
@@ -1285,7 +1289,7 @@ function spawnCorruption(layer, gen) {
     for (let a = 0; a < 1500 && c < n; a++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(4, MAP_HEIGHT - 3);
-      if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
       const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
       if (!s) continue;
       decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
@@ -1300,7 +1304,7 @@ function spawnCorruption(layer, gen) {
   for (let a = 0; a < 2000 && c < nT; a++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(4, MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     let sx = 0,
       sy = 0;
     if (isSolid(x - 1, y)) sx = -1;
@@ -1323,7 +1327,7 @@ function spawnCorruption(layer, gen) {
     c++;
   }
 }
-const corruptAt = i => !!(corA && corA[i]);
+const corruptAt = i => !!(corruptedTiles && corruptedTiles[i]);
 function drawSeep() {
   if (inVoid || inDebug || domain || level < 9 || horror) return;
   const k = Math.min(1, (level - 8) / 5),
@@ -1369,11 +1373,11 @@ function drawHorror(ox, oy) {
 function buildVoidTunnel() {
   grid.fill(BEDROCK);
   tileDamage.fill(0);
-  webA.fill(0);
-  prot.fill(0);
+  tileWebs.fill(0);
+  protectedTiles.fill(0);
   seen.fill(0);
-  if (skyA) skyA.fill(0);
-  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  if (openSkyTiles) openSkyTiles.fill(0);
+  corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   decos = [];
   springs = [];
   foes = [];
@@ -1391,7 +1395,7 @@ function buildVoidTunnel() {
   terms = [];
   vaults = [];
   fishes = [];
-  surf = null;
+  surface = null;
   door = { x: -999, y: -999, w: 0, h: 0 };
   const cy = Math.floor(MAP_HEIGHT / 2),
     ph = Math.random() * 9,
@@ -1403,14 +1407,14 @@ function buildVoidTunnel() {
       bot = cy + 2 + Math.round(Math.sin(x * 0.27 + ph2) * 1.1);
     tops[x] = top;
     bots[x] = bot;
-    for (let y = top - 3; y <= bot + 3; y++) grid[idx(x, y)] = STONE;
-    for (let y = top; y < bot; y++) grid[idx(x, y)] = AIR;
+    for (let y = top - 3; y <= bot + 3; y++) grid[tileIndex(x, y)] = STONE;
+    for (let y = top; y < bot; y++) grid[tileIndex(x, y)] = AIR;
   }
   for (const x of [3, MAP_WIDTH - 4])
-    for (let y = 0; y < MAP_HEIGHT; y++) if (grid[idx(x, y)] === AIR) grid[idx(x, y)] = STONE;
+    for (let y = 0; y < MAP_HEIGHT; y++) if (grid[tileIndex(x, y)] === AIR) grid[tileIndex(x, y)] = STONE;
   shaft = { x: 4, y0: cy, y1: cy };
   const floorY = x => bots[x] - 1,
-    air = (x, y) => grid[idx(x, y)] === AIR;
+    air = (x, y) => grid[tileIndex(x, y)] === AIR;
   // eyes in the rock all along the walls
   for (let x = 4; x < MAP_WIDTH - 4; x++) {
     if (Math.random() < 0.5)

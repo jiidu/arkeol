@@ -16,8 +16,8 @@ let inTent = false,
   }
 })();
 
-BGS.tent = bgSet([96, 70, 44], 3900);
-TEXB.tent = biomeSet([120, 90, 56], [176, 146, 100], [150, 120, 80], [210, 180, 130], 4000);
+BIOME_BACKGROUNDS.tent = bgSet([96, 70, 44], 3900);
+BIOME_TILE_TEXTURES.tent = biomeSet([120, 90, 56], [176, 146, 100], [150, 120, 80], [210, 180, 130], 4000);
 
 /* a slow lullaby: soft pad, music box and a little harp */
 TRACKS.tent = {
@@ -189,8 +189,8 @@ function openAlbum() {
 }
 
 /* ------------------------------------------------ entering and leaving */
-const TCX = 28,
-  TFLOOR = 25;
+const TENT_CENTER_X = 28,
+  TENT_FLOOR_Y = 25;
 function enterTent() {
   if (state !== 'play' || inTent) return;
   state = 'trans';
@@ -231,11 +231,11 @@ function buildTentRoom() {
   // fresh arrays: the camp's own arrays live on untouched in tentSnap
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(BEDROCK);
   tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
-  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
+  tileWebs = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  protectedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
   seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
-  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  openSkyTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  corruptedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   decos = [];
   springs = [];
   foes = [];
@@ -265,33 +265,34 @@ function buildTentRoom() {
   parts = [];
   texts = [];
   flashes = [];
-  surf = null;
+  surface = null;
   door = { x: -999, y: -999, w: 0, h: 0 };
   biome = 'tent';
   era = null;
   // a peaked canvas room on a plank floor
-  for (let y = 14; y <= TFLOOR; y++) for (let x = TCX - 14; x <= TCX + 14; x++) grid[idx(x, y)] = STONE;
-  for (let y = 16; y < TFLOOR; y++) {
+  for (let y = 14; y <= TENT_FLOOR_Y; y++)
+    for (let x = TENT_CENTER_X - 14; x <= TENT_CENTER_X + 14; x++) grid[tileIndex(x, y)] = STONE;
+  for (let y = 16; y < TENT_FLOOR_Y; y++) {
     const hw = Math.min(11, 1 + Math.round((y - 16) * 1.45));
-    for (let x = TCX - hw; x <= TCX + hw; x++) grid[idx(x, y)] = AIR;
+    for (let x = TENT_CENTER_X - hw; x <= TENT_CENTER_X + hw; x++) grid[tileIndex(x, y)] = AIR;
   }
-  for (let x = TCX - 12; x <= TCX + 12; x++) grid[idx(x, TFLOOR)] = PLANK;
-  for (let y = TFLOOR + 1; y < TFLOOR + 5; y++)
-    for (let x = TCX - 16; x <= TCX + 16; x++) grid[idx(x, y)] = DIRT;
-  shaft = { x: TCX, y0: 16, y1: 16 };
-  const fy = TFLOOR - 1;
+  for (let x = TENT_CENTER_X - 12; x <= TENT_CENTER_X + 12; x++) grid[tileIndex(x, TENT_FLOOR_Y)] = PLANK;
+  for (let y = TENT_FLOOR_Y + 1; y < TENT_FLOOR_Y + 5; y++)
+    for (let x = TENT_CENTER_X - 16; x <= TENT_CENTER_X + 16; x++) grid[tileIndex(x, y)] = DIRT;
+  shaft = { x: TENT_CENTER_X, y0: 16, y1: 16 };
+  const fy = TENT_FLOOR_Y - 1;
   decos.push(
-    { tx: TCX - 10, ty: fy, k: 'tflap', sx: 0, sy: 1 },
-    { tx: TCX - 6, ty: fy, k: 'relicshelf', sx: 0, sy: 1 },
-    { tx: TCX - 2, ty: fy, k: 'photoboard', sx: 0, sy: 1 },
-    { tx: TCX + 2, ty: fy, k: 'albumtable', sx: 0, sy: 1 },
-    { tx: TCX + 6, ty: fy, k: 'trunk', sx: 0, sy: 1 },
-    { tx: TCX + 9, ty: fy, k: 'cot', sx: 0, sy: 1 },
-    { tx: TCX, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
-    { tx: TCX - 3, ty: fy, k: 'rug', sx: 0, sy: 1 }
+    { tx: TENT_CENTER_X - 10, ty: fy, k: 'tflap', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X - 6, ty: fy, k: 'relicshelf', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X - 2, ty: fy, k: 'photoboard', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 2, ty: fy, k: 'albumtable', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 6, ty: fy, k: 'trunk', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 9, ty: fy, k: 'cot', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
+    { tx: TENT_CENTER_X - 3, ty: fy, k: 'rug', sx: 0, sy: 1 }
   );
-  player.x = (TCX - 9) * TILE_SIZE + 2;
-  player.y = TFLOOR * TILE_SIZE - player.h - 0.01;
+  player.x = (TENT_CENTER_X - 9) * TILE_SIZE + 2;
+  player.y = TENT_FLOOR_Y * TILE_SIZE - player.h - 0.01;
   player.vx = player.vy = 0;
   player.peak = player.y;
   player.climb = null;
@@ -345,7 +346,7 @@ const TENT_ACTS = {
 };
 function tentHint(p, cx) {
   if (!inTent) {
-    if (level === 1 && surf && !inVoid && !inDebug && nearTent()) {
+    if (level === 1 && surface && !inVoid && !inDebug && nearTent()) {
       if (hit.act) enterTent();
       return inLanguage('E: go into the tent', 'E: mene telttaan');
     }
@@ -477,7 +478,7 @@ function drawTentDeco(deco) {
 }
 function tentLight(hole, glows) {
   if (!inTent) return;
-  const lx = TCX * TILE_SIZE + 8,
+  const lx = TENT_CENTER_X * TILE_SIZE + 8,
     ly = 16 * TILE_SIZE + 10,
     f = 1 + Math.sin(frame * 0.07) * 0.03;
   hole(lx, ly, 9 * TILE_SIZE * f, 0.95);
