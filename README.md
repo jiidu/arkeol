@@ -45,7 +45,10 @@ Done:
 - Long functions split into named steps: `spawnSecrets()`, `buildDomain()`,
   `collectLightSources()`, `spawnExtraFoes()`, `placeDwellers()`, `updateSurface()`, the steam
   vents, the worm, bat, wisp and dragon updates, `updateTentacles()`, `updateFireballs()`,
-  `fireWeapon()`, and `makePuzzle()` and `collect()` (now tables by kind).
+  `fireWeapon()`, `clickInteract()`, `startEnding()`, `spawnDeep()`, `spawnCorruption()`, the
+  void tunnel and horror moment, `placeShop()`, `addExtraLife()`, the debug hall, `pollPad()`,
+  `hud()`, `renderHotbar()`, `renderCraft()`, and `makePuzzle()`, `collect()` and the archive
+  tabs (now tables by kind). The game logic has no long functions left.
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
 
@@ -54,10 +57,9 @@ Still to do, file by file:
 - Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
   1100 are left, most of them in drawing code.
 - Replace magic numbers with named constants that explain the value.
-- Split the remaining long functions: game logic such as `clickInteract()`, `startEnding()` and
-  `spawnDeep()`, the UI builders (`renderCraft()`, `hud()`,
-  `renderHotbar()`), and long lists of drawing cases (`buildIcons()`, `drawPhoto()`,
-  `drawDeepDeco()`, the decoration groups in `render.js`).
+- Split the remaining long functions, all of them drawing code: long lists of drawing cases
+  (`drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`, `drawRelic()`) and
+  single drawings such as `drawNpc()`, `drawDragon()` and `drawSky()`.
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
 variables with the same name are left alone, check that each file's global declarations and uses
