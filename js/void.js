@@ -1015,83 +1015,108 @@ function drawTentacle(tentacle) {
     ctx.fillRect(tx - 0.5, ty - 0.5, 1, 1);
   }
 }
+// A grabbed player is held this long unless they struggle free with this many presses.
+const TENTACLE_HOLD_STEPS = 300;
+const TENTACLE_STRUGGLES_TO_ESCAPE = 4;
+// While held, the player is hurt once every this many steps.
+const TENTACLE_SQUEEZE_STEPS = 120;
+// After letting go or being hit, a tentacle rests this long before reaching again.
+const TENTACLE_REST_AFTER_HOLD = 420;
+const TENTACLE_REST_AFTER_HIT = 300;
+
 function updateTentacles() {
   if (!player) return;
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2;
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
   for (const deco of decos) {
     if (deco.k !== 'tentacle' || deco.dead) continue;
-    const [bx, by] = tentBase(deco),
-      dist = Math.hypot(pcx - bx, pcy - by);
+    const [baseX, baseY] = tentBase(deco);
     if (deco.cd > 0) deco.cd--;
     if (deco.grab > 0) {
-      deco.grab--;
-      deco.held = (deco.held || 0) + 1;
-      if (deco.held % 120 === 0) {
-        player.inv = 0;
-        hurt(1, 'cTentacle');
-        player.vx = 0;
-        player.vy = 0;
-      }
-      deco.reach = Math.min(1, deco.reach + 0.05);
-      const tp = deco.tip || [bx, by];
-      player.x += (tp[0] - player.w / 2 - player.x) * 0.25;
-      player.y += (tp[1] - player.h / 2 - player.y) * 0.25;
-      player.vx = 0;
-      player.vy = 0;
-      player.climb = null;
-      if (frame % 20 === 0) shake = Math.max(shake, 2);
-      if (hit.jump || hit.dig || hit.mdig || hit.weapon) {
-        deco.struggle = (deco.struggle || 0) + 1;
-        particle(pcx, pcy, ['#3a0a1a', '#7a1a3a'], 4, 1.2, 14, 0.1, 1);
-      }
-      if (deco.grab <= 0 || deco.struggle >= 4 || player.dead) {
-        deco.grab = 0;
-        deco.struggle = 0;
-        deco.cd = 420;
-        player.vy = -2.5;
-        player.vx = (pcx < bx ? -1 : 1) * 2;
-        sfx.squish();
-      }
+      tentacleHold(deco, baseX, baseY, playerCenterX, playerCenterY);
       continue;
     }
-    const want =
-      deco.cd <= 0 &&
-      dist < deco.len * 2.6 + 12 &&
-      !player.dead &&
-      state === 'play' &&
-      hasLineOfSight(bx, by, pcx, pcy);
-    deco.reach = want ? Math.min(1, deco.reach + 0.025) : Math.max(0, deco.reach - 0.03);
-    if (want && deco.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper) sfx.whisper();
-    const tp = deco.tip;
-    if (
-      tp &&
-      !deco.weak &&
-      deco.reach > 0.6 &&
-      !(player.inv > 0) &&
-      Math.abs(tp[0] - pcx) < player.w / 2 + 3 &&
-      Math.abs(tp[1] - pcy) < player.h / 2 + 3 &&
-      !decos.some(o => o.k === 'tentacle' && o.grab > 0)
-    ) {
-      deco.grab = 300;
-      deco.held = 0;
-      deco.struggle = 0;
-      shake = Math.max(shake, 3);
-      sfx.chomp && sfx.chomp();
-      floatText(pcx, player.y - 10, LANG === 'fi' ? 'Rimpuile irti!' : 'Struggle free!', '#ff8a9a');
-    }
-    // a swing at the tentacle makes it flinch back
-    if (melee && tp && deco.reach > 0.2) {
-      const b = meleeBox(melee.side, melee.reach);
-      if (tp[0] > b.x && tp[0] < b.x + b.w && tp[1] > b.y && tp[1] < b.y + b.h) {
-        deco.reach = 0;
-        deco.cd = 300;
-        deco.grab = 0;
-        particle(tp[0], tp[1], ['#3a0a1a', '#7a1a3a', '#c86a8a'], 10, 1.6, 20, 0.1, 1);
-        sfx.squish();
-      }
-    }
+    tentacleReach(deco, baseX, baseY, playerCenterX, playerCenterY);
+    if (deco.tip && tentacleCanGrab(deco, playerCenterX, playerCenterY)) tentacleGrab(deco, playerCenterX);
+    if (melee && deco.tip && deco.reach > 0.2) tentacleFlinchIfHit(deco);
   }
+}
+// Holding the player: pull them to the tip and squeeze now and then, until they struggle free or
+// the hold runs out.
+function tentacleHold(deco, baseX, baseY, playerCenterX, playerCenterY) {
+  deco.grab--;
+  deco.held = (deco.held || 0) + 1;
+  if (deco.held % TENTACLE_SQUEEZE_STEPS === 0) {
+    player.inv = 0;
+    hurt(1, 'cTentacle');
+    player.vx = 0;
+    player.vy = 0;
+  }
+  deco.reach = Math.min(1, deco.reach + 0.05);
+  const [tipX, tipY] = deco.tip || [baseX, baseY];
+  player.x += (tipX - player.w / 2 - player.x) * 0.25;
+  player.y += (tipY - player.h / 2 - player.y) * 0.25;
+  player.vx = 0;
+  player.vy = 0;
+  player.climb = null;
+  if (frame % 20 === 0) shake = Math.max(shake, 2);
+  if (hit.jump || hit.dig || hit.mdig || hit.weapon) {
+    deco.struggle = (deco.struggle || 0) + 1;
+    particle(playerCenterX, playerCenterY, ['#3a0a1a', '#7a1a3a'], 4, 1.2, 14, 0.1, 1);
+  }
+  if (deco.grab <= 0 || deco.struggle >= TENTACLE_STRUGGLES_TO_ESCAPE || player.dead) {
+    deco.grab = 0;
+    deco.struggle = 0;
+    deco.cd = TENTACLE_REST_AFTER_HOLD;
+    player.vy = -2.5;
+    player.vx = (playerCenterX < baseX ? -1 : 1) * 2;
+    sfx.squish();
+  }
+}
+// Stretch towards a player it can see within reach, or curl back; whisper now and then.
+function tentacleReach(deco, baseX, baseY, playerCenterX, playerCenterY) {
+  const distance = Math.hypot(playerCenterX - baseX, playerCenterY - baseY);
+  const wantsPlayer =
+    deco.cd <= 0 &&
+    distance < deco.len * 2.6 + 12 &&
+    !player.dead &&
+    state === 'play' &&
+    hasLineOfSight(baseX, baseY, playerCenterX, playerCenterY);
+  deco.reach = wantsPlayer ? Math.min(1, deco.reach + 0.025) : Math.max(0, deco.reach - 0.03);
+  if (wantsPlayer && deco.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper)
+    sfx.whisper();
+}
+// A strong, stretched-out tentacle whose tip touches the player grabs them, unless the player is
+// briefly invulnerable or another tentacle already holds them.
+function tentacleCanGrab(deco, playerCenterX, playerCenterY) {
+  const [tipX, tipY] = deco.tip;
+  return (
+    !deco.weak &&
+    deco.reach > 0.6 &&
+    !(player.inv > 0) &&
+    Math.abs(tipX - playerCenterX) < player.w / 2 + 3 &&
+    Math.abs(tipY - playerCenterY) < player.h / 2 + 3 &&
+    !decos.some(other => other.k === 'tentacle' && other.grab > 0)
+  );
+}
+function tentacleGrab(deco, playerCenterX) {
+  deco.grab = TENTACLE_HOLD_STEPS;
+  deco.held = 0;
+  deco.struggle = 0;
+  shake = Math.max(shake, 3);
+  sfx.chomp && sfx.chomp();
+  floatText(playerCenterX, player.y - 10, inLanguage('Struggle free!', 'Rimpuile irti!'), '#ff8a9a');
+}
+// A swing that hits the tip makes the tentacle flinch back and rest.
+function tentacleFlinchIfHit(deco) {
+  const [tipX, tipY] = deco.tip,
+    swing = meleeBox(melee.side, melee.reach);
+  if (tipX <= swing.x || tipX >= swing.x + swing.w || tipY <= swing.y || tipY >= swing.y + swing.h) return;
+  deco.reach = 0;
+  deco.cd = TENTACLE_REST_AFTER_HIT;
+  deco.grab = 0;
+  particle(tipX, tipY, ['#3a0a1a', '#7a1a3a', '#c86a8a'], 10, 1.6, 20, 0.1, 1);
+  sfx.squish();
 }
 function drawStareEye(eye, x, y, big) {
   const s = big ? 2 : 1,
