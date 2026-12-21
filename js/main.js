@@ -14,11 +14,11 @@ function applyLang() {
     el.setAttribute('aria-label', txt);
     el.innerHTML = '';
     [...txt].forEach((c, i) => {
-      const sp = document.createElement('span');
-      sp.textContent = c === ' ' ? '\u00a0' : c;
-      sp.style.setProperty('--i', i);
-      sp.setAttribute('aria-hidden', 'true');
-      el.append(sp);
+      const element = document.createElement('span');
+      element.textContent = c === ' ' ? '\u00a0' : c;
+      element.style.setProperty('--i', i);
+      element.setAttribute('aria-hidden', 'true');
+      el.append(element);
     });
   });
   document
@@ -32,11 +32,13 @@ function applyLang() {
   if (openPanel === 'achv') renderAch();
   if (openPanel === 'wardrobe') renderWardrobe();
 }
-function setLang(l) {
-  LANG = l;
+function setLang(language) {
+  LANG = language;
   try {
-    localStorage.setItem('arkeol-lang', l);
-  } catch (e) {}
+    localStorage.setItem('arkeol-lang', language);
+  } catch (error) {
+    console.warn('Arkeol: could not save the language choice.', error);
+  }
   applyLang();
 }
 document.querySelectorAll('[data-lang]').forEach(b =>
@@ -49,16 +51,16 @@ document.querySelectorAll('[data-lang]').forEach(b =>
 /* =========================================================== loop */
 function step() {
   frame++;
-  updSurface();
+  updateSurface();
   if (state === 'play') {
     introInput();
     updatePlayer();
     updateWorld();
-    updTossed();
-    updSecrets();
-    updDeep();
-    updVoid();
-    updHorror();
+    updateTossed();
+    updateSecrets();
+    updateDeep();
+    updateVoid();
+    updateHorror();
     if (frame % 30 === 0) checkAch();
   } else if (state === 'dead') {
     player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
@@ -72,25 +74,25 @@ function step() {
   Music.tension += ((state === 'play' ? Music.target : 0) - Music.tension) * 0.01;
   for (const k in hit) hit[k] = false;
 }
-let last = performance.now(),
-  acc = 0;
+let lastFrameTime = performance.now(),
+  stepAccumulator = 0;
 function loop(now) {
-  acc += Math.min(100, now - last);
-  last = now;
+  stepAccumulator += Math.min(100, now - lastFrameTime);
+  lastFrameTime = now;
   const frozen =
     state === 'pause' || state === 'modal' || state === 'shop' || state === 'craft' || state === 'term';
   try {
     if (!frozen) {
-      while (acc >= 1000 / 60) {
+      while (stepAccumulator >= 1000 / 60) {
         step();
-        acc -= 1000 / 60;
+        stepAccumulator -= 1000 / 60;
       }
-    } else acc = 0;
+    } else stepAccumulator = 0;
     document.body.classList.toggle('inMenu', state === 'menu');
     render();
     if (player && state !== 'menu') hud();
   } catch (err) {
-    acc = 0;
+    stepAccumulator = 0;
     if (!loop.warned) {
       loop.warned = true;
       console.error(err);
@@ -99,7 +101,9 @@ function loop(now) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-    } catch (e) {}
+    } catch (resetError) {
+      // the canvas context itself may be what failed; the next frame tries again
+    }
   }
   requestAnimationFrame(loop);
 }
@@ -142,15 +146,15 @@ function toMenu() {
   Music.play('camp');
 }
 function updateBest() {
-  const rc = $('records');
+  const element = $('records');
   if (!store.runs) {
-    rc.hidden = true;
+    element.hidden = true;
     return;
   }
-  rc.hidden = false;
+  element.hidden = false;
   const it = (v, l) =>
     `<span class="rc"><b${v.length > 7 ? ' class="long"' : ''}>${escapeHtml(v)}</b><small>${escapeHtml(t(l))}</small></span>`;
-  rc.innerHTML =
+  element.innerHTML =
     it(store.best > 0 ? formatMoney(store.best) : '—', 'recBest') +
     it(store.bestDepth ? store.bestDepth + ' m' : '—', 'recDepth') +
     it(String(store.runs), 'recRuns');
@@ -217,7 +221,7 @@ function start(data) {
   $('toast').classList.remove('on');
   applyLang();
   cam.x = shaft.x * TILE_SIZE - viewWidth / 2;
-  cam.y = (surf ? surf.ground * TILE_SIZE : 0) - viewHeight * 0.45;
+  cam.y = (surface ? surface.ground * TILE_SIZE : 0) - viewHeight * 0.45;
   clampCam();
   if (data && data.alive && data.P) {
     newGame();
@@ -228,7 +232,7 @@ function start(data) {
     renderHotbar();
   }
   requestAnimationFrame(tt => {
-    last = tt;
+    lastFrameTime = tt;
     loop(tt);
   });
 }

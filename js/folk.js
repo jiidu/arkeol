@@ -24,34 +24,34 @@ sfx.tea = () => {
   setTimeout(() => tone(880, 0.35, 'sine', 0.035, 120), 140);
   setTimeout(() => noise(0.5, 0.03, 1800, 'bandpass'), 60);
 };
-function blip(v) {
+function speechBlip(v) {
   const f = v.p * (0.8 + Math.random() * 0.6);
   tone(f, 0.055, v.w, v.w === 'sawtooth' ? 0.014 : 0.024, (Math.random() - 0.45) * f * 0.7);
 }
-function typeInto(el, txt, vk, done) {
-  if (el._tw) clearInterval(el._tw);
-  const v = VOICE[vk] || VOICE.coffee;
+function typeInto(element, text, voiceKey, done) {
+  if (element._tw) clearInterval(element._tw);
+  const v = VOICE[voiceKey] || VOICE.coffee;
   let i = 0;
-  el.textContent = '';
-  el._tw = setInterval(() => {
-    const n = Math.min(txt.length, i + 2);
-    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(txt[k]) && k % 3 === 0) blip(v);
+  element.textContent = '';
+  element._tw = setInterval(() => {
+    const n = Math.min(text.length, i + 2);
+    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(text[k]) && k % 3 === 0) speechBlip(v);
     i = n;
-    el.textContent = txt.slice(0, i);
-    if (i >= txt.length) {
-      clearInterval(el._tw);
-      el._tw = 0;
+    element.textContent = text.slice(0, i);
+    if (i >= text.length) {
+      clearInterval(element._tw);
+      element._tw = 0;
       if (done) done();
     }
   }, 34);
 }
-function showTalk(name, txt, vk) {
-  const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
-  el.hidden = false;
+function showTalk(name, text, voiceKey) {
+  const element = $('talk');
+  element.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
+  element.hidden = false;
   clearTimeout(talkHideTimer);
-  typeInto(el.querySelector('span'), txt, vk, () => {
-    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
+  typeInto(element.querySelector('span'), text, voiceKey, () => {
+    talkHideTimer = setTimeout(() => (element.hidden = true), 2600 + text.length * 40);
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
@@ -60,7 +60,7 @@ function shopSay(txt) {
 }
 
 /* ================================================= more to say for everybody */
-const MORE = {
+const EXTRA_DIALOGUE = {
   coffeeOld: {
     en: [
       'Never trust anyone who drinks lukewarm coffee. Or a wolf. Wolves do not drink coffee at all.',
@@ -136,10 +136,10 @@ const MORE = {
     ],
   },
 };
-for (const k in MORE) {
+for (const k in EXTRA_DIALOGUE) {
   if (!NPC_TYPES[k]) continue;
-  NPC_TYPES[k].lines.en.push(...MORE[k].en);
-  NPC_TYPES[k].lines.fi.push(...MORE[k].fi);
+  NPC_TYPES[k].lines.en.push(...EXTRA_DIALOGUE[k].en);
+  NPC_TYPES[k].lines.fi.push(...EXTRA_DIALOGUE[k].fi);
 }
 REIJO.hi.en.push(
   "This one's from an Egyptian merchant. Well, from his bin.",
@@ -157,14 +157,14 @@ REIJO.hi.fi.push(
 );
 REIJO.buy.en.push('Lovely. Now you look like a proper scrap professional.');
 REIJO.buy.fi.push('Kaunista. Nyt näytät oikealta romuammattilaiselta.');
-SABU.hi.en.push(
+TRADER_LINES.hi.en.push(
   'The scarab rolls the sun across the sky. Sabu rolls prices. Both are ancient work.',
   'I have sold lamps to pharaohs and ropes to astronauts. You are somewhere in between.',
   'Do not mind the eyes on the walls. They only watch the shoplifters.',
   'Have you met the tea man? He gives tea away. For free. I do not understand him.',
   'Hilda the baker buys her honey from me. Her baklava is almost as old as my recipe.'
 );
-SABU.hi.fi.push(
+TRADER_LINES.hi.fi.push(
   'Skarabee vierittää aurinkoa taivaan halki. Sabu vierittää hintoja. Kumpikin on ikivanhaa työtä.',
   'Olen myynyt lamppuja faaraoille ja köysiä astronauteille. Sinä olet jossain siltä väliltä.',
   'Älä välitä seinien silmistä. Ne vahtivat vain varkaita.',
@@ -237,77 +237,77 @@ NPC_TYPES.stoic = {
     return '';
   },
 };
-function stoicTalk(n) {
-  const ready = !n.teaAt || frame - n.teaAt > 2400;
+function stoicTalk(npc) {
+  const ready = !npc.teaAt || frame - npc.teaAt > 2400;
   if (ready) {
-    n.teaAt = frame;
+    npc.teaAt = frame;
     player.maxHp = Math.max(player.maxHp, 3);
     player.hp = Math.max(player.hp, player.maxHp);
     player.poison = 0;
     player.cozy = 900;
     sfx.tea();
-    if (!n.gift) {
-      n.gift = true;
+    if (!npc.gift) {
+      npc.gift = true;
       store.stats.talks++;
       save();
       store.stats.teas = (store.stats.teas || 0) + 1;
     }
-    const L = tr(NPC_TYPES[n.type].tea);
-    const tl = L[(n.ti = (n.ti || 0) + 1) % L.length];
-    if (n.domain && !n.welcomed) {
-      n.welcomed = true;
+    const L = tr(NPC_TYPES[npc.type].tea);
+    const tl = L[(npc.ti = (npc.ti || 0) + 1) % L.length];
+    if (npc.domain && !npc.welcomed) {
+      npc.welcomed = true;
       return pickRandom(tr(DOMAIN_HELLO)) + ' ' + tl;
     }
     return tl;
   }
-  const ls = tr(NPC_TYPES[n.type].lines);
-  const l = ls[n.li % ls.length];
-  n.li++;
+  const ls = tr(NPC_TYPES[npc.type].lines);
+  const l = ls[npc.li % ls.length];
+  npc.li++;
   return l;
 }
 
 /* talking replaces the old one-liner: voices, the philosopher and the bakery */
-function talkTo(n) {
-  if (n.type === 'baker') {
-    if (!n.shop.greeted) {
-      n.shop.greeted = true;
+function talkTo(npc) {
+  if (npc.type === 'baker') {
+    if (!npc.shop.greeted) {
+      npc.shop.greeted = true;
     }
-    openShop(n.shop);
+    openShop(npc.shop);
     return;
   }
-  if (PEOPLE_TALK[n.type]) {
-    PEOPLE_TALK[n.type](n);
+  if (PEOPLE_TALK[npc.type]) {
+    PEOPLE_TALK[npc.type](npc);
     checkAch();
     return;
   }
-  const D = NPC_TYPES[n.type];
+  const D = NPC_TYPES[npc.type];
   let line;
-  if (n.type === 'stoic' || n.type === 'hippie') line = stoicTalk(n);
-  else if (!n.gift) {
-    n.gift = true;
+  if (npc.type === 'stoic' || npc.type === 'hippie') line = stoicTalk(npc);
+  else if (!npc.gift) {
+    npc.gift = true;
     line = D.gift();
-    if (n.type === 'coffee') {
+    if (npc.type === 'coffee') {
       player.mats.beans = (player.mats.beans || 0) + 2;
       setTimeout(() => floatText(player.x + 5, player.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
     }
     store.stats.talks++;
     save();
     const k =
-      n.type === 'knitter'
-        ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !wOwn(k)) || randomCosmetic()
+      npc.type === 'knitter'
+        ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !ownsWardrobeItem(k)) || randomCosmetic()
         : Math.random() < 0.4
           ? randomCosmetic()
           : null;
-    if (k) setTimeout(() => gainCosmetic(k, n.x, n.y - 24), 900);
+    if (k) setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 900);
   } else {
-    line = extraLine(n);
+    line = extraLine(npc);
     if (!line) {
       const ls = tr(D.lines);
-      line = ls[n.li % ls.length];
-      n.li++;
+      line = ls[npc.li % ls.length];
+      npc.li++;
     }
   }
-  showTalk(npcTitle(n), line, n.type);
+  showTalk(npcTitle(npc), line, npc.type);
   checkAch();
 }
 
@@ -559,12 +559,12 @@ const BAKE_ITEMS = [
   });
 })();
 function drawBakerPortrait(c) {
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   c.width = 32;
   c.height = 32;
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   p(0, 0, 32, 32, '#3a2418');
   p(4, 25, 24, 7, '#f3ead8');
@@ -583,10 +583,10 @@ function drawBakerPortrait(c) {
   p(22, 12, 2, 2, '#fff');
 }
 
-function spawnBakery(lv, H) {
-  const { ri, r, freeRect, protRect } = H;
-  if (inVoid || (!(DBG && DBG.bake) && (lv < 2 || r() > 0.4))) return;
-  for (let a = 0; a < 300; a++) {
+function spawnBakery(layer, gen) {
+  const { ri, r, freeRect, protRect } = gen;
+  if (inVoid || (!(debugOptions && debugOptions.bake) && (layer < 2 || r() > 0.4))) return;
+  for (let attempt = 0; attempt < 300; attempt++) {
     const w = 9,
       h = 5,
       x0 = ri(3, MAP_WIDTH - w - 3),
@@ -597,18 +597,19 @@ function spawnBakery(lv, H) {
     for (let y = y0; y < y0 + h; y++)
       for (let x = x0; x < x0 + w; x++) {
         const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-        grid[idx(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
+        grid[tileIndex(x, y)] = wall ? (y === y0 + h - 1 ? BRICK : DIRT) : AIR;
       }
-    for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[idx(x0 + dx, y0 + dy)] = AIR;
+    for (const dx of [0, w - 1]) for (const dy of [h - 3, h - 2]) grid[tileIndex(x0 + dx, y0 + dy)] = AIR;
     for (let k = 1; k <= 3; k++)
       for (const dy of [h - 3, h - 2]) {
         for (const xx of [x0 - k, x0 + w - 1 + k])
-          if (grid[idx(xx, y0 + dy)] !== BEDROCK && !prot[idx(xx, y0 + dy)]) grid[idx(xx, y0 + dy)] = AIR;
+          if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK && !protectedTiles[tileIndex(xx, y0 + dy)])
+            grid[tileIndex(xx, y0 + dy)] = AIR;
       }
     for (let k = 1; k <= 3; k++) {
       for (const xx of [x0 - k, x0 + w - 1 + k]) {
         const yy = y0 + h - 1;
-        if (grid[idx(xx, yy)] === AIR) grid[idx(xx, yy)] = STONE;
+        if (grid[tileIndex(xx, yy)] === AIR) grid[tileIndex(xx, yy)] = STONE;
       }
     }
     protRect(x0 - 4, y0 - 1, x0 + w + 3, y0 + h);
@@ -645,43 +646,43 @@ const FOLK_DRAW = {
       b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0,
       sip = n.anim % 420 < 50;
     // a flat stone seat and the teapot beside it
-    R(x - 7, y - 4, 14, 4, '#6a6c77');
-    R(x - 7, y - 4, 14, 1, '#8a8c96');
+    fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
+    fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
     const tx = x - f * 12;
-    R(tx - 3, y - 5, 7, 5, '#c8d8d0');
-    R(tx - 2, y - 6, 5, 1, '#a8c0b8');
-    R(tx - 1, y - 7, 3, 1, '#5a7a70');
-    R(tx + (f > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
-    R(tx + (f > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
-    R(tx - 3, y - 3, 7, 1, '#7a9a90');
+    fillRect(tx - 3, y - 5, 7, 5, '#c8d8d0');
+    fillRect(tx - 2, y - 6, 5, 1, '#a8c0b8');
+    fillRect(tx - 1, y - 7, 3, 1, '#5a7a70');
+    fillRect(tx + (f > 0 ? -5 : 4), y - 4, 2, 1, '#a8c0b8');
+    fillRect(tx + (f > 0 ? 4 : -4), y - 4, 1, 3, '#a8c0b8');
+    fillRect(tx - 3, y - 3, 7, 1, '#7a9a90');
     ctx.save();
     ctx.translate(x, y - 4);
     if (f < 0) ctx.scale(-1, 1);
     // robe, folded legs, sash
-    R(-5, -3, 11, 3, '#e8e0cc');
-    R(4, -3, 3, 3, '#d8d0bc');
-    R(5, 0, 3, 1, '#6b4426');
-    R(-4, -11 - b, 8, 8, '#efe8d6');
-    R(-4, -11 - b, 1, 8, '#d8d0bc');
-    R(-3, -10 - b, 2, 7, '#5a7aa8');
-    R(-1, -6 - b, 3, 1, '#5a7aa8');
+    fillRect(-5, -3, 11, 3, '#e8e0cc');
+    fillRect(4, -3, 3, 3, '#d8d0bc');
+    fillRect(5, 0, 3, 1, '#6b4426');
+    fillRect(-4, -11 - b, 8, 8, '#efe8d6');
+    fillRect(-4, -11 - b, 1, 8, '#d8d0bc');
+    fillRect(-3, -10 - b, 2, 7, '#5a7aa8');
+    fillRect(-1, -6 - b, 3, 1, '#5a7aa8');
     // head: bald, laurel, long grey beard, closed calm eyes
-    R(-3, -16 - b, 7, 5, '#d8a47a');
-    R(-3, -17 - b, 6, 1, '#d8a47a');
-    R(-4, -16 - b, 1, 2, '#5a8a3a');
-    R(3, -16 - b, 2, 1, '#5a8a3a');
-    R(-3, -17 - b, 1, 1, '#7aaa4a');
-    R(1, -17 - b, 2, 1, '#7aaa4a');
-    R(1, -14 - b, 2, 1, '#3a2a20');
-    R(-1, -12 - b, 6, 4, '#d8d4cc');
-    R(0, -8 - b, 4, 2, '#c8c4bc');
-    R(1, -6 - b, 2, 1, '#c8c4bc');
+    fillRect(-3, -16 - b, 7, 5, '#d8a47a');
+    fillRect(-3, -17 - b, 6, 1, '#d8a47a');
+    fillRect(-4, -16 - b, 1, 2, '#5a8a3a');
+    fillRect(3, -16 - b, 2, 1, '#5a8a3a');
+    fillRect(-3, -17 - b, 1, 1, '#7aaa4a');
+    fillRect(1, -17 - b, 2, 1, '#7aaa4a');
+    fillRect(1, -14 - b, 2, 1, '#3a2a20');
+    fillRect(-1, -12 - b, 6, 4, '#d8d4cc');
+    fillRect(0, -8 - b, 4, 2, '#c8c4bc');
+    fillRect(1, -6 - b, 2, 1, '#c8c4bc');
     // the cup: lifted to the lips now and then
     const cy = sip ? -13 : -7;
-    R(4, cy - b, 3, 3, '#f3ead8');
-    R(4, cy - b, 3, 1, '#c08a4a');
-    R(7, cy + 1 - b, 1, 1, '#f3ead8');
-    R(3, cy + 2 - b, 2, 2, '#d8a47a');
+    fillRect(4, cy - b, 3, 3, '#f3ead8');
+    fillRect(4, cy - b, 3, 1, '#c08a4a');
+    fillRect(7, cy + 1 - b, 1, 1, '#f3ead8');
+    fillRect(3, cy + 2 - b, 2, 2, '#d8a47a');
     ctx.restore();
   },
   baker(n) {
@@ -690,34 +691,34 @@ const FOLK_DRAW = {
       b = Math.sin(n.anim * 0.05) > 0.92 ? 1 : 0,
       roll = Math.sin(frame * 0.12) * 2;
     // counter with bread
-    R(x + 6, y - 8, 14, 8, '#8a5a34');
-    R(x + 6, y - 8, 14, 1, '#b07a48');
-    R(x + 8, y - 11, 5, 3, '#c8884a');
-    R(x + 9, y - 12, 3, 1, '#d8a05a');
-    R(x + 14, y - 10, 4, 2, '#d8b070');
-    R(x + 15, y - 11, 2, 1, '#e8c890');
+    fillRect(x + 6, y - 8, 14, 8, '#8a5a34');
+    fillRect(x + 6, y - 8, 14, 1, '#b07a48');
+    fillRect(x + 8, y - 11, 5, 3, '#c8884a');
+    fillRect(x + 9, y - 12, 3, 1, '#d8a05a');
+    fillRect(x + 14, y - 10, 4, 2, '#d8b070');
+    fillRect(x + 15, y - 11, 2, 1, '#e8c890');
     ctx.save();
     ctx.translate(x, y - 4);
-    R(-3, -3, 3, 3, '#4a3a48');
-    R(1, -3, 3, 3, '#4a3a48');
-    R(-4, 0, 4, 1, '#2a1e16');
-    R(1, 0, 4, 1, '#2a1e16');
-    R(-5, -11 - b, 10, 8, '#c86a6a');
-    R(-4, -11 - b, 8, 8, '#f3ead8');
-    R(-4, -11 - b, 8, 1, '#fff');
-    R(-3, -16 - b, 7, 5, '#ecc49a');
-    R(2, -14 - b, 1, 1, '#2a1a10');
-    R(-1, -14 - b, 1, 1, '#2a1a10');
-    R(-2, -13 - b, 1, 1, '#f0a0a0');
-    R(3, -13 - b, 1, 1, '#f0a0a0');
-    R(0, -12 - b, 2, 1, '#a04a3a');
-    R(-4, -17 - b, 9, 2, '#f3ead8');
-    R(-3, -22 - b, 7, 5, '#ffffff');
-    R(-4, -21 - b, 1, 3, '#f3ead8');
-    R(4, -21 - b, 1, 3, '#f3ead8');
-    R(4, -8 + roll * 0.3 - b, 7, 2, '#c8a070');
-    R(4, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
-    R(10, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
+    fillRect(-3, -3, 3, 3, '#4a3a48');
+    fillRect(1, -3, 3, 3, '#4a3a48');
+    fillRect(-4, 0, 4, 1, '#2a1e16');
+    fillRect(1, 0, 4, 1, '#2a1e16');
+    fillRect(-5, -11 - b, 10, 8, '#c86a6a');
+    fillRect(-4, -11 - b, 8, 8, '#f3ead8');
+    fillRect(-4, -11 - b, 8, 1, '#fff');
+    fillRect(-3, -16 - b, 7, 5, '#ecc49a');
+    fillRect(2, -14 - b, 1, 1, '#2a1a10');
+    fillRect(-1, -14 - b, 1, 1, '#2a1a10');
+    fillRect(-2, -13 - b, 1, 1, '#f0a0a0');
+    fillRect(3, -13 - b, 1, 1, '#f0a0a0');
+    fillRect(0, -12 - b, 2, 1, '#a04a3a');
+    fillRect(-4, -17 - b, 9, 2, '#f3ead8');
+    fillRect(-3, -22 - b, 7, 5, '#ffffff');
+    fillRect(-4, -21 - b, 1, 3, '#f3ead8');
+    fillRect(4, -21 - b, 1, 3, '#f3ead8');
+    fillRect(4, -8 + roll * 0.3 - b, 7, 2, '#c8a070');
+    fillRect(4, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
+    fillRect(10, -8 + roll * 0.3 - b, 1, 2, '#8a6a40');
     ctx.restore();
     if (frame % 30 === 0)
       parts.push({
@@ -733,37 +734,37 @@ const FOLK_DRAW = {
       });
   },
 };
-function drawFolkDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  if (drawTentDeco(d) || drawEraDeco(d) || drawPeopleDeco(d) || drawAtmosDeco(d)) return true;
-  if (d.k === 'vent') {
-    drawVent(d);
+function drawFolkDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  if (drawTentDeco(deco) || drawEraDeco(deco) || drawPeopleDeco(deco) || drawAtmosDeco(deco)) return true;
+  if (deco.k === 'vent') {
+    drawVent(deco);
     return true;
   }
-  if (d.k === 'goldhole') return drawGoldHole(d);
-  if (d.k === 'ddoor') {
-    drawDebugDoor(d);
+  if (deco.k === 'goldhole') return drawGoldHole(deco);
+  if (deco.k === 'ddoor') {
+    drawDebugDoor(deco);
     return true;
   }
-  if (d.k === 'oven') {
-    R(x - 2, y - 6, 22, 22, '#8a4a34');
+  if (deco.k === 'oven') {
+    fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
     ctx.fillStyle = '#9a5a3e';
     ctx.beginPath();
     ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
     ctx.fill();
-    R(x - 2, y + 2, 22, 14, '#9a5a3e');
-    for (let k = 0; k < 4; k++) R(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
-    for (let k = 0; k < 3; k++) R(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
-    R(x + 3, y + 5, 12, 9, '#1a0c08');
+    fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
+    for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
+    for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
+    fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
     const fl = Math.sin(frame * 0.25) * 0.6 + 0.8;
     ctx.fillStyle = `rgba(255,140,40,${0.7 * fl})`;
     ctx.fillRect(x + 4, y + 10, 10, 4);
     ctx.fillStyle = `rgba(255,220,120,${0.8 * fl})`;
     ctx.fillRect(x + 6, y + 12, 6, 2);
-    R(x + 5, y + 7, 8, 2, '#c8884a');
-    R(x + 6, y + 6, 6, 1, '#d8a05a');
-    R(x + 12, y - 14, 4, 8, '#6a3a28');
+    fillRect(x + 5, y + 7, 8, 2, '#c8884a');
+    fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
+    fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
     if (frame % 14 === 0)
       parts.push({
         x: x + 14,
@@ -778,15 +779,15 @@ function drawFolkDeco(d) {
       });
     return true;
   }
-  if (d.k === 'breadshelf') {
-    R(x, y + 9, 30, 2, '#6b4426');
-    R(x, y + 9, 30, 1, '#8a5a32');
-    R(x + 2, y + 5, 7, 4, '#c8884a');
-    R(x + 3, y + 4, 5, 1, '#d8a05a');
-    R(x + 11, y + 6, 5, 3, '#b06a30');
-    R(x + 18, y + 4, 4, 5, '#d8b070');
-    R(x + 23, y + 6, 6, 3, '#c07a34');
-    R(x + 24, y + 5, 4, 1, '#e0a454');
+  if (deco.k === 'breadshelf') {
+    fillRect(x, y + 9, 30, 2, '#6b4426');
+    fillRect(x, y + 9, 30, 1, '#8a5a32');
+    fillRect(x + 2, y + 5, 7, 4, '#c8884a');
+    fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
+    fillRect(x + 11, y + 6, 5, 3, '#b06a30');
+    fillRect(x + 18, y + 4, 4, 5, '#d8b070');
+    fillRect(x + 23, y + 6, 6, 3, '#c07a34');
+    fillRect(x + 24, y + 5, 4, 1, '#e0a454');
     ctx.font = '5px "Pixelify Sans", monospace';
     ctx.fillStyle = '#f3dfb0';
     ctx.textAlign = 'center';
@@ -794,11 +795,11 @@ function drawFolkDeco(d) {
     ctx.textAlign = 'left';
     return true;
   }
-  if (d.k === 'flourbag') {
-    R(x + 3, y + 7, 10, 9, '#e8e2d0');
-    R(x + 4, y + 6, 8, 1, '#d8d0bc');
-    R(x + 6, y + 5, 4, 1, '#c8a070');
-    R(x + 5, y + 10, 6, 3, '#c8b090');
+  if (deco.k === 'flourbag') {
+    fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
+    fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
+    fillRect(x + 6, y + 5, 4, 1, '#c8a070');
+    fillRect(x + 5, y + 10, 6, 3, '#c8b090');
     return true;
   }
   return false;
@@ -808,13 +809,13 @@ function folkLight(hole, glows) {
   atmosLight(hole, glows);
   bottomLight(hole, glows);
   peopleLight(hole, glows);
-  for (const d of decos)
-    if (d.k === 'oven') {
+  for (const deco of decos)
+    if (deco.k === 'oven') {
       const fl = 1 + Math.sin(frame * 0.25) * 0.06;
-      hole(d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * fl, 0.9);
-      glows.push([d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
+      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 8, 4.4 * TILE_SIZE * fl, 0.9);
+      glows.push([deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, 3 * TILE_SIZE, 'rgba(255,150,60,.25)']);
     }
-  for (const f of fishes) if (f.glow) glows.push([f.x, f.y, 10, 'rgba(120,240,220,.35)']);
+  for (const fish of fishes) if (fish.glow) glows.push([fish.x, fish.y, 10, 'rgba(120,240,220,.35)']);
   if (player && player.cozy > 0) {
     const k = Math.min(1, player.cozy / 120);
     hole(player.x + player.w / 2, player.y, (player.lampR + 3) * TILE_SIZE * k, 0.55 * k);
@@ -829,7 +830,7 @@ function folkOverlay() {
   ctx.fillStyle = `rgba(255,170,90,${0.55 * k})`;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.globalCompositeOperation = 'screen';
-  const g = ctx.createRadialGradient(
+  const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
     gameCanvas.height / 2,
     gameCanvas.height * 0.1,
@@ -837,9 +838,9 @@ function folkOverlay() {
     gameCanvas.height / 2,
     gameCanvas.height * 0.8
   );
-  g.addColorStop(0, `rgba(255,200,140,${0.16 * k})`);
-  g.addColorStop(1, `rgba(255,120,90,${0.05 * k})`);
-  ctx.fillStyle = g;
+  gradient.addColorStop(0, `rgba(255,200,140,${0.16 * k})`);
+  gradient.addColorStop(1, `rgba(255,120,90,${0.05 * k})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.restore();
 }
@@ -850,7 +851,7 @@ function spawnAmbientFish() {
   const cells = [];
   for (let y = 1; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++)
-      if (grid[idx(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
+      if (grid[tileIndex(x, y)] === WATER && (isWater(x - 1, y) || isWater(x + 1, y))) cells.push([x, y]);
   const n = cells.length < 4 ? 0 : Math.min(18, Math.max(1, Math.floor(cells.length / 6)));
   for (let k = 0; k < n; k++) {
     const [x, y] = cells[(Math.random() * cells.length) | 0];
@@ -870,69 +871,69 @@ function spawnAmbientFish() {
     });
   }
 }
-function updFish() {
+function updateFish() {
   if (!fishes.length) return;
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
-  for (const f of fishes) {
-    f.t++;
-    const tx = Math.floor(f.x / TILE_SIZE),
-      ty = Math.floor(f.y / TILE_SIZE);
+  for (const fish of fishes) {
+    fish.t++;
+    const tx = Math.floor(fish.x / TILE_SIZE),
+      ty = Math.floor(fish.y / TILE_SIZE);
     if (!isWater(tx, ty)) {
       if (isWater(tx, ty + 1)) {
-        f.y += 1.5;
+        fish.y += 1.5;
         continue;
       }
-      f.dead = true;
-      particle(f.x, f.y, f.c, 4, 1.2, 18, 0.2, 1);
+      fish.dead = true;
+      particle(fish.x, fish.y, fish.c, 4, 1.2, 18, 0.2, 1);
       continue;
     }
-    const d = Math.hypot(pcx - f.x, pcy - f.y),
-      scared = d < 2.6 * TILE_SIZE && player.inWater;
+    const distance = Math.hypot(pcx - fish.x, pcy - fish.y),
+      scared = distance < 2.6 * TILE_SIZE && player.inWater;
     if (scared) {
-      f.dir = f.x < pcx ? -1 : 1;
-      f.fast = 30;
+      fish.dir = fish.x < pcx ? -1 : 1;
+      fish.fast = 30;
     }
-    const sp = f.sp * (f.fast > 0 ? 3 : 1);
-    if (f.fast > 0) f.fast--;
-    const nx = f.x + f.dir * (sp + 3);
+    const sp = fish.sp * (fish.fast > 0 ? 3 : 1);
+    if (fish.fast > 0) fish.fast--;
+    const nx = fish.x + fish.dir * (sp + 3);
     if (!isWater(Math.floor(nx / TILE_SIZE), ty)) {
-      f.dir *= -1;
-    } else f.x += f.dir * sp;
-    if (f.t % 90 === 0 || (Math.abs(f.ty - f.y) < 0.5 && Math.random() < 0.01)) {
-      const cand = f.y + rand(-12, 12);
-      if (isWater(tx, Math.floor(cand / TILE_SIZE))) f.ty = cand;
+      fish.dir *= -1;
+    } else fish.x += fish.dir * sp;
+    if (fish.t % 90 === 0 || (Math.abs(fish.ty - fish.y) < 0.5 && Math.random() < 0.01)) {
+      const cand = fish.y + rand(-12, 12);
+      if (isWater(tx, Math.floor(cand / TILE_SIZE))) fish.ty = cand;
     }
-    f.y += (f.ty - f.y) * 0.02 + Math.sin(f.t * 0.08) * 0.05;
-    if (Math.random() < 0.002) f.dir *= -1;
+    fish.y += (fish.ty - fish.y) * 0.02 + Math.sin(fish.t * 0.08) * 0.05;
+    if (Math.random() < 0.002) fish.dir *= -1;
   }
-  fishes = fishes.filter(f => !f.dead);
+  fishes = fishes.filter(fish => !fish.dead);
 }
 function drawFish() {
-  for (const f of fishes) {
+  for (const fish of fishes) {
     if (
-      Math.abs(f.x - cam.x - viewWidth / 2) > viewWidth ||
-      Math.abs(f.y - cam.y - viewHeight / 2) > viewHeight
+      Math.abs(fish.x - cam.x - viewWidth / 2) > viewWidth ||
+      Math.abs(fish.y - cam.y - viewHeight / 2) > viewHeight
     )
       continue;
-    const x = Math.round(f.x),
-      y = Math.round(f.y),
-      w = Math.sin(f.t * (f.fast > 0 ? 0.6 : 0.25)),
-      L = f.len;
+    const x = Math.round(fish.x),
+      y = Math.round(fish.y),
+      w = Math.sin(fish.t * (fish.fast > 0 ? 0.6 : 0.25)),
+      L = fish.len;
     ctx.save();
     ctx.translate(x, y);
-    if (f.dir < 0) ctx.scale(-1, 1);
+    if (fish.dir < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = 0.85;
-    ctx.fillStyle = f.c;
+    ctx.fillStyle = fish.c;
     ctx.beginPath();
-    ctx.ellipse(0, 0, L * 0.6, f.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
+    ctx.ellipse(0, 0, L * 0.6, fish.kind === 'glow' ? 1 : 1.6, 0, 0, 7);
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(-L * 0.5, 0);
     ctx.lineTo(-L * 0.5 - 3, -1.6 + w);
     ctx.lineTo(-L * 0.5 - 3, 1.6 + w);
     ctx.fill();
-    if (f.kind === 'perch') {
+    if (fish.kind === 'perch') {
       ctx.fillStyle = '#4a6a3a';
       ctx.fillRect(-1, -1.5, 1, 3);
       ctx.fillRect(1, -1.5, 1, 3);
@@ -947,18 +948,18 @@ function drawFish() {
 }
 
 /* ================================================= per-frame */
-function updFolk() {
+function updateFolk() {
   if (!player) return;
   if (player.cozy > 0) player.cozy--;
-  if (frame % 20 === 0) updCraftTip();
-  for (const n of npcs) {
-    if (n.type !== 'stoic' || Math.abs(n.x - player.x) > viewWidth) continue;
+  if (frame % 20 === 0) updateCraftTip();
+  for (const npc of npcs) {
+    if (npc.type !== 'stoic' || Math.abs(npc.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
-      const f = n.face,
-        sip = n.anim % 420 < 50;
+      const f = npc.face,
+        sip = npc.anim % 420 < 50;
       parts.push({
-        x: n.x + f * (sip ? 6 : 6),
-        y: n.y - (sip ? 18 : 12),
+        x: npc.x + f * (sip ? 6 : 6),
+        y: npc.y - (sip ? 18 : 12),
         vx: rand(-0.1, 0.1),
         vy: -0.3,
         life: 45,
@@ -970,9 +971,9 @@ function updFolk() {
     }
     if (frame % 13 === 0)
       parts.push({
-        x: n.x - n.face * 12,
-        y: n.y - 12,
-        vx: -n.face * 0.15,
+        x: npc.x - npc.face * 12,
+        y: npc.y - 12,
+        vx: -npc.face * 0.15,
         vy: -0.25,
         life: 40,
         max: 40,
@@ -981,12 +982,12 @@ function updFolk() {
         sz: 1,
       });
   }
-  updFish();
-  updVents();
-  updPeople();
-  updDomain();
-  updTutorial();
-  updFireRest();
+  updateFish();
+  updateVents();
+  updatePeople();
+  updateDomain();
+  updateTutorial();
+  updateFireRest();
 }
 
 Object.assign(STR.en, {
@@ -1007,46 +1008,46 @@ Object.assign(STR.fi, {
 });
 
 /* ================================================= a small crafting reminder beside the hotbar */
-function updCraftTip() {
-  let el = $('craftTip');
-  if (!el) {
-    el = document.createElement('button');
-    el.id = 'craftTip';
-    el.type = 'button';
-    el.addEventListener('pointerdown', e => {
+function updateCraftTip() {
+  let element = $('craftTip');
+  if (!element) {
+    element = document.createElement('button');
+    element.id = 'craftTip';
+    element.type = 'button';
+    element.addEventListener('pointerdown', e => {
       e.stopPropagation();
       e.preventDefault();
       ensureAudio();
       if (state === 'play') openCraft();
     });
-    $('hud').appendChild(el);
+    $('hud').appendChild(element);
   }
   const hb = $('hotbar');
   if (!player || state !== 'play' || !hb || !hb.offsetParent) {
-    el.hidden = true;
+    element.hidden = true;
     return;
   }
-  el.hidden = false;
+  element.hidden = false;
   const at = nearStation(),
     ready = RECIPES.filter(
-      r =>
-        knowsRecipe(r.id) &&
-        Object.entries(r.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
-        (!r.station || at) &&
-        (r.meal || !r.ok || r.ok())
+      recipe =>
+        knowsRecipe(recipe.id) &&
+        Object.entries(recipe.need).every(([m, n]) => (player.mats[m] || 0) >= n) &&
+        (!recipe.station || at) &&
+        (recipe.meal || !recipe.ok || recipe.ok())
     ).length;
   if (!ready) {
-    el.hidden = true;
+    element.hidden = true;
     return;
   }
   const html = escapeHtml(isCoarsePointer ? t('craftHint').replace(' · Q', '') : t('craftHint'));
-  if (el._h !== html) {
-    el._h = html;
-    el.innerHTML = html;
+  if (element._h !== html) {
+    element._h = html;
+    element.innerHTML = html;
   }
-  el.classList.toggle('ready', ready > 0);
+  element.classList.toggle('ready', ready > 0);
   const r = hb.getBoundingClientRect(),
     hr = $('hud').getBoundingClientRect();
-  el.style.left = r.right - hr.left + (hb.children.length && r.width > 4 ? 40 : -60) + 'px';
-  el.style.top = r.bottom - hr.top - el.offsetHeight + 'px';
+  element.style.left = r.right - hr.left + (hb.children.length && r.width > 4 ? 40 : -60) + 'px';
+  element.style.top = r.bottom - hr.top - element.offsetHeight + 'px';
 }

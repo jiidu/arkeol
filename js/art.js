@@ -4,11 +4,11 @@
 */
 'use strict';
 /* =========================================================== textures */
-function tex(fn, seed) {
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d'),
-    id = g.createImageData(TILE_SIZE, TILE_SIZE),
-    r = mulberry32(seed);
+function makeTexture(fn, seed) {
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d'),
+    id = context.createImageData(TILE_SIZE, TILE_SIZE),
+    random = mulberry32(seed);
   const px = (x, y, col) => {
     x |= 0;
     y |= 0;
@@ -19,34 +19,34 @@ function tex(fn, seed) {
     id.data[i + 2] = col[2];
     id.data[i + 3] = 255;
   };
-  fn(px, r);
-  g.putImageData(id, 0, 0);
-  return c;
+  fn(px, random);
+  context.putImageData(id, 0, 0);
+  return canvas;
 }
-const vary = (c, r, a) => {
+const varyColor = (color, r, a) => {
   const d = (r() - 0.5) * 2 * a;
-  return [c[0] + d, c[1] + d, c[2] + d];
+  return [color[0] + d, color[1] + d, color[2] + d];
 };
-const add = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
+const brighten = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
 function stoneFill(px, r, base) {
-  for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(base, r, 8));
+  for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(base, r, 8));
   for (let k = 0; k < 6; k++) {
     const bx = r() * TILE_SIZE,
       by = r() * TILE_SIZE,
       dk = r() < 0.55 ? -15 : 11;
     for (let j = 0; j < 4; j++)
-      px(bx + ((r() * 3) | 0) - 1, by + ((r() * 3) | 0) - 1, vary(add(base, dk), r, 3));
+      px(bx + ((r() * 3) | 0) - 1, by + ((r() * 3) | 0) - 1, varyColor(brighten(base, dk), r, 3));
   }
   let cx = r() * TILE_SIZE,
     cy = r() * TILE_SIZE;
   for (let j = 0; j < 5; j++) {
-    px(cx, cy, add(base, -32));
+    px(cx, cy, brighten(base, -32));
     cx += r() < 0.6 ? 1 : 0;
     cy += r() < 0.5 ? 1 : 0;
   }
 }
-function cluster(px, r, cols, n) {
-  for (let k = 0; k < n; k++) {
+function cluster(px, r, cols, count) {
+  for (let k = 0; k < count; k++) {
     const cx = (2 + r() * 11) | 0,
       cy = (2 + r() * 11) | 0;
     px(cx, cy, cols[0]);
@@ -63,7 +63,7 @@ function brickFill(px, r, base, mortar) {
       const row = y >> 2,
         off = (row % 2) * 4;
       const m = y % 4 === 3 || (x + off) % 8 === 7;
-      px(x, y, m ? vary(mortar, r, 4) : vary(base, r, 7));
+      px(x, y, m ? varyColor(mortar, r, 4) : varyColor(base, r, 7));
     }
 }
 const STONE_C = [108, 110, 121],
@@ -71,10 +71,10 @@ const STONE_C = [108, 110, 121],
   BED_C = [40, 38, 46],
   SAND_C = [190, 152, 98],
   GRAN_C = [72, 68, 80];
-const TEX = [];
-TEX[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(DIRT_C, r, 7));
+const TILE_TEXTURES = [];
+TILE_TEXTURES[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(DIRT_C, r, 7));
     for (let k = 0; k < 22; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [92, 61, 37] : [140, 99, 63]);
     if (r() < 0.8) {
@@ -86,9 +86,11 @@ TEX[DIRT] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
     }
   }, 100 + v)
 );
-TEX[STONE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v => tex((px, r) => stoneFill(px, r, STONE_C), 200 + v));
-TEX[GOLD] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[STONE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => stoneFill(px, r, STONE_C), 200 + v)
+);
+TILE_TEXTURES[GOLD] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, STONE_C);
     cluster(
       px,
@@ -102,8 +104,8 @@ TEX[GOLD] = [0, 1, 2, 3].map(v =>
     );
   }, 300 + v)
 );
-TEX[DIAMOND] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[DIAMOND] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, [92, 94, 106]);
     cluster(
       px,
@@ -117,40 +119,40 @@ TEX[DIAMOND] = [0, 1, 2, 3].map(v =>
     );
   }, 400 + v)
 );
-TEX[BEDROCK] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[BEDROCK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y += 2)
       for (let x = 0; x < TILE_SIZE; x += 2) {
-        const c = r() < 0.2 ? [60, 56, 68] : r() < 0.3 ? [24, 22, 29] : vary(BED_C, r, 4);
+        const c = r() < 0.2 ? [60, 56, 68] : r() < 0.3 ? [24, 22, 29] : varyColor(BED_C, r, 4);
         px(x, y, c);
         px(x + 1, y, c);
         px(x, y + 1, c);
-        px(x + 1, y + 1, add(c, -4));
+        px(x + 1, y + 1, brighten(c, -4));
       }
   }, 500 + v)
 );
-TEX[PRESSURE_PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[PRESSURE_PLATE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, STONE_C);
-    for (let x = 2; x < 14; x++) px(x, 3, add(STONE_C, -17));
-    px(2, 1, add(STONE_C, -14));
-    px(2, 2, add(STONE_C, -14));
-    px(13, 1, add(STONE_C, -14));
-    px(13, 2, add(STONE_C, -14));
+    for (let x = 2; x < 14; x++) px(x, 3, brighten(STONE_C, -17));
+    px(2, 1, brighten(STONE_C, -14));
+    px(2, 2, brighten(STONE_C, -14));
+    px(13, 1, brighten(STONE_C, -14));
+    px(13, 2, brighten(STONE_C, -14));
   }, 200 + v)
 );
 function trapTex(dir) {
-  return tex(
+  return makeTexture(
     (px, r) => {
       const b = [86, 88, 98];
       stoneFill(px, r, b);
       for (let i = 0; i < TILE_SIZE; i++) {
-        px(i, 0, add(b, 18));
-        px(0, i, add(b, 14));
-        px(i, 15, add(b, -30));
-        px(15, i, add(b, -24));
+        px(i, 0, brighten(b, 18));
+        px(0, i, brighten(b, 14));
+        px(i, 15, brighten(b, -30));
+        px(15, i, brighten(b, -24));
       }
-      for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) px(x, y, add(b, -12));
+      for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) px(x, y, brighten(b, -12));
       px(6, 6, [30, 26, 28]);
       px(9, 6, [30, 26, 28]);
       px(7, 9, [30, 26, 28]);
@@ -161,11 +163,13 @@ function trapTex(dir) {
     600 + (dir > 0 ? 1 : 0)
   );
 }
-TEX[TRAP_LEFT] = [trapTex(-1)];
-TEX[TRAP_RIGHT] = [trapTex(1)];
-TEX[BRICK] = [0, 1, 2, 3].map(v => tex((px, r) => brickFill(px, r, SAND_C, [120, 92, 58]), 1000 + v));
-TEX[GLYPH] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[TRAP_LEFT] = [trapTex(-1)];
+TILE_TEXTURES[TRAP_RIGHT] = [trapTex(1)];
+TILE_TEXTURES[BRICK] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => brickFill(px, r, SAND_C, [120, 92, 58]), 1000 + v)
+);
+TILE_TEXTURES[GLYPH] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     brickFill(px, r, SAND_C, [120, 92, 58]);
     const d = [92, 66, 38];
     const G = [
@@ -236,8 +240,8 @@ TEX[GLYPH] = [0, 1, 2, 3].map(v =>
     for (const [x, y] of G) px(x, y, d);
   }, 1100 + v)
 );
-TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     brickFill(px, r, [168, 112, 74], [96, 62, 40]);
     if (v === 0)
       for (let x = 0; x < TILE_SIZE; x++) {
@@ -246,18 +250,18 @@ TEX[SHOP_WALL] = [0, 1, 2, 3].map(v =>
       }
   }, 1200 + v)
 );
-TEX[GRANITE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[GRANITE] = [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
+  makeTexture((px, r) => {
     stoneFill(px, r, GRAN_C);
     for (let k = 0; k < 14; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [150, 104, 112] : [34, 32, 40]);
     for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [200, 196, 206]);
   }, 1300 + v)
 );
-const BG0 = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+const BACKGROUND_TEXTURES = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     const b = [34, 27, 25];
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 4));
     for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [26, 20, 19]);
     for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, [29, 23, 21]);
   }, 700 + v)
@@ -266,45 +270,45 @@ const BG0 = [0, 1, 2, 3].map(v =>
 function biomeSet(dc, sc, gc, speck, seed) {
   return {
     [DIRT]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex((px, r) => {
-        for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(dc, r, 7));
+      makeTexture((px, r) => {
+        for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(dc, r, 7));
         for (let k = 0; k < 22; k++)
-          px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? add(dc, -24) : add(dc, 20));
+          px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? brighten(dc, -24) : brighten(dc, 20));
         for (let k = 0; k < 4; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
       }, seed + v)
     ),
-    [STONE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v => tex((px, r) => stoneFill(px, r, sc), seed + 10 + v)),
+    [STONE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v => makeTexture((px, r) => stoneFill(px, r, sc), seed + 10 + v)),
     [GRANITE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex(
+      makeTexture(
         (px, r) => {
           stoneFill(px, r, gc);
           for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, speck);
-          for (let k = 0; k < 8; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(gc, -30));
+          for (let k = 0; k < 8; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, brighten(gc, -30));
         },
         seed + 20 + v
       )
     ),
     [PRESSURE_PLATE]: [0, 1, 2, 3, 4, 5, 6, 7].map(v =>
-      tex(
+      makeTexture(
         (px, r) => {
           stoneFill(px, r, sc);
-          for (let x = 2; x < 14; x++) px(x, 3, add(sc, -17));
-          px(2, 1, add(sc, -14));
-          px(2, 2, add(sc, -14));
-          px(13, 1, add(sc, -14));
-          px(13, 2, add(sc, -14));
+          for (let x = 2; x < 14; x++) px(x, 3, brighten(sc, -17));
+          px(2, 1, brighten(sc, -14));
+          px(2, 2, brighten(sc, -14));
+          px(13, 1, brighten(sc, -14));
+          px(13, 2, brighten(sc, -14));
         },
         seed + 10 + v
       )
     ),
   };
 }
-const TEXB = {
+const BIOME_TILE_TEXTURES = {
   normal: {
-    [DIRT]: TEX[DIRT],
-    [STONE]: TEX[STONE],
-    [GRANITE]: TEX[GRANITE],
-    [PRESSURE_PLATE]: TEX[PRESSURE_PLATE],
+    [DIRT]: TILE_TEXTURES[DIRT],
+    [STONE]: TILE_TEXTURES[STONE],
+    [GRANITE]: TILE_TEXTURES[GRANITE],
+    [PRESSURE_PLATE]: TILE_TEXTURES[PRESSURE_PLATE],
   },
   hot: biomeSet([150, 76, 48], [98, 72, 68], [58, 40, 42], [255, 150, 60], 2000),
   cold: biomeSet([100, 98, 112], [122, 140, 162], [72, 86, 108], [236, 244, 255], 2100),
@@ -313,16 +317,16 @@ const TEXB = {
 };
 const bgSet = (b, seed) =>
   [0, 1, 2, 3].map(v =>
-    tex((px, r) => {
-      for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 4));
-      for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, add(b, -8));
-      for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, add(b, -5));
+    makeTexture((px, r) => {
+      for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 4));
+      for (let k = 0; k < 10; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, brighten(b, -8));
+      for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.5) px(x, (v * 5) % TILE_SIZE, brighten(b, -5));
     }, seed + v)
   );
-TEX[ICE] = [0, 1].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[ICE] = [0, 1].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary([168, 212, 238], r, 6));
+      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([168, 212, 238], r, 6));
     for (let k = 0; k < 3; k++) {
       let x = r() * TILE_SIZE,
         y = r() * TILE_SIZE;
@@ -335,13 +339,13 @@ TEX[ICE] = [0, 1].map(v =>
     for (let k = 0; k < 6; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [120, 170, 214]);
   }, 2200 + v)
 );
-TEX[VAULT] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[VAULT] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const edge = x === 0 || y === 0,
           dk = x === TILE_SIZE - 1 || y === TILE_SIZE - 1;
-        px(x, y, edge ? [92, 98, 110] : dk ? [30, 32, 40] : vary([58, 62, 72], r, 4));
+        px(x, y, edge ? [92, 98, 110] : dk ? [30, 32, 40] : varyColor([58, 62, 72], r, 4));
       }
     for (const [x, y] of [
       [2, 2],
@@ -355,11 +359,11 @@ TEX[VAULT] = [0, 1, 2, 3].map(v =>
     if (v === 1) for (let x = 4; x < 12; x++) px(x, 8, [44, 46, 56]);
   }, 1700 + v)
 );
-TEX[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
-        px(x, y, vary([74, 66, 52], r, 4));
+        px(x, y, varyColor([74, 66, 52], r, 4));
         if (x % 4 === 0) px(x, y, [44, 38, 30]);
       }
     for (let x = 0; x < TILE_SIZE; x++) {
@@ -373,10 +377,10 @@ TEX[VAULT_DOOR] = [0, 1, 2, 3].map(v =>
     px(8, 8, [140, 110, 40]);
   }, 1800 + v)
 );
-TEX[SAND] = [0, 1, 2, 3].map(v =>
-  tex((px, r) => {
+TILE_TEXTURES[SAND] = [0, 1, 2, 3].map(v =>
+  makeTexture((px, r) => {
     const b = [208, 184, 134];
-    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, vary(b, r, 6));
+    for (let y = 0; y < TILE_SIZE; y++) for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(b, r, 6));
     for (let k = 0; k < 26; k++)
       px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [182, 158, 110] : [228, 208, 160]);
     for (let k = 0; k < 4; k++) {
@@ -387,167 +391,169 @@ TEX[SAND] = [0, 1, 2, 3].map(v =>
     for (let x = 0; x < TILE_SIZE; x++) if (r() < 0.4) px(x, (v * 4 + 7) % TILE_SIZE, [196, 170, 122]);
   }, 3300 + v)
 );
-const SNOW = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 5),
-    g = c.getContext('2d'),
-    r = mulberry32(2300 + v);
+const SNOW_TEXTURES = [0, 1, 2, 3].map(v => {
+  const canvas = makeCanvas(TILE_SIZE, 5),
+    context = canvas.getContext('2d'),
+    random = mulberry32(2300 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 2 + ((r() * 3) | 0);
+    const h = 2 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#ffffff' : r() < 0.5 ? '#e6f0fa' : '#cfdcec';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#ffffff' : random() < 0.5 ? '#e6f0fa' : '#cfdcec';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
-const ASH = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 3),
-    g = c.getContext('2d'),
-    r = mulberry32(2400 + v);
+const ASH_TEXTURES = [0, 1, 2, 3].map(v => {
+  const canvas = makeCanvas(TILE_SIZE, 3),
+    context = canvas.getContext('2d'),
+    random = mulberry32(2400 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 1 + ((r() * 2) | 0);
+    const h = 1 + ((random() * 2) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = r() < 0.12 ? '#ff8a3a' : r() < 0.5 ? '#3a2620' : '#4a3028';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = random() < 0.12 ? '#ff8a3a' : random() < 0.5 ? '#3a2620' : '#4a3028';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
-const BGS = {
-  normal: BG0,
+const BIOME_BACKGROUNDS = {
+  normal: BACKGROUND_TEXTURES,
   hot: bgSet([46, 24, 20], 2500),
   cold: bgSet([24, 30, 42], 2600),
   moss: bgSet([22, 32, 20], 2900),
   shroom: bgSet([30, 22, 40], 3000),
 };
 const MOSSB = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 6),
-    g = c.getContext('2d'),
-    r = mulberry32(3100 + v);
+  const canvas = makeCanvas(TILE_SIZE, 6),
+    context = canvas.getContext('2d'),
+    random = mulberry32(3100 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 3 + ((r() * 3) | 0);
+    const h = 3 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#6aa63c' : r() < 0.5 ? '#4a7a2e' : '#3a6224';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#6aa63c' : random() < 0.5 ? '#4a7a2e' : '#3a6224';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
-const MYC = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 4),
-    g = c.getContext('2d'),
-    r = mulberry32(3200 + v);
+const MYCELIUM_TEXTURES = [0, 1, 2, 3].map(v => {
+  const canvas = makeCanvas(TILE_SIZE, 4),
+    context = canvas.getContext('2d'),
+    random = mulberry32(3200 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    if (r() < 0.6) {
-      g.fillStyle = r() < 0.5 ? '#d8c8f0' : '#a888d8';
-      g.fillRect(x, 0, 1, 1 + ((r() * 2) | 0));
+    if (random() < 0.6) {
+      context.fillStyle = random() < 0.5 ? '#d8c8f0' : '#a888d8';
+      context.fillRect(x, 0, 1, 1 + ((random() * 2) | 0));
     }
-    if (r() < 0.08) {
-      g.fillStyle = '#f0e0ff';
-      g.fillRect(x, 0, 1, 1);
+    if (random() < 0.08) {
+      context.fillStyle = '#f0e0ff';
+      context.fillRect(x, 0, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
-const BGB = [0, 1].map(v => tex((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v));
-const MOSS = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 4),
-    g = c.getContext('2d'),
-    r = mulberry32(800 + v);
+const BRICK_BACKGROUNDS = [0, 1].map(v =>
+  makeTexture((px, r) => brickFill(px, r, [70, 52, 34], [46, 34, 22]), 1400 + v)
+);
+const MOSS_TEXTURES = [0, 1, 2, 3].map(v => {
+  const canvas = makeCanvas(TILE_SIZE, 4),
+    context = canvas.getContext('2d'),
+    random = mulberry32(800 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 1 + ((r() * 3) | 0);
+    const h = 1 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#5d7a3a' : r() < 0.5 ? '#4a6230' : '#3e522a';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#5d7a3a' : random() < 0.5 ? '#4a6230' : '#3e522a';
+      context.fillRect(x, y, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const GRASS = [0, 1, 2, 3].map(v => {
-  const c = makeCanvas(TILE_SIZE, 6),
-    g = c.getContext('2d'),
-    r = mulberry32(850 + v);
+  const canvas = makeCanvas(TILE_SIZE, 6),
+    context = canvas.getContext('2d'),
+    random = mulberry32(850 + v);
   for (let x = 0; x < TILE_SIZE; x++) {
-    const h = 2 + ((r() * 3) | 0);
+    const h = 2 + ((random() * 3) | 0);
     for (let y = 0; y < h; y++) {
-      g.fillStyle = y === 0 ? '#8ab84a' : r() < 0.5 ? '#6a9a38' : '#4f7a2a';
-      g.fillRect(x, y, 1, 1);
+      context.fillStyle = y === 0 ? '#8ab84a' : random() < 0.5 ? '#6a9a38' : '#4f7a2a';
+      context.fillRect(x, y, 1, 1);
     }
-    if (r() < 0.3) {
-      g.fillStyle = '#9ac85a';
-      g.fillRect(x, 0, 1, 1);
+    if (random() < 0.3) {
+      context.fillStyle = '#9ac85a';
+      context.fillRect(x, 0, 1, 1);
     }
   }
-  return c;
+  return canvas;
 });
 const CRACK = [1, 2, 3].map(st => {
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d'),
-    r = mulberry32(900 + st);
-  g.fillStyle = 'rgba(10,8,10,.75)';
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d'),
+    random = mulberry32(900 + st);
+  context.fillStyle = 'rgba(10,8,10,.75)';
   for (let k = 0; k < st * 2; k++) {
     let x = 8,
       y = 8,
-      dx = r() < 0.5 ? -1 : 1,
-      dy = r() < 0.5 ? -1 : 1;
+      dx = random() < 0.5 ? -1 : 1,
+      dy = random() < 0.5 ? -1 : 1;
     for (let j = 0; j < 3 + st * 2; j++) {
-      g.fillRect(x, y, 1, 1);
-      x += r() < 0.6 ? dx : 0;
-      y += r() < 0.6 ? dy : 0;
+      context.fillRect(x, y, 1, 1);
+      x += random() < 0.6 ? dx : 0;
+      y += random() < 0.6 ? dy : 0;
     }
   }
-  return c;
+  return canvas;
 });
-const WEB = [null, 1, 2, 3].map(v => {
+const WEB_TEXTURES = [null, 1, 2, 3].map(v => {
   if (!v) return null;
-  const c = makeCanvas(TILE_SIZE, TILE_SIZE),
-    g = c.getContext('2d');
-  g.strokeStyle = 'rgba(230,232,240,.55)';
-  g.lineWidth = 0.6;
+  const canvas = makeCanvas(TILE_SIZE, TILE_SIZE),
+    context = canvas.getContext('2d');
+  context.strokeStyle = 'rgba(230,232,240,.55)';
+  context.lineWidth = 0.6;
   const ox = v === 2 ? TILE_SIZE : 0,
     oy = 0;
   if (v === 3) {
     for (let i = 0; i < 5; i++) {
-      g.beginPath();
-      g.moveTo(i * 4, 0);
-      g.quadraticCurveTo(8, 10, 16 - i * 4, 0);
-      g.stroke();
+      context.beginPath();
+      context.moveTo(i * 4, 0);
+      context.quadraticCurveTo(8, 10, 16 - i * 4, 0);
+      context.stroke();
     }
-    g.beginPath();
-    g.moveTo(0, 4);
-    g.quadraticCurveTo(8, 14, 16, 4);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(8, 0);
-    g.lineTo(8, 12);
-    g.stroke();
-    return c;
+    context.beginPath();
+    context.moveTo(0, 4);
+    context.quadraticCurveTo(8, 14, 16, 4);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(8, 0);
+    context.lineTo(8, 12);
+    context.stroke();
+    return canvas;
   }
-  for (let a = 0; a < 5; a++) {
-    const ang = (v === 1 ? 0 : Math.PI / 2) + (a * Math.PI) / 8;
-    g.beginPath();
-    g.moveTo(ox, oy);
-    g.lineTo(ox + Math.cos(ang) * 17, oy + Math.sin(ang) * 17);
-    g.stroke();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const ang = (v === 1 ? 0 : Math.PI / 2) + (attempt * Math.PI) / 8;
+    context.beginPath();
+    context.moveTo(ox, oy);
+    context.lineTo(ox + Math.cos(ang) * 17, oy + Math.sin(ang) * 17);
+    context.stroke();
   }
   for (let rr = 4; rr <= 16; rr += 4) {
-    g.beginPath();
-    g.arc(ox, oy, rr, v === 1 ? 0 : Math.PI / 2, v === 1 ? Math.PI / 2 : Math.PI);
-    g.stroke();
+    context.beginPath();
+    context.arc(ox, oy, rr, v === 1 ? 0 : Math.PI / 2, v === 1 ? Math.PI / 2 : Math.PI);
+    context.stroke();
   }
-  return c;
+  return canvas;
 });
 
 /* =========================================================== icons */
 function pixIcon(fn, n = 16) {
-  const c = makeCanvas(n, n),
-    g = c.getContext('2d');
+  const canvas = makeCanvas(n, n),
+    context = canvas.getContext('2d');
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
-  fn(p, g);
-  return c.toDataURL();
+  fn(p, context);
+  return canvas.toDataURL();
 }
 const ICON = {};
 (function buildIcons() {

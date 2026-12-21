@@ -6,8 +6,8 @@
 */
 'use strict';
 /* ================================================= the sunken desert */
-TEXB.desert = biomeSet([164, 124, 76], [150, 122, 86], [120, 90, 60], [230, 200, 140], 4100);
-BGS.desert = bgSet([58, 42, 26], 4200);
+BIOME_TILE_TEXTURES.desert = biomeSet([164, 124, 76], [150, 122, 86], [120, 90, 60], [230, 200, 140], 4100);
+BIOME_BACKGROUNDS.desert = bgSet([58, 42, 26], 4200);
 TRACKSETS.desert = ['desert', 'desert2'];
 Object.assign(STR.en, { b_desert: 'Sunken desert' });
 Object.assign(STR.fi, { b_desert: 'Hautautunut aavikko' });
@@ -16,19 +16,19 @@ BIOPAL.desert = [
   [190, 150, 96],
   [244, 214, 150],
 ];
-function spawnDesertDecor(H) {
+function spawnDesertDecor(gen) {
   if (biome !== 'desert' || inVoid) return;
-  const { ri } = H;
+  const { ri } = gen;
   let c = 0;
-  for (let a = 0; a < 1200 && c < 14; a++) {
+  for (let attempt = 0; attempt < 1200 && c < 14; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(4, MAP_HEIGHT - 3);
     if (
-      grid[idx(x, y)] !== AIR ||
-      prot[idx(x, y)] ||
+      grid[tileIndex(x, y)] !== AIR ||
+      protectedTiles[tileIndex(x, y)] ||
       !isSolid(x, y + 1) ||
       isWater(x, y) ||
-      decos.some(d => d.tx === x && d.ty === y)
+      decos.some(deco => deco.tx === x && deco.ty === y)
     )
       continue;
     decos.push({
@@ -44,82 +44,82 @@ function spawnDesertDecor(H) {
 }
 
 /* ================================================= caravan, camel, cactus and other props */
-function drawAtmosDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  switch (d.k) {
+function drawAtmosDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  switch (deco.k) {
     case 'cactus': {
       const g = '#4f8a4a',
         l = '#6aaa5a';
-      R(x + 6, y + 3, 4, 13, g);
-      R(x + 7, y + 3, 1, 13, l);
+      fillRect(x + 6, y + 3, 4, 13, g);
+      fillRect(x + 7, y + 3, 1, 13, l);
       if (v % 2 === 0) {
-        R(x + 2, y + 7, 4, 2, g);
-        R(x + 2, y + 4, 2, 4, g);
+        fillRect(x + 2, y + 7, 4, 2, g);
+        fillRect(x + 2, y + 4, 2, 4, g);
       } else {
-        R(x + 10, y + 8, 4, 2, g);
-        R(x + 12, y + 5, 2, 4, g);
+        fillRect(x + 10, y + 8, 4, 2, g);
+        fillRect(x + 12, y + 5, 2, 4, g);
       }
       if (v === 3) {
-        R(x + 7, y + 2, 2, 1, '#ff7aa0');
+        fillRect(x + 7, y + 2, 2, 1, '#ff7aa0');
       }
-      for (let k = 0; k < 4; k++) R(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
+      for (let k = 0; k < 4; k++) fillRect(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
       return true;
     }
     case 'skullsand': {
-      R(x + 4, y + 11, 8, 5, '#e8e0cc');
-      R(x + 5, y + 12, 2, 2, '#2a2016');
-      R(x + 9, y + 12, 2, 2, '#2a2016');
-      R(x + 2, y + 15, 12, 1, '#c8a870');
+      fillRect(x + 4, y + 11, 8, 5, '#e8e0cc');
+      fillRect(x + 5, y + 12, 2, 2, '#2a2016');
+      fillRect(x + 9, y + 12, 2, 2, '#2a2016');
+      fillRect(x + 2, y + 15, 12, 1, '#c8a870');
       return true;
     }
     case 'caravan': {
-      R(x - 6, y - 14, 40, 22, '#e8dcc0');
+      fillRect(x - 6, y - 14, 40, 22, '#e8dcc0');
       ctx.fillStyle = '#e8dcc0';
       ctx.beginPath();
       ctx.ellipse(x + 14, y - 14, 20, 9, 0, Math.PI, 0);
       ctx.fill();
-      for (let k = 0; k < 5; k++) R(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
-      R(x - 6, y + 6, 40, 4, '#7a4a24');
-      R(x - 6, y + 6, 40, 1, '#9a6a3a');
+      for (let k = 0; k < 5; k++) fillRect(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
+      fillRect(x - 6, y + 6, 40, 4, '#7a4a24');
+      fillRect(x - 6, y + 6, 40, 1, '#9a6a3a');
       for (const wx of [x - 1, x + 27]) {
         ctx.fillStyle = '#5a3a1a';
         ctx.beginPath();
         ctx.arc(wx, y + 12, 4, 0, 7);
         ctx.fill();
-        R(wx - 0.5, y + 8, 1, 8, '#3a2410');
-        R(wx - 4, y + 11.5, 8, 1, '#3a2410');
+        fillRect(wx - 0.5, y + 8, 1, 8, '#3a2410');
+        fillRect(wx - 4, y + 11.5, 8, 1, '#3a2410');
       }
-      R(x + 6, y - 6, 10, 10, '#2a1e14');
-      R(x + 7, y - 5, 8, 8, '#c86a3a');
-      R(x + 10, y - 5, 2, 8, '#e0b040');
-      R(x + 20, y - 4, 8, 4, '#3d5fb8');
-      R(x + 34, y + 4, 8, 1, '#7a4a24');
+      fillRect(x + 6, y - 6, 10, 10, '#2a1e14');
+      fillRect(x + 7, y - 5, 8, 8, '#c86a3a');
+      fillRect(x + 10, y - 5, 2, 8, '#e0b040');
+      fillRect(x + 20, y - 4, 8, 4, '#3d5fb8');
+      fillRect(x + 34, y + 4, 8, 1, '#7a4a24');
       return true;
     }
     case 'camel': {
       const ch = (frame >> 4) % 2,
         b = Math.sin(frame * 0.04) * 0.5;
-      R(x - 6, y + 3, 18, 7, '#c89a5a');
-      R(x - 3, y - 1 + b, 6, 4, '#c89a5a');
-      R(x + 5, y, 5, 4, '#c89a5a');
-      R(x + 11, y - 5, 3, 9, '#c89a5a');
-      R(x + 11, y - 8, 6, 4, '#c89a5a');
-      R(x + 16, y - 6 + ch, 2, 1, '#8a6a3a');
-      R(x + 14, y - 7, 1, 1, '#2a1e14');
-      for (const lx of [-5, -1, 5, 9]) R(x + lx, y + 10, 2, 6, '#a87a40');
-      R(x - 8, y + 4, 2, 4, '#a87a40');
-      R(x - 2, y + 2, 10, 2, '#c0392b');
-      R(x, y + 2, 2, 3, '#e0b040');
+      fillRect(x - 6, y + 3, 18, 7, '#c89a5a');
+      fillRect(x - 3, y - 1 + b, 6, 4, '#c89a5a');
+      fillRect(x + 5, y, 5, 4, '#c89a5a');
+      fillRect(x + 11, y - 5, 3, 9, '#c89a5a');
+      fillRect(x + 11, y - 8, 6, 4, '#c89a5a');
+      fillRect(x + 16, y - 6 + ch, 2, 1, '#8a6a3a');
+      fillRect(x + 14, y - 7, 1, 1, '#2a1e14');
+      for (const lx of [-5, -1, 5, 9]) fillRect(x + lx, y + 10, 2, 6, '#a87a40');
+      fillRect(x - 8, y + 4, 2, 4, '#a87a40');
+      fillRect(x - 2, y + 2, 10, 2, '#c0392b');
+      fillRect(x, y + 2, 2, 3, '#e0b040');
       return true;
     }
     case 'lanternpost': {
-      R(x + 7, y - 8, 2, 24, '#5a3a22');
-      R(x + 4, y - 8, 8, 1, '#5a3a22');
-      const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + d.tx);
-      R(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
-      R(x + 3, y - 7, 3, 1, '#3a3236');
+      fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
+      fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
+      const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
+      fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
+      fillRect(x + 3, y - 7, 3, 1, '#3a3236');
       return true;
     }
     case 'amphora':
@@ -128,16 +128,16 @@ function drawAtmosDeco(d) {
   return false;
 }
 function atmosLight(hole, glows) {
-  for (const d of decos) {
-    if (d.k === 'lanternpost') {
-      hole(d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 2.6 * TILE_SIZE, 0.7);
-      glows.push([d.tx * TILE_SIZE + 5, d.ty * TILE_SIZE - 5, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
+  for (const deco of decos) {
+    if (deco.k === 'lanternpost') {
+      hole(deco.tx * TILE_SIZE + 5, deco.ty * TILE_SIZE - 5, 2.6 * TILE_SIZE, 0.7);
+      glows.push([deco.tx * TILE_SIZE + 5, deco.ty * TILE_SIZE - 5, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
     }
   }
 }
 
 /* ================================================= fog, ground mist and dust in the air */
-const FOGC = {
+const FOG_COLORS = {
   normal: '205,190,165',
   hot: '255,150,90',
   cold: '205,225,255',
@@ -168,43 +168,43 @@ function seedAtmos() {
     dust.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.9, ph: Math.random() * 9 });
 }
 function drawAtmos(x0, x1, y0, y1) {
-  if (state === 'menu' && !surf) return;
+  if (state === 'menu' && !surface) return;
   const key = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
   if (key !== fogSeedLv) seedAtmos();
-  const C = FOGC[biome] || FOGC.normal,
+  const C = FOG_COLORS[biome] || FOG_COLORS.normal,
     deep = Math.min(1, level / 10),
     pcx = player ? player.x + player.w / 2 : 0,
     pcy = player ? player.y + player.h / 2 : 0;
   // drifting fog banks
-  for (const f of fogs) {
-    f.x += f.vx;
-    if (f.x < -f.r) f.x = MAP_WIDTH * TILE_SIZE + f.r;
-    if (f.x > MAP_WIDTH * TILE_SIZE + f.r) f.x = -f.r;
-    const fy = f.y + Math.sin(frame * 0.004 + f.ph) * 10;
+  for (const fog of fogs) {
+    fog.x += fog.vx;
+    if (fog.x < -fog.r) fog.x = MAP_WIDTH * TILE_SIZE + fog.r;
+    if (fog.x > MAP_WIDTH * TILE_SIZE + fog.r) fog.x = -fog.r;
+    const fy = fog.y + Math.sin(frame * 0.004 + fog.ph) * 10;
     if (
-      f.x + f.r < cam.x ||
-      f.x - f.r > cam.x + viewWidth ||
-      fy + f.r < cam.y ||
-      fy - f.r > cam.y + viewHeight
+      fog.x + fog.r < cam.x ||
+      fog.x - fog.r > cam.x + viewWidth ||
+      fy + fog.r < cam.y ||
+      fy - fog.r > cam.y + viewHeight
     )
       continue;
     const a =
-      f.a *
+      fog.a *
       (0.6 + deep * 0.6) *
-      (0.8 + 0.2 * Math.sin(frame * 0.01 + f.ph)) *
+      (0.8 + 0.2 * Math.sin(frame * 0.01 + fog.ph)) *
       (biome === 'desert' || biome === 'cold' ? 0.6 : 1);
-    const g = ctx.createRadialGradient(f.x, fy, 0, f.x, fy, f.r);
-    g.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
-    g.addColorStop(1, `rgba(${C},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(f.x - f.r, fy - f.r * 0.6, f.r * 2, f.r * 1.2);
+    const gradient = ctx.createRadialGradient(fog.x, fy, 0, fog.x, fy, fog.r);
+    gradient.addColorStop(0, `rgba(${C},${a.toFixed(3)})`);
+    gradient.addColorStop(1, `rgba(${C},0)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(fog.x - fog.r, fy - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
   }
   // low mist that hugs the floors
   if (!inTent) {
     const t = frame * 0.02;
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
-        if (grid[idx(x, y)] !== AIR || !isSolid(x, y + 1) || skyA[idx(x, y)]) continue;
+        if (grid[tileIndex(x, y)] !== AIR || !isSolid(x, y + 1) || openSkyTiles[tileIndex(x, y)]) continue;
         const a = (0.05 + 0.04 * Math.sin(t + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
         ctx.fillStyle = `rgba(${C},${a.toFixed(3)})`;
         ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
@@ -220,15 +220,15 @@ function drawAtmos(x0, x1, y0, y1) {
           viewWidth) %
           viewWidth),
       wy = cam.y + ((((m.y * viewHeight + frame * 0.05 * m.z) % viewHeight) + viewHeight) % viewHeight);
-    const d = Math.hypot(wx - pcx, wy - pcy),
-      lit = Math.max(0, 1 - d / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
-    if (lit <= 0.02 && !surf) continue;
+    const distance = Math.hypot(wx - pcx, wy - pcy),
+      lit = Math.max(0, 1 - distance / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
+    if (lit <= 0.02 && !surface) continue;
     const a = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + m.ph));
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${a.toFixed(2)})`;
     ctx.fillRect(wx, wy, m.z > 1 ? 1.5 : 1, m.z > 1 ? 1.5 : 1);
   }
   // now and then a little dust trickles from the ceiling
-  if (!surf && !inTent && frame % 40 === 0 && player) {
+  if (!surface && !inTent && frame % 40 === 0 && player) {
     const tx = Math.floor((pcx + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
       ty = Math.floor((pcy - rand(20, viewHeight / 2)) / TILE_SIZE);
     if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
@@ -383,7 +383,7 @@ REIJO.no = {
     'Vähän jää vajjaaksi. Tule takas ku taskut on täyvemmät. Ei kiirettä.',
   ],
 };
-SABU.no = {
+TRADER_LINES.no = {
   en: [
     'Your pockets are lighter than your judgement.',
     'Come back later. The goods will wait, and so will I.',

@@ -33,12 +33,12 @@ const held = {},
   hit = {};
 let useSrc = 'key';
 const mouse = { x: 0, y: 0, seen: false, inside: false };
-function press(a) {
-  if (!held[a]) hit[a] = true;
-  held[a] = true;
+function press(action) {
+  if (!held[action]) hit[action] = true;
+  held[action] = true;
 }
-function release(a) {
-  held[a] = false;
+function release(action) {
+  held[action] = false;
 }
 function releaseAll() {
   for (const k in held) held[k] = false;
@@ -196,7 +196,9 @@ document.querySelectorAll('#touch button').forEach(b => {
     e.preventDefault();
     try {
       b.setPointerCapture(e.pointerId);
-    } catch (_) {}
+    } catch (error) {
+      // the pointer can already be gone (released or cancelled); the press still counts
+    }
     if (a === 'use') useSrc = 'key';
     press(a);
     b.classList.add('on');

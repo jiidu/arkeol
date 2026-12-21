@@ -4,7 +4,7 @@
 */
 'use strict';
 /* =========================================================== achievements */
-const ACH = [
+const ACHIEVEMENTS = [
   {
     id: 'first_gold',
     n: { en: 'First Nugget', fi: 'Ensimmäinen hippu' },
@@ -190,16 +190,16 @@ const ACH = [
 ];
 function unlock(id) {
   if (store.ach[id]) return;
-  const a = ACH.find(a => a.id === id);
+  const a = ACHIEVEMENTS.find(achievement => achievement.id === id);
   if (!a) return;
   store.ach[id] = Date.now();
   save();
   sfx.ach();
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 4200);
 }
 function checkAch() {
   const s = store.stats;
@@ -221,7 +221,8 @@ function checkAch() {
   if (s.talks >= 5) unlock('talk5');
   if (papers >= 5) unlock('paper5');
   if (photos >= PHOTOS.length) unlock('photos');
-  if (Object.keys(store.relics).filter(k => RELICS.some(r => r.id === k)).length >= 3) unlock('relic3');
+  if (Object.keys(store.relics).filter(k => RELICS.some(relic => relic.id === k)).length >= 3)
+    unlock('relic3');
 }
 
 /* =========================================================== screens */
@@ -308,75 +309,77 @@ function renderArchive(tab) {
   document
     .querySelectorAll('.tab')
     .forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  const g = $('archGrid');
-  g.innerHTML = '';
+  const element = $('archGrid');
+  element.innerHTML = '';
   $('archProg').textContent = t(
     'archProg',
     loreCount('p'),
     PAPERS.length,
     loreCount('f'),
     PHOTOS.length,
-    RELICS.filter(r => store.relics[r.id]).length,
+    RELICS.filter(relic => store.relics[relic.id]).length,
     RELICS.length
   );
   const mkItem = (found, title, sub, onOpen, canvasFn) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'aitem' + (found ? '' : ' lock');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'aitem' + (found ? '' : ' lock');
     if (canvasFn && found) {
-      const c = document.createElement('canvas');
-      canvasFn(c);
-      b.appendChild(c);
+      const canvas = document.createElement('canvas');
+      canvasFn(canvas);
+      button.appendChild(canvas);
     }
     const ti = document.createElement('b');
     ti.textContent = found ? title : '???';
     const s = document.createElement('span');
     s.textContent = found ? sub : t('notFound');
-    b.append(ti, s);
-    if (found) b.addEventListener('click', onOpen);
-    else b.disabled = true;
-    g.appendChild(b);
+    button.append(ti, s);
+    if (found) button.addEventListener('click', onOpen);
+    else button.disabled = true;
+    element.appendChild(button);
   };
   if (tab === 'papers')
-    PAPERS.forEach((p, i) =>
-      mkItem(store.lore['p' + i], tr(p.who), tr(p.body).split('\n')[0].slice(0, 40) + '…', () => showPaper(i))
+    PAPERS.forEach((paper, i) =>
+      mkItem(store.lore['p' + i], tr(paper.who), tr(paper.body).split('\n')[0].slice(0, 40) + '…', () =>
+        showPaper(i)
+      )
     );
   if (tab === 'photos')
-    PHOTOS.forEach((p, i) =>
+    PHOTOS.forEach((photo, i) =>
       mkItem(
         store.lore['f' + i],
-        tr(p.cap),
+        tr(photo.cap),
         t('photo'),
         () => showPhoto(i),
-        c => drawPhoto(p.draw, c)
+        c => drawPhoto(photo.draw, c)
       )
     );
   if (tab === 'items')
-    ITEMS.forEach(it => {
-      const n = store.items[it.id] || 0;
-      mkItem(n > 0, tr(it.n), `${tr(RARITY[it.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
+    ITEMS.forEach(item => {
+      const n = store.items[item.id] || 0;
+      mkItem(n > 0, tr(item.n), `${tr(RARITY[item.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
       const last = $('archGrid').lastChild;
       if (n > 0) {
-        last.style.setProperty('--rc', RARITY[it.r].c);
+        last.style.setProperty('--rc', RARITY[item.r].c);
         last.classList.add('rar');
       }
     });
   if (tab === 'relics')
-    RELICS.forEach(r =>
+    RELICS.forEach(relic =>
       mkItem(
-        store.relics[r.id],
-        tr(r.name),
-        `${tr(ERA)} · ${formatMoney(r.value)}`,
-        () => showRelic(r),
-        c => drawRelic(r.id, c)
+        store.relics[relic.id],
+        tr(relic.name),
+        `${tr(ERA)} · ${formatMoney(relic.value)}`,
+        () => showRelic(relic),
+        c => drawRelic(relic.id, c)
       )
     );
 }
 function renderAch() {
-  const g = $('achGrid');
-  g.innerHTML = '';
+  const element = $('achGrid');
+  element.innerHTML = '';
   let n = 0;
-  const list = [...ACH].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
+  const list = [...ACHIEVEMENTS].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
   for (const a of list) {
     const got = !!store.ach[a.id];
     if (got) n++;
@@ -385,10 +388,10 @@ function renderAch() {
     d.innerHTML = got
       ? `<b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`
       : `<b>???</b>${escapeHtml(t('achSecret'))}`;
-    g.appendChild(d);
+    element.appendChild(d);
   }
   const s = store.stats;
-  $('achProg').textContent = t('achProg', n, ACH.length, s.blocks, s.spiders, s.wolves, s.bombs);
+  $('achProg').textContent = t('achProg', n, ACHIEVEMENTS.length, s.blocks, s.spiders, s.wolves, s.bombs);
 }
 
 /* =========================================================== shop */
@@ -455,23 +458,6 @@ const SHOP_ITEMS = [
     },
   },
   {
-    id: 'drill0',
-    n: { en: 'Drill', fi: 'Pora' },
-    d: {
-      en: 'Bores through rock fast. Runs on fuel; comes with a full tank.',
-      fi: 'Poraa kiven läpi nopeasti. Kulkee bensalla, tankki täynnä.',
-    },
-    p: 900,
-    ic: 'drill',
-    once: true,
-    ok: () => !player.hasDrill,
-    buy: () => {
-      player.hasDrill = true;
-      player.fuel = 100;
-      player.slot = 0;
-    },
-  },
-  {
     id: 'bow',
     n: { en: 'Bow', fi: 'Jousipyssy' },
     d: { en: 'A quiet ranged weapon. Comes with 10 arrows.', fi: 'Hiljainen kaukoase. Mukana 10 nuolta.' },
@@ -482,21 +468,6 @@ const SHOP_ITEMS = [
     buy: () => {
       giveWeapon('bow');
       player.arrows += 10;
-    },
-  },
-  {
-    id: 'drill',
-    n: { en: 'Golden drill', fi: 'Kultapora' },
-    d: {
-      en: 'Drills almost twice as fast and saves fuel.',
-      fi: 'Poraa lähes kaksi kertaa nopeammin ja säästää bensaa.',
-    },
-    p: 2200,
-    ic: 'drill2',
-    once: true,
-    ok: () => player.hasDrill && player.drill < 2,
-    buy: () => {
-      player.drill = 2;
     },
   },
   {
@@ -541,32 +512,6 @@ const SHOP_ITEMS = [
     },
   },
   {
-    id: 'pistol',
-    n: { en: 'Pistol', fi: 'Pistooli' },
-    d: { en: 'Quick and accurate. Comes with 10 rounds.', fi: 'Nopea ja tarkka. Mukana 10 patruunaa.' },
-    p: 1800,
-    ic: 'pistol',
-    once: true,
-    ok: () => !player.weapons.includes('pistol'),
-    buy: () => {
-      giveWeapon('pistol');
-      player.ammo += 10;
-    },
-  },
-  {
-    id: 'gun',
-    n: { en: 'Shotgun', fi: 'Haulikko' },
-    d: { en: 'Six pellets per shot. Comes with 8 rounds.', fi: 'Kuusi haulia kerralla. Mukana 8 patruunaa.' },
-    p: 3200,
-    ic: 'gun',
-    once: true,
-    ok: () => !player.weapons.includes('gun'),
-    buy: () => {
-      giveWeapon('gun');
-      player.ammo += 8;
-    },
-  },
-  {
     id: 'arrows',
     n: { en: 'Bundle of arrows', fi: 'Nuolinippu' },
     d: { en: '+10 arrows for the bow and crossbow.', fi: '+10 nuolta jousipyssyyn ja varsijouseen.' },
@@ -575,17 +520,6 @@ const SHOP_ITEMS = [
     ok: () => true,
     buy: () => {
       player.arrows += 10;
-    },
-  },
-  {
-    id: 'ammo',
-    n: { en: 'Box of rounds', fi: 'Patruunarasia' },
-    d: { en: '+10 rounds for the pistol and shotgun.', fi: '+10 patruunaa pistooliin ja haulikkoon.' },
-    p: 400,
-    ic: 'ammo',
-    ok: () => player.weapons.includes('pistol') || player.weapons.includes('gun'),
-    buy: () => {
-      player.ammo += 10;
     },
   },
   {
@@ -647,7 +581,7 @@ const SHOP_ITEMS = [
     p: 600,
     ic: 'fez',
     once: true,
-    ok: () => !wOwn('h:fez'),
+    ok: () => !ownsWardrobeItem('h:fez'),
     buy: () => gainCosmetic('h:fez'),
   },
   {
@@ -684,7 +618,7 @@ const SHOP_ITEMS = [
     },
   },
 ];
-const SABU = {
+const TRADER_LINES = {
   hi: {
     en: [
       'Welcome, digger. Sabu has traded in these tunnels longer than anyone remembers.',
@@ -738,18 +672,14 @@ function makeStock() {
   ];
   if (!player.rod) base.push('rod');
   const extras = SHOP_ITEMS.filter(
-    i => (i.once || i.id === 'ammo' || i.id === 'dye' || i.id === 'blueprint') && !base.includes(i.id)
+    item => (item.once || item.id === 'dye' || item.id === 'blueprint') && !base.includes(item.id)
   )
     .map(i => i.id)
     .sort(() => Math.random() - 0.5)
     .slice(0, 5);
   return { ids: [...base, ...extras], sold: {} };
 }
-for (const id of ['pistol', 'gun', 'ammo', 'drill0', 'drill']) {
-  const i = SHOP_ITEMS.findIndex(x => x.id === id);
-  if (i >= 0) SHOP_ITEMS.splice(i, 1);
-}
-const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : SABU);
+const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : TRADER_LINES);
 function openShop(which) {
   const S = which || shop;
   if (!S || state !== 'play') return;
@@ -757,9 +687,9 @@ function openShop(which) {
   if (!S.stock)
     S.stock =
       S === junk
-        ? { ids: JUNK_ITEMS.map(i => i.id), sold: {} }
+        ? { ids: JUNK_ITEMS.map(item => item.id), sold: {} }
         : S.kind === 'bake'
-          ? { ids: BAKE_ITEMS.map(i => i.id), sold: {} }
+          ? { ids: BAKE_ITEMS.map(item => item.id), sold: {} }
           : makeStock();
   state = 'shop';
   releaseAll();
@@ -783,8 +713,8 @@ function closeShop() {
 }
 $('shopClose').addEventListener('click', closeShop);
 function renderShop() {
-  const g = $('shopGrid');
-  g.innerHTML = '';
+  const element = $('shopGrid');
+  element.innerHTML = '';
   $('shopMoney').textContent = t('wallet', formatMoney(player.money));
   const pr = it => Math.round((it.p * (1 + (level - 2) * 0.06)) / 10) * 10;
   const LIST = curShop === junk ? JUNK_ITEMS : curShop.kind === 'bake' ? BAKE_ITEMS : SHOP_ITEMS;
@@ -795,11 +725,11 @@ function renderShop() {
     const d = document.createElement('div');
     d.className = 'sitem' + (sold ? ' sold' : '');
     d.innerHTML = `<img alt="" src="${ICON[it.ic]}"><div><b>${escapeHtml(tr(it.n))}</b><span>${escapeHtml(tr(it.d))}</span></div>`;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = sold ? t('sold') : formatMoney(pr(it));
-    b.disabled = sold || !it.ok();
-    b.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = sold ? t('sold') : formatMoney(pr(it));
+    button.disabled = sold || !it.ok();
+    button.addEventListener('click', () => {
       const price = pr(it);
       if (player.money < price) {
         sfx.nope();
@@ -817,7 +747,7 @@ function renderShop() {
       renderShop();
       renderHotbar();
     });
-    d.appendChild(b);
-    g.appendChild(d);
+    d.appendChild(button);
+    element.appendChild(d);
   }
 }

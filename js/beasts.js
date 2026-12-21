@@ -50,349 +50,319 @@ Object.assign(sfx, {
     setTimeout(() => tone(330, 0.5, 'sawtooth', 0.04, -60), 250);
   },
 });
-const mkRaptor = (x, y) => ({
-  type: 'raptor',
-  x,
-  y,
-  w: 12,
-  h: 10,
-  vx: 0,
-  vy: 0,
-  hp: 2,
-  st: 'roam',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
-const mkRex = (x, y) => ({
-  type: 'rex',
-  x,
-  y,
-  w: 28,
-  h: 26,
-  vx: 0,
-  vy: 0,
-  hp: 12,
-  st: 'roam',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: 0,
-  hurt: 0,
-  dead: false,
-  roared: false,
-});
-const mkKnight = (x, y) => ({
-  type: 'knight',
-  x,
-  y,
-  w: 10,
-  h: 18,
-  vx: 0,
-  vy: 0,
-  hp: 5,
-  st: 'guard',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
-const mkMammoth = (x, y) => ({
-  type: 'mammoth',
-  x,
-  y,
-  w: 32,
-  h: 24,
-  vx: 0,
-  vy: 0,
-  hp: 10,
-  st: 'graze',
-  t: 0,
-  cd: 0,
-  face: Math.random() < 0.5 ? -1 : 1,
-  anim: Math.random() * 99,
-  hurt: 0,
-  dead: false,
-});
+const mkRaptor = (x, y) =>
+  newFoe('raptor', x, y, 12, 10, {
+    hp: 2,
+    st: 'roam',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
+const mkRex = (x, y) =>
+  newFoe('rex', x, y, 28, 26, {
+    hp: 12,
+    st: 'roam',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: 0,
+    roared: false,
+  });
+const mkKnight = (x, y) =>
+  newFoe('knight', x, y, 10, 18, {
+    hp: 5,
+    st: 'guard',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
+const mkMammoth = (x, y) =>
+  newFoe('mammoth', x, y, 32, 24, {
+    hp: 10,
+    st: 'graze',
+    t: 0,
+    cd: 0,
+    face: Math.random() < 0.5 ? -1 : 1,
+    anim: Math.random() * 99,
+  });
 
-function placeOnFloor(H, w, h, far, n, mk) {
-  const { ri, airFloor } = H;
+function placeOnFloor(gen, w, h, far, count, mk) {
+  const { ri, airFloor } = gen;
   let c = 0;
-  for (let a = 0; a < 2500 && c < n; a++) {
+  for (let attempt = 0; attempt < 2500 && c < count; attempt++) {
     const x = ri(3, MAP_WIDTH - 5),
-      y = ri(H.sy + 3, MAP_HEIGHT - 3);
-    if (!H.far(x, y, far)) continue;
+      y = ri(gen.sy + 3, MAP_HEIGHT - 3);
+    if (!gen.far(x, y, far)) continue;
     let ok = true;
     const tw = Math.ceil(w / TILE_SIZE),
       th = Math.ceil(h / TILE_SIZE);
     for (let yy = y - th + 1; yy <= y && ok; yy++)
-      for (let xx = x; xx < x + tw && ok; xx++) if (grid[idx(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
+      for (let xx = x; xx < x + tw && ok; xx++)
+        if (grid[tileIndex(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
     for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
     if (!ok) continue;
     foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
     c++;
   }
 }
-function spawnEraFoes(lv, H) {
+function spawnEraFoes(layer, gen) {
   if (inVoid || !era) return;
-  const r = H.r;
+  const r = gen.r;
   if (era === 'dino') {
-    placeOnFloor(H, 12, 10, 9, 3 + Math.min(3, lv >> 2), mkRaptor);
-    placeOnFloor(H, 28, 26, 14, lv >= 6 || r() < 0.6 ? 1 : 0, mkRex);
+    placeOnFloor(gen, 12, 10, 9, 3 + Math.min(3, layer >> 2), mkRaptor);
+    placeOnFloor(gen, 28, 26, 14, layer >= 6 || r() < 0.6 ? 1 : 0, mkRex);
   } else if (era === 'medieval') {
-    placeOnFloor(H, 10, 18, 9, 2 + (lv >= 6 ? 1 : 0), mkKnight);
-    placeOnFloor(H, 32, 24, 12, 1, mkMammoth);
-    if (!foes.some(f => f.type === 'dragon') && (lv >= 5 || r() < 0.5))
-      placeOnFloor(H, 34, 20, 16, 1, mkDragon);
+    placeOnFloor(gen, 10, 18, 9, 2 + (layer >= 6 ? 1 : 0), mkKnight);
+    placeOnFloor(gen, 32, 24, 12, 1, mkMammoth);
+    if (!foes.some(foe => foe.type === 'dragon') && (layer >= 5 || r() < 0.5))
+      placeOnFloor(gen, 34, 20, 16, 1, mkDragon);
   }
 }
 
 /* ------------------------------------------------ behaviour */
-const gnd = (f, g = 0.32) => {
-  f.vy = Math.min(f.vy + g, 7);
+const applyGravity = (foe, g = 0.32) => {
+  foe.vy = Math.min(foe.vy + g, 7);
 };
-const edgeAhead = f => {
-  const ax = Math.floor((f.x + (f.face > 0 ? f.w + 2 : -2)) / TILE_SIZE),
-    ay = Math.floor((f.y + f.h + 2) / TILE_SIZE);
+const edgeAhead = foe => {
+  const ax = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
+    ay = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
   return !isSolid(ax, ay);
 };
-function stompable(f, P0, fcx, h, dmg) {
-  if (P0.vy > 1 && P0.y + P0.h - f.y < h && !P0.climb) {
-    damageFoe(f, dmg, P0.x + P0.w / 2, 'stomp');
+function stompable(foe, P0, fcx, h, dmg) {
+  if (P0.vy > 1 && P0.y + P0.h - foe.y < h && !P0.climb) {
+    damageFoe(foe, dmg, P0.x + P0.w / 2, 'stomp');
     P0.vy = -4.6;
     P0.peak = P0.y;
     return true;
   }
   return false;
 }
-function updRaptor(f, dx, dy, dist, sees, fcx) {
-  f.t++;
-  gnd(f);
-  if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 8 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 150 && (dx || dy));
-  if (f.onGround) {
+function updateRaptor(foe, dx, dy, dist, sees, fcx) {
+  foe.t++;
+  applyGravity(foe);
+  if (foe.cd > 0) foe.cd--;
+  const hunt = (sees && dist < 8 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 150 && (dx || dy));
+  if (foe.onGround) {
     if (hunt) {
-      if (Math.abs(dx) > 3) f.face = Math.sign(dx);
-      f.vx += (f.face * 2.1 - f.vx) * 0.15;
-      if (f.cd <= 0 && Math.abs(dx) < 3 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
-        f.vy = -3.8;
-        f.vx = f.face * 3.3;
-        f.cd = 70;
+      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * 2.1 - foe.vx) * 0.15;
+      if (foe.cd <= 0 && Math.abs(dx) < 3 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
+        foe.vy = -3.8;
+        foe.vx = foe.face * 3.3;
+        foe.cd = 70;
         sfx.raptor();
       }
     } else {
-      if (f.t % 120 === 0 && Math.random() < 0.5) f.face *= -1;
-      if (edgeAhead(f)) f.face *= -1;
-      f.vx += (f.face * 0.6 - f.vx) * 0.1;
+      if (foe.t % 120 === 0 && Math.random() < 0.5) foe.face *= -1;
+      if (edgeAhead(foe)) foe.face *= -1;
+      foe.vx += (foe.face * 0.6 - foe.vx) * 0.1;
     }
   }
-  move(f);
-  if (f.hitX) {
-    if (f.onGround && hunt) f.vy = -3.6;
-    else f.face *= -1;
+  move(foe);
+  if (foe.hitX) {
+    if (foe.onGround && hunt) foe.vy = -3.6;
+    else foe.face *= -1;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f) && !stompable(f, player, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
   return hunt ? 0.45 : 0;
 }
-function updRex(f, dx, dy, dist, sees, fcx, fcy) {
-  f.t++;
-  gnd(f, 0.35);
-  if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 10 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 240 && (dx || dy));
-  if (hunt && !f.roared) {
-    f.roared = true;
-    f.st = 'roar';
-    f.t = 0;
+function updateRex(foe, dx, dy, dist, sees, fcx, fcy) {
+  foe.t++;
+  applyGravity(foe, 0.35);
+  if (foe.cd > 0) foe.cd--;
+  const hunt =
+    (sees && dist < 10 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 240 && (dx || dy));
+  if (hunt && !foe.roared) {
+    foe.roared = true;
+    foe.st = 'roar';
+    foe.t = 0;
     sfx.rexRoar();
     shake = Math.max(shake, 8);
   }
-  if (f.st === 'roar') {
-    f.vx *= 0.8;
-    if (f.t > 60) f.st = 'hunt';
-  } else if (f.st === 'bite') {
-    f.vx *= 0.7;
-    if (f.t === 26) {
-      const box = { x: f.face > 0 ? f.x + f.w - 4 : f.x - 14, y: f.y - 2, w: 18, h: 16 };
+  if (foe.st === 'roar') {
+    foe.vx *= 0.8;
+    if (foe.t > 60) foe.st = 'hunt';
+  } else if (foe.st === 'bite') {
+    foe.vx *= 0.7;
+    if (foe.t === 26) {
+      const box = { x: foe.face > 0 ? foe.x + foe.w - 4 : foe.x - 14, y: foe.y - 2, w: 18, h: 16 };
       if (state === 'play' && overlap(player, box)) hurt(2, 'cRex', fcx);
     }
-    if (f.t > 40) {
-      f.st = 'hunt';
-      f.cd = 50;
+    if (foe.t > 40) {
+      foe.st = 'hunt';
+      foe.cd = 50;
     }
   } else {
     if (hunt) {
-      if (Math.abs(dx) > 6) f.face = Math.sign(dx);
-      f.vx += (f.face * 1.05 - f.vx) * 0.06;
-      if (f.cd <= 0 && Math.abs(dx) < 2.6 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
-        f.st = 'bite';
-        f.t = 0;
+      if (Math.abs(dx) > 6) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * 1.05 - foe.vx) * 0.06;
+      if (foe.cd <= 0 && Math.abs(dx) < 2.6 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) {
+        foe.st = 'bite';
+        foe.t = 0;
       }
     } else {
-      if (f.t % 200 === 0 && Math.random() < 0.5) f.face *= -1;
-      if (edgeAhead(f)) f.face *= -1;
-      f.vx += (f.face * 0.35 - f.vx) * 0.05;
+      if (foe.t % 200 === 0 && Math.random() < 0.5) foe.face *= -1;
+      if (edgeAhead(foe)) foe.face *= -1;
+      foe.vx += (foe.face * 0.35 - foe.vx) * 0.05;
     }
-    if (f.onGround && Math.abs(f.vx) > 0.3 && f.t % 28 === 0 && dist < 12 * TILE_SIZE) {
+    if (foe.onGround && Math.abs(foe.vx) > 0.3 && foe.t % 28 === 0 && dist < 12 * TILE_SIZE) {
       sfx.stomp();
       shake = Math.max(shake, dist < 6 * TILE_SIZE ? 3 : 1.5);
     }
   }
-  move(f);
-  if (f.hitX) {
-    if (f.onGround && hunt) f.vy = -4;
-    else f.face *= -1;
+  move(foe);
+  if (foe.hitX) {
+    if (foe.onGround && hunt) foe.vy = -4;
+    else foe.face *= -1;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 8) {
-      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 8) {
+      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -5;
       player.peak = player.y;
     } else hurt(1, 'cRex', fcx);
   }
   return hunt ? 1 : 0;
 }
-function updKnight(f, dx, dy, dist, sees, fcx) {
-  f.t++;
-  gnd(f);
-  if (f.cd > 0) f.cd--;
-  const hunt = (sees && dist < 7 * TILE_SIZE) || (f.mt !== undefined && frame - f.mt < 180 && (dx || dy));
-  if (f.st === 'swing') {
-    f.vx *= 0.6;
-    if (f.t === 22) {
+function updateKnight(foe, dx, dy, dist, sees, fcx) {
+  foe.t++;
+  applyGravity(foe);
+  if (foe.cd > 0) foe.cd--;
+  const hunt = (sees && dist < 7 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 180 && (dx || dy));
+  if (foe.st === 'swing') {
+    foe.vx *= 0.6;
+    if (foe.t === 22) {
       sfx.whip();
-      const box = { x: f.face > 0 ? f.x + f.w - 2 : f.x - 16, y: f.y - 4, w: 18, h: f.h + 4 };
+      const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 4, w: 18, h: foe.h + 4 };
       if (state === 'play' && overlap(player, box)) hurt(1, 'cKnight', fcx);
     }
-    if (f.t > 36) {
-      f.st = 'guard';
-      f.cd = 40;
+    if (foe.t > 36) {
+      foe.st = 'guard';
+      foe.cd = 40;
     }
   } else {
     if (hunt) {
-      if (Math.abs(dx) > 3) f.face = Math.sign(dx);
-      f.vx += (f.face * 0.9 - f.vx) * 0.12;
-      if (f.cd <= 0 && Math.abs(dx) < 1.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE) {
-        f.st = 'swing';
-        f.t = 0;
+      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
+      foe.vx += (foe.face * 0.9 - foe.vx) * 0.12;
+      if (foe.cd <= 0 && Math.abs(dx) < 1.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE) {
+        foe.st = 'swing';
+        foe.t = 0;
       }
     } else {
-      if (f.t % 180 === 0) f.face *= -1;
-      if (edgeAhead(f)) f.face *= -1;
-      f.vx += (f.face * 0.3 - f.vx) * 0.08;
+      if (foe.t % 180 === 0) foe.face *= -1;
+      if (edgeAhead(foe)) foe.face *= -1;
+      foe.vx += (foe.face * 0.3 - foe.vx) * 0.08;
     }
   }
-  move(f);
-  if (f.hitX) {
-    if (f.onGround && hunt) f.vy = -3.4;
-    else f.face *= -1;
+  move(foe);
+  if (foe.hitX) {
+    if (foe.onGround && hunt) foe.vy = -3.4;
+    else foe.face *= -1;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f) && !stompable(f, player, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
   return hunt ? 0.6 : 0;
 }
-function updMammoth(f, dx, dy, dist, sees, fcx) {
-  f.t++;
-  gnd(f, 0.35);
-  if (f.cd > 0) f.cd--;
-  if (f.st === 'graze') {
-    if (f.t % 240 === 0 && Math.random() < 0.5) f.face *= -1;
-    if (edgeAhead(f)) f.face *= -1;
-    f.vx += (f.face * 0.25 - f.vx) * 0.05;
-    if (f.cd <= 0 && ((sees && dist < 5 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) || f.hurt > 0)) {
-      f.st = 'warn';
-      f.t = 0;
-      f.face = Math.sign(dx) || f.face;
+function updateMammoth(foe, dx, dy, dist, sees, fcx) {
+  foe.t++;
+  applyGravity(foe, 0.35);
+  if (foe.cd > 0) foe.cd--;
+  if (foe.st === 'graze') {
+    if (foe.t % 240 === 0 && Math.random() < 0.5) foe.face *= -1;
+    if (edgeAhead(foe)) foe.face *= -1;
+    foe.vx += (foe.face * 0.25 - foe.vx) * 0.05;
+    if (foe.cd <= 0 && ((sees && dist < 5 * TILE_SIZE && Math.abs(dy) < 2 * TILE_SIZE) || foe.hurt > 0)) {
+      foe.st = 'warn';
+      foe.t = 0;
+      foe.face = Math.sign(dx) || foe.face;
       sfx.trumpet();
     }
-  } else if (f.st === 'warn') {
-    f.vx *= 0.8;
-    if (f.t > 40) {
-      f.st = 'charge';
-      f.t = 0;
+  } else if (foe.st === 'warn') {
+    foe.vx *= 0.8;
+    if (foe.t > 40) {
+      foe.st = 'charge';
+      foe.t = 0;
     }
   } else {
-    f.vx += (f.face * 2.6 - f.vx) * 0.12;
-    if (f.onGround && f.t % 16 === 0) {
+    foe.vx += (foe.face * 2.6 - foe.vx) * 0.12;
+    if (foe.onGround && foe.t % 16 === 0) {
       sfx.stomp();
       shake = Math.max(shake, 2.5);
     }
-    if (f.t > 80 || f.hitX) {
-      f.st = 'graze';
-      f.cd = 140;
-      f.vx *= 0.3;
-      if (f.hitX) shake = Math.max(shake, 4);
+    if (foe.t > 80 || foe.hitX) {
+      foe.st = 'graze';
+      foe.cd = 140;
+      foe.vx *= 0.3;
+      if (foe.hitX) shake = Math.max(shake, 4);
     }
   }
-  move(f);
-  if (f.hitX && f.st === 'graze') f.face *= -1;
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 8) {
+  move(foe);
+  if (foe.hitX && foe.st === 'graze') foe.face *= -1;
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 8) {
       player.vy = -5.5;
       player.peak = player.y;
     } else {
-      hurt(f.st === 'charge' ? 2 : 1, 'cMammoth', fcx);
-      if (f.st === 'charge') {
-        player.vx = f.face * 5;
+      hurt(foe.st === 'charge' ? 2 : 1, 'cMammoth', fcx);
+      if (foe.st === 'charge') {
+        player.vx = foe.face * 5;
         player.vy = -3.5;
         player.launch = 20;
       }
     }
   }
-  return f.st === 'charge' ? 0.9 : 0;
+  return foe.st === 'charge' ? 0.9 : 0;
 }
 
 /* ------------------------------------------------ drawing */
-function drawRaptor(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2,
+function drawRaptor(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     B = hc ? '#fff' : '#5a7a3a',
     D = hc ? '#ddd' : '#3a5226',
     L = '#9ab868',
-    run = Math.abs(f.vx) > 0.5 ? (f.t >> 2) % 2 : 0;
+    run = Math.abs(foe.vx) > 0.5 ? (foe.t >> 2) % 2 : 0;
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
-  R(-10, -8, 6, 2, B);
-  R(-13, -9, 4, 2, B);
-  R(-15, -10, 3, 1, D); // tail
-  R(-5, -9, 9, 5, B);
-  R(-4, -5, 7, 1, L);
-  for (let k = 0; k < 3; k++) R(-4 + k * 3, -9, 1, 1, D); // body with stripes
-  R(3, -12, 3, 4, B);
-  R(4, -14, 6, 3, B);
-  R(9, -13, 2, 1, B);
-  R(5, -11, 5, 1, D);
-  R(7, -13, 1, 1, '#ff3a1a');
-  R(9, -11, 1, 1, '#efe8dc'); // neck, head, eye, teeth
-  R(3, -6, 2, 1, D);
-  R(4, -5, 1, 1, '#efe8dc'); // little arm and claw
-  R(-3 + run, -4, 2, 4, D);
-  R(1 - run, -4, 2, 4, D);
-  R(-3 + run, 0, 3, 1, D);
-  R(1 - run, 0, 3, 1, D);
+  if (foe.face < 0) ctx.scale(-1, 1);
+  fillRect(-10, -8, 6, 2, B);
+  fillRect(-13, -9, 4, 2, B);
+  fillRect(-15, -10, 3, 1, D); // tail
+  fillRect(-5, -9, 9, 5, B);
+  fillRect(-4, -5, 7, 1, L);
+  for (let k = 0; k < 3; k++) fillRect(-4 + k * 3, -9, 1, 1, D); // body with stripes
+  fillRect(3, -12, 3, 4, B);
+  fillRect(4, -14, 6, 3, B);
+  fillRect(9, -13, 2, 1, B);
+  fillRect(5, -11, 5, 1, D);
+  fillRect(7, -13, 1, 1, '#ff3a1a');
+  fillRect(9, -11, 1, 1, '#efe8dc'); // neck, head, eye, teeth
+  fillRect(3, -6, 2, 1, D);
+  fillRect(4, -5, 1, 1, '#efe8dc'); // little arm and claw
+  fillRect(-3 + run, -4, 2, 4, D);
+  fillRect(1 - run, -4, 2, 4, D);
+  fillRect(-3 + run, 0, 3, 1, D);
+  fillRect(1 - run, 0, 3, 1, D);
   ctx.restore();
 }
-function drawRex(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2,
+function drawRex(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     B = hc ? '#fff' : '#6a5a3a',
     D = hc ? '#ddd' : '#4a3e26',
     L = hc ? '#fff' : '#a89468',
-    step = Math.abs(f.vx) > 0.3 ? (f.t >> 3) % 2 : 0,
-    open = f.st === 'bite' ? Math.min(1, f.t / 20) * (f.t < 28 ? 1 : 0) : f.st === 'roar' ? 1 : 0;
+    step = Math.abs(foe.vx) > 0.3 ? (foe.t >> 3) % 2 : 0,
+    open = foe.st === 'bite' ? Math.min(1, foe.t / 20) * (foe.t < 28 ? 1 : 0) : foe.st === 'roar' ? 1 : 0;
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
+  if (foe.face < 0) ctx.scale(-1, 1);
   // tail
   ctx.fillStyle = B;
   ctx.beginPath();
@@ -408,73 +378,73 @@ function drawRex(f) {
   ctx.beginPath();
   ctx.ellipse(0, -12, 8, 3, -0.1, 0, 7);
   ctx.fill();
-  for (let k = 0; k < 4; k++) R(-10 + k * 5, -23 + k, 2, 2, D);
+  for (let k = 0; k < 4; k++) fillRect(-10 + k * 5, -23 + k, 2, 2, D);
   // legs
-  R(-6 + step * 2, -10, 5, 10, D);
-  R(-7 + step * 2, -1, 7, 1, D);
-  R(1 - step * 2, -10, 5, 10, B);
-  R(0 - step * 2, -1, 7, 1, B);
+  fillRect(-6 + step * 2, -10, 5, 10, D);
+  fillRect(-7 + step * 2, -1, 7, 1, D);
+  fillRect(1 - step * 2, -10, 5, 10, B);
+  fillRect(0 - step * 2, -1, 7, 1, B);
   // tiny arms
-  R(8, -14, 3, 1, D);
-  R(10, -13, 1, 2, D);
+  fillRect(8, -14, 3, 1, D);
+  fillRect(10, -13, 1, 2, D);
   // head with jaw
-  R(6, -27, 13, 7, B);
-  R(16, -25, 4, 3, B);
-  R(10, -26, 2, 2, '#1a1410');
-  R(11, -26, 1, 1, '#ff5a1a');
+  fillRect(6, -27, 13, 7, B);
+  fillRect(16, -25, 4, 3, B);
+  fillRect(10, -26, 2, 2, '#1a1410');
+  fillRect(11, -26, 1, 1, '#ff5a1a');
   ctx.save();
   ctx.translate(8, -20);
   ctx.rotate(open * 0.5);
-  R(0, 0, 12, 3, D);
-  for (let k = 0; k < 5; k++) R(2 + k * 2, -1, 1, 1, '#efe8dc');
+  fillRect(0, 0, 12, 3, D);
+  for (let k = 0; k < 5; k++) fillRect(2 + k * 2, -1, 1, 1, '#efe8dc');
   ctx.restore();
-  for (let k = 0; k < 5; k++) R(8 + k * 2, -20, 1, 1, '#efe8dc');
+  for (let k = 0; k < 5; k++) fillRect(8 + k * 2, -20, 1, 1, '#efe8dc');
   ctx.restore();
 }
-function drawKnight(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2,
+function drawKnight(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     A = hc ? '#fff' : '#9aa3ad',
     D = hc ? '#ddd' : '#5e6670',
-    walk = Math.abs(f.vx) > 0.2 ? (f.t >> 3) % 2 : 0;
+    walk = Math.abs(foe.vx) > 0.2 ? (foe.t >> 3) % 2 : 0;
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
-  R(-3 + walk, -6, 3, 6, D);
-  R(1 - walk, -6, 3, 6, D);
-  R(-4, -14, 8, 8, A);
-  R(-4, -14, 8, 1, '#c8d0d8');
-  R(-1, -13, 2, 6, '#a02a2a'); // tabard stripe
-  R(-3, -19, 7, 5, A);
-  R(-1, -17, 5, 1, '#1a1410');
-  R(0, -21, 2, 2, '#c03030');
-  R(1, -22, 3, 1, '#c03030'); // helmet, visor, plume
-  R(-7, -14, 4, 7, '#7a4a24');
-  R(-6, -13, 2, 5, '#c8a030'); // shield
+  if (foe.face < 0) ctx.scale(-1, 1);
+  fillRect(-3 + walk, -6, 3, 6, D);
+  fillRect(1 - walk, -6, 3, 6, D);
+  fillRect(-4, -14, 8, 8, A);
+  fillRect(-4, -14, 8, 1, '#c8d0d8');
+  fillRect(-1, -13, 2, 6, '#a02a2a'); // tabard stripe
+  fillRect(-3, -19, 7, 5, A);
+  fillRect(-1, -17, 5, 1, '#1a1410');
+  fillRect(0, -21, 2, 2, '#c03030');
+  fillRect(1, -22, 3, 1, '#c03030'); // helmet, visor, plume
+  fillRect(-7, -14, 4, 7, '#7a4a24');
+  fillRect(-6, -13, 2, 5, '#c8a030'); // shield
   // sword: raised during the wind-up, swept down on the strike
-  const sw = f.st === 'swing' ? (f.t < 20 ? -1.6 : f.t < 26 ? 0.6 : 0.2) : -0.3;
+  const sw = foe.st === 'swing' ? (foe.t < 20 ? -1.6 : foe.t < 26 ? 0.6 : 0.2) : -0.3;
   ctx.save();
   ctx.translate(4, -11);
   ctx.rotate(sw);
-  R(0, -1, 2, 2, '#5a3a20');
-  R(2, -1, 1, 3, '#c8a030');
-  R(3, 0, 10, 1, '#e8eef4');
-  R(3, -1, 10, 1, '#b9c3cc');
+  fillRect(0, -1, 2, 2, '#5a3a20');
+  fillRect(2, -1, 1, 3, '#c8a030');
+  fillRect(3, 0, 10, 1, '#e8eef4');
+  fillRect(3, -1, 10, 1, '#b9c3cc');
   ctx.restore();
   ctx.restore();
 }
-function drawMammoth(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2,
+function drawMammoth(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     B = hc ? '#fff' : '#6a4a2e',
     D = hc ? '#ddd' : '#4a321e',
-    step = Math.abs(f.vx) > 0.3 ? (f.t >> 3) % 2 : 0,
-    sw = Math.sin(frame * 0.06 + f.anim) * (f.st === 'charge' ? 0.1 : 0.35);
+    step = Math.abs(foe.vx) > 0.3 ? (foe.t >> 3) % 2 : 0,
+    sw = Math.sin(frame * 0.06 + foe.anim) * (foe.st === 'charge' ? 0.1 : 0.35);
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
+  if (foe.face < 0) ctx.scale(-1, 1);
   ctx.fillStyle = B;
   ctx.beginPath();
   ctx.ellipse(-2, -14, 15, 10, 0, 0, 7);
@@ -482,23 +452,23 @@ function drawMammoth(f) {
   ctx.beginPath();
   ctx.ellipse(-8, -20, 8, 5, 0, 0, 7);
   ctx.fill(); // body and hump
-  for (let k = 0; k < 12; k++) R(-15 + k * 2.5, -6 - (k % 3), 1, 4, D); // shaggy fur
-  R(-12 + step, -6, 5, 6, D);
-  R(-4 - step, -6, 5, 6, D);
-  R(4 + step, -6, 5, 6, D);
-  R(-12 + step, -1, 5, 1, '#2a1e14');
-  R(4 + step, -1, 5, 1, '#2a1e14');
+  for (let k = 0; k < 12; k++) fillRect(-15 + k * 2.5, -6 - (k % 3), 1, 4, D); // shaggy fur
+  fillRect(-12 + step, -6, 5, 6, D);
+  fillRect(-4 - step, -6, 5, 6, D);
+  fillRect(4 + step, -6, 5, 6, D);
+  fillRect(-12 + step, -1, 5, 1, '#2a1e14');
+  fillRect(4 + step, -1, 5, 1, '#2a1e14');
   ctx.beginPath();
   ctx.fillStyle = B;
   ctx.ellipse(11, -16, 6, 6, 0, 0, 7);
   ctx.fill();
-  R(13, -18, 1, 1, '#1a1410');
-  R(7, -19, 4, 6, D); // head, eye, ear
+  fillRect(13, -18, 1, 1, '#1a1410');
+  fillRect(7, -19, 4, 6, D); // head, eye, ear
   ctx.save();
   ctx.translate(15, -13);
   ctx.rotate(sw);
-  R(-1, 0, 3, 9, B);
-  R(-1, 8, 3, 1, D);
+  fillRect(-1, 0, 3, 9, B);
+  fillRect(-1, 8, 3, 1, D);
   ctx.restore(); // trunk
   ctx.strokeStyle = '#efe8d8';
   ctx.lineWidth = 2;
@@ -506,16 +476,16 @@ function drawMammoth(f) {
   ctx.moveTo(13, -11);
   ctx.quadraticCurveTo(22, -6, 20, -16);
   ctx.stroke(); // tusk
-  if (f.st === 'warn' && (frame >> 2) % 2) {
-    R(12, -24, 1, 3, '#ffda6a');
-    R(12, -20, 1, 1, '#ffda6a');
+  if (foe.st === 'warn' && (frame >> 2) % 2) {
+    fillRect(12, -24, 1, 3, '#ffda6a');
+    fillRect(12, -20, 1, 1, '#ffda6a');
   }
   ctx.restore();
 }
-function drawEraDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  if (d.k === 'dinoegg') {
+function drawEraDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  if (deco.k === 'dinoegg') {
     for (let i = 0; i < 3; i++) {
       const ex = x + 2 + i * 4,
         ey = y + 9 + (i % 2);
@@ -523,33 +493,38 @@ function drawEraDeco(d) {
       ctx.beginPath();
       ctx.ellipse(ex + 1.5, ey + 3, 2.2, 3, 0, 0, 7);
       ctx.fill();
-      R(ex, ey + 2, 1, 1, '#8a8a6a');
+      fillRect(ex, ey + 2, 1, 1, '#8a8a6a');
     }
-    R(x, y + 14, 16, 2, '#6a5a3a');
+    fillRect(x, y + 14, 16, 2, '#6a5a3a');
     return true;
   }
-  if (d.k === 'fossil') {
-    const ox = d.sx < 0 ? x + 1 : x + 5;
+  if (deco.k === 'fossil') {
+    const ox = deco.sx < 0 ? x + 1 : x + 5;
     ctx.globalAlpha = 0.75;
-    R(ox, y + 8, 10, 1, '#d8d0c0');
-    for (let k = 0; k < 4; k++) R(ox + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
-    R(ox + 9, y + 6, 3, 3, '#d8d0c0');
+    fillRect(ox, y + 8, 10, 1, '#d8d0c0');
+    for (let k = 0; k < 4; k++) fillRect(ox + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
+    fillRect(ox + 9, y + 6, 3, 3, '#d8d0c0');
     ctx.globalAlpha = 1;
     return true;
   }
-  if (d.k === 'bigbone') {
-    R(x - 4, y + 12, 24, 2, '#e8e0cc');
-    R(x - 6, y + 10, 4, 6, '#e8e0cc');
-    R(x + 18, y + 10, 4, 6, '#e8e0cc');
-    R(x + 2, y + 6, 2, 6, '#d8d0bc');
-    R(x + 8, y + 5, 2, 7, '#d8d0bc');
-    R(x + 14, y + 6, 2, 6, '#d8d0bc');
+  if (deco.k === 'bigbone') {
+    fillRect(x - 4, y + 12, 24, 2, '#e8e0cc');
+    fillRect(x - 6, y + 10, 4, 6, '#e8e0cc');
+    fillRect(x + 18, y + 10, 4, 6, '#e8e0cc');
+    fillRect(x + 2, y + 6, 2, 6, '#d8d0bc');
+    fillRect(x + 8, y + 5, 2, 7, '#d8d0bc');
+    fillRect(x + 14, y + 6, 2, 6, '#d8d0bc');
     return true;
   }
   return false;
 }
 
-Object.assign(EXTRA_UPD, { raptor: updRaptor, rex: updRex, knight: updKnight, mammoth: updMammoth });
+Object.assign(EXTRA_UPD, {
+  raptor: updateRaptor,
+  rex: updateRex,
+  knight: updateKnight,
+  mammoth: updateMammoth,
+});
 Object.assign(EXTRA_DRAW, { raptor: drawRaptor, rex: drawRex, knight: drawKnight, mammoth: drawMammoth });
 Object.assign(EXTRA_KILL, {
   raptor: f => {

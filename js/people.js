@@ -20,7 +20,7 @@ const NPC_TITLE = {
   traveler: { en: 'The traveller', fi: 'Matkailija' },
   alien: { en: 'The visitor', fi: 'Vierailija' },
 };
-const npcTitle = n => tr(NPC_TITLE[n.type] || { en: 'Someone', fi: 'Joku' });
+const npcTitle = npc => tr(NPC_TITLE[npc.type] || { en: 'Someone', fi: 'Joku' });
 Object.assign(STR.en, {
   shopTitle: "The merchant's bazaar",
   junkTitle: 'The junk dealer',
@@ -44,15 +44,15 @@ Object.assign(STR.fi, {
   lvl: (l, bn, sh, jk) => `${bn}${sh ? ' · täällä on kauppias' : ''}${jk ? ' · romukauppias myy romua' : ''}`,
   drill3: 'Laserpora',
 });
-SABU.hi.en = SABU.hi.en.map(s => s.replace('Hilda the baker', 'The baker'));
-SABU.hi.fi = SABU.hi.fi.map(s => s.replace('Leipuri-Hilda', 'Leipuri'));
+TRADER_LINES.hi.en = TRADER_LINES.hi.en.map(s => s.replace('Hilda the baker', 'The baker'));
+TRADER_LINES.hi.fi = TRADER_LINES.hi.fi.map(s => s.replace('Leipuri-Hilda', 'Leipuri'));
 VOICE.soldier = { p: 128, w: 'triangle' };
 VOICE.traveler = { p: 210, w: 'square' };
 VOICE.alien = { p: 620, w: 'sine' };
 VOICE.hippie = { p: 175, w: 'sine' };
 
 /* ================================================= below the fifth layer, people start asking why you go on */
-const WARN = {
+const DEEP_WARNINGS = {
   en: [
     'Below here, people stop coming back. What are you looking for down there?',
     'Is it gold you want? Or just the next door? There is always a next door.',
@@ -91,9 +91,9 @@ const RUMOUR = {
     'Jos joskus pääset pohjalle, älä etsi ovea. Etsi hehkua.',
   ],
 };
-function extraLine(n) {
-  if (n.type === 'alien' || n.type === 'stoic' || n.type === 'hippie') return null;
-  if (level >= 6 && Math.random() < 0.25) return pickRandom(tr(WARN));
+function extraLine(npc) {
+  if (npc.type === 'alien' || npc.type === 'stoic' || npc.type === 'hippie') return null;
+  if (level >= 6 && Math.random() < 0.25) return pickRandom(tr(DEEP_WARNINGS));
   return null;
 }
 
@@ -158,12 +158,12 @@ NPC_TYPES.traveler = {
     return '';
   },
 };
-function travelerTalk(n) {
-  n.talks = (n.talks || 0) + 1;
-  const pl = tr(PLACES)[n.li++ % PLACES.en.length];
-  if (n.talks === 1 || (n.talks % 3 === 0 && (n.given || 0) < 3)) {
-    n.given = (n.given || 0) + 1;
-    if (n.talks === 1) {
+function travelerTalk(npc) {
+  npc.talks = (npc.talks || 0) + 1;
+  const pl = tr(PLACES)[npc.li++ % PLACES.en.length];
+  if (npc.talks === 1 || (npc.talks % 3 === 0 && (npc.given || 0) < 3)) {
+    npc.given = (npc.given || 0) + 1;
+    if (npc.talks === 1) {
       store.stats.talks++;
       save();
     }
@@ -171,11 +171,11 @@ function travelerTalk(n) {
     let extra;
     const k = Math.random() < 0.5 ? randomCosmetic() : null;
     if (k) {
-      setTimeout(() => gainCosmetic(k, n.x, n.y - 24), 700);
+      setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 700);
       extra = '';
     } else {
       const v = 150 + ((Math.random() * 6) | 0) * 50;
-      setTimeout(() => addMoney(v, n.x, n.y - 24, '#ffe08a'), 600);
+      setTimeout(() => addMoney(v, npc.x, npc.y - 24, '#ffe08a'), 600);
       extra = '';
     }
     return (
@@ -203,38 +203,38 @@ const ALIEN_WORDS = [
   'AKKA NAA VEL MIRR',
   'XORR OSSU AKKA',
 ];
-function alienTalk(n) {
+function alienTalk(npc) {
   const words = pickRandom(ALIEN_WORDS) + ' ' + pickRandom(ALIEN_WORDS);
   let gift = null;
-  if (!n.gift) {
-    n.gift = true;
+  if (!npc.gift) {
+    npc.gift = true;
     store.stats.talks++;
     save();
     if (!(player.drill > 2)) {
       player.hasDrill = true;
       player.drill = 3;
       player.fuel = 100;
-      gift = TL('Laser drill', 'Laserpora');
+      gift = inLanguage('Laser drill', 'Laserpora');
     } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
-      gift = TL('Laser pistol', 'Laserase');
+      gift = inLanguage('Laser pistol', 'Laserase');
     } else {
       player.fuel = 100;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
-      gift = TL('A map of this layer', 'Tämän kerroksen kartta');
+      gift = inLanguage('A map of this layer', 'Tämän kerroksen kartta');
     }
     renderHotbar();
     setTimeout(() => {
       rareFx({ r: 3, n: { en: gift, fi: gift }, v: 0 });
     }, 500);
   }
-  const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(npcTitle(n))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
-  el.hidden = false;
+  const element = $('talk');
+  element.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(inLanguage('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
+  element.hidden = false;
   clearTimeout(talkHideTimer);
-  for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);
-  talkHideTimer = setTimeout(() => (el.hidden = true), 4200);
+  for (let k = 0; k < 8; k++) setTimeout(() => speechBlip(VOICE.alien), k * 70);
+  talkHideTimer = setTimeout(() => (element.hidden = true), 4200);
   checkAch();
 }
 /* ================================================= the flower philosopher */
@@ -358,7 +358,7 @@ drawDemonShot = function (s) {
     ctx.moveTo(s.x, s.y);
     ctx.lineTo(s.x - s.vx * 0.9, s.y - s.vy * 0.9);
     ctx.stroke();
-    R(s.x - 1, s.y - 1, 2, 2, '#fff');
+    fillRect(s.x - 1, s.y - 1, 2, 2, '#fff');
     return true;
   }
   return _drawShot0(s);
@@ -368,7 +368,7 @@ drawDemonShot = function (s) {
 TRACKS.peace = {
   bpm: 60,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     const CH = [
       [52, 59, 64, 68],
       [50, 57, 62, 66],
@@ -377,8 +377,8 @@ TRACKS.peace = {
     ];
     const ci = Math.floor(b / 16) % 4;
     if (b % 16 === 0) {
-      M.pad(t, CH[ci], E * 16, 'sine', 0.02, 1000);
-      M.bassN(t, CH[ci][0] - 12, E * 16, 0.035, true);
+      M.pad(t, CH[ci], eighth * 16, 'sine', 0.02, 1000);
+      M.bassN(t, CH[ci][0] - 12, eighth * 16, 0.035, true);
     }
     if (b % 4 === 0 && Math.random() < 0.8) M.harp(t, CH[ci][((b / 4) | 0) % 4] + 12);
     if (b % 8 === 6 && Math.random() < 0.5) M.box(t, CH[ci][1] + 24);
@@ -388,9 +388,9 @@ TRACKS.peace = {
 const nearPeace = () =>
   player &&
   npcs.some(
-    n =>
-      n.type === 'soldier' &&
-      Math.hypot(n.x - (player.x + player.w / 2), n.y - (player.y + player.h)) < 8 * TILE_SIZE
+    npc =>
+      npc.type === 'soldier' &&
+      Math.hypot(npc.x - (player.x + player.w / 2), npc.y - (player.y + player.h)) < 8 * TILE_SIZE
   );
 
 /* ================================================= a bit of their own world around each person */
@@ -407,63 +407,67 @@ const NPC_NATURE = {
   alien: ['crystal', 'crystal', 'saucer'],
   baker: [],
 };
-function decorateNpc(n) {
-  giveDog(n);
-  const kinds = NPC_NATURE[n.type];
-  if (!kinds || n.decorated) return;
-  n.decorated = true;
-  const tx = Math.floor(n.x / TILE_SIZE),
-    ty = Math.round(n.y / TILE_SIZE) - 1;
+function decorateNpc(npc) {
+  giveDog(npc);
+  const kinds = NPC_NATURE[npc.type];
+  if (!kinds || npc.decorated) return;
+  npc.decorated = true;
+  const tx = Math.floor(npc.x / TILE_SIZE),
+    ty = Math.round(npc.y / TILE_SIZE) - 1;
   let i = 0;
   for (const dx of [-2, 2, -3, 3, -4, 4, -5, 5, -1, 1]) {
     if (i >= kinds.length) break;
     const x = tx + dx;
     if (x < 1 || x >= MAP_WIDTH - 1) continue;
-    if (grid[idx(x, ty)] !== AIR || !isSolid(x, ty + 1) || decos.some(d => d.tx === x && d.ty === ty))
+    if (
+      grid[tileIndex(x, ty)] !== AIR ||
+      !isSolid(x, ty + 1) ||
+      decos.some(deco => deco.tx === x && deco.ty === ty)
+    )
       continue;
     decos.push({ tx: x, ty, k: kinds[i], sx: 0, sy: 1, v: (x * 7 + ty) % 4, born: frame });
     i++;
   }
 }
 function decorateAllNpcs() {
-  for (const n of npcs) decorateNpc(n);
+  for (const npc of npcs) decorateNpc(npc);
 }
-function drawPeopleDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  switch (d.k) {
+function drawPeopleDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  switch (deco.k) {
     case 'flowers': {
-      const grow = d.born !== undefined ? Math.min(1, (frame - d.born) / 240 + 0.35) : 1,
-        sw = Math.sin(frame * 0.03 + d.tx);
+      const grow = deco.born !== undefined ? Math.min(1, (frame - deco.born) / 240 + 0.35) : 1,
+        sw = Math.sin(frame * 0.03 + deco.tx);
       const C = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
       for (let i = 0; i < 4; i++) {
         const fx = x + 2 + i * 4,
           h = Math.round((5 + ((i + v) % 3) * 2) * grow),
           tx2 = Math.round(fx + sw * (i % 2 ? 1 : -1) * 0.6);
-        R(fx, y + 16 - h, 1, h, '#4f8a3a');
-        if (i % 2) R(fx + 1, y + 13, 2, 1, '#5f9a44');
+        fillRect(fx, y + 16 - h, 1, h, '#4f8a3a');
+        if (i % 2) fillRect(fx + 1, y + 13, 2, 1, '#5f9a44');
         const c = C[(i + v) % 5];
-        R(tx2 - 1, y + 15 - h, 3, 2, c);
-        R(tx2, y + 14 - h, 1, 1, c);
-        R(tx2, y + 15 - h, 1, 1, '#fff6c0');
+        fillRect(tx2 - 1, y + 15 - h, 3, 2, c);
+        fillRect(tx2, y + 14 - h, 1, 1, c);
+        fillRect(tx2, y + 15 - h, 1, 1, '#fff6c0');
       }
       return true;
     }
     case 'sack': {
-      R(x + 3, y + 7, 10, 9, '#8a6a40');
-      R(x + 4, y + 6, 8, 1, '#a8845a');
-      R(x + 6, y + 5, 4, 1, '#6a4a2a');
-      R(x + 5, y + 10, 6, 3, '#5a3a1a');
-      R(x + 6, y + 5, 1, 1, '#3a2410');
+      fillRect(x + 3, y + 7, 10, 9, '#8a6a40');
+      fillRect(x + 4, y + 6, 8, 1, '#a8845a');
+      fillRect(x + 6, y + 5, 4, 1, '#6a4a2a');
+      fillRect(x + 5, y + 10, 6, 3, '#5a3a1a');
+      fillRect(x + 6, y + 5, 1, 1, '#3a2410');
       return true;
     }
     case 'reeds': {
-      const sw = Math.sin(frame * 0.025 + d.tx) * 0.8;
+      const sw = Math.sin(frame * 0.025 + deco.tx) * 0.8;
       for (let i = 0; i < 4; i++) {
         const rx = x + 3 + i * 3;
-        R(rx, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
-        R(Math.round(rx + sw), y + 4 + (i % 2), 2, 3, '#7a5a30');
+        fillRect(rx, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
+        fillRect(Math.round(rx + sw), y + 4 + (i % 2), 2, 3, '#7a5a30');
       }
       return true;
     }
@@ -478,52 +482,53 @@ function drawPeopleDeco(d) {
       ctx.beginPath();
       ctx.arc(x + 8, y + 12, 2.6, 0.3, 2.6);
       ctx.stroke();
-      R(x + 11, y + 15, 4, 1, C);
+      fillRect(x + 11, y + 15, 4, 1, C);
       return true;
     }
     case 'papers': {
-      for (let i = 0; i < 4; i++) R(x + 3 + (i % 2), y + 14 - i * 2, 10, 2, i % 2 ? '#e8dcc0' : '#d8ccb0');
-      R(x + 5, y + 8, 6, 1, '#8a7a5a');
+      for (let i = 0; i < 4; i++)
+        fillRect(x + 3 + (i % 2), y + 14 - i * 2, 10, 2, i % 2 ? '#e8dcc0' : '#d8ccb0');
+      fillRect(x + 5, y + 8, 6, 1, '#8a7a5a');
       return true;
     }
     case 'candle': {
-      R(x + 6, y + 10, 3, 6, '#efe8dc');
-      const fl = Math.sin(frame * 0.4 + d.tx) * 0.5;
-      R(x + 7, y + 8 + fl, 1, 2, '#ffcf5a');
+      fillRect(x + 6, y + 10, 3, 6, '#efe8dc');
+      const fl = Math.sin(frame * 0.4 + deco.tx) * 0.5;
+      fillRect(x + 7, y + 8 + fl, 1, 2, '#ffcf5a');
       return true;
     }
     case 'herb': {
-      const sw = Math.sin(frame * 0.03 + d.tx) * 0.7;
-      R(x + 4, y + 12, 8, 4, '#8a5a3a');
-      R(x + 4, y + 12, 8, 1, '#a8744a');
+      const sw = Math.sin(frame * 0.03 + deco.tx) * 0.7;
+      fillRect(x + 4, y + 12, 8, 4, '#8a5a3a');
+      fillRect(x + 4, y + 12, 8, 1, '#a8744a');
       for (let i = 0; i < 3; i++) {
-        R(Math.round(x + 5 + i * 2 + sw), y + 7 + (i % 2), 2, 5, '#5f9a44');
-        R(Math.round(x + 5 + i * 2 + sw), y + 6 + (i % 2), 1, 1, '#e8f0c0');
+        fillRect(Math.round(x + 5 + i * 2 + sw), y + 7 + (i % 2), 2, 5, '#5f9a44');
+        fillRect(Math.round(x + 5 + i * 2 + sw), y + 6 + (i % 2), 1, 1, '#e8f0c0');
       }
       return true;
     }
     case 'suitcase': {
-      R(x + 2, y + 8, 12, 8, '#7a3a2a');
-      R(x + 2, y + 8, 12, 1, '#9a5a3a');
-      R(x + 6, y + 6, 4, 2, '#3a2416');
-      R(x + 4, y + 10, 3, 3, '#3d5fb8');
-      R(x + 9, y + 11, 3, 2, '#e0b040');
-      R(x + 7, y + 12, 2, 2, '#c0392b');
+      fillRect(x + 2, y + 8, 12, 8, '#7a3a2a');
+      fillRect(x + 2, y + 8, 12, 1, '#9a5a3a');
+      fillRect(x + 6, y + 6, 4, 2, '#3a2416');
+      fillRect(x + 4, y + 10, 3, 3, '#3d5fb8');
+      fillRect(x + 9, y + 11, 3, 2, '#e0b040');
+      fillRect(x + 7, y + 12, 2, 2, '#c0392b');
       return true;
     }
     case 'globe': {
-      R(x + 7, y + 13, 2, 3, '#5a3a22');
-      R(x + 5, y + 15, 6, 1, '#5a3a22');
+      fillRect(x + 7, y + 13, 2, 3, '#5a3a22');
+      fillRect(x + 5, y + 15, 6, 1, '#5a3a22');
       ctx.fillStyle = '#3a6ab0';
       ctx.beginPath();
       ctx.arc(x + 8, y + 9, 4, 0, 7);
       ctx.fill();
-      R(x + 6, y + 7, 2, 2, '#5a9a44');
-      R(x + 9, y + 9, 2, 2, '#5a9a44');
+      fillRect(x + 6, y + 7, 2, 2, '#5a9a44');
+      fillRect(x + 9, y + 9, 2, 2, '#5a9a44');
       return true;
     }
     case 'crystal': {
-      const g = 0.6 + 0.4 * Math.sin(frame * 0.05 + d.tx);
+      const g = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
       ctx.fillStyle = `rgba(127,240,255,${g})`;
       ctx.beginPath();
       ctx.moveTo(x + 6, y + 16);
@@ -535,57 +540,58 @@ function drawPeopleDeco(d) {
       ctx.lineTo(x + 13, y + 9);
       ctx.lineTo(x + 14, y + 16);
       ctx.fill();
-      R(x + 8, y + 7, 1, 4, '#fff');
+      fillRect(x + 8, y + 7, 1, 4, '#fff');
       return true;
     }
     case 'saucer': {
-      R(x - 2, y + 11, 20, 3, '#8f99a3');
-      R(x + 2, y + 9, 12, 2, '#b9c3cc');
+      fillRect(x - 2, y + 11, 20, 3, '#8f99a3');
+      fillRect(x + 2, y + 9, 12, 2, '#b9c3cc');
       ctx.fillStyle = 'rgba(127,240,255,.5)';
       ctx.beginPath();
       ctx.ellipse(x + 8, y + 9, 4, 3, 0, Math.PI, 0);
       ctx.fill();
-      for (let k = 0; k < 4; k++) R(x + k * 5, y + 12, 1, 1, (frame >> 3) % 4 === k ? '#7ff0ff' : '#3a4a5a');
-      R(x + 12, y + 14, 6, 2, '#5e6670');
+      for (let k = 0; k < 4; k++)
+        fillRect(x + k * 5, y + 12, 1, 1, (frame >> 3) % 4 === k ? '#7ff0ff' : '#3a4a5a');
+      fillRect(x + 12, y + 14, 6, 2, '#5e6670');
       return true;
     }
   }
   return false;
 }
 function peopleLight(hole, glows) {
-  for (const d of decos) {
-    if (d.k === 'crystal') {
-      hole(d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, 1.6 * TILE_SIZE, 0.5);
-      glows.push([d.tx * TILE_SIZE + 9, d.ty * TILE_SIZE + 10, TILE_SIZE, 'rgba(127,240,255,.2)']);
-    } else if (d.k === 'candle') {
-      hole(d.tx * TILE_SIZE + 8, d.ty * TILE_SIZE + 9, 1.4 * TILE_SIZE, 0.6);
+  for (const deco of decos) {
+    if (deco.k === 'crystal') {
+      hole(deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, 1.6 * TILE_SIZE, 0.5);
+      glows.push([deco.tx * TILE_SIZE + 9, deco.ty * TILE_SIZE + 10, TILE_SIZE, 'rgba(127,240,255,.2)']);
+    } else if (deco.k === 'candle') {
+      hole(deco.tx * TILE_SIZE + 8, deco.ty * TILE_SIZE + 9, 1.4 * TILE_SIZE, 0.6);
     }
   }
-  for (const n of npcs)
-    if (n.type === 'alien') {
-      hole(n.x, n.y - 12, 2.6 * TILE_SIZE, 0.7);
-      glows.push([n.x, n.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
+  for (const npc of npcs)
+    if (npc.type === 'alien') {
+      hole(npc.x, npc.y - 12, 2.6 * TILE_SIZE, 0.7);
+      glows.push([npc.x, npc.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
     }
 }
-function updPeople() {
-  for (const n of npcs) {
-    if (Math.abs(n.x - (player.x + player.w / 2)) > viewWidth) continue;
-    updDog(n);
-    if (n.type === 'soldier' && frame % 90 === 0) {
-      const tx = Math.floor(n.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
-        ty = Math.round(n.y / TILE_SIZE) - 1;
+function updatePeople() {
+  for (const npc of npcs) {
+    if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
+    updateDog(npc);
+    if (npc.type === 'soldier' && frame % 90 === 0) {
+      const tx = Math.floor(npc.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
+        ty = Math.round(npc.y / TILE_SIZE) - 1;
       if (
-        grid[idx(tx, ty)] === AIR &&
+        grid[tileIndex(tx, ty)] === AIR &&
         isSolid(tx, ty + 1) &&
-        !decos.some(d => d.tx === tx && d.ty === ty) &&
-        decos.filter(d => d.k === 'flowers').length < 40
+        !decos.some(deco => deco.tx === tx && deco.ty === ty) &&
+        decos.filter(deco => deco.k === 'flowers').length < 40
       )
         decos.push({ tx, ty, k: 'flowers', sx: 0, sy: 1, v: (tx * 3) % 4, born: frame });
     }
-    if (n.type === 'alien' && frame % 6 === 0)
+    if (npc.type === 'alien' && frame % 6 === 0)
       parts.push({
-        x: n.x + rand(-4, 4),
-        y: n.y - 2,
+        x: npc.x + rand(-4, 4),
+        y: npc.y - 2,
         vx: 0,
         vy: -0.3,
         life: 30,
@@ -604,26 +610,26 @@ Object.assign(FOLK_DRAW, {
       y = Math.round(n.y),
       f = n.face,
       b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0;
-    R(x - 6, y - 6, 12, 6, '#5a4a2a');
-    R(x - 6, y - 6, 12, 1, '#7a6a3a');
-    R(x - 4, y - 4, 2, 1, '#3a2a14');
+    fillRect(x - 6, y - 6, 12, 6, '#5a4a2a');
+    fillRect(x - 6, y - 6, 12, 1, '#7a6a3a');
+    fillRect(x - 4, y - 4, 2, 1, '#3a2a14');
     ctx.save();
     ctx.translate(x, y - 6);
     if (f < 0) ctx.scale(-1, 1);
-    R(-4, -3, 8, 3, '#4a5a34');
-    R(3, -3, 2, 6, '#4a5a34');
-    R(4, 2, 4, 1, '#2a1e16');
-    R(-4, -10 - b, 8, 7, '#5a6a3e');
-    R(-1, -9 - b, 1, 5, '#3a4a24');
-    R(-3, -7 - b, 2, 2, '#c8a030');
-    R(-3, -14 - b, 6, 4, '#c99f78');
-    R(1, -13 - b, 1, 1, '#1a1410');
-    R(-1, -11 - b, 3, 1, '#8a6a5a');
-    R(-4, -16 - b, 8, 2, '#4a5a34');
-    R(-5, -15 - b, 10, 1, '#3a4a24');
-    R(3, -8, 3, 2, '#c99f78');
-    R(5, -9, 1, 1, '#ff7aa0');
-    R(5, -10, 1, 1, '#5f9a44');
+    fillRect(-4, -3, 8, 3, '#4a5a34');
+    fillRect(3, -3, 2, 6, '#4a5a34');
+    fillRect(4, 2, 4, 1, '#2a1e16');
+    fillRect(-4, -10 - b, 8, 7, '#5a6a3e');
+    fillRect(-1, -9 - b, 1, 5, '#3a4a24');
+    fillRect(-3, -7 - b, 2, 2, '#c8a030');
+    fillRect(-3, -14 - b, 6, 4, '#c99f78');
+    fillRect(1, -13 - b, 1, 1, '#1a1410');
+    fillRect(-1, -11 - b, 3, 1, '#8a6a5a');
+    fillRect(-4, -16 - b, 8, 2, '#4a5a34');
+    fillRect(-5, -15 - b, 10, 1, '#3a4a24');
+    fillRect(3, -8, 3, 2, '#c99f78');
+    fillRect(5, -9, 1, 1, '#ff7aa0');
+    fillRect(5, -10, 1, 1, '#5f9a44');
     ctx.restore();
   },
   traveler(n) {
@@ -634,25 +640,25 @@ Object.assign(FOLK_DRAW, {
     ctx.save();
     ctx.translate(x, y - 4);
     if (f < 0) ctx.scale(-1, 1);
-    R(-3, -3, 3, 3, '#3a4a68');
-    R(1, -3, 3, 3, '#3a4a68');
-    R(-4, 0, 4, 1, '#2a1e16');
-    R(1, 0, 4, 1, '#2a1e16');
-    R(-8, -13 - b, 5, 9, '#7a3a2a');
-    R(-8, -12 - b, 5, 1, '#9a5a3a');
-    R(-7, -10 - b, 2, 2, '#3d5fb8');
-    R(-6, -7 - b, 2, 2, '#e0b040');
-    R(-7, -15 - b, 3, 2, '#5a8a3a');
-    R(-4, -11 - b, 8, 8, '#c9a043');
-    R(-4, -11 - b, 8, 1, '#e0c060');
-    R(-3, -15 - b, 6, 4, '#d8a47a');
-    R(1, -14 - b, 1, 1, '#1a1410');
-    R(-5, -17 - b, 10, 2, '#8a6a40');
-    R(-3, -19 - b, 6, 2, '#8a6a40');
-    R(-3, -17 - b, 6, 1, '#c0392b');
-    R(4, -9, 4, 5, '#efe4c8');
-    R(5, -8, 2, 1, '#8a7a5a');
-    R(5, -6, 2, 1, '#3d5fb8');
+    fillRect(-3, -3, 3, 3, '#3a4a68');
+    fillRect(1, -3, 3, 3, '#3a4a68');
+    fillRect(-4, 0, 4, 1, '#2a1e16');
+    fillRect(1, 0, 4, 1, '#2a1e16');
+    fillRect(-8, -13 - b, 5, 9, '#7a3a2a');
+    fillRect(-8, -12 - b, 5, 1, '#9a5a3a');
+    fillRect(-7, -10 - b, 2, 2, '#3d5fb8');
+    fillRect(-6, -7 - b, 2, 2, '#e0b040');
+    fillRect(-7, -15 - b, 3, 2, '#5a8a3a');
+    fillRect(-4, -11 - b, 8, 8, '#c9a043');
+    fillRect(-4, -11 - b, 8, 1, '#e0c060');
+    fillRect(-3, -15 - b, 6, 4, '#d8a47a');
+    fillRect(1, -14 - b, 1, 1, '#1a1410');
+    fillRect(-5, -17 - b, 10, 2, '#8a6a40');
+    fillRect(-3, -19 - b, 6, 2, '#8a6a40');
+    fillRect(-3, -17 - b, 6, 1, '#c0392b');
+    fillRect(4, -9, 4, 5, '#efe4c8');
+    fillRect(5, -8, 2, 1, '#8a7a5a');
+    fillRect(5, -6, 2, 1, '#3d5fb8');
     ctx.restore();
   },
   alien(n) {
@@ -667,18 +673,18 @@ Object.assign(FOLK_DRAW, {
     ctx.beginPath();
     ctx.ellipse(0, -8, 9, 12, 0, 0, 7);
     ctx.fill();
-    R(-2, -7, 4, 7, '#8aa898');
-    R(-3, -6, 1, 4, '#8aa898');
-    R(2, -6, 1, 4, '#8aa898');
-    R(-2, 0, 1, 2, '#6a8878');
-    R(1, 0, 1, 2, '#6a8878');
+    fillRect(-2, -7, 4, 7, '#8aa898');
+    fillRect(-3, -6, 1, 4, '#8aa898');
+    fillRect(2, -6, 1, 4, '#8aa898');
+    fillRect(-2, 0, 1, 2, '#6a8878');
+    fillRect(1, 0, 1, 2, '#6a8878');
     ctx.fillStyle = '#a8c8b8';
     ctx.beginPath();
     ctx.ellipse(0, -12, 5, 5, 0, 0, 7);
     ctx.fill();
     if (blink) {
-      R(-3, -12, 2, 1, '#101418');
-      R(1, -12, 2, 1, '#101418');
+      fillRect(-3, -12, 2, 1, '#101418');
+      fillRect(1, -12, 2, 1, '#101418');
     } else {
       ctx.fillStyle = '#101418';
       ctx.beginPath();
@@ -687,11 +693,11 @@ Object.assign(FOLK_DRAW, {
       ctx.beginPath();
       ctx.ellipse(2, -12, 1.6, 2.4, 0.3, 0, 7);
       ctx.fill();
-      R(-2, -13, 1, 1, '#7ff0ff');
-      R(2, -13, 1, 1, '#7ff0ff');
+      fillRect(-2, -13, 1, 1, '#7ff0ff');
+      fillRect(2, -13, 1, 1, '#7ff0ff');
     }
-    R(0, -19, 1, 3, '#8aa898');
-    R(-1, -20, 3, 1, (frame >> 4) % 2 ? '#7ff0ff' : '#3a8aff');
+    fillRect(0, -19, 1, 3, '#8aa898');
+    fillRect(-1, -20, 3, 1, (frame >> 4) % 2 ? '#7ff0ff' : '#3a8aff');
     ctx.restore();
   },
   hippie(n) {
@@ -699,30 +705,30 @@ Object.assign(FOLK_DRAW, {
       y = Math.round(n.y),
       f = n.face,
       b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0;
-    R(x - 7, y - 4, 14, 4, '#6a6c77');
-    R(x - 7, y - 4, 14, 1, '#8a8c96');
+    fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
+    fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
     ctx.save();
     ctx.translate(x, y - 4);
     if (f < 0) ctx.scale(-1, 1);
-    R(-5, -3, 11, 3, '#4a6aa8');
-    R(4, -3, 3, 3, '#4a6aa8');
-    R(5, 0, 3, 1, '#6b4426');
+    fillRect(-5, -3, 11, 3, '#4a6aa8');
+    fillRect(4, -3, 3, 3, '#4a6aa8');
+    fillRect(5, 0, 3, 1, '#6b4426');
     const TD = ['#ff7aa0', '#ffd24a', '#7ad0ff', '#a07aff', '#7ae07a'];
-    for (let i = 0; i < 8; i++) R(-4 + i, -11 - b, 1, 8, TD[(i + (frame >> 4)) % 5]);
-    R(-6, -15 - b, 3, 9, '#8a5a2a');
-    R(3, -15 - b, 2, 7, '#8a5a2a');
-    R(-3, -16 - b, 7, 5, '#d8a47a');
-    R(1, -14 - b, 1, 1, '#1a1410');
-    R(-1, -12 - b, 3, 1, '#a05a4a');
-    R(-4, -16 - b, 9, 1, '#c0392b');
-    R(-3, -18 - b, 1, 1, '#ffd24a');
-    R(0, -18 - b, 1, 1, '#ff7aa0');
-    R(3, -18 - b, 1, 1, '#7ad0ff');
+    for (let i = 0; i < 8; i++) fillRect(-4 + i, -11 - b, 1, 8, TD[(i + (frame >> 4)) % 5]);
+    fillRect(-6, -15 - b, 3, 9, '#8a5a2a');
+    fillRect(3, -15 - b, 2, 7, '#8a5a2a');
+    fillRect(-3, -16 - b, 7, 5, '#d8a47a');
+    fillRect(1, -14 - b, 1, 1, '#1a1410');
+    fillRect(-1, -12 - b, 3, 1, '#a05a4a');
+    fillRect(-4, -16 - b, 9, 1, '#c0392b');
+    fillRect(-3, -18 - b, 1, 1, '#ffd24a');
+    fillRect(0, -18 - b, 1, 1, '#ff7aa0');
+    fillRect(3, -18 - b, 1, 1, '#7ad0ff');
     const sip = n.anim % 420 < 50,
       cy = sip ? -13 : -7;
-    R(4, cy - b, 3, 3, '#f3ead8');
-    R(4, cy - b, 3, 1, '#7ae07a');
-    R(3, cy + 2 - b, 2, 2, '#d8a47a');
+    fillRect(4, cy - b, 3, 3, '#f3ead8');
+    fillRect(4, cy - b, 3, 1, '#7ae07a');
+    fillRect(3, cy + 2 - b, 2, 2, '#d8a47a');
     ctx.restore();
   },
 });
@@ -831,7 +837,7 @@ function giveDog(n) {
     home: n.x,
   };
 }
-function updDog(n) {
+function updateDog(n) {
   const d = n.dog;
   if (!d) return;
   d.t++;
@@ -857,65 +863,65 @@ function updDog(n) {
   if (d.st === 'sleep' && frame % 70 === 0)
     texts.push({ x: d.x + 4, y: d.y - 10, txt: 'z', col: '#c8d0dc', life: 50 });
 }
-function drawDog(d) {
-  const x = Math.round(d.x),
-    y = Math.round(d.y),
+function drawDog(dog) {
+  const x = Math.round(dog.x),
+    y = Math.round(dog.y),
     O = '#e07a2a',
     D = '#a8541a',
     L = '#f4a860';
   ctx.save();
   ctx.translate(x, y);
-  if (d.face < 0) ctx.scale(-1, 1);
-  if (d.st === 'sleep') {
-    R(-7, -4, 13, 4, O);
-    R(-7, -4, 13, 1, L);
-    R(4, -5, 4, 4, O);
-    R(6, -4, 1, 1, '#2a1a10');
-    R(-9, -3, 3, 2, O);
-    R(5, -6, 2, 1, D);
+  if (dog.face < 0) ctx.scale(-1, 1);
+  if (dog.st === 'sleep') {
+    fillRect(-7, -4, 13, 4, O);
+    fillRect(-7, -4, 13, 1, L);
+    fillRect(4, -5, 4, 4, O);
+    fillRect(6, -4, 1, 1, '#2a1a10');
+    fillRect(-9, -3, 3, 2, O);
+    fillRect(5, -6, 2, 1, D);
     ctx.restore();
     return;
   }
   const step = (frame >> 3) % 2,
     wag = Math.sin(frame * 0.4) * 1.5;
-  R(-6, -8, 11, 5, O);
-  R(-6, -8, 11, 1, L);
-  R(-5 + step, -3, 2, 3, D);
-  R(2 - step, -3, 2, 3, D);
-  R(-3 - step, -3, 2, 3, O);
-  R(4 + step, -3, 2, 3, O);
-  R(4, -11, 5, 5, O);
-  R(8, -9, 2, 2, L);
-  R(9, -9, 1, 1, '#2a1a10');
-  R(6, -10, 1, 1, '#2a1a10');
-  R(4, -12, 2, 2, D);
-  R(-9, -9 + Math.round(wag), 3, 2, O);
+  fillRect(-6, -8, 11, 5, O);
+  fillRect(-6, -8, 11, 1, L);
+  fillRect(-5 + step, -3, 2, 3, D);
+  fillRect(2 - step, -3, 2, 3, D);
+  fillRect(-3 - step, -3, 2, 3, O);
+  fillRect(4 + step, -3, 2, 3, O);
+  fillRect(4, -11, 5, 5, O);
+  fillRect(8, -9, 2, 2, L);
+  fillRect(9, -9, 1, 1, '#2a1a10');
+  fillRect(6, -10, 1, 1, '#2a1a10');
+  fillRect(4, -12, 2, 2, D);
+  fillRect(-9, -9 + Math.round(wag), 3, 2, O);
   ctx.restore();
 }
 function drawDogs() {
-  for (const n of npcs) if (n.dog && inViewWorld(n.dog.x, n.dog.y)) drawDog(n.dog);
+  for (const npc of npcs) if (npc.dog && inViewWorld(npc.dog.x, npc.dog.y)) drawDog(npc.dog);
 }
 const inViewWorld = (x, y) =>
   x > cam.x - 30 && x < cam.x + viewWidth + 30 && y > cam.y - 30 && y < cam.y + viewHeight + 30;
 
 /* ================================================= sitting by a fire mends you */
-function updFireRest() {
+function updateFireRest() {
   if (!player || player.dead || player.hp >= player.maxHp || frame % 24) return;
   const cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;
   const near =
     decos.some(
-      d =>
-        !d.dead &&
-        d.k === 'campfire' &&
-        Math.abs(d.tx * TILE_SIZE + 8 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(d.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
+      deco =>
+        !deco.dead &&
+        deco.k === 'campfire' &&
+        Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.8 * TILE_SIZE &&
+        Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
     ) ||
     npcs.some(
-      n =>
-        n.type === 'coffee' &&
-        Math.abs(n.x + n.face * 13 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(n.y - 8 - cy) < 1.6 * TILE_SIZE
+      npc =>
+        npc.type === 'coffee' &&
+        Math.abs(npc.x + npc.face * 13 - cx) < 1.8 * TILE_SIZE &&
+        Math.abs(npc.y - 8 - cy) < 1.6 * TILE_SIZE
     );
   if (!near) return;
   player.hp = Math.min(player.maxHp, player.hp + 1);
@@ -928,12 +934,12 @@ function updFireRest() {
 /* ================================================= no enemies right next to people or old computers */
 function clearFriendsArea() {
   const safe = [
-    ...npcs.map(n => [n.x, n.y - 8]),
-    ...terms.map(t => [t.tx * TILE_SIZE + 16, t.ty * TILE_SIZE + 8]),
+    ...npcs.map(npc => [npc.x, npc.y - 8]),
+    ...terms.map(terminal => [terminal.tx * TILE_SIZE + 16, terminal.ty * TILE_SIZE + 8]),
   ];
   for (const s of [shop, junk]) if (s && s.merchant) safe.push([s.merchant.x + 7, s.merchant.y + 9]);
   if (!safe.length) return;
   foes = foes.filter(
-    f => !safe.some(([x, y]) => Math.hypot(f.x + f.w / 2 - x, f.y + f.h / 2 - y) < 7 * TILE_SIZE)
+    foe => !safe.some(([x, y]) => Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < 7 * TILE_SIZE)
   );
 }

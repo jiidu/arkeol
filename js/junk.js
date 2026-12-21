@@ -148,7 +148,7 @@ const JUNK_ITEMS = [
     p: 300,
     ic: 'm_scrap',
     once: true,
-    ok: () => !wOwn('h:hardhat'),
+    ok: () => !ownsWardrobeItem('h:hardhat'),
     buy: () => gainCosmetic('h:hardhat'),
   },
 ];
@@ -183,18 +183,18 @@ const REIJO = {
     fi: ['Raha ensin, hyvä ystävä. Täälläi alhaalla.', 'Vähän jää vajjaaksi. Käy kaevamassa lissee.'],
   },
 };
-function drawJunkMerchant(m) {
-  const x = Math.round(m.x),
-    y = Math.round(m.y),
+function drawJunkMerchant(merchant) {
+  const x = Math.round(merchant.x),
+    y = Math.round(merchant.y),
     b = Math.sin(frame * 0.04) > 0.92 ? 1 : 0;
   // oil-drum fire beside him
-  R(x + 17, y + 8, 8, 10, '#5e3a24');
-  R(x + 17, y + 10, 8, 1, '#3a2618');
-  R(x + 17, y + 15, 8, 1, '#3a2618');
+  fillRect(x + 17, y + 8, 8, 10, '#5e3a24');
+  fillRect(x + 17, y + 10, 8, 1, '#3a2618');
+  fillRect(x + 17, y + 15, 8, 1, '#3a2618');
   const f = Math.sin(frame * 0.3);
-  R(x + 18, y + 5 + f * 0.5, 6, 3, '#ff8a2a');
-  R(x + 19, y + 3 + f, 4, 3, '#ffcf5a');
-  R(x + 20, y + 2 + f, 2, 2, '#fff1b0');
+  fillRect(x + 18, y + 5 + f * 0.5, 6, 3, '#ff8a2a');
+  fillRect(x + 19, y + 3 + f, 4, 3, '#ffcf5a');
+  fillRect(x + 20, y + 2 + f, 2, 2, '#fff1b0');
   if (frame % 7 === 0)
     parts.push({
       x: x + 21,
@@ -208,35 +208,35 @@ function drawJunkMerchant(m) {
       sz: 1,
     });
   // Reijo: overalls, flannel, cap, grey beard, wrench
-  R(x + 2, y + 14, 4, 4, '#2a3a5a');
-  R(x + 8, y + 14, 4, 4, '#2a3a5a');
-  R(x + 1, y + 17, 5, 1, '#1a1410');
-  R(x + 8, y + 17, 5, 1, '#1a1410');
-  R(x + 1, y + 6 + b, 12, 9, '#3a5a8a');
-  R(x + 1, y + 6 + b, 12, 1, '#4a6a9a');
-  R(x + 3, y + 6 + b, 8, 3, '#a03a2a');
-  R(x + 5, y + 6 + b, 1, 3, '#7a2a1e');
-  R(x + 8, y + 6 + b, 1, 3, '#7a2a1e');
-  R(x + 3, y - 1 + b, 8, 7, '#e0b090');
-  R(x + 3, y + 3 + b, 8, 4, '#c8c4bc');
-  R(x + 4, y + 2 + b, 6, 1, '#c8c4bc');
-  R(x + 8, y + 1 + b, 1, 1, '#1a1410');
-  R(x + 5, y + 1 + b, 1, 1, '#1a1410');
-  R(x + 6, y + 4 + b, 2, 1, '#8a6a5a');
-  R(x + 2, y - 3 + b, 10, 3, '#c8a030');
-  R(x + 9, y - 1 + b, 5, 1, '#a08020');
-  R(x + 3, y - 3 + b, 8, 1, '#e0c050');
-  R(x + 13, y + 8 + b, 2, 5, '#e0b090');
-  R(x + 13, y + 5 + b, 2, 4, '#8f99a3');
-  R(x + 12, y + 4 + b, 4, 2, '#8f99a3');
+  fillRect(x + 2, y + 14, 4, 4, '#2a3a5a');
+  fillRect(x + 8, y + 14, 4, 4, '#2a3a5a');
+  fillRect(x + 1, y + 17, 5, 1, '#1a1410');
+  fillRect(x + 8, y + 17, 5, 1, '#1a1410');
+  fillRect(x + 1, y + 6 + b, 12, 9, '#3a5a8a');
+  fillRect(x + 1, y + 6 + b, 12, 1, '#4a6a9a');
+  fillRect(x + 3, y + 6 + b, 8, 3, '#a03a2a');
+  fillRect(x + 5, y + 6 + b, 1, 3, '#7a2a1e');
+  fillRect(x + 8, y + 6 + b, 1, 3, '#7a2a1e');
+  fillRect(x + 3, y - 1 + b, 8, 7, '#e0b090');
+  fillRect(x + 3, y + 3 + b, 8, 4, '#c8c4bc');
+  fillRect(x + 4, y + 2 + b, 6, 1, '#c8c4bc');
+  fillRect(x + 8, y + 1 + b, 1, 1, '#1a1410');
+  fillRect(x + 5, y + 1 + b, 1, 1, '#1a1410');
+  fillRect(x + 6, y + 4 + b, 2, 1, '#8a6a5a');
+  fillRect(x + 2, y - 3 + b, 10, 3, '#c8a030');
+  fillRect(x + 9, y - 1 + b, 5, 1, '#a08020');
+  fillRect(x + 3, y - 3 + b, 8, 1, '#e0c050');
+  fillRect(x + 13, y + 8 + b, 2, 5, '#e0b090');
+  fillRect(x + 13, y + 5 + b, 2, 4, '#8f99a3');
+  fillRect(x + 12, y + 4 + b, 4, 2, '#8f99a3');
 }
 function drawReijoPortrait(c) {
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   c.width = 32;
   c.height = 32;
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   p(0, 0, 32, 32, '#2a2026');
   p(4, 26, 24, 6, '#3a5a8a');
@@ -287,34 +287,34 @@ function wearWeapon(w) {
     showSlotName();
   }
 }
-function updTossed() {
-  for (const o of tossed) {
-    o.vy = Math.min(o.vy + 0.25, 6);
-    o.x += o.vx;
-    o.y += o.vy;
-    o.rot += o.vr;
-    o.life--;
-    if (isSolid(Math.floor(o.x / TILE_SIZE), Math.floor((o.y + 2) / TILE_SIZE))) {
-      o.vy *= -0.35;
-      o.vx *= 0.6;
-      o.vr *= 0.5;
-      o.y -= 2;
+function updateTossed() {
+  for (const thrown of tossed) {
+    thrown.vy = Math.min(thrown.vy + 0.25, 6);
+    thrown.x += thrown.vx;
+    thrown.y += thrown.vy;
+    thrown.rot += thrown.vr;
+    thrown.life--;
+    if (isSolid(Math.floor(thrown.x / TILE_SIZE), Math.floor((thrown.y + 2) / TILE_SIZE))) {
+      thrown.vy *= -0.35;
+      thrown.vx *= 0.6;
+      thrown.vr *= 0.5;
+      thrown.y -= 2;
     }
   }
-  tossed = tossed.filter(o => o.life > 0);
+  tossed = tossed.filter(thrown => thrown.life > 0);
 }
 function drawTossed() {
-  for (const o of tossed) {
+  for (const thrown of tossed) {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, o.life / 30);
-    ctx.translate(o.x, o.y);
-    ctx.rotate(o.rot);
-    if (o.k === 'pistol') {
-      R(-3, -1, 7, 2, '#5e6670');
-      R(-3, 0, 2, 3, '#6b4426');
+    ctx.globalAlpha = Math.min(1, thrown.life / 30);
+    ctx.translate(thrown.x, thrown.y);
+    ctx.rotate(thrown.rot);
+    if (thrown.k === 'pistol') {
+      fillRect(-3, -1, 7, 2, '#5e6670');
+      fillRect(-3, 0, 2, 3, '#6b4426');
     } else {
-      R(-6, -1, 11, 2, '#5e6670');
-      R(-6, 0, 4, 3, '#6b4426');
+      fillRect(-6, -1, 11, 2, '#5e6670');
+      fillRect(-6, 0, 4, 3, '#6b4426');
     }
     ctx.restore();
   }
@@ -337,10 +337,10 @@ function spotCaught(x, y) {
 
 /* ------------------------------------------------ opening walk: out of the tent and into the shaft */
 function startAtTent() {
-  if (!surf || !shaft) return;
+  if (!surface || !shaft) return;
   const tx = shaft.x - 4;
   player.x = tx * TILE_SIZE + 3;
-  player.y = surf.top[tx] * TILE_SIZE - player.h - 0.01;
+  player.y = surface.top[tx] * TILE_SIZE - player.h - 0.01;
   player.vx = 0;
   player.vy = 0;
   player.face = 1;
@@ -362,14 +362,14 @@ function introInput() {
     if (player.onGround && Math.abs(player.vx) < 0.2 && introT > 80 && introT % 20 === 0)
       hit.jump = held.jump = true;
   }
-  if (player.y > surf.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
+  if (player.y > surface.ground * TILE_SIZE + 2 * TILE_SIZE || introT > 420) introT = 0;
   return true;
 }
 function skipIntro() {
   if (!introT) return;
   introT = 0;
   player.x = shaft.x * TILE_SIZE + TILE_SIZE - player.w / 2;
-  player.y = surf.ground * TILE_SIZE + 2;
+  player.y = surface.ground * TILE_SIZE + 2;
   player.vx = 0;
   player.vy = 0.5;
   releaseAll();
@@ -383,8 +383,8 @@ function screenPos(wx, wy) {
 }
 function irisRun(from, to, frames, wx, wy, done) {
   iris = { from, to, frames, f: 0, wx, wy, done };
-  const el = $('fade');
-  el.classList.add('iris');
+  const element = $('fade');
+  element.classList.add('iris');
   const tick = () => {
     if (!iris) return;
     iris.f++;
@@ -392,22 +392,22 @@ function irisRun(from, to, frames, wx, wy, done) {
       e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
       r = iris.from + (iris.to - iris.from) * e;
     const p = screenPos(iris.wx, iris.wy);
-    el.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
-    el.style.opacity = 1;
+    element.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
+    element.style.opacity = 1;
     if (k < 1) requestAnimationFrame(tick);
     else {
       const d = iris.done;
       iris = null;
       if (to > 0) {
-        el.style.transition = 'none';
-        el.style.opacity = '0';
-        el.classList.remove('iris');
-        el.style.background = 'transparent';
+        element.style.transition = 'none';
+        element.style.opacity = '0';
+        element.classList.remove('iris');
+        element.style.background = 'transparent';
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            el.style.background = '';
-            el.style.transition = '';
-            el.style.opacity = '';
+            element.style.background = '';
+            element.style.transition = '';
+            element.style.opacity = '';
           })
         );
       }

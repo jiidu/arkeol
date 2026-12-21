@@ -20,22 +20,28 @@ Object.assign(sfx, {
 });
 
 /* direction the steam blows: away from the surface the vent sits in */
-const ventDir = d => (d.sx < 0 ? [1, 0] : d.sx > 0 ? [-1, 0] : d.sy < 0 ? [0, 1] : [0, -1]);
-function ventMouth(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  return d.sx < 0 ? [x, y + 8] : d.sx > 0 ? [x + 16, y + 8] : d.sy < 0 ? [x + 8, y] : [x + 8, y + 16];
+const ventDir = vent => (vent.sx < 0 ? [1, 0] : vent.sx > 0 ? [-1, 0] : vent.sy < 0 ? [0, 1] : [0, -1]);
+function ventMouth(vent) {
+  const x = vent.tx * TILE_SIZE,
+    y = vent.ty * TILE_SIZE;
+  return vent.sx < 0
+    ? [x, y + 8]
+    : vent.sx > 0
+      ? [x + 16, y + 8]
+      : vent.sy < 0
+        ? [x + 8, y]
+        : [x + 8, y + 16];
 }
 
-function spawnVents(lv, H) {
-  const { ri, r, sy } = H;
-  if (lv < 2 && !inVoid) return;
+function spawnVents(layer, gen) {
+  const { ri, r, sy } = gen;
+  if (layer < 2 && !inVoid) return;
   const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
   let c = 0;
-  for (let a = 0; a < 2500 && c < n; a++) {
+  for (let attempt = 0; attempt < 2500 && c < n; attempt++) {
     const x = ri(2, MAP_WIDTH - 3),
       y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
-    if (grid[idx(x, y)] !== AIR || prot[idx(x, y)] || isWater(x, y)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     // floors are the most common, then walls, then ceilings
     const pick = r();
     let sx = 0,
@@ -48,11 +54,11 @@ function spawnVents(lv, H) {
       [dx, dy] = ventDir(d);
     let room = 0;
     for (let k = 0; k < 4; k++) {
-      if (grid[idx(x + dx * k, y + dy * k)] !== AIR) break;
+      if (grid[tileIndex(x + dx * k, y + dy * k)] !== AIR) break;
       room++;
     }
     if (room < 3) continue;
-    if (decos.some(o => o.k === 'vent' && Math.abs(o.tx - x) + Math.abs(o.ty - y) < 6)) continue;
+    if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6)) continue;
     d.strong = r() < 0.35;
     d.t = ri(60, 400);
     d.st = 'rest';
@@ -62,32 +68,32 @@ function spawnVents(lv, H) {
   }
 }
 
-function ventBox(d) {
-  const [mx, my] = ventMouth(d),
-    [dx, dy] = ventDir(d),
-    L = d.len,
+function ventBox(vent) {
+  const [mx, my] = ventMouth(vent),
+    [dx, dy] = ventDir(vent),
+    L = vent.len,
     W = 12;
   return dx
     ? { x: dx > 0 ? mx : mx - L, y: my - W / 2, w: L, h: W }
     : { x: mx - W / 2, y: dy > 0 ? my : my - L, w: W, h: L };
 }
 
-function updVents() {
+function updateVents() {
   if (!player) return;
   const near = d =>
     Math.abs(d.tx * TILE_SIZE - player.x) < viewWidth && Math.abs(d.ty * TILE_SIZE - player.y) < viewHeight;
-  for (const d of decos) {
-    if (d.k !== 'vent' || d.dead) continue;
-    d.t--;
-    const [mx, my] = ventMouth(d),
-      [dx, dy] = ventDir(d);
-    if (d.st === 'rest') {
-      if (d.t <= 0) {
-        d.st = 'warn';
-        d.t = 50;
-        if (near(d)) sfx.ventHiss();
+  for (const deco of decos) {
+    if (deco.k !== 'vent' || deco.dead) continue;
+    deco.t--;
+    const [mx, my] = ventMouth(deco),
+      [dx, dy] = ventDir(deco);
+    if (deco.st === 'rest') {
+      if (deco.t <= 0) {
+        deco.st = 'warn';
+        deco.t = 50;
+        if (near(deco)) sfx.ventHiss();
       }
-    } else if (d.st === 'warn') {
+    } else if (deco.st === 'warn') {
       if (frame % 5 === 0)
         parts.push({
           x: mx + rand(-2, 2),
@@ -100,19 +106,19 @@ function updVents() {
           g: -0.003,
           sz: 1,
         });
-      if (d.t <= 0) {
-        d.st = 'blast';
-        d.t = d.strong ? 46 : 70;
-        d.hit = false;
-        if (near(d)) {
-          d.strong ? sfx.ventBoom() : sfx.ventBlast();
-          if (d.strong) shake = Math.max(shake, 3);
+      if (deco.t <= 0) {
+        deco.st = 'blast';
+        deco.t = deco.strong ? 46 : 70;
+        deco.hit = false;
+        if (near(deco)) {
+          deco.strong ? sfx.ventBoom() : sfx.ventBlast();
+          if (deco.strong) shake = Math.max(shake, 3);
         }
       }
     } else {
-      const k = d.t / (d.strong ? 46 : 70);
-      for (let i = 0; i < (d.strong ? 4 : 2); i++) {
-        const sp = (d.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
+      const k = deco.t / (deco.strong ? 46 : 70);
+      for (let i = 0; i < (deco.strong ? 4 : 2); i++) {
+        const sp = (deco.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
         parts.push({
           x: mx + rand(-3, 3) * (dy ? 1 : 0.3),
           y: my + rand(-3, 3) * (dx ? 1 : 0.3),
@@ -125,11 +131,11 @@ function updVents() {
           sz: 2,
         });
       }
-      const box = ventBox(d);
+      const box = ventBox(deco);
       if (state === 'play' && !player.dead && overlap(player, box)) {
-        if (d.strong) {
-          if (!d.hit) {
-            d.hit = true;
+        if (deco.strong) {
+          if (!deco.hit) {
+            deco.hit = true;
             player.climb = null;
             player.vx = dx * 6.5 + (dy ? player.vx * 0.3 : 0);
             player.vy = dy ? dy * 9.5 : -3.4;
@@ -146,49 +152,49 @@ function updVents() {
         }
       }
       // loose things get blown about too
-      for (const r of rocks)
-        if (overlap(r, box)) {
-          r.vx = (r.vx || 0) + dx * 0.3;
-          r.vy = (r.vy || 0) + dy * 0.3;
+      for (const rock of rocks)
+        if (overlap(rock, box)) {
+          rock.vx = (rock.vx || 0) + dx * 0.3;
+          rock.vy = (rock.vy || 0) + dy * 0.3;
         }
-      if (d.t <= 0) {
-        d.st = 'rest';
-        d.t = d.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
+      if (deco.t <= 0) {
+        deco.st = 'rest';
+        deco.t = deco.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
       }
     }
   }
 }
 
-function drawVent(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
+function drawVent(vent) {
+  const x = vent.tx * TILE_SIZE,
+    y = vent.ty * TILE_SIZE,
     hot = biome === 'hot',
     rim = hot ? '#c8a83a' : '#8a8c96',
     dark = '#120c0e',
-    [dx, dy] = ventDir(d),
-    warn = d.st === 'warn' ? (frame >> 2) % 2 : 0;
+    [dx, dy] = ventDir(vent),
+    warn = vent.st === 'warn' ? (frame >> 2) % 2 : 0;
   if (dy) {
     const yy = dy < 0 ? y + 13 : y;
-    R(x + 3, yy, 10, 3, rim);
-    R(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
-    if (d.strong) {
-      R(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
-      R(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
+    fillRect(x + 3, yy, 10, 3, rim);
+    fillRect(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
+    if (vent.strong) {
+      fillRect(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
+      fillRect(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
     }
-    if (warn) R(x + 6, yy + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(x + 6, yy + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
   } else {
     const xx = dx > 0 ? x : x + 13;
-    R(xx, y + 3, 3, 10, rim);
-    R(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
-    if (d.strong) {
-      R(xx, y + 2, 1, 1, rim);
-      R(xx, y + 13, 1, 1, rim);
+    fillRect(xx, y + 3, 3, 10, rim);
+    fillRect(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
+    if (vent.strong) {
+      fillRect(xx, y + 2, 1, 1, rim);
+      fillRect(xx, y + 13, 1, 1, rim);
     }
-    if (warn) R(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
   }
-  if (d.st === 'blast') {
-    const b = ventBox(d),
-      k = Math.min(1, d.t / 12),
+  if (vent.st === 'blast') {
+    const b = ventBox(vent),
+      k = Math.min(1, vent.t / 12),
       g = dx
         ? ctx.createLinearGradient(dx > 0 ? b.x : b.x + b.w, 0, dx > 0 ? b.x + b.w : b.x, 0)
         : ctx.createLinearGradient(0, dy > 0 ? b.y : b.y + b.h, 0, dy > 0 ? b.y + b.h : b.y);

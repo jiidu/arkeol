@@ -45,11 +45,11 @@ const NECKS = [
   { id: 'tie', n: { en: 'Necktie', fi: 'Solmio' } },
 ];
 const WCATS = { d: DYES, h: HATS, t: TOPS, n: NECKS };
-const WALL = [
-  ...DYES.map(x => 'd:' + x.id),
-  ...HATS.map(x => 'h:' + x.id),
-  ...TOPS.map(x => 't:' + x.id),
-  ...NECKS.map(x => 'n:' + x.id),
+const WARDROBE_ITEM_KEYS = [
+  ...DYES.map(dye => 'd:' + dye.id),
+  ...HATS.map(hat => 'h:' + hat.id),
+  ...TOPS.map(top => 't:' + top.id),
+  ...NECKS.map(neck => 'n:' + neck.id),
 ];
 const HAIRS = [
   { id: 'brown', c: '#4a3020' },
@@ -58,8 +58,8 @@ const HAIRS = [
   { id: 'red', c: '#8a3a1a' },
   { id: 'grey', c: '#9a948a' },
 ];
-const hairC = id => (HAIRS.find(h => h.id === id) || HAIRS[0]).c;
-const WDEF = {
+const hairColor = id => (HAIRS.find(hair => hair.id === id) || HAIRS[0]).c;
+const DEFAULT_LOOK = {
   body: 'm',
   skin: '#e2b48a',
   hair: 'brown',
@@ -77,15 +77,15 @@ store.wardrobe = store.wardrobe || { own: {}, look: {} };
   if (saved && saved.wardrobe) store.wardrobe = saved.wardrobe;
   const w = store.wardrobe;
   w.own = w.own || {};
-  w.look = Object.assign({}, WDEF, w.look || {});
+  w.look = Object.assign({}, DEFAULT_LOOK, w.look || {});
   for (const k in WCATS) for (const it of WCATS[k]) if (it.start) w.own[k + ':' + it.id] = 1;
 })();
-const wOwn = key => !!store.wardrobe.own[key];
+const ownsWardrobeItem = key => !!store.wardrobe.own[key];
 const wItem = key => {
   const [k, id] = key.split(':');
   return WCATS[k].find(x => x.id === id);
 };
-const dyeC = id => (DYES.find(d => d.id === id) || DYES[0]).c;
+const dyeColor = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   let r = n >> 16,
@@ -116,24 +116,26 @@ const SKINS = [
 ];
 Object.assign(STR.en, { wSkin: 'Skin', wSkinPick: 'Any colour' });
 Object.assign(STR.fi, { wSkin: 'Iho', wSkinPick: 'Mikä tahansa väri' });
-function look() {
+function currentLook() {
   const L = store.wardrobe.look;
   return {
     sk: /^#[0-9a-f]{6}$/i.test(L.skin || '') ? L.skin : '#e2b48a',
     body: L.body || 'm',
-    hc2: hairC(L.hair),
+    hc2: hairColor(L.hair),
     hat: L.hat,
-    hc: dyeC(L.hatC),
+    hc: dyeColor(L.hatC),
     top: L.top,
-    tc: dyeC(L.topC),
-    pc: dyeC(L.pants),
+    tc: dyeColor(L.topC),
+    pc: dyeColor(L.pants),
     neck: L.neck,
-    nc: dyeC(L.neckC),
+    nc: dyeColor(L.neckC),
   };
 }
 /* pick something not yet found; dyes are the most common find */
 function randomCosmetic(only) {
-  const pool = WALL.filter(k => !wOwn(k) && !wItem(k).shop && (!only || only.includes(k[0])));
+  const pool = WARDROBE_ITEM_KEYS.filter(
+    k => !ownsWardrobeItem(k) && !wItem(k).shop && (!only || only.includes(k[0]))
+  );
   if (!pool.length) return null;
   const w = pool.map(k => (k[0] === 'd' ? 3 : 1)),
     sum = w.reduce((a, b) => a + b, 0);
@@ -145,18 +147,18 @@ function randomCosmetic(only) {
   return pool[0];
 }
 function gainCosmetic(key, x, y) {
-  if (!key || wOwn(key)) return false;
+  if (!key || ownsWardrobeItem(key)) return false;
   store.wardrobe.own[key] = 1;
   save();
   const it = wItem(key),
     name = tr(it.n) + (key[0] === 'd' ? ' ' + t('wDyeSuffix') : '');
   sfx.relic();
-  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeC(it.id) : '#ffe7a8');
-  const el = document.createElement('div');
-  el.className = 'achT clothesT';
-  el.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  if (x !== undefined) floatText(x, y, name, key[0] === 'd' ? dyeColor(it.id) : '#ffe7a8');
+  const element = document.createElement('div');
+  element.className = 'achT clothesT';
+  element.innerHTML = `<small>${escapeHtml(t('newClothes'))}</small><b>${escapeHtml(name)}</b>${escapeHtml(t('wHint'))}`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 4200);
   return true;
 }
 
@@ -168,88 +170,88 @@ function drawHat(o) {
   switch (o.hat) {
     case 'none': {
       const h = o.hc2;
-      R(-4, -16, 8, 2, h);
-      R(-4, -14, 2, 2, h);
-      R(-3, -17, 5, 1, shade(h, 0.15));
+      fillRect(-4, -16, 8, 2, h);
+      fillRect(-4, -14, 2, 2, h);
+      fillRect(-3, -17, 5, 1, shade(h, 0.15));
       if (o.body === 'f') {
-        R(-5, -16, 2, 5, h);
-        R(2, -16, 2, 1, h);
+        fillRect(-5, -16, 2, 5, h);
+        fillRect(2, -16, 2, 1, h);
       }
       break;
     }
     case 'fedora':
-      R(-6, -16, 12, 1, d);
-      R(-4, -19, 8, 3, c);
-      R(-4, -19, 8, 1, l);
-      R(-1, -19, 2, 1, d);
-      R(-4, -17, 8, 1, '#2a1e16');
+      fillRect(-6, -16, 12, 1, d);
+      fillRect(-4, -19, 8, 3, c);
+      fillRect(-4, -19, 8, 1, l);
+      fillRect(-1, -19, 2, 1, d);
+      fillRect(-4, -17, 8, 1, '#2a1e16');
       break;
     case 'cap':
-      R(-4, -18, 8, 3, c);
-      R(-3, -19, 6, 1, c);
-      R(-3, -19, 6, 1, l);
-      R(3, -16, 4, 1, d);
-      R(-1, -20, 2, 1, l);
+      fillRect(-4, -18, 8, 3, c);
+      fillRect(-3, -19, 6, 1, c);
+      fillRect(-3, -19, 6, 1, l);
+      fillRect(3, -16, 4, 1, d);
+      fillRect(-1, -20, 2, 1, l);
       break;
     case 'hardhat':
-      R(-5, -16, 10, 1, d);
-      R(-4, -19, 8, 3, c);
-      R(-3, -20, 6, 1, c);
-      R(-1, -20, 2, 4, l);
-      R(3, -18, 2, 2, '#fff6c0');
+      fillRect(-5, -16, 10, 1, d);
+      fillRect(-4, -19, 8, 3, c);
+      fillRect(-3, -20, 6, 1, c);
+      fillRect(-1, -20, 2, 4, l);
+      fillRect(3, -18, 2, 2, '#fff6c0');
       break;
     case 'beanie':
-      R(-4, -19, 8, 4, c);
-      R(-3, -20, 6, 1, c);
-      R(-4, -16, 8, 1, d);
-      R(-4, -18, 8, 1, l);
-      R(-1, -22, 2, 2, l);
+      fillRect(-4, -19, 8, 4, c);
+      fillRect(-3, -20, 6, 1, c);
+      fillRect(-4, -16, 8, 1, d);
+      fillRect(-4, -18, 8, 1, l);
+      fillRect(-1, -22, 2, 2, l);
       break;
     case 'cowboy':
-      R(-7, -16, 14, 1, d);
-      R(-7, -17, 1, 1, d);
-      R(6, -17, 1, 1, d);
-      R(-3, -20, 6, 4, c);
-      R(-3, -20, 6, 1, l);
-      R(-1, -20, 2, 1, d);
-      R(-3, -17, 6, 1, '#2a1e16');
+      fillRect(-7, -16, 14, 1, d);
+      fillRect(-7, -17, 1, 1, d);
+      fillRect(6, -17, 1, 1, d);
+      fillRect(-3, -20, 6, 4, c);
+      fillRect(-3, -20, 6, 1, l);
+      fillRect(-1, -20, 2, 1, d);
+      fillRect(-3, -17, 6, 1, '#2a1e16');
       break;
     case 'straw':
-      R(-7, -16, 14, 1, '#d8bc6a');
-      R(-6, -16, 1, 1, '#b89a4a');
-      R(4, -16, 1, 1, '#b89a4a');
-      R(-3, -19, 6, 3, '#e0c47a');
-      R(-3, -19, 6, 1, '#f0dc9a');
-      R(-3, -17, 6, 1, c);
+      fillRect(-7, -16, 14, 1, '#d8bc6a');
+      fillRect(-6, -16, 1, 1, '#b89a4a');
+      fillRect(4, -16, 1, 1, '#b89a4a');
+      fillRect(-3, -19, 6, 3, '#e0c47a');
+      fillRect(-3, -19, 6, 1, '#f0dc9a');
+      fillRect(-3, -17, 6, 1, c);
       break;
     case 'fez': {
-      R(-3, -20, 6, 5, c);
-      R(-2, -21, 4, 1, c);
-      R(-3, -20, 1, 5, d);
-      R(2, -20, 1, 5, l);
+      fillRect(-3, -20, 6, 5, c);
+      fillRect(-2, -21, 4, 1, c);
+      fillRect(-3, -20, 1, 5, d);
+      fillRect(2, -20, 1, 5, l);
       const sw = Math.round(Math.sin(frame * 0.12) * 0.6);
-      R(-4 + sw, -20, 1, 4, '#1a1410');
-      R(-4 + sw, -17, 1, 1, '#d6b04a');
+      fillRect(-4 + sw, -20, 1, 4, '#1a1410');
+      fillRect(-4 + sw, -17, 1, 1, '#d6b04a');
       break;
     }
     default:
-      R(-6, -16, 12, 1, shade(c, -0.15));
-      R(-4, -18, 8, 2, c);
-      R(-3, -19, 6, 1, c);
-      R(-4, -18, 8, 1, l);
-      R(-4, -16, 8, 1, '#5a3a22');
-      R(3, -18, 2, 2, '#fff6c0');
+      fillRect(-6, -16, 12, 1, shade(c, -0.15));
+      fillRect(-4, -18, 8, 2, c);
+      fillRect(-3, -19, 6, 1, c);
+      fillRect(-4, -18, 8, 1, l);
+      fillRect(-4, -16, 8, 1, '#5a3a22');
+      fillRect(3, -18, 2, 2, '#fff6c0');
   }
 }
 function drawHairBack(o) {
   const h = o.hc2;
   if (o.body === 'f') {
     const sw = Math.round(Math.sin(frame * 0.12) * 0.6);
-    R(-6, -15, 2, 3, h);
-    R(-7 + sw, -12, 2, 4, h);
-    R(-7 + sw, -9, 2, 1, shade(h, -0.2));
-    R(-6, -13, 1, 1, '#b84a32');
-  } else R(-5, -15, 1, 3, h);
+    fillRect(-6, -15, 2, 3, h);
+    fillRect(-7 + sw, -12, 2, 4, h);
+    fillRect(-7 + sw, -9, 2, 1, shade(h, -0.2));
+    fillRect(-6, -13, 1, 1, '#b84a32');
+  } else fillRect(-5, -15, 1, 3, h);
 }
 function drawTop(o, moving) {
   const c = o.tc,
@@ -257,43 +259,43 @@ function drawTop(o, moving) {
     l = shade(c, 0.2);
   switch (o.top) {
     case 'vest':
-      R(-5, -11, 10, 6, '#e6dcc4');
-      R(-5, -11, 10, 1, '#f4ecda');
-      R(-5, -11, 4, 6, c);
-      R(1, -11, 4, 6, c);
-      R(-5, -11, 4, 1, l);
-      R(1, -11, 4, 1, l);
-      R(-1, -9, 1, 1, d);
-      R(-1, -7, 1, 1, d);
-      R(-5, -6, 10, 1, '#5a3a22');
-      R(-1, -6, 2, 1, '#c9a043');
+      fillRect(-5, -11, 10, 6, '#e6dcc4');
+      fillRect(-5, -11, 10, 1, '#f4ecda');
+      fillRect(-5, -11, 4, 6, c);
+      fillRect(1, -11, 4, 6, c);
+      fillRect(-5, -11, 4, 1, l);
+      fillRect(1, -11, 4, 1, l);
+      fillRect(-1, -9, 1, 1, d);
+      fillRect(-1, -7, 1, 1, d);
+      fillRect(-5, -6, 10, 1, '#5a3a22');
+      fillRect(-1, -6, 2, 1, '#c9a043');
       break;
     case 'coat': {
-      R(-5, -11, 10, 6, c);
-      R(-5, -11, 10, 1, l);
-      R(0, -11, 1, 6, d);
-      R(-5, -11, 2, 2, d);
-      R(3, -11, 2, 2, d);
+      fillRect(-5, -11, 10, 6, c);
+      fillRect(-5, -11, 10, 1, l);
+      fillRect(0, -11, 1, 6, d);
+      fillRect(-5, -11, 2, 2, d);
+      fillRect(3, -11, 2, 2, d);
       const fl = moving ? Math.round(Math.sin(frame * 0.3)) : 0;
-      R(-6 - fl, -6, 4, 4, c);
-      R(-6 - fl, -3, 4, 1, d);
-      R(2, -6, 3, 3, c);
-      R(2, -4, 3, 1, d);
+      fillRect(-6 - fl, -6, 4, 4, c);
+      fillRect(-6 - fl, -3, 4, 1, d);
+      fillRect(2, -6, 3, 3, c);
+      fillRect(2, -4, 3, 1, d);
       break;
     }
     case 'sweater':
-      R(-5, -11, 10, 6, c);
-      R(-5, -11, 10, 1, l);
-      for (let i = 0; i < 5; i++) R(-5 + i * 2, -9, 1, 1, l);
-      for (let i = 0; i < 5; i++) R(-4 + i * 2, -8, 1, 1, d);
-      R(-5, -6, 10, 1, d);
+      fillRect(-5, -11, 10, 6, c);
+      fillRect(-5, -11, 10, 1, l);
+      for (let i = 0; i < 5; i++) fillRect(-5 + i * 2, -9, 1, 1, l);
+      for (let i = 0; i < 5; i++) fillRect(-4 + i * 2, -8, 1, 1, d);
+      fillRect(-5, -6, 10, 1, d);
       break;
     default:
-      R(-5, -11, 10, 6, c);
-      R(-5, -11, 10, 1, l);
-      R(-5, -6, 10, 1, '#5a3a22');
-      R(-1, -6, 2, 1, '#c9a043');
-      R(-2, -11, 1, 5, d);
+      fillRect(-5, -11, 10, 6, c);
+      fillRect(-5, -11, 10, 1, l);
+      fillRect(-5, -6, 10, 1, '#5a3a22');
+      fillRect(-1, -6, 2, 1, '#c9a043');
+      fillRect(-2, -11, 1, 5, d);
   }
 }
 function sleeveC(o) {
@@ -304,23 +306,23 @@ function drawNeck(o, moving) {
     d = shade(c, -0.25);
   switch (o.neck) {
     case 'bandana':
-      R(-3, -11, 6, 1, c);
-      R(-4, -11, 2, 2, c);
-      R(-5, -10, 1, 1, d);
+      fillRect(-3, -11, 6, 1, c);
+      fillRect(-4, -11, 2, 2, c);
+      fillRect(-5, -10, 1, 1, d);
       break;
     case 'scarf': {
-      R(-4, -12, 8, 2, c);
-      R(-4, -12, 8, 1, shade(c, 0.2));
+      fillRect(-4, -12, 8, 2, c);
+      fillRect(-4, -12, 8, 1, shade(c, 0.2));
       const fl = moving ? Math.round(Math.sin(frame * 0.35) * 1.5) : 0;
-      R(-6, -11, 2, 3, c);
-      R(-7, -9 + fl, 2, 2, c);
-      R(-7, -8 + fl, 2, 1, d);
+      fillRect(-6, -11, 2, 3, c);
+      fillRect(-7, -9 + fl, 2, 2, c);
+      fillRect(-7, -8 + fl, 2, 1, d);
       break;
     }
     case 'tie':
-      R(1, -11, 2, 1, c);
-      R(1, -10, 2, 3, c);
-      R(2, -8, 1, 1, d);
+      fillRect(1, -11, 2, 1, c);
+      fillRect(1, -10, 2, 3, c);
+      fillRect(2, -8, 1, 1, d);
       break;
   }
 }
@@ -329,15 +331,15 @@ function drawNeck(o, moving) {
 function wardrobePreview() {
   const cvs = $('wPrev');
   if (!cvs) return;
-  const g = cvs.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, cvs.width, cvs.height);
-  g.imageSmoothingEnabled = false;
-  g.setTransform(4, 0, 0, 4, 0, 0);
-  g.fillStyle = 'rgba(0,0,0,.25)';
-  g.beginPath();
-  g.ellipse(16, 28, 9, 1.6, 0, 0, 7);
-  g.fill();
+  const context = cvs.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, cvs.width, cvs.height);
+  context.imageSmoothingEnabled = false;
+  context.setTransform(4, 0, 0, 4, 0, 0);
+  context.fillStyle = 'rgba(0,0,0,.25)';
+  context.beginPath();
+  context.ellipse(16, 28, 9, 1.6, 0, 0, 7);
+  context.fill();
   const fake = {
     x: 10,
     y: 6,
@@ -362,149 +364,131 @@ function wardrobePreview() {
     maxBreath: 1,
   };
   const old = ctx;
-  ctx = g;
+  ctx = context;
   try {
     drawPlayer(fake);
   } finally {
     ctx = old;
   }
 }
+// A dye the player has not found yet shows as a dark, unnamed sample.
+const LOCKED_DYE_COLOR = '#2a2630';
+// One labelled row of the wardrobe; returns the element its options go in.
+function addWardrobeRow(box, labelKey) {
+  const row = document.createElement('div');
+  row.className = 'wRow';
+  const label = document.createElement('span');
+  label.className = 'wLbl';
+  label.textContent = t(labelKey);
+  row.append(label);
+  const options = document.createElement('div');
+  options.className = 'wOpts';
+  row.append(options);
+  box.append(row);
+  return options;
+}
+// A wardrobe choice: picking it stores the look and redraws the wardrobe.
+function addWardrobeButton(options, className, pressed, pick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.setAttribute('aria-pressed', String(pressed));
+  button.addEventListener('click', () => {
+    pick();
+    save();
+    renderWardrobe();
+  });
+  options.append(button);
+  return button;
+}
+// A round colour sample used for skins, hair and dyes.
+function addColorSwatch(options, color, label, pressed, pick) {
+  const button = addWardrobeButton(options, 'sw', pressed, pick);
+  button.style.setProperty('--c', color);
+  button.setAttribute('aria-label', label);
+  return button;
+}
+function renderBodyRow(box, look) {
+  const options = addWardrobeRow(box, 'wBody');
+  for (const [id, labelKey] of [
+    ['m', 'bodyM'],
+    ['f', 'bodyF'],
+  ]) {
+    const button = addWardrobeButton(
+      options,
+      'wOpt',
+      (look.body || DEFAULT_LOOK.body) === id,
+      () => (look.body = id)
+    );
+    button.textContent = t(labelKey);
+  }
+}
+function renderSkinRow(box, look) {
+  const options = addWardrobeRow(box, 'wSkin');
+  const currentSkin = look.skin || DEFAULT_LOOK.skin;
+  for (const skin of SKINS)
+    addColorSwatch(options, skin, skin, currentSkin.toLowerCase() === skin, () => (look.skin = skin));
+  // any colour: the preview follows the picker live, the swatches update once it closes
+  const picker = document.createElement('label');
+  picker.className = 'wPick';
+  picker.title = t('wSkinPick');
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = currentSkin;
+  input.setAttribute('aria-label', t('wSkinPick'));
+  input.addEventListener('input', () => {
+    look.skin = input.value;
+    save();
+    wardrobePreview();
+  });
+  input.addEventListener('change', () => renderWardrobe());
+  picker.append(input, document.createTextNode(t('wSkinPick')));
+  options.append(picker);
+}
+function renderHairRow(box, look) {
+  const options = addWardrobeRow(box, 'wHairC');
+  const currentHair = look.hair || DEFAULT_LOOK.hair;
+  for (const hair of HAIRS)
+    addColorSwatch(options, hair.c, hair.id, currentHair === hair.id, () => (look.hair = hair.id));
+}
+// A row of collectable items (category key `category`); locked ones show as unknown.
+function renderItemRow(box, look, labelKey, category, items, field) {
+  const options = addWardrobeRow(box, labelKey);
+  for (const item of items) {
+    const owned = ownsWardrobeItem(category + ':' + item.id);
+    const title = owned ? tr(item.n) : t('wLocked');
+    const pick = () => {
+      look[field] = item.id;
+      sfx.ui && sfx.ui();
+    };
+    const pressed = look[field] === item.id;
+    let button;
+    if (category === 'd') {
+      button = addColorSwatch(options, owned ? item.c : LOCKED_DYE_COLOR, title, pressed, pick);
+      if (!owned) button.textContent = '?';
+    } else {
+      button = addWardrobeButton(options, 'wOpt', pressed, pick);
+      button.textContent = owned ? tr(item.n) : '???';
+    }
+    button.title = title;
+    button.disabled = !owned;
+  }
+}
 function renderWardrobe() {
-  const L = store.wardrobe.look,
+  const look = store.wardrobe.look,
     box = $('wRows');
   box.innerHTML = '';
-  const own = WALL.filter(wOwn).length;
-  $('wProg').textContent = t('wProg', own, WALL.length);
-  const row = (label, cat, list, field) => {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    const h = document.createElement('span');
-    h.className = 'wLbl';
-    h.textContent = t(label);
-    r.append(h);
-    const opts = document.createElement('div');
-    opts.className = 'wOpts';
-    for (const it of list) {
-      const key = cat + ':' + it.id,
-        have = wOwn(key),
-        b = document.createElement('button');
-      b.type = 'button';
-      if (cat === 'd') {
-        b.className = 'sw';
-        b.style.setProperty('--c', have ? it.c : '#2a2630');
-        b.title = have ? tr(it.n) : t('wLocked');
-        b.setAttribute('aria-label', have ? tr(it.n) : t('wLocked'));
-        if (!have) b.textContent = '?';
-      } else {
-        b.className = 'wOpt';
-        b.textContent = have ? tr(it.n) : '???';
-        b.title = have ? tr(it.n) : t('wLocked');
-      }
-      b.disabled = !have;
-      b.setAttribute('aria-pressed', String(L[field] === it.id));
-      b.addEventListener('click', () => {
-        L[field] = it.id;
-        save();
-        sfx.ui && sfx.ui();
-        renderWardrobe();
-      });
-      opts.append(b);
-    }
-    r.append(opts);
-    box.append(r);
-  };
-  {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wBody'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const [id, k] of [
-      ['m', 'bodyM'],
-      ['f', 'bodyF'],
-    ]) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'wOpt';
-      b.textContent = t(k);
-      b.setAttribute('aria-pressed', String((L.body || 'm') === id));
-      b.addEventListener('click', () => {
-        L.body = id;
-        save();
-        renderWardrobe();
-      });
-      op.append(b);
-    }
-    r.append(op);
-    box.append(r);
-  }
-  {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const c of SKINS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sw';
-      b.style.setProperty('--c', c);
-      b.setAttribute('aria-label', c);
-      b.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === c));
-      b.addEventListener('click', () => {
-        L.skin = c;
-        save();
-        renderWardrobe();
-      });
-      op.append(b);
-    }
-    const lab = document.createElement('label');
-    lab.className = 'wPick';
-    lab.title = t('wSkinPick');
-    const inp = document.createElement('input');
-    inp.type = 'color';
-    inp.value = L.skin || '#e2b48a';
-    inp.setAttribute('aria-label', t('wSkinPick'));
-    inp.addEventListener('input', () => {
-      L.skin = inp.value;
-      save();
-      wardrobePreview();
-    });
-    inp.addEventListener('change', () => renderWardrobe());
-    lab.append(inp, document.createTextNode(t('wSkinPick')));
-    op.append(lab);
-    r.append(op);
-    box.append(r);
-  }
-  {
-    const r = document.createElement('div');
-    r.className = 'wRow';
-    r.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const hh of HAIRS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sw';
-      b.style.setProperty('--c', hh.c);
-      b.setAttribute('aria-label', hh.id);
-      b.setAttribute('aria-pressed', String((L.hair || 'brown') === hh.id));
-      b.addEventListener('click', () => {
-        L.hair = hh.id;
-        save();
-        renderWardrobe();
-      });
-      op.append(b);
-    }
-    r.append(op);
-    box.append(r);
-  }
-  row('wHat', 'h', HATS, 'hat');
-  if (L.hat !== 'none') row('wHatC', 'd', DYES, 'hatC');
-  row('wTop', 't', TOPS, 'top');
-  row('wTopC', 'd', DYES, 'topC');
-  row('wPants', 'd', DYES, 'pants');
-  row('wNeck', 'n', NECKS, 'neck');
-  if (L.neck !== 'none') row('wNeckC', 'd', DYES, 'neckC');
+  const ownedCount = WARDROBE_ITEM_KEYS.filter(ownsWardrobeItem).length;
+  $('wProg').textContent = t('wProg', ownedCount, WARDROBE_ITEM_KEYS.length);
+  renderBodyRow(box, look);
+  renderSkinRow(box, look);
+  renderHairRow(box, look);
+  renderItemRow(box, look, 'wHat', 'h', HATS, 'hat');
+  if (look.hat !== 'none') renderItemRow(box, look, 'wHatC', 'd', DYES, 'hatC');
+  renderItemRow(box, look, 'wTop', 't', TOPS, 'top');
+  renderItemRow(box, look, 'wTopC', 'd', DYES, 'topC');
+  renderItemRow(box, look, 'wPants', 'd', DYES, 'pants');
+  renderItemRow(box, look, 'wNeck', 'n', NECKS, 'neck');
+  if (look.neck !== 'none') renderItemRow(box, look, 'wNeckC', 'd', DYES, 'neckC');
   wardrobePreview();
 }

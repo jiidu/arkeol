@@ -699,15 +699,15 @@ function drawPhoto(kind, c) {
     H = 64;
   c.width = W;
   c.height = H;
-  const g = c.getContext('2d');
-  const r = mulberry32(kind.length * 97 + 7);
+  const context = c.getContext('2d');
+  const random = mulberry32(kind.length * 97 + 7);
   const sep = v => {
     v = clamp(v, 0, 1);
     return `rgb(${(43 + 193 * v) | 0},${(32 + 188 * v) | 0},${(22 + 160 * v) | 0})`;
   };
   const R = (x, y, w, h, v) => {
-    g.fillStyle = sep(v);
-    g.fillRect(x, y, w, h);
+    context.fillStyle = sep(v);
+    context.fillRect(x, y, w, h);
   };
   const sky = (a, b, h) => {
     for (let y = 0; y < h; y++) R(0, y, W, 1, a + ((b - a) * y) / h);
@@ -716,15 +716,15 @@ function drawPhoto(kind, c) {
     sky(0.9, 0.7, 40);
     R(0, 40, W, 24, 0.5);
     for (let y = 42; y < 64; y += 3) R((y * 11) % 50, y, 22, 1, 0.66);
-    g.fillStyle = sep(0.28);
-    g.beginPath();
-    g.moveTo(0, 44);
-    g.quadraticCurveTo(40, 14, 96, 40);
-    g.lineTo(96, 44);
-    g.fill();
+    context.fillStyle = sep(0.28);
+    context.beginPath();
+    context.moveTo(0, 44);
+    context.quadraticCurveTo(40, 14, 96, 40);
+    context.lineTo(96, 44);
+    context.fill();
     for (let i = 0; i < 30; i++) {
-      const x = r() * 90,
-        y = 26 + r() * 14;
+      const x = random() * 90,
+        y = 26 + random() * 14;
       R(x, y, 3, 5, 0.18);
     }
     R(46, 4, 4, 22, 0.12);
@@ -743,11 +743,11 @@ function drawPhoto(kind, c) {
     for (let x = 26; x < 58; x += 5) R(x, 34, 2, 2, 0.3);
     R(46, 20, 5, 13, 0.12);
     R(46, 20, 5, 2, 0.6);
-    g.fillStyle = sep(0.7);
+    context.fillStyle = sep(0.7);
     for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.arc(50 - i * 5, 14 - i * 3, 3 + i, 0, 7);
-      g.fill();
+      context.beginPath();
+      context.arc(50 - i * 5, 14 - i * 3, 3 + i, 0, 7);
+      context.fill();
     }
     R(16, 44, 62, 2, 0.3);
   }
@@ -758,10 +758,10 @@ function drawPhoto(kind, c) {
     R(34, 10, 8, 8, 0.6);
     R(54, 10, 8, 8, 0.6);
     R(44, 0, 8, 8, 0.25);
-    g.fillStyle = sep(0.85);
-    g.beginPath();
-    g.arc(48, 4, 3, 0, 7);
-    g.fill();
+    context.fillStyle = sep(0.85);
+    context.beginPath();
+    context.arc(48, 4, 3, 0, 7);
+    context.fill();
     for (let i = 0; i < 5; i++) {
       const x = 4 + i * 19;
       R(x, 36, 15, 3, 0.85 - (i % 2) * 0.4);
@@ -770,17 +770,17 @@ function drawPhoto(kind, c) {
       R(x + 14, 39, 1, 9, 0.2);
     }
     for (let i = 0; i < 9; i++) {
-      const x = r() * 90;
-      R(x, 52 + r() * 6, 2, 6, 0.12);
-      R(x, 50 + r() * 6, 2, 2, 0.2);
+      const x = random() * 90;
+      R(x, 52 + random() * 6, 2, 6, 0.12);
+      R(x, 50 + random() * 6, 2, 2, 0.2);
     }
   }
   if (kind === 'jh') {
     sky(0.4, 0.25, 64);
-    g.fillStyle = sep(0.75);
-    g.beginPath();
-    g.arc(48, 30, 22, 0, 7);
-    g.fill();
+    context.fillStyle = sep(0.75);
+    context.beginPath();
+    context.arc(48, 30, 22, 0, 7);
+    context.fill();
     sky;
     R(36, 40, 24, 24, 0.25);
     R(40, 22, 16, 16, 0.68);
@@ -796,10 +796,10 @@ function drawPhoto(kind, c) {
   }
   if (kind === 'pier') {
     sky(0.9, 0.72, 34);
-    g.fillStyle = sep(0.98);
-    g.beginPath();
-    g.arc(70, 20, 7, 0, 7);
-    g.fill();
+    context.fillStyle = sep(0.98);
+    context.beginPath();
+    context.arc(70, 20, 7, 0, 7);
+    context.fill();
     for (let x = 0; x < W; x += 6) R(x, (26 + Math.sin(x) * 1.5) | 0, 7, 8, 0.25);
     R(0, 34, W, 30, 0.45);
     for (let y = 36; y < 64; y += 3) R((y * 7) % 40, y, 18, 1, 0.62);
@@ -814,26 +814,26 @@ function drawPhoto(kind, c) {
   if (kind === 'city') {
     sky(0.85, 0.65, 64);
     for (let i = 0; i < 14; i++) {
-      const w = (5 + r() * 8) | 0,
-        h = (14 + r() * 36) | 0,
-        x = i * 7 + ((r() * 3) | 0);
-      R(x, 64 - h, w, h, 0.18 + r() * 0.1);
+      const w = (5 + random() * 8) | 0,
+        h = (14 + random() * 36) | 0,
+        x = i * 7 + ((random() * 3) | 0);
+      R(x, 64 - h, w, h, 0.18 + random() * 0.1);
       for (let y = 64 - h + 3; y < 62; y += 4)
-        for (let xx = x + 1; xx < x + w - 1; xx += 3) if (r() < 0.5) R(xx, y, 1, 2, 0.7);
+        for (let xx = x + 1; xx < x + w - 1; xx += 3) if (random() < 0.5) R(xx, y, 1, 2, 0.7);
     }
     R(0, 58, W, 6, 0.12);
   }
   if (kind === 'dog') {
     sky(0.8, 0.6, 40);
     R(0, 40, W, 24, 0.35);
-    for (let i = 0; i < 60; i++) R(r() * W, 40 + r() * 24, 1, 2, 0.25);
-    g.fillStyle = sep(0.15);
-    g.beginPath();
-    g.ellipse(46, 40, 16, 9, 0, 0, 7);
-    g.fill();
-    g.beginPath();
-    g.arc(64, 30, 8, 0, 7);
-    g.fill();
+    for (let i = 0; i < 60; i++) R(random() * W, 40 + random() * 24, 1, 2, 0.25);
+    context.fillStyle = sep(0.15);
+    context.beginPath();
+    context.ellipse(46, 40, 16, 9, 0, 0, 7);
+    context.fill();
+    context.beginPath();
+    context.arc(64, 30, 8, 0, 7);
+    context.fill();
     R(66, 30, 9, 6, 0.15);
     R(58, 20, 4, 7, 0.1);
     R(66, 21, 4, 6, 0.1);
@@ -845,11 +845,11 @@ function drawPhoto(kind, c) {
   }
   if (kind === 'train') {
     sky(0.88, 0.7, 38);
-    g.fillStyle = sep(0.75);
+    context.fillStyle = sep(0.75);
     for (let i = 0; i < 5; i++) {
-      g.beginPath();
-      g.arc(30 - i * 6, 18 - i * 3, 4 + i * 2, 0, 7);
-      g.fill();
+      context.beginPath();
+      context.arc(30 - i * 6, 18 - i * 3, 4 + i * 2, 0, 7);
+      context.fill();
     }
     R(0, 48, W, 16, 0.4);
     for (let x = 0; x < W; x += 5) R(x, 52, 3, 2, 0.22);
@@ -864,28 +864,28 @@ function drawPhoto(kind, c) {
   }
   if (kind === 'lighthouse') {
     sky(0.6, 0.85, 44);
-    g.fillStyle = sep(0.95);
-    g.globalAlpha = 0.4;
-    g.beginPath();
-    g.moveTo(52, 14);
-    g.lineTo(96, 4);
-    g.lineTo(96, 22);
-    g.fill();
-    g.beginPath();
-    g.moveTo(44, 14);
-    g.lineTo(0, 6);
-    g.lineTo(0, 22);
-    g.fill();
-    g.globalAlpha = 1;
+    context.fillStyle = sep(0.95);
+    context.globalAlpha = 0.4;
+    context.beginPath();
+    context.moveTo(52, 14);
+    context.lineTo(96, 4);
+    context.lineTo(96, 22);
+    context.fill();
+    context.beginPath();
+    context.moveTo(44, 14);
+    context.lineTo(0, 6);
+    context.lineTo(0, 22);
+    context.fill();
+    context.globalAlpha = 1;
     R(0, 44, W, 20, 0.3);
     for (let y = 46; y < 64; y += 3) R((y * 13) % 60, y, 26, 1, 0.5);
-    g.fillStyle = sep(0.12);
-    g.beginPath();
-    g.moveTo(30, 64);
-    g.lineTo(40, 46);
-    g.lineTo(62, 48);
-    g.lineTo(72, 64);
-    g.fill();
+    context.fillStyle = sep(0.12);
+    context.beginPath();
+    context.moveTo(30, 64);
+    context.lineTo(40, 46);
+    context.lineTo(62, 48);
+    context.lineTo(72, 64);
+    context.fill();
     for (let y = 16; y < 48; y++) {
       const w = 6 + (y - 16) * 0.18;
       R(48 - w / 2, y, w, 1, (y >> 2) % 2 ? 0.85 : 0.2);
@@ -896,18 +896,18 @@ function drawPhoto(kind, c) {
   if (kind === 'expedition') {
     sky(0.92, 0.78, 36);
     R(0, 36, W, 28, 0.62);
-    for (let i = 0; i < 40; i++) R(r() * W, 36 + r() * 28, 2, 1, 0.5);
-    g.fillStyle = sep(0.35);
-    g.beginPath();
-    g.moveTo(4, 44);
-    g.lineTo(16, 26);
-    g.lineTo(28, 44);
-    g.fill();
-    g.beginPath();
-    g.moveTo(70, 42);
-    g.lineTo(80, 28);
-    g.lineTo(92, 42);
-    g.fill();
+    for (let i = 0; i < 40; i++) R(random() * W, 36 + random() * 28, 2, 1, 0.5);
+    context.fillStyle = sep(0.35);
+    context.beginPath();
+    context.moveTo(4, 44);
+    context.lineTo(16, 26);
+    context.lineTo(28, 44);
+    context.fill();
+    context.beginPath();
+    context.moveTo(70, 42);
+    context.lineTo(80, 28);
+    context.lineTo(92, 42);
+    context.fill();
     const fig = (x, hat, v) => {
       R(x, 34, 6, 16, v);
       R(x + 1, 28, 4, 6, 0.55);
@@ -936,62 +936,62 @@ function drawPhoto(kind, c) {
   }
   if (kind === 'pyramid') {
     sky(0.95, 0.7, 46);
-    g.fillStyle = sep(1);
-    g.beginPath();
-    g.arc(22, 30, 6, 0, 7);
-    g.fill();
-    g.fillStyle = sep(0.55);
-    g.beginPath();
-    g.moveTo(26, 46);
-    g.lineTo(58, 12);
-    g.lineTo(90, 46);
-    g.fill();
-    g.fillStyle = sep(0.35);
-    g.beginPath();
-    g.moveTo(58, 12);
-    g.lineTo(90, 46);
-    g.lineTo(66, 46);
-    g.fill();
+    context.fillStyle = sep(1);
+    context.beginPath();
+    context.arc(22, 30, 6, 0, 7);
+    context.fill();
+    context.fillStyle = sep(0.55);
+    context.beginPath();
+    context.moveTo(26, 46);
+    context.lineTo(58, 12);
+    context.lineTo(90, 46);
+    context.fill();
+    context.fillStyle = sep(0.35);
+    context.beginPath();
+    context.moveTo(58, 12);
+    context.lineTo(90, 46);
+    context.lineTo(66, 46);
+    context.fill();
     for (let y = 16; y < 46; y += 4) R(58 - (y - 12) * 0.94, y, (y - 12) * 1.88, 1, 0.42);
     R(0, 46, W, 18, 0.7);
     R(8, 30, 2, 18, 0.15);
-    for (let a = 0; a < 5; a++) {
-      g.strokeStyle = sep(0.12);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(9, 30);
-      g.quadraticCurveTo(9 + (a - 2) * 5, 24, 9 + (a - 2) * 8, 32);
-      g.stroke();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      context.strokeStyle = sep(0.12);
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(9, 30);
+      context.quadraticCurveTo(9 + (attempt - 2) * 5, 24, 9 + (attempt - 2) * 8, 32);
+      context.stroke();
     }
   }
   if (kind === 'wheel') {
     sky(0.4, 0.65, 64);
-    g.strokeStyle = sep(0.12);
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(48, 28, 20, 0, 7);
-    g.stroke();
-    for (let a = 0; a < 12; a++) {
-      const x = 48 + Math.cos((a * Math.PI) / 6) * 20,
-        y = 28 + Math.sin((a * Math.PI) / 6) * 20;
-      g.beginPath();
-      g.moveTo(48, 28);
-      g.lineTo(x, y);
-      g.stroke();
+    context.strokeStyle = sep(0.12);
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(48, 28, 20, 0, 7);
+    context.stroke();
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const x = 48 + Math.cos((attempt * Math.PI) / 6) * 20,
+        y = 28 + Math.sin((attempt * Math.PI) / 6) * 20;
+      context.beginPath();
+      context.moveTo(48, 28);
+      context.lineTo(x, y);
+      context.stroke();
       R(x - 2, y, 4, 4, 0.15);
     }
-    g.beginPath();
-    g.moveTo(40, 64);
-    g.lineTo(48, 28);
-    g.lineTo(56, 64);
-    g.stroke();
+    context.beginPath();
+    context.moveTo(40, 64);
+    context.lineTo(48, 28);
+    context.lineTo(56, 64);
+    context.stroke();
     R(0, 58, W, 6, 0.15);
     for (let x = 0; x < W; x += 5) R(x, 52 + Math.sin(x / 9) * 2, 1, 1, 0.98);
   }
-  drawPhotoDeep(kind, g, R, sky, sep, r, W, H);
-  const id = g.getImageData(0, 0, W, H);
+  drawPhotoDeep(kind, context, R, sky, sep, random, W, H);
+  const id = context.getImageData(0, 0, W, H);
   for (let i = 0; i < id.data.length; i += 4) {
-    const n = (r() - 0.5) * 18;
+    const n = (random() - 0.5) * 18;
     const x = (i / 4) % W,
       y = (i / 4 / W) | 0;
     const vg = 1 - Math.pow(Math.hypot((x - W / 2) / W, (y - H / 2) / H) * 1.35, 2) * 0.55;
@@ -999,18 +999,18 @@ function drawPhoto(kind, c) {
     id.data[i + 1] = (id.data[i + 1] + n) * vg;
     id.data[i + 2] = (id.data[i + 2] + n) * vg;
   }
-  g.putImageData(id, 0, 0);
-  g.fillStyle = 'rgba(240,225,190,.35)';
-  for (let k = 0; k < 3; k++) g.fillRect(r() * W, 0, 1, H * r());
+  context.putImageData(id, 0, 0);
+  context.fillStyle = 'rgba(240,225,190,.35)';
+  for (let k = 0; k < 3; k++) context.fillRect(random() * W, 0, 1, H * random());
 }
 function drawRelic(id, c) {
   const n = 24;
   c.width = n;
   c.height = n;
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   if (id === 'cassette') {
     p(3, 6, 18, 13, '#c4c8cc');
@@ -1020,11 +1020,11 @@ function drawRelic(id, c) {
     p(14, 9, 3, 3, '#e8ecef');
     p(5, 15, 14, 2, '#8a9098');
     for (let i = 0; i < 4; i++) p(6 + i * 3, 15, 2, 1, '#4a4f58');
-    g.strokeStyle = '#2a2a2a';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.arc(12, 6, 8, Math.PI, 0);
-    g.stroke();
+    context.strokeStyle = '#2a2a2a';
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.arc(12, 6, 8, Math.PI, 0);
+    context.stroke();
     p(2, 3, 3, 5, '#d24a2e');
     p(19, 3, 3, 5, '#d24a2e');
   }
@@ -1035,14 +1035,14 @@ function drawRelic(id, c) {
     p(2, 8, 20, 4, '#c9c2b0');
     p(2, 7, 4, 3, '#b0a894');
     p(18, 7, 4, 3, '#b0a894');
-    g.strokeStyle = '#8a8478';
-    g.lineWidth = 1;
-    g.beginPath();
+    context.strokeStyle = '#8a8478';
+    context.lineWidth = 1;
+    context.beginPath();
     for (let i = 0; i < 5; i++) {
-      g.moveTo(3.2, 15 + i * 1.4);
-      g.arc(2, 15 + i * 1.4, 1.2, 0, Math.PI * 2);
+      context.moveTo(3.2, 15 + i * 1.4);
+      context.arc(2, 15 + i * 1.4, 1.2, 0, Math.PI * 2);
     }
-    g.stroke();
+    context.stroke();
   }
   if (id === 'flip') {
     p(7, 2, 10, 10, '#5a6fa8');
@@ -1054,22 +1054,22 @@ function drawRelic(id, c) {
     p(10, 5, 4, 1, '#3a5a4a');
   }
   if (id === 'cd') {
-    g.fillStyle = '#d8dce4';
-    g.beginPath();
-    g.arc(12, 12, 10, 0, 7);
-    g.fill();
-    const gr = g.createLinearGradient(2, 2, 22, 22);
-    gr.addColorStop(0, 'rgba(255,120,200,.35)');
-    gr.addColorStop(0.5, 'rgba(120,230,255,.35)');
-    gr.addColorStop(1, 'rgba(255,240,120,.35)');
-    g.fillStyle = gr;
-    g.beginPath();
-    g.arc(12, 12, 10, 0, 7);
-    g.fill();
-    g.fillStyle = '#14131a';
-    g.beginPath();
-    g.arc(12, 12, 2, 0, 7);
-    g.fill();
+    context.fillStyle = '#d8dce4';
+    context.beginPath();
+    context.arc(12, 12, 10, 0, 7);
+    context.fill();
+    const gradient = context.createLinearGradient(2, 2, 22, 22);
+    gradient.addColorStop(0, 'rgba(255,120,200,.35)');
+    gradient.addColorStop(0.5, 'rgba(120,230,255,.35)');
+    gradient.addColorStop(1, 'rgba(255,240,120,.35)');
+    context.fillStyle = gradient;
+    context.beginPath();
+    context.arc(12, 12, 10, 0, 7);
+    context.fill();
+    context.fillStyle = '#14131a';
+    context.beginPath();
+    context.arc(12, 12, 2, 0, 7);
+    context.fill();
     p(6, 7, 9, 1, '#2a2a2a');
     p(7, 9, 6, 1, '#2a2a2a');
   }
@@ -1077,20 +1077,20 @@ function drawRelic(id, c) {
     p(7, 3, 10, 18, '#efeff2');
     p(7, 3, 10, 1, '#fff');
     p(9, 5, 6, 5, '#5a8ac8');
-    g.fillStyle = '#c8c8cc';
-    g.beginPath();
-    g.arc(12, 15, 3.5, 0, 7);
-    g.fill();
-    g.fillStyle = '#efeff2';
-    g.beginPath();
-    g.arc(12, 15, 1.5, 0, 7);
-    g.fill();
-    g.strokeStyle = '#efeff2';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(12, 21);
-    g.quadraticCurveTo(14, 24, 20, 22);
-    g.stroke();
+    context.fillStyle = '#c8c8cc';
+    context.beginPath();
+    context.arc(12, 15, 3.5, 0, 7);
+    context.fill();
+    context.fillStyle = '#efeff2';
+    context.beginPath();
+    context.arc(12, 15, 1.5, 0, 7);
+    context.fill();
+    context.strokeStyle = '#efeff2';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(12, 21);
+    context.quadraticCurveTo(14, 24, 20, 22);
+    context.stroke();
   }
   if (id === 'vhs') {
     p(2, 6, 20, 12, '#1d1d22');
@@ -1105,25 +1105,25 @@ function drawRelic(id, c) {
     p(3, 7, 18, 12, '#9aa0a8');
     p(3, 7, 18, 1, '#c8ccd2');
     p(6, 5, 5, 2, '#9aa0a8');
-    g.fillStyle = '#2a2d34';
-    g.beginPath();
-    g.arc(12, 13, 4.5, 0, 7);
-    g.fill();
-    g.fillStyle = '#4a6a9a';
-    g.beginPath();
-    g.arc(12, 13, 2.5, 0, 7);
-    g.fill();
+    context.fillStyle = '#2a2d34';
+    context.beginPath();
+    context.arc(12, 13, 4.5, 0, 7);
+    context.fill();
+    context.fillStyle = '#4a6a9a';
+    context.beginPath();
+    context.arc(12, 13, 2.5, 0, 7);
+    context.fill();
     p(11, 12, 1, 1, '#cfe0ff');
     p(17, 9, 2, 2, '#e8ecef');
   }
   if (id === 'pad') {
-    g.fillStyle = '#3a3a44';
-    g.beginPath();
-    g.ellipse(7, 14, 5, 6, 0, 0, 7);
-    g.fill();
-    g.beginPath();
-    g.ellipse(17, 14, 5, 6, 0, 0, 7);
-    g.fill();
+    context.fillStyle = '#3a3a44';
+    context.beginPath();
+    context.ellipse(7, 14, 5, 6, 0, 0, 7);
+    context.fill();
+    context.beginPath();
+    context.ellipse(17, 14, 5, 6, 0, 0, 7);
+    context.fill();
     p(6, 9, 12, 7, '#3a3a44');
     p(5, 12, 4, 1, '#9aa0a8');
     p(6, 11, 1, 3, '#9aa0a8');
@@ -1131,16 +1131,16 @@ function drawRelic(id, c) {
     p(18, 13, 2, 2, '#3d9fbf');
     p(14, 13, 2, 2, '#f2c84b');
     p(16, 15, 2, 2, '#5ab04a');
-    g.fillStyle = '#55555f';
-    g.beginPath();
-    g.arc(10, 16, 1.6, 0, 7);
-    g.fill();
+    context.fillStyle = '#55555f';
+    context.beginPath();
+    context.arc(10, 16, 1.6, 0, 7);
+    context.fill();
   }
   if (id === 'pet') {
-    g.fillStyle = '#e87aa8';
-    g.beginPath();
-    g.ellipse(12, 13, 8, 9, 0, 0, 7);
-    g.fill();
+    context.fillStyle = '#e87aa8';
+    context.beginPath();
+    context.ellipse(12, 13, 8, 9, 0, 0, 7);
+    context.fill();
     p(8, 8, 8, 7, '#b8c8a0');
     p(10, 10, 1, 1, '#2a2d24');
     p(13, 10, 1, 1, '#2a2d24');
@@ -1157,21 +1157,21 @@ function drawRelic(id, c) {
     p(18, 11, 1, 1, '#3a3a44');
     p(20, 11, 1, 1, '#3a3a44');
     p(7, 11, 6, 2, '#efe8dc');
-    g.strokeStyle = '#d24a2e';
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(5, 12);
-    g.quadraticCurveTo(-2, 4, 6, 2);
-    g.stroke();
+    context.strokeStyle = '#d24a2e';
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.moveTo(5, 12);
+    context.quadraticCurveTo(-2, 4, 6, 2);
+    context.stroke();
   }
 }
 function drawSabu(c) {
-  const g = c.getContext('2d');
+  const context = c.getContext('2d');
   c.width = 32;
   c.height = 32;
   const p = (x, y, w, h, col) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
+    context.fillStyle = col;
+    context.fillRect(x, y, w, h);
   };
   p(6, 6, 20, 22, '#d6b04a');
   for (let y = 8; y < 28; y += 3) {
@@ -1206,22 +1206,22 @@ function alienImg(text) {
     maxW = 24,
     lines = [[]];
   let w = 0;
-  for (const wd of words) {
-    if (w + wd.length > maxW && w > 0) {
+  for (const word of words) {
+    if (w + word.length > maxW && w > 0) {
       lines.push([]);
       w = 0;
     }
-    lines[lines.length - 1].push(wd);
-    w += wd.length + 1;
+    lines[lines.length - 1].push(word);
+    w += word.length + 1;
   }
-  const cw = (Math.max(...lines.map(l => l.join(' ').length)) + 1) * G,
-    c = document.createElement('canvas');
-  c.width = cw * 2;
-  c.height = (lines.length * LH + 6) * 2;
-  const g = c.getContext('2d');
-  g.scale(2, 2);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+  const cw = (Math.max(...lines.map(line => line.join(' ').length)) + 1) * G,
+    canvas = document.createElement('canvas');
+  canvas.width = cw * 2;
+  canvas.height = (lines.length * LH + 6) * 2;
+  const context = canvas.getContext('2d');
+  context.scale(2, 2);
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
   const H = s => {
     let h = 2166136261;
     for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -1245,43 +1245,43 @@ function alienImg(text) {
       [5, 13],
       [9, 13],
     ].map(([a, b]) => [x + a * 0.85, y + b * 0.95]);
-    g.strokeStyle = '#8ff0c8';
-    g.fillStyle = '#8ff0c8';
-    g.lineWidth = 1.3;
+    context.strokeStyle = '#8ff0c8';
+    context.fillStyle = '#8ff0c8';
+    context.lineWidth = 1.3;
     const n = 2 + ((rnd() * 3) | 0);
     for (let k = 0; k < n; k++) {
       const a = P[(rnd() * 9) | 0],
         b = P[(rnd() * 9) | 0],
         t = rnd();
-      g.beginPath();
+      context.beginPath();
       if (t < 0.45) {
-        g.moveTo(a[0], a[1]);
-        g.lineTo(b[0], b[1]);
+        context.moveTo(a[0], a[1]);
+        context.lineTo(b[0], b[1]);
       } else if (t < 0.8) {
-        g.moveTo(a[0], a[1]);
-        g.quadraticCurveTo(x + 5 + (rnd() - 0.5) * 10, y + 7 + (rnd() - 0.5) * 10, b[0], b[1]);
+        context.moveTo(a[0], a[1]);
+        context.quadraticCurveTo(x + 5 + (rnd() - 0.5) * 10, y + 7 + (rnd() - 0.5) * 10, b[0], b[1]);
       } else {
-        g.arc(a[0], a[1], 1.6 + rnd() * 2, 0, Math.PI * (1 + rnd()));
+        context.arc(a[0], a[1], 1.6 + rnd() * 2, 0, Math.PI * (1 + rnd()));
       }
-      g.stroke();
+      context.stroke();
     }
     if (rnd() < 0.5) {
       const d = P[(rnd() * 9) | 0];
-      g.beginPath();
-      g.arc(d[0], d[1], 1.1, 0, 7);
-      g.fill();
+      context.beginPath();
+      context.arc(d[0], d[1], 1.1, 0, 7);
+      context.fill();
     }
   };
-  g.shadowColor = 'rgba(120,255,200,.8)';
-  g.shadowBlur = 3;
-  lines.forEach((l, i) => {
+  context.shadowColor = 'rgba(120,255,200,.8)';
+  context.shadowBlur = 3;
+  lines.forEach((line, i) => {
     let x = 4;
-    for (const ch of l.join(' ')) {
+    for (const ch of line.join(' ')) {
       if (ch !== ' ') glyph(ch, x, 4 + i * LH);
       x += G;
     }
   });
-  return (alienCache[text] = c.toDataURL());
+  return (alienCache[text] = canvas.toDataURL());
 }
 
 /* photographs from the deeper layers (some of them are not nice) */

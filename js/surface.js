@@ -4,7 +4,7 @@
   surface.js – the world above: seasons, a turning clock, sun and moon, stars, rain, snow, fog and storms
 */
 'use strict';
-const SKY = {
+const skyState = {
   season: 'summer',
   hour: 18.5,
   weather: 'clear',
@@ -18,14 +18,14 @@ const SKY = {
   stars: [],
 };
 for (let i = 0; i < 70; i++)
-  SKY.stars.push({ x: Math.random(), y: Math.random() * 0.8, s: Math.random(), p: Math.random() * 7 });
+  skyState.stars.push({ x: Math.random(), y: Math.random() * 0.8, s: Math.random(), p: Math.random() * 7 });
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 function rollSky() {
   const s = pickRandom(SEASONS);
-  SKY.season = s;
-  SKY.hour = pickRandom([5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5]);
+  skyState.season = s;
+  skyState.hour = pickRandom([5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5]);
   const q = Math.random();
-  SKY.weather =
+  skyState.weather =
     s === 'winter'
       ? q < 0.45
         ? 'snow'
@@ -61,12 +61,12 @@ function rollSky() {
               : q < 0.4
                 ? 'cloudy'
                 : 'clear';
-  SKY.wint = SKY.target = SKY.weather === 'clear' ? 0 : 1;
-  SKY.drops = [];
-  SKY.nextWx = frame + 3600 + Math.random() * 7200;
+  skyState.wint = skyState.target = skyState.weather === 'clear' ? 0 : 1;
+  skyState.drops = [];
+  skyState.nextWx = frame + 3600 + Math.random() * 7200;
 }
 /* sky colour keyframes through the day: hour, top, middle, horizon, daylight, far hills, near hills, clouds */
-const SKYK = [
+const SKY_KEYFRAMES = [
   [0, '#04060e', '#0c1428', '#18223c', 0.18, '#1a1e2e', '#11141f', '#3a4058'],
   [5, '#0a1022', '#2a2a4a', '#4a3a5a', 0.26, '#2a2638', '#1a1626', '#4a4660'],
   [6.5, '#3a4a7a', '#e89a8a', '#ffd2a0', 0.75, '#6a5a7a', '#4a3a56', '#ffd8cc'],
@@ -77,59 +77,60 @@ const SKYK = [
   [20.5, '#141c38', '#3a2a48', '#5a3a4a', 0.32, '#2a2236', '#1a1626', '#787090'],
   [24, '#04060e', '#0c1428', '#18223c', 0.18, '#1a1e2e', '#11141f', '#3a4058'],
 ];
-const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mixA = (A, B, k) => A.map((v, i) => Math.round(v + (B[i] - v) * k)),
-  rgbS = a => `rgb(${a.join(',')})`;
-const mixC = (a, b, k) => rgbS(mixA(hx(a), hx(b), k));
+const hexToRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mixRgb = (A, B, k) => A.map((v, i) => Math.round(v + (B[i] - v) * k)),
+  rgbString = a => `rgb(${a.join(',')})`;
+const mixHexColors = (a, b, k) => rgbString(mixRgb(hexToRgb(a), hexToRgb(b), k));
 function skyNow() {
-  const h = SKY.hour;
+  const h = skyState.hour;
   let i = 0;
-  while (i < SKYK.length - 2 && SKYK[i + 1][0] <= h) i++;
-  const a = SKYK[i],
-    b = SKYK[i + 1],
+  while (i < SKY_KEYFRAMES.length - 2 && SKY_KEYFRAMES[i + 1][0] <= h) i++;
+  const a = SKY_KEYFRAMES[i],
+    b = SKY_KEYFRAMES[i + 1],
     k = (h - a[0]) / (b[0] - a[0]);
   const o = {
-    top: mixC(a[1], b[1], k),
-    mid: mixC(a[2], b[2], k),
-    bot: mixC(a[3], b[3], k),
+    top: mixHexColors(a[1], b[1], k),
+    mid: mixHexColors(a[2], b[2], k),
+    bot: mixHexColors(a[3], b[3], k),
     dl: a[4] + (b[4] - a[4]) * k,
-    far: mixC(a[5], b[5], k),
-    near: mixC(a[6], b[6], k),
-    cloudA: mixA(hx(a[7]), hx(b[7]), k),
+    far: mixHexColors(a[5], b[5], k),
+    near: mixHexColors(a[6], b[6], k),
+    cloudA: mixRgb(hexToRgb(a[7]), hexToRgb(b[7]), k),
   };
-  const w = SKY.wint,
+  const w = skyState.wint,
     heavy =
-      SKY.weather === 'storm'
+      skyState.weather === 'storm'
         ? 1
-        : SKY.weather === 'rain' || SKY.weather === 'snow'
+        : skyState.weather === 'rain' || skyState.weather === 'snow'
           ? 0.75
-          : SKY.weather === 'fog'
+          : skyState.weather === 'fog'
             ? 0.5
-            : SKY.weather === 'cloudy'
+            : skyState.weather === 'cloudy'
               ? 0.45
               : 0;
   o.gray = w * heavy;
-  o.dl = Math.min(1, o.dl * (1 - 0.28 * o.gray) + (SKY.flash > 0 ? 0.7 : 0));
+  o.dl = Math.min(1, o.dl * (1 - 0.28 * o.gray) + (skyState.flash > 0 ? 0.7 : 0));
   return o;
 }
-const skyDL = () => (surf ? skyNow().dl : 1);
-const onSurface = () => surf && (state === 'menu' || (player && player.y < (surf.ground + 3) * TILE_SIZE));
+const skyDL = () => (surface ? skyNow().dl : 1);
+const onSurface = () =>
+  surface && (state === 'menu' || (player && player.y < (surface.ground + 3) * TILE_SIZE));
 
 function drawSky() {
-  const sh = (surf.ground + 1) * TILE_SIZE,
+  const sh = (surface.ground + 1) * TILE_SIZE,
     W = MAP_WIDTH * TILE_SIZE,
     o = skyNow(),
-    h = SKY.hour;
-  const g = ctx.createLinearGradient(0, 0, 0, sh);
-  g.addColorStop(0, o.top);
-  g.addColorStop(0.55, o.mid);
-  g.addColorStop(1, o.bot);
-  ctx.fillStyle = g;
+    h = skyState.hour;
+  const gradient = ctx.createLinearGradient(0, 0, 0, sh);
+  gradient.addColorStop(0, o.top);
+  gradient.addColorStop(0.55, o.mid);
+  gradient.addColorStop(1, o.bot);
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, sh);
   // stars
   const night = clamp(1 - o.dl * 1.6, 0, 1) * (1 - o.gray);
   if (night > 0.02)
-    for (const s of SKY.stars) {
+    for (const s of skyState.stars) {
       const a = night * (0.5 + 0.5 * Math.sin(frame * 0.03 + s.p)) * (0.4 + s.s * 0.6);
       ctx.fillStyle = `rgba(255,255,240,${a.toFixed(2)})`;
       ctx.fillRect(Math.round(s.x * W), Math.round(s.y * (sh - 50)), s.s > 0.85 ? 2 : 1, s.s > 0.85 ? 2 : 1);
@@ -169,25 +170,24 @@ function drawSky() {
   }
   // weather greys the sky
   if (o.gray > 0) {
-    ctx.fillStyle = `rgba(${SKY.weather === 'fog' ? '170,176,184' : '60,66,76'},${(o.gray * (SKY.weather === 'fog' ? 0.45 : 0.55)).toFixed(2)})`;
+    ctx.fillStyle = `rgba(${skyState.weather === 'fog' ? '170,176,184' : '60,66,76'},${(o.gray * (skyState.weather === 'fog' ? 0.45 : 0.55)).toFixed(2)})`;
     ctx.fillRect(0, 0, W, sh);
   }
-  // hills (snowy in winter)
+  // hills (snowy in winter): the snow is a band from the far hills' ridge down to 6 px below it
+  const farHillTop = x => sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6;
+  const SNOW_DEPTH = 6;
   ctx.fillStyle = o.far;
   ctx.beginPath();
   ctx.moveTo(0, sh);
-  for (let x = 0; x <= W; x += 24)
-    ctx.lineTo(x, sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
+  for (let x = 0; x <= W; x += 24) ctx.lineTo(x, farHillTop(x));
   ctx.lineTo(W, sh);
   ctx.fill();
-  if (SKY.season === 'winter') {
+  if (skyState.season === 'winter') {
     ctx.fillStyle = 'rgba(235,240,250,.35)';
     ctx.beginPath();
     ctx.moveTo(0, sh);
-    for (let x = 0; x <= W; x += 24)
-      ctx.lineTo(x, sh - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
-    for (let x = W; x >= 0; x -= 24)
-      ctx.lineTo(x, sh - 24 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6);
+    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, farHillTop(x));
+    for (let x = W; x >= 0; x -= 24) ctx.lineTo(x, farHillTop(x) + SNOW_DEPTH);
     ctx.fill();
   }
   ctx.fillStyle = o.near;
@@ -198,20 +198,24 @@ function drawSky() {
   ctx.fill();
   // clouds: more and darker in bad weather
   const cc =
-    SKY.weather === 'storm' ? '#4a4e58' : SKY.weather === 'rain' || SKY.weather === 'snow' ? '#8a909a' : null;
-  const cloudC = rgbS(cc ? mixA(o.cloudA, hx(cc), SKY.wint) : o.cloudA);
-  for (const c of clouds) {
+    skyState.weather === 'storm'
+      ? '#4a4e58'
+      : skyState.weather === 'rain' || skyState.weather === 'snow'
+        ? '#8a909a'
+        : null;
+  const cloudC = rgbString(cc ? mixRgb(o.cloudA, hexToRgb(cc), skyState.wint) : o.cloudA);
+  for (const cloud of clouds) {
     ctx.fillStyle = cloudC;
     ctx.globalAlpha = 0.55 + o.gray * 0.35;
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y, c.w * (1 + o.gray * 0.5), 7 + o.gray * 4, 0, 0, 7);
-    ctx.ellipse(c.x + c.w * 0.3, c.y - 5, c.w * 0.45, 7 + o.gray * 3, 0, 0, 7);
+    ctx.ellipse(cloud.x, cloud.y, cloud.w * (1 + o.gray * 0.5), 7 + o.gray * 4, 0, 0, 7);
+    ctx.ellipse(cloud.x + cloud.w * 0.3, cloud.y - 5, cloud.w * 0.45, 7 + o.gray * 3, 0, 0, 7);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  if (SKY.weather === 'fog' && SKY.wint > 0) {
+  if (skyState.weather === 'fog' && skyState.wint > 0) {
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = `rgba(210,214,220,${(0.12 * SKY.wint).toFixed(2)})`;
+      ctx.fillStyle = `rgba(210,214,220,${(0.12 * skyState.wint).toFixed(2)})`;
       ctx.fillRect(0, sh - 40 - i * 14 + Math.sin(frame * 0.004 + i) * 4, W, 26);
     }
   }
@@ -219,20 +223,21 @@ function drawSky() {
 
 /* things drawn over the finished world: snow on the ground, rain, snowflakes, mist, lightning */
 function drawSurfaceFx(x0, x1, y0, y1) {
-  if (!surf) return;
-  if (SKY.season === 'winter') {
+  if (!surface) return;
+  if (skyState.season === 'winter') {
     ctx.fillStyle = '#eef2fa';
     for (let x = x0; x <= x1; x++) {
-      const ty = surf.top[x];
+      const ty = surface.top[x];
       if (ty === undefined || ty < y0 - 1 || ty > y1 + 1) continue;
       if (!isSolid(x, ty) || isSolid(x, ty - 1)) continue;
-      R(x * TILE_SIZE, ty * TILE_SIZE - 1, TILE_SIZE, 3, '#eef2fa');
-      if (hash(x, ty) & 1) R(x * TILE_SIZE + 3 + (hash(x, 9) % 8), ty * TILE_SIZE - 2, 4, 1, '#ffffff');
+      fillRect(x * TILE_SIZE, ty * TILE_SIZE - 1, TILE_SIZE, 3, '#eef2fa');
+      if (hash(x, ty) & 1)
+        fillRect(x * TILE_SIZE + 3 + (hash(x, 9) % 8), ty * TILE_SIZE - 2, 4, 1, '#ffffff');
     }
   }
   const o = skyNow(),
     lit = 0.35 + 0.65 * o.dl;
-  for (const d of SKY.drops) {
+  for (const d of skyState.drops) {
     if (d.snow) {
       ctx.fillStyle = `rgba(255,255,255,${(0.85 * lit).toFixed(2)})`;
       ctx.fillRect(Math.round(d.x), Math.round(d.y), d.s, d.s);
@@ -245,15 +250,15 @@ function drawSurfaceFx(x0, x1, y0, y1) {
       ctx.stroke();
     }
   }
-  if (SKY.weather === 'fog' && SKY.wint > 0 && onSurface()) {
-    ctx.fillStyle = `rgba(200,206,214,${(0.16 * SKY.wint).toFixed(2)})`;
-    ctx.fillRect(x0 * TILE_SIZE, 0, (x1 - x0 + 1) * TILE_SIZE, (surf.ground + 2) * TILE_SIZE);
+  if (skyState.weather === 'fog' && skyState.wint > 0 && onSurface()) {
+    ctx.fillStyle = `rgba(200,206,214,${(0.16 * skyState.wint).toFixed(2)})`;
+    ctx.fillRect(x0 * TILE_SIZE, 0, (x1 - x0 + 1) * TILE_SIZE, (surface.ground + 2) * TILE_SIZE);
   }
 }
 function drawFlash() {
-  if (SKY.flash > 0 && surf && onSurface()) {
+  if (skyState.flash > 0 && surface && onSurface()) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = `rgba(230,235,255,${((SKY.flash / 10) * 0.55).toFixed(2)})`;
+    ctx.fillStyle = `rgba(230,235,255,${((skyState.flash / 10) * 0.55).toFixed(2)})`;
     ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   }
 }
@@ -262,46 +267,46 @@ function drawFlash() {
 let rainG = null,
   windG = null;
 function weatherAudio() {
-  if (!AC || rainG) return;
+  if (!audioContext || rainG) return;
   const mk = (f, type, q) => {
-    const s = AC.createBufferSource();
-    s.buffer = noiseBuf();
-    s.loop = true;
-    const fl = AC.createBiquadFilter();
-    fl.type = type;
-    fl.frequency.value = f;
-    fl.Q.value = q;
-    const g = AC.createGain();
-    g.gain.value = 0;
-    s.connect(fl).connect(g).connect(AC.destination);
-    s.start(AC.currentTime + Math.random());
-    return g;
+    const source = audioContext.createBufferSource();
+    source.buffer = noiseBuf();
+    source.loop = true;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = f;
+    filter.Q.value = q;
+    const gain = audioContext.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.start(audioContext.currentTime + Math.random());
+    return gain;
   };
   rainG = mk(2200, 'bandpass', 0.6);
   windG = mk(380, 'lowpass', 0.7);
 }
 function setWeatherAudio() {
-  if (!AC) return;
+  if (!audioContext) return;
   weatherAudio();
   const on = onSurface() && !muted ? 1 : 0,
-    w = SKY.wint * on * sfxVol;
+    w = skyState.wint * on * sfxVol;
   rainG.gain.setTargetAtTime(
-    (SKY.weather === 'rain' ? 0.05 : SKY.weather === 'storm' ? 0.08 : 0) * w,
-    AC.currentTime,
+    (skyState.weather === 'rain' ? 0.05 : skyState.weather === 'storm' ? 0.08 : 0) * w,
+    audioContext.currentTime,
     0.6
   );
   windG.gain.setTargetAtTime(
-    (SKY.weather === 'snow'
+    (skyState.weather === 'snow'
       ? 0.05
-      : SKY.weather === 'storm'
+      : skyState.weather === 'storm'
         ? 0.06
-        : SKY.season === 'winter'
+        : skyState.season === 'winter'
           ? 0.02
           : 0.012) *
       (on ? 1 : 0) *
       sfxVol *
-      (SKY.weather === 'clear' ? 0.6 : 1),
-    AC.currentTime,
+      (skyState.weather === 'clear' ? 0.6 : 1),
+    audioContext.currentTime,
     0.8
   );
 }
@@ -328,52 +333,54 @@ Object.assign(sfx, {
 });
 
 /* ------------------------------------------------ update: clock, weather, precipitation */
-function updSurface() {
-  if (!surf) return;
-  SKY.hour = (SKY.hour + (state === 'menu' ? 1 / (60 * 25) : 1 / (60 * 40))) % 24; // a game hour every 25 s on the menu, 40 s in play
-  if (frame > SKY.nextWx) {
-    SKY.nextWx = frame + 4800 + Math.random() * 7200;
-    const old = SKY.weather;
+function updateSurface() {
+  if (!surface) return;
+  skyState.hour = (skyState.hour + (state === 'menu' ? 1 / (60 * 25) : 1 / (60 * 40))) % 24; // a game hour every 25 s on the menu, 40 s in play
+  if (frame > skyState.nextWx) {
+    skyState.nextWx = frame + 4800 + Math.random() * 7200;
+    const old = skyState.weather;
     const q = Math.random();
-    if (SKY.wint > 0.5 && q < 0.55) SKY.target = 0;
+    if (skyState.wint > 0.5 && q < 0.55) skyState.target = 0;
     else {
-      SKY.weather =
-        SKY.season === 'winter'
+      skyState.weather =
+        skyState.season === 'winter'
           ? pickRandom(['snow', 'snow', 'fog', 'cloudy'])
-          : pickRandom(SKY.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']);
-      if (old !== SKY.weather) SKY.wint = 0;
-      SKY.target = 1;
+          : pickRandom(
+              skyState.season === 'summer' ? ['rain', 'storm', 'cloudy'] : ['rain', 'cloudy', 'fog']
+            );
+      if (old !== skyState.weather) skyState.wint = 0;
+      skyState.target = 1;
     }
   }
-  SKY.wint += (SKY.target - SKY.wint) * 0.004;
-  if (SKY.target === 0 && SKY.wint < 0.02) {
-    SKY.wint = 0;
-    SKY.weather = 'clear';
+  skyState.wint += (skyState.target - skyState.wint) * 0.004;
+  if (skyState.target === 0 && skyState.wint < 0.02) {
+    skyState.wint = 0;
+    skyState.weather = 'clear';
   }
-  if (SKY.flash > 0) SKY.flash--;
-  if (SKY.weather === 'storm' && SKY.wint > 0.6 && frame > SKY.nextFlash) {
-    SKY.nextFlash = frame + 240 + Math.random() * 420;
-    SKY.flash = 10;
+  if (skyState.flash > 0) skyState.flash--;
+  if (skyState.weather === 'storm' && skyState.wint > 0.6 && frame > skyState.nextFlash) {
+    skyState.nextFlash = frame + 240 + Math.random() * 420;
+    skyState.flash = 10;
     if (onSurface()) sfx.thunder(400 + Math.random() * 1400);
   }
   // precipitation over the visible part of the sky
-  const rain = SKY.weather === 'rain' || SKY.weather === 'storm',
-    snow = SKY.weather === 'snow';
-  if ((rain || snow) && SKY.wint > 0.05 && onSurface()) {
-    const n = Math.round((rain ? (SKY.weather === 'storm' ? 7 : 4) : 2) * SKY.wint);
+  const rain = skyState.weather === 'rain' || skyState.weather === 'storm',
+    snow = skyState.weather === 'snow';
+  if ((rain || snow) && skyState.wint > 0.05 && onSurface()) {
+    const n = Math.round((rain ? (skyState.weather === 'storm' ? 7 : 4) : 2) * skyState.wint);
     for (let i = 0; i < n; i++) {
       const x = cam.x + Math.random() * (viewWidth + 80) - 40,
         y = cam.y - 10;
       if (rain)
-        SKY.drops.push({
+        skyState.drops.push({
           x,
           y,
-          vx: SKY.weather === 'storm' ? -2.2 : -0.8,
+          vx: skyState.weather === 'storm' ? -2.2 : -0.8,
           vy: 7 + Math.random() * 2,
           snow: false,
         });
       else
-        SKY.drops.push({
+        skyState.drops.push({
           x,
           y,
           vx: 0,
@@ -384,9 +391,9 @@ function updSurface() {
         });
     }
   }
-  for (const d of SKY.drops) {
+  for (const d of skyState.drops) {
     if (d.snow) {
-      d.x += Math.sin(frame * 0.03 + d.p) * 0.35 + (SKY.weather === 'storm' ? -0.6 : -0.1);
+      d.x += Math.sin(frame * 0.03 + d.p) * 0.35 + (skyState.weather === 'storm' ? -0.6 : -0.1);
       d.y += d.vy;
     } else {
       d.x += d.vx;
@@ -399,7 +406,7 @@ function updSurface() {
       ty < MAP_HEIGHT &&
       tx >= 0 &&
       tx < MAP_WIDTH &&
-      (isSolid(tx, ty) || isWater(tx, ty) || !skyA[idx(tx, ty)])
+      (isSolid(tx, ty) || isWater(tx, ty) || !openSkyTiles[tileIndex(tx, ty)])
     ) {
       d.dead = true;
       if (!d.snow && Math.random() < 0.35)
@@ -417,16 +424,16 @@ function updSurface() {
     }
     if (d.y > cam.y + viewHeight + 20 || d.x < cam.x - 60) d.dead = true;
   }
-  SKY.drops = SKY.drops.filter(d => !d.dead);
-  if (SKY.drops.length > 500) SKY.drops.splice(0, SKY.drops.length - 500);
+  skyState.drops = skyState.drops.filter(d => !d.dead);
+  if (skyState.drops.length > 500) skyState.drops.splice(0, skyState.drops.length - 500);
   // the living surface: birds by day, crickets and owls by night
-  if (onSurface() && frame > SKY.nextAmb) {
-    SKY.nextAmb = frame + 300 + Math.random() * 700;
+  if (onSurface() && frame > skyState.nextAmb) {
+    skyState.nextAmb = frame + 300 + Math.random() * 700;
     const o = skyNow();
-    if (SKY.weather === 'clear' || SKY.weather === 'cloudy') {
-      if (o.dl > 0.7 && SKY.season !== 'winter') sfx.bird();
+    if (skyState.weather === 'clear' || skyState.weather === 'cloudy') {
+      if (o.dl > 0.7 && skyState.season !== 'winter') sfx.bird();
       else if (o.dl < 0.4) {
-        if (SKY.season === 'summer' || SKY.season === 'autumn') sfx.chirp();
+        if (skyState.season === 'summer' || skyState.season === 'autumn') sfx.chirp();
         if (Math.random() < 0.3) sfx.owl();
       }
     }
@@ -436,16 +443,16 @@ function updSurface() {
 function skyLabel() {
   const o = skyNow(),
     tod =
-      SKY.hour < 5.5 || SKY.hour >= 21
+      skyState.hour < 5.5 || skyState.hour >= 21
         ? 'night'
-        : SKY.hour < 9
+        : skyState.hour < 9
           ? 'morning'
-          : SKY.hour < 17
+          : skyState.hour < 17
             ? 'day'
             : 'evening';
-  const S = t('sky_' + SKY.season),
+  const S = t('sky_' + skyState.season),
     Td = t('tod_' + tod),
     name = LANG === 'fi' ? S + (S.slice(-1) === Td[0] ? '-' : '') + Td : S + ' ' + Td;
-  return name + (SKY.weather !== 'clear' ? ' · ' + t('wx_' + SKY.weather) : '');
+  return name + (skyState.weather !== 'clear' ? ' · ' + t('wx_' + skyState.weather) : '');
 }
 rollSky();

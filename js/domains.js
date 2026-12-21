@@ -12,41 +12,19 @@ let domain = null,
   ending = null;
 
 /* ------------------------------------------------ which layers open up to the sky */
-function pickDomain(lv) {
+function pickDomain(layer) {
   if (inVoid) return null;
-  if (DBG && DBG.domain) return DBG.domain;
-  if (DBG) return null;
-  if (lv < 2 || lv >= LAST_LAYER || lv - lastDomainLv < 2) return null;
+  if (debugOptions && debugOptions.domain) return debugOptions.domain;
+  if (debugOptions) return null;
+  if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
   const q = Math.random();
   return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
 }
 function buildDomain(kind) {
   lastDomainLv = level;
   const ph = Math.random() * 9;
-  grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
-  webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
-  prot = new Uint8Array(MAP_WIDTH * MAP_HEIGHT).fill(1);
-  skyA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  decos = [];
-  springs = [];
-  foes = [];
-  crates = [];
-  pots = [];
-  pickups = [];
-  links = [];
-  shop = null;
-  junk = null;
-  npcs = [];
-  foods = [];
-  gnats = [];
-  drips = [];
-  rocks = [];
-  terms = [];
-  vaults = [];
-  fishes = [];
+  createTileArrays(AIR, true);
+  clearPlacedThings();
   biome = 'normal';
   era = null;
   const top = new Int16Array(MAP_WIDTH);
@@ -65,15 +43,15 @@ function buildDomain(kind) {
   }
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
-      const i = idx(x, y);
+      const i = tileIndex(x, y);
       if (x === 0 || x === MAP_WIDTH - 1 || y === MAP_HEIGHT - 1) {
         grid[i] = BEDROCK;
-        if (y < top[x]) skyA[i] = 1;
+        if (y < top[x]) openSkyTiles[i] = 1;
         continue;
       }
       if (y < top[x]) {
         grid[i] = AIR;
-        skyA[i] = 1;
+        openSkyTiles[i] = 1;
         continue;
       }
       grid[i] = y < top[x] + 3 ? DIRT : y < top[x] + 10 ? STONE : GRANITE;
@@ -82,10 +60,10 @@ function buildDomain(kind) {
     for (let y = pond.y; y < pond.y + 3; y++)
       for (let x = pond.x0; x <= pond.x1; x++) {
         if (y === pond.y + 2 && (x === pond.x0 || x === pond.x1)) continue;
-        grid[idx(x, y)] = WATER;
+        grid[tileIndex(x, y)] = WATER;
       }
   const ground = Math.max(...top);
-  surf = { top, ground };
+  surface = { top, ground };
   clouds = [];
   for (let i = 0; i < 8; i++)
     clouds.push({
@@ -116,10 +94,10 @@ function buildDomain(kind) {
     for (let x = cx - 8; x <= cx + 8; x++) {
       top[x] = h;
       for (let y = 0; y < MAP_HEIGHT - 1; y++) {
-        const i = idx(x, y);
+        const i = tileIndex(x, y);
         if (y < h) {
           grid[i] = AIR;
-          skyA[i] = 1;
+          openSkyTiles[i] = 1;
         } else grid[i] = y < h + 3 ? DIRT : STONE;
       }
     }
@@ -197,24 +175,24 @@ function domainArrive() {
   clampCam();
   rollSky();
   if (domain.kind === 'traveler') {
-    SKY.season = 'summer';
-    SKY.weather = 'clear';
-    SKY.wint = SKY.target = 0;
+    skyState.season = 'summer';
+    skyState.weather = 'clear';
+    skyState.wint = skyState.target = 0;
   }
   showToast(
     domain.kind === 'philo'
-      ? TL("The philosopher's domain", 'Filosofin domaini')
+      ? inLanguage("The philosopher's domain", 'Filosofin domaini')
       : domain.kind === 'traveler'
-        ? TL("The traveller's domain", 'Matkailijan domaini')
-        : TL("The fisher's domain", 'Kalastajan domaini'),
-    TL('Open sky. Rest as long as you like.', 'Avoin taivas. Lepää niin kauan kuin haluat.'),
-    TL('Layer ', 'Kerros ') + level
+        ? inLanguage("The traveller's domain", 'Matkailijan domaini')
+        : inLanguage("The fisher's domain", 'Kalastajan domaini'),
+    inLanguage('Open sky. Rest as long as you like.', 'Avoin taivas. Lepää niin kauan kuin haluat.'),
+    inLanguage('Layer ', 'Kerros ') + level
   );
   levelMusic = 'camp';
   Music.play('camp');
 }
 /* the weather and the season keep turning in the fisher's domain */
-function updDomain() {
+function updateDomain() {
   if (domain && domain.kind === 'fisher' && frame - domain.lastWx > 2400) {
     domain.lastWx = frame;
     rollSky();
@@ -241,28 +219,28 @@ function buildBottom() {
     ey = Math.round((door.y + 24) / TILE_SIZE) - 1;
   door = { x: -999, y: -999, w: 0, h: 0 };
   for (let y = ey + 1; y < MAP_HEIGHT; y++) {
-    grid[idx(ex, y)] = AIR;
-    prot[idx(ex, y)] = 1;
-    for (const x of [ex - 1, ex + 1]) grid[idx(x, y)] = GRANITE;
+    grid[tileIndex(ex, y)] = AIR;
+    protectedTiles[tileIndex(ex, y)] = 1;
+    for (const x of [ex - 1, ex + 1]) grid[tileIndex(x, y)] = GRANITE;
   }
   for (let x = ex - 2; x <= ex + 2; x++) {
-    if (!isSolid(x, ey + 1) && x !== ex) grid[idx(x, ey + 1)] = GRANITE;
+    if (!isSolid(x, ey + 1) && x !== ex) grid[tileIndex(x, ey + 1)] = GRANITE;
   }
-  decos = decos.filter(d => Math.abs(d.tx - ex) > 1 || d.ty < ey);
+  decos = decos.filter(deco => Math.abs(deco.tx - ex) > 1 || deco.ty < ey);
   decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
   bottom = { tx: ex, cx: ex * TILE_SIZE + 8, y0: (ey + 1) * TILE_SIZE, ybot: MAP_HEIGHT * TILE_SIZE };
 }
-function drawGoldHole(d) {
+function drawGoldHole(deco) {
   if (!bottom) return true;
   const x = bottom.cx,
     y0 = bottom.y0,
     y1 = bottom.ybot,
     p = 0.7 + 0.3 * Math.sin(frame * 0.05);
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, 'rgba(255,220,120,0)');
-  g.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
-  g.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
-  ctx.fillStyle = g;
+  const gradient = ctx.createLinearGradient(0, y0, 0, y1);
+  gradient.addColorStop(0, 'rgba(255,220,120,0)');
+  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
+  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
+  ctx.fillStyle = gradient;
   ctx.fillRect(x - 8, y0, 16, y1 - y0);
   const hg = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
   hg.addColorStop(0, `rgba(255,235,160,${0.5 * p})`);
@@ -295,7 +273,7 @@ function bottomLight(hole, glows) {
 TRACKS.ending = {
   bpm: 92,
   step(t, b, M) {
-    const E = M.eighth;
+    const eighth = M.eighth;
     const CH = [
       [60, 64, 67, 72],
       [57, 60, 64, 69],
@@ -304,8 +282,8 @@ TRACKS.ending = {
     ];
     const ci = Math.floor(b / 8) % 4;
     if (b % 8 === 0) {
-      M.pad(t, CH[ci], E * 8, 'triangle', 0.02, 1600);
-      M.bassN(t, CH[ci][0] - 12, E * 8, 0.05, true);
+      M.pad(t, CH[ci], eighth * 8, 'triangle', 0.02, 1600);
+      M.bassN(t, CH[ci][0] - 12, eighth * 8, 0.05, true);
     }
     M.box(t, CH[ci][[0, 1, 2, 3, 2, 1, 2, 3][b % 8]] + 12);
     if (b % 4 === 2) M.harp(t, CH[ci][3] + 12);
@@ -321,28 +299,31 @@ function startEnding() {
   releaseAll();
   store.endings = (store.endings || 0) + 1;
   save();
-  const el = $('ending');
-  el.hidden = false;
-  el.classList.remove('roll');
-  void el.offsetWidth;
-  el.classList.add('black');
+  const element = $('ending');
+  element.hidden = false;
+  element.classList.remove('roll');
+  void element.offsetWidth;
+  element.classList.add('black');
   try {
     Music.play('ending');
-  } catch (e) {}
+  } catch (error) {
+    // the ending must roll even without sound
+    console.warn('Arkeol: could not start the ending music.', error);
+  }
   const C = (a, b) => `<p class="${b || ''}">${escapeHtml(a)}</p>`;
   $('endRoll').innerHTML = [
     C('ARKEOL', 'eTitle'),
     C('Arkeol by JP Hakoluoto', 'eBy'),
     '<br>',
-    C(TL('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
+    C(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
     C(
-      TL(
+      inLanguage(
         'It was warm down there. It smelled of summer and coffee.',
         'Siellä oli lämmintä. Tuoksui kesältä ja kahvilta.'
       )
     ),
     '<br>',
-    C(TL('With', 'Mukana'), 'eHead'),
+    C(inLanguage('With', 'Mukana'), 'eHead'),
     ...[
       'coffee',
       'fisher',
@@ -356,25 +337,25 @@ function startEnding() {
       'alien',
       'baker',
     ].map(k => C(tr(NPC_TITLE[k]))),
-    C(TL('The merchant', 'Kauppias')),
-    C(TL('The junk dealer', 'Romukauppias')),
+    C(inLanguage('The merchant', 'Kauppias')),
+    C(inLanguage('The junk dealer', 'Romukauppias')),
     '<br>',
-    C(TL('Expedition', 'Retkikunta'), 'eHead'),
-    C(TL('Money: ', 'Rahaa: ') + formatMoney(player.money)),
-    C(TL('Relics found: ', 'Reliikkejä: ') + relicsRun),
-    C(TL('Layers: ', 'Kerroksia: ') + LAST_LAYER),
+    C(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
+    C(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
+    C(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
+    C(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
     '<br>',
-    C(TL('and you.', 'ja sinä.'), 'eYou'),
+    C(inLanguage('and you.', 'ja sinä.'), 'eYou'),
     '<br>',
     '<br>',
-    `<button type="button" class="btn" id="endBack">${escapeHtml(TL('Back to the surface', 'Takaisin pinnalle'))}</button>`,
+    `<button type="button" class="btn" id="endBack">${escapeHtml(inLanguage('Back to the surface', 'Takaisin pinnalle'))}</button>`,
   ].join('');
   setTimeout(() => {
-    el.classList.add('roll');
+    element.classList.add('roll');
   }, 3500);
   $('endBack').addEventListener('click', () => {
-    el.hidden = true;
-    el.classList.remove('roll', 'black');
+    element.hidden = true;
+    element.classList.remove('roll', 'black');
     ending = null;
     bottom = null;
     if (typeof unlock === 'function') unlock('theend');
@@ -382,16 +363,16 @@ function startEnding() {
     toMenu();
   });
 }
-if (typeof ACH !== 'undefined')
-  ACH.push({
+if (typeof ACHIEVEMENTS !== 'undefined')
+  ACHIEVEMENTS.push({
     id: 'theend',
     n: { en: 'Bottom of the World', fi: 'Maailman pohja' },
     d: { en: 'Find what waits at the very bottom.', fi: 'Löydä se, mikä odottaa aivan pohjalla.' },
   });
 (function () {
-  const d = document.createElement('div');
-  d.id = 'ending';
-  d.hidden = true;
-  d.innerHTML = '<div id="endRoll"></div>';
-  document.body.appendChild(d);
+  const element = document.createElement('div');
+  element.id = 'ending';
+  element.hidden = true;
+  element.innerHTML = '<div id="endRoll"></div>';
+  document.body.appendChild(element);
 })();

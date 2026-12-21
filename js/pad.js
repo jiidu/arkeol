@@ -4,23 +4,23 @@
   pad.js – Xbox-style controller support (standard gamepad mapping)
 */
 'use strict';
-const PAD = { on: false, prev: [], held: {}, aim: null, nav: 0 };
+const gamepad = { on: false, prev: [], held: {}, aim: null, nav: 0 };
 function padToast(txt) {
-  const el = document.createElement('div');
-  el.className = 'achT';
-  el.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
-  $('achs').appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  const element = document.createElement('div');
+  element.className = 'achT';
+  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
+  $('achs').appendChild(element);
+  setTimeout(() => element.remove(), 2600);
 }
 addEventListener('gamepadconnected', () => {
-  PAD.on = true;
+  gamepad.on = true;
   padToast(t('padOn'));
 });
 addEventListener('gamepaddisconnected', () => {
-  PAD.on = false;
-  for (const a in PAD.held) if (PAD.held[a]) release(a);
-  PAD.held = {};
-  PAD.aim = null;
+  gamepad.on = false;
+  for (const a in gamepad.held) if (gamepad.held[a]) release(a);
+  gamepad.held = {};
+  gamepad.aim = null;
   padToast(t('padOff'));
 });
 function padFocusables() {
@@ -30,11 +30,11 @@ function padFocusables() {
     el => !el.disabled && el.offsetParent !== null && !el.closest('[hidden]')
   );
 }
-function padNav(d) {
+function padNav(direction) {
   const els = padFocusables();
   if (!els.length) return;
   let i = els.indexOf(document.activeElement);
-  i = i < 0 ? 0 : (i + d + els.length) % els.length;
+  i = i < 0 ? 0 : (i + direction + els.length) % els.length;
   els[i].focus();
 }
 function pollPad() {
@@ -47,7 +47,7 @@ function pollPad() {
     }
   if (gp) {
     const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)),
-      E = i => B(i) && !PAD.prev[i];
+      E = i => B(i) && !gamepad.prev[i];
     const ax = gp.axes[0] || 0,
       ay = gp.axes[1] || 0,
       rx = gp.axes[2] || 0,
@@ -57,8 +57,8 @@ function pollPad() {
       Rt = B(15) || ax > dz,
       U = B(12) || ay < -0.55,
       D = B(13) || ay > 0.55;
-    if (Math.hypot(rx, ry) > 0.45) PAD.aim = Math.atan2(ry, rx);
-    else PAD.aim = null;
+    if (Math.hypot(rx, ry) > 0.45) gamepad.aim = Math.atan2(ry, rx);
+    else gamepad.aim = null;
     if (state === 'play') {
       if (gp.buttons.some(b => b && b.pressed) || Math.hypot(ax, ay) > dz) {
         inputMode = 'key';
@@ -77,11 +77,11 @@ function pollPad() {
         rope: B(11),
       };
       for (const [a, v] of Object.entries(map)) {
-        if (v && !PAD.held[a]) {
+        if (v && !gamepad.held[a]) {
           ensureAudio();
           press(a);
-        } else if (!v && PAD.held[a]) release(a);
-        PAD.held[a] = v;
+        } else if (!v && gamepad.held[a]) release(a);
+        gamepad.held[a] = v;
       }
       if (E(4)) stepSlot(-1);
       if (E(5)) stepSlot(1);
@@ -89,18 +89,18 @@ function pollPad() {
       if (E(8)) openCraft();
       if (E(9)) togglePause();
     } else {
-      for (const a in PAD.held)
-        if (PAD.held[a]) {
+      for (const a in gamepad.held)
+        if (gamepad.held[a]) {
           release(a);
-          PAD.held[a] = false;
+          gamepad.held[a] = false;
         }
       const ud = U ? -1 : D ? 1 : L ? -1 : Rt ? 1 : 0;
       if (ud) {
-        if (PAD.nav <= 0) {
+        if (gamepad.nav <= 0) {
           padNav(ud);
-          PAD.nav = PAD.nav < 0 ? 7 : 16;
-        } else PAD.nav--;
-      } else PAD.nav = -1;
+          gamepad.nav = gamepad.nav < 0 ? 7 : 16;
+        } else gamepad.nav--;
+      } else gamepad.nav = -1;
       if (E(0)) {
         ensureAudio();
         const a = document.activeElement;
@@ -116,7 +116,7 @@ function pollPad() {
       }
       if (E(8) && state === 'craft') closeCraft();
     }
-    PAD.prev = gp.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
+    gamepad.prev = gp.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
   }
   requestAnimationFrame(pollPad);
 }

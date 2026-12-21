@@ -93,19 +93,19 @@ const GEMS = [
     k: 0.35,
   },
 ];
-const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-TEX[DIAMOND] = GEMS.map((g, i) =>
-  tex(
+const hexOf = color => '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
+TILE_TEXTURES[DIAMOND] = GEMS.map((gem, i) =>
+  makeTexture(
     (px, r) => {
       stoneFill(px, r, [92, 94, 106]);
-      cluster(px, r, g.c, 3);
+      cluster(px, r, gem.c, 3);
     },
     400 + i * 7
   )
 );
 function gemTypeAt(x, y) {
   const L = Math.min(level, 12),
-    ws = GEMS.map(g => Math.max(0.2, g.b + g.k * L)),
+    ws = GEMS.map(gem => Math.max(0.2, gem.b + gem.k * L)),
     sum = ws.reduce((a, b) => a + b, 0);
   let r = ((hash(x * 7 + level * 131, y * 13 + level) % 10000) / 10000) * sum;
   for (let i = 0; i < ws.length; i++) {
@@ -207,41 +207,41 @@ function rollKeepsake(x, y) {
       break;
     }
   }
-  const pool = ITEMS.filter(i => i.r === rar);
+  const pool = ITEMS.filter(item => item.r === rar);
   const it = pickRandom(pool);
   setTimeout(() => giveKeepsake(it, x, y), 450);
 }
-function giveKeepsake(it, x, y) {
-  store.items[it.id] = (store.items[it.id] || 0) + 1;
+function giveKeepsake(item, x, y) {
+  store.items[item.id] = (store.items[item.id] || 0) + 1;
   save();
-  const used = it.fx ? it.fx() : false;
-  if (it.v && !used) addMoney(it.v, x, y - 8, RARITY[it.r].c);
-  floatText(x, y - 16, tr(it.n), RARITY[it.r].c);
-  particle(x, y, [RARITY[it.r].c, '#fff'], 10 + it.r * 8, 1.4 + it.r * 0.4, 30 + it.r * 6, 0, 1);
-  if (it.r >= 2) rareFx(it);
+  const used = item.fx ? item.fx() : false;
+  if (item.v && !used) addMoney(item.v, x, y - 8, RARITY[item.r].c);
+  floatText(x, y - 16, tr(item.n), RARITY[item.r].c);
+  particle(x, y, [RARITY[item.r].c, '#fff'], 10 + item.r * 8, 1.4 + item.r * 0.4, 30 + item.r * 6, 0, 1);
+  if (item.r >= 2) rareFx(item);
   else sfx.pickup();
 }
-function rareFx(it) {
-  const R2 = RARITY[it.r],
-    el = $('rareFx');
-  el.style.setProperty('--rc', R2.c);
-  el.className = 'rareFx r' + it.r;
-  el.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(it.n))}</b>${it.v ? `<span>${formatMoney(it.v)}</span>` : ''}</div>`;
-  el.hidden = false;
-  void el.offsetWidth;
-  el.classList.add('on');
+function rareFx(item) {
+  const R2 = RARITY[item.r],
+    element = $('rareFx');
+  element.style.setProperty('--rc', R2.c);
+  element.className = 'rareFx r' + item.r;
+  element.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(item.n))}</b>${item.v ? `<span>${formatMoney(item.v)}</span>` : ''}</div>`;
+  element.hidden = false;
+  void element.offsetWidth;
+  element.classList.add('on');
   sfx.relic();
   [0, 140, 280, 420]
-    .slice(0, it.r)
+    .slice(0, item.r)
     .forEach((d, i) => setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), d));
-  if (it.r >= 4) {
+  if (item.r >= 4) {
     shake = Math.max(shake, 6);
     flashes.push({ x: player.x + 5, y: player.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
-    el.classList.remove('on');
-    setTimeout(() => (el.hidden = true), 500);
+    element.classList.remove('on');
+    setTimeout(() => (element.hidden = true), 500);
   }, 2900);
 }
 
@@ -255,8 +255,11 @@ function placeFire() {
     IS_SOLID[tileAt(tx, fy)] ||
     !isSolid(tx, fy + 1) ||
     decos.some(
-      d =>
-        !d.dead && d.tx === tx && d.ty === fy && (d.k === 'campfire' || d.k === 'torch' || d.k === 'ftorch')
+      deco =>
+        !deco.dead &&
+        deco.tx === tx &&
+        deco.ty === fy &&
+        (deco.k === 'campfire' || deco.k === 'torch' || deco.k === 'ftorch')
     )
   )
     return false;
@@ -266,7 +269,7 @@ function placeFire() {
   particle(tx * TILE_SIZE + 8, fy * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
-function updRegen() {
+function updateRegen() {
   if (!(player.regen > 0)) return;
   player.regen--;
   if (frame % 14 === 0)
@@ -340,28 +343,28 @@ const SCRAWL = {
     'LASKE ASKELEET',
   ],
 };
-function spawnDeep(lv, H) {
-  const { ri, r, airFloor, far, sy } = H;
+function spawnDeep(layer, gen) {
+  const { ri, r, airFloor, far, sy } = gen;
   era = null;
   if (inVoid) {
-    spawnVoidDecor(H);
+    spawnVoidDecor(gen);
     return;
   }
   const put = (where, k, extra) => {
-    for (let a = 0; a < 600; a++) {
+    for (let attempt = 0; attempt < 600; attempt++) {
       const x = ri(2, MAP_WIDTH - 3),
         y = ri(sy + 1, MAP_HEIGHT - 3);
       if (
-        grid[idx(x, y)] !== AIR ||
-        prot[idx(x, y)] ||
+        grid[tileIndex(x, y)] !== AIR ||
+        protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
-        decos.some(d => d.tx === x && d.ty === y)
+        decos.some(deco => deco.tx === x && deco.ty === y)
       )
         continue;
       if (where === 'floor') {
         if (!airFloor(x, y)) continue;
         if (k === 'column' || k === 'armor' || k === 'holo') {
-          if (grid[idx(x, y - 1)] !== AIR) continue;
+          if (grid[tileIndex(x, y - 1)] !== AIR) continue;
         }
         decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), ...extra });
         return true;
@@ -374,8 +377,8 @@ function spawnDeep(lv, H) {
     return false;
   };
   // a layer that has slipped out of its own time
-  if ((DBG && DBG.era) || (lv >= 3 && r() < 0.4)) {
-    era = (DBG && DBG.era) || pickRandom(ERAS);
+  if ((debugOptions && debugOptions.era) || (layer >= 3 && r() < 0.4)) {
+    era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
     const n = 8 + ri(0, 6);
     for (let i = 0; i < n; i++) {
       const [k, w] = pickRandom(ERADECO[era]);
@@ -384,25 +387,25 @@ function spawnDeep(lv, H) {
     for (let i = 0; i < 1 + (r() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
   }
   // the deeper you go, the worse it gets
-  if (lv >= 5) {
-    const n = lv === 5 ? 3 : lv === 6 ? 6 : 9 + ri(0, 4);
+  if (layer >= 5) {
+    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + ri(0, 4);
     for (let i = 0; i < n; i++) {
       const k = pickRandom(
-        lv >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
+        layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
       );
       put('wall', k, { txt: ri(0, 8) });
     }
   }
   // the dragon sleeps only far below
-  if ((DBG && DBG.dragon) || (lv >= 7 && r() < (lv >= 10 ? 0.45 : 0.28))) {
-    for (let a = 0; a < 2000; a++) {
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
+    for (let attempt = 0; attempt < 2000; attempt++) {
       const x = ri(4, MAP_WIDTH - 8),
         y = ri(sy + 4, MAP_HEIGHT - 4);
       if (!far(x, y, 18)) continue;
       let ok = true;
       for (let yy = y - 3; yy <= y && ok; yy++)
         for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-          if (grid[idx(xx, yy)] !== AIR || prot[idx(xx, yy)]) ok = false;
+          if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
       for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
       if (!ok) continue;
       foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
@@ -413,24 +416,15 @@ function spawnDeep(lv, H) {
 
 /* ================================================= the dragon */
 function mkDragon(x, y) {
-  return {
-    type: 'dragon',
-    x,
-    y,
-    w: 34,
-    h: 20,
-    vx: 0,
-    vy: 0,
+  return newFoe('dragon', x, y, 34, 20, {
     st: 'sleep',
     hp: 14,
     t: 0,
     cd: 120,
     side: 1,
     anim: Math.random() * 99,
-    hurt: 0,
-    dead: false,
     face: 1,
-  };
+  });
 }
 Object.assign(sfx, {
   roar: () => {
@@ -447,7 +441,7 @@ Object.assign(sfx, {
     setTimeout(() => noise(1.1, 0.025, 3000, 'bandpass'), 500);
   },
   farScream: () => {
-    if (!AC || muted) return;
+    if (!audioContext || muted) return;
     tone(900, 1.6, 'sine', 0.012, -500);
     tone(1200, 1.2, 'sine', 0.006, -700);
   },
@@ -460,19 +454,19 @@ Object.assign(sfx, {
     );
   },
 });
-function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
+function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
-  f.anim++;
-  if (f.st === 'sleep') {
-    f.vx = 0;
-    f.vy = Math.min(f.vy + 0.3, 6);
-    move(f);
-    if (f.hitY) f.vy = 0;
+  foe.anim++;
+  if (foe.st === 'sleep') {
+    foe.vx = 0;
+    foe.vy = Math.min(foe.vy + 0.3, 6);
+    move(foe);
+    if (foe.hitY) foe.vy = 0;
     if (frame % 70 === 0)
       parts.push({
-        x: fcx + f.face * 14,
-        y: f.y + 4,
+        x: fcx + foe.face * 14,
+        y: foe.y + 4,
         vx: 0.1,
         vy: -0.3,
         life: 60,
@@ -485,39 +479,39 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
       (sees && dist < 8 * TILE_SIZE) ||
       (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE)
     )
-      wakeDragon(f);
+      wakeDragon(foe);
     return dist < 10 * TILE_SIZE ? 0.2 : 0;
   }
-  f.cd--;
-  if (f.st === 'fly') {
-    if (f.anim % 420 === 0) f.side *= -1;
-    const tx = pcx + f.side * 70,
-      ty = pcy - 48 + Math.sin(f.anim * 0.03) * 14;
-    f.vx += clamp((tx - fcx) * 0.004, -0.08, 0.08);
-    f.vy += clamp((ty - fcy) * 0.004, -0.08, 0.08);
-    const sp = Math.hypot(f.vx, f.vy);
-    if (sp > 1.6) {
-      f.vx *= 1.6 / sp;
-      f.vy *= 1.6 / sp;
+  foe.cd--;
+  if (foe.st === 'fly') {
+    if (foe.anim % 420 === 0) foe.side *= -1;
+    const tx = pcx + foe.side * 70,
+      ty = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
+    foe.vx += clamp((tx - fcx) * 0.004, -0.08, 0.08);
+    foe.vy += clamp((ty - fcy) * 0.004, -0.08, 0.08);
+    const distance = Math.hypot(foe.vx, foe.vy);
+    if (distance > 1.6) {
+      foe.vx *= 1.6 / distance;
+      foe.vy *= 1.6 / distance;
     }
-    f.face = Math.sign(dx) || f.face;
-    if (f.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
-      f.st = 'breath';
-      f.t = 48;
+    foe.face = Math.sign(dx) || foe.face;
+    if (foe.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
+      foe.st = 'breath';
+      foe.t = 48;
       sfx.inhale();
     }
-  } else if (f.st === 'breath') {
-    f.vx *= 0.9;
-    f.vy *= 0.9;
-    f.face = Math.sign(dx) || f.face;
-    f.t--;
-    const mx = fcx + f.face * 17,
-      my = f.y + 6;
+  } else if (foe.st === 'breath') {
+    foe.vx *= 0.9;
+    foe.vy *= 0.9;
+    foe.face = Math.sign(dx) || foe.face;
+    foe.t--;
+    const mx = fcx + foe.face * 17,
+      my = foe.y + 6;
     if (frame % 3 === 0)
       parts.push({
         x: mx,
         y: my,
-        vx: f.face * rand(0.2, 0.6),
+        vx: foe.face * rand(0.2, 0.6),
         vy: rand(-0.3, 0.1),
         life: 20,
         max: 20,
@@ -525,10 +519,10 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
         g: -0.01,
         sz: 1,
       });
-    if (f.t <= 0) {
-      const a0 = Math.atan2(pcy - my, pcx - mx);
+    if (foe.t <= 0) {
+      const angle = Math.atan2(pcy - my, pcx - mx);
       for (let k = -2; k <= 2; k++) {
-        const a = a0 + k * 0.16,
+        const a = angle + k * 0.16,
           s = 4.2;
         fireballs.push({
           x: mx - 3,
@@ -543,36 +537,36 @@ function updDragon(f, dx, dy, dist, sees, fcx, fcy) {
       }
       sfx.whoosh();
       shake = Math.max(shake, 4);
-      f.st = 'fly';
-      f.cd = 190 + Math.random() * 60;
+      foe.st = 'fly';
+      foe.cd = 190 + Math.random() * 60;
     }
   }
-  move(f);
-  if (f.hitX) f.vx *= -0.5;
-  if (f.hitY) f.vy *= -0.5;
-  if (state === 'play' && overlap(player, f)) hurt(1, 'cDragon', fcx);
+  move(foe);
+  if (foe.hitX) foe.vx *= -0.5;
+  if (foe.hitY) foe.vy *= -0.5;
+  if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', fcx);
   return 1;
 }
-function wakeDragon(f) {
-  if (f.st !== 'sleep') return;
-  f.st = 'fly';
-  f.vy = -2;
-  f.cd = 90;
+function wakeDragon(foe) {
+  if (foe.st !== 'sleep') return;
+  foe.st = 'fly';
+  foe.vy = -2;
+  foe.cd = 90;
   sfx.roar();
   shake = Math.max(shake, 9);
-  floatText(f.x + 17, f.y - 8, t('dragonWakes'), '#ff8a5a');
+  floatText(foe.x + 17, foe.y - 8, t('dragonWakes'), '#ff8a5a');
 }
-function drawDragon(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2,
+function drawDragon(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     B = hc ? '#fff' : '#8a1e22',
     D = hc ? '#ddd' : '#5a1016',
     Bel = hc ? '#fff' : '#d8a040';
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
-  if (f.st === 'sleep') {
+  if (foe.face < 0) ctx.scale(-1, 1);
+  if (foe.st === 'sleep') {
     ctx.fillStyle = D;
     ctx.beginPath();
     ctx.ellipse(-2, -6, 16, 7, 0, 0, 7);
@@ -591,8 +585,8 @@ function drawDragon(f) {
     ctx.beginPath();
     ctx.ellipse(13, -4, 6, 3.5, 0, 0, 7);
     ctx.fill();
-    R(16, -6, 2, 1, '#1a0808');
-    R(9, -8, 1, 2, '#e8d8a0');
+    fillRect(16, -6, 2, 1, '#1a0808');
+    fillRect(9, -8, 1, 2, '#e8d8a0');
     ctx.strokeStyle = B;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -602,7 +596,7 @@ function drawDragon(f) {
     ctx.restore();
     return;
   }
-  const fl = Math.sin(frame * 0.18 + f.anim);
+  const fl = Math.sin(frame * 0.18 + foe.anim);
   // tail
   ctx.strokeStyle = B;
   ctx.lineWidth = 4;
@@ -633,11 +627,11 @@ function drawDragon(f) {
   ctx.beginPath();
   ctx.ellipse(-1, -8, 10, 3.5, 0, 0, 7);
   ctx.fill();
-  for (let i = -8; i < 6; i += 3) R(i, -9, 1, 2, '#b88030');
-  R(-8, -5, 3, 5, D);
-  R(4, -5, 3, 5, D);
-  R(-9, -1, 4, 1, '#e8d8a0');
-  R(3, -1, 4, 1, '#e8d8a0');
+  for (let i = -8; i < 6; i += 3) fillRect(i, -9, 1, 2, '#b88030');
+  fillRect(-8, -5, 3, 5, D);
+  fillRect(4, -5, 3, 5, D);
+  fillRect(-9, -1, 4, 1, '#e8d8a0');
+  fillRect(3, -1, 4, 1, '#e8d8a0');
   // neck and head
   ctx.strokeStyle = B;
   ctx.lineWidth = 5;
@@ -649,15 +643,15 @@ function drawDragon(f) {
   ctx.beginPath();
   ctx.ellipse(18, -20, 6, 4, 0.15, 0, 7);
   ctx.fill();
-  R(14, -25, 2, 3, '#e8d8a0');
-  R(17, -26, 2, 3, '#e8d8a0');
-  const open = f.st === 'breath' ? 2 + Math.round((48 - f.t) / 16) : 0;
-  R(19, -18, 6, 2 + open, D);
+  fillRect(14, -25, 2, 3, '#e8d8a0');
+  fillRect(17, -26, 2, 3, '#e8d8a0');
+  const open = foe.st === 'breath' ? 2 + Math.round((48 - foe.t) / 16) : 0;
+  fillRect(19, -18, 6, 2 + open, D);
   if (open) {
-    R(20, -17, 4, open, '#ff6a1a');
-    R(21, -17, 2, 1, '#fff1b0');
+    fillRect(20, -17, 4, open, '#ff6a1a');
+    fillRect(21, -17, 2, 1, '#fff1b0');
   }
-  R(24, -20, 1, 1, '#1a0808');
+  fillRect(24, -20, 1, 1, '#1a0808');
   // near wing
   ctx.fillStyle = B;
   ctx.beginPath();
@@ -676,22 +670,22 @@ function drawDragon(f) {
 }
 
 /* ================================================= drawing the new decorations */
-function drawDeepDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  switch (d.k) {
+function drawDeepDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  switch (deco.k) {
     case 'painting': {
-      const ox = d.sx < 0 ? x + 1 : x + 9;
+      const ox = deco.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      R(ox, y + 5, 1, 4, '#b85a2a');
-      R(ox + 1, y + 5, 1, 1, '#b85a2a');
-      R(ox + 3, y + 4, 1, 5, '#b85a2a');
-      R(ox + 2, y + 6, 3, 1, '#b85a2a');
-      R(ox, y + 11, 6, 3, '#8a3a1a');
-      R(ox + 1, y + 10, 4, 1, '#8a3a1a');
-      R(ox + 5, y + 12, 1, 3, '#8a3a1a');
-      R(ox, y + 14, 1, 1, '#8a3a1a');
+      fillRect(ox, y + 5, 1, 4, '#b85a2a');
+      fillRect(ox + 1, y + 5, 1, 1, '#b85a2a');
+      fillRect(ox + 3, y + 4, 1, 5, '#b85a2a');
+      fillRect(ox + 2, y + 6, 3, 1, '#b85a2a');
+      fillRect(ox, y + 11, 6, 3, '#8a3a1a');
+      fillRect(ox + 1, y + 10, 4, 1, '#8a3a1a');
+      fillRect(ox + 5, y + 12, 1, 3, '#8a3a1a');
+      fillRect(ox, y + 14, 1, 1, '#8a3a1a');
       ctx.globalAlpha = 1;
       break;
     }
@@ -710,16 +704,16 @@ function drawDeepDeco(d) {
       break;
     }
     case 'flint': {
-      R(x + 4, y + 13, 5, 3, '#5a5a66');
-      R(x + 5, y + 12, 3, 1, '#7a7a88');
-      R(x + 10, y + 14, 3, 2, '#4a4a56');
+      fillRect(x + 4, y + 13, 5, 3, '#5a5a66');
+      fillRect(x + 5, y + 12, 3, 1, '#7a7a88');
+      fillRect(x + 10, y + 14, 3, 2, '#4a4a56');
       break;
     }
     case 'column': {
-      R(x + 3, y - 10, 10, 3, '#e8e2d4');
-      R(x + 4, y - 7, 8, 21, '#d8d2c4');
-      for (let i = 0; i < 3; i++) R(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
-      R(x + 2, y + 14, 12, 2, '#c8c2b4');
+      fillRect(x + 3, y - 10, 10, 3, '#e8e2d4');
+      fillRect(x + 4, y - 7, 8, 21, '#d8d2c4');
+      for (let i = 0; i < 3; i++) fillRect(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
+      fillRect(x + 2, y + 14, 12, 2, '#c8c2b4');
       ctx.fillStyle = '#d8d2c4';
       ctx.beginPath();
       ctx.moveTo(x + 3, y - 10);
@@ -729,89 +723,89 @@ function drawDeepDeco(d) {
       break;
     }
     case 'amphora': {
-      R(x + 5, y + 4, 6, 10, '#b86a3a');
-      R(x + 4, y + 6, 8, 6, '#b86a3a');
-      R(x + 6, y + 2, 4, 2, '#a85a2a');
-      R(x + 3, y + 4, 1, 4, '#8a4a2a');
-      R(x + 12, y + 4, 1, 4, '#8a4a2a');
-      R(x + 5, y + 9, 6, 1, '#1a1410');
-      R(x + 7, y + 14, 2, 2, '#8a4a2a');
+      fillRect(x + 5, y + 4, 6, 10, '#b86a3a');
+      fillRect(x + 4, y + 6, 8, 6, '#b86a3a');
+      fillRect(x + 6, y + 2, 4, 2, '#a85a2a');
+      fillRect(x + 3, y + 4, 1, 4, '#8a4a2a');
+      fillRect(x + 12, y + 4, 1, 4, '#8a4a2a');
+      fillRect(x + 5, y + 9, 6, 1, '#1a1410');
+      fillRect(x + 7, y + 14, 2, 2, '#8a4a2a');
       break;
     }
     case 'mosaic': {
       const C = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
-      for (let i = 0; i < 8; i++) R(x + i * 2, y + 15, 2, 1, C[(i + v) % 4]);
+      for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, C[(i + v) % 4]);
       break;
     }
     case 'armor': {
-      R(x + 5, y - 12, 6, 5, '#8f99a3');
-      R(x + 6, y - 10, 4, 1, '#1a1a20');
-      R(x + 4, y - 7, 8, 9, '#a8b0b8');
-      R(x + 4, y - 7, 8, 1, '#c8d0d8');
-      R(x + 3, y - 6, 1, 7, '#8f99a3');
-      R(x + 12, y - 6, 1, 7, '#8f99a3');
-      R(x + 5, y + 2, 2, 12, '#8f99a3');
-      R(x + 9, y + 2, 2, 12, '#8f99a3');
-      R(x + 13, y - 10, 1, 24, '#6b4426');
-      R(x + 12, y - 12, 3, 2, '#c8d0d8');
+      fillRect(x + 5, y - 12, 6, 5, '#8f99a3');
+      fillRect(x + 6, y - 10, 4, 1, '#1a1a20');
+      fillRect(x + 4, y - 7, 8, 9, '#a8b0b8');
+      fillRect(x + 4, y - 7, 8, 1, '#c8d0d8');
+      fillRect(x + 3, y - 6, 1, 7, '#8f99a3');
+      fillRect(x + 12, y - 6, 1, 7, '#8f99a3');
+      fillRect(x + 5, y + 2, 2, 12, '#8f99a3');
+      fillRect(x + 9, y + 2, 2, 12, '#8f99a3');
+      fillRect(x + 13, y - 10, 1, 24, '#6b4426');
+      fillRect(x + 12, y - 12, 3, 2, '#c8d0d8');
       break;
     }
     case 'swordstone': {
-      R(x + 2, y + 10, 12, 6, '#6a6c77');
-      R(x + 3, y + 9, 10, 1, '#80828c');
-      R(x + 7, y - 1, 2, 11, '#c8d0d8');
-      R(x + 5, y + 1, 6, 1, '#c8a040');
-      R(x + 7, y - 3, 2, 2, '#6b4426');
-      if ((frame + d.tx * 9) % 150 < 5) R(x + 8, y, 1, 1, '#fff');
+      fillRect(x + 2, y + 10, 12, 6, '#6a6c77');
+      fillRect(x + 3, y + 9, 10, 1, '#80828c');
+      fillRect(x + 7, y - 1, 2, 11, '#c8d0d8');
+      fillRect(x + 5, y + 1, 6, 1, '#c8a040');
+      fillRect(x + 7, y - 3, 2, 2, '#6b4426');
+      if ((frame + deco.tx * 9) % 150 < 5) fillRect(x + 8, y, 1, 1, '#fff');
       break;
     }
     case 'shield': {
-      const ox = d.sx < 0 ? x + 1 : x + 8;
-      R(ox, y + 3, 7, 8, '#3d5fb8');
-      R(ox + 1, y + 11, 5, 1, '#3d5fb8');
-      R(ox + 2, y + 12, 3, 1, '#3d5fb8');
-      R(ox + 3, y + 4, 1, 8, '#c8a040');
-      R(ox + 1, y + 6, 5, 1, '#c8a040');
+      const ox = deco.sx < 0 ? x + 1 : x + 8;
+      fillRect(ox, y + 3, 7, 8, '#3d5fb8');
+      fillRect(ox + 1, y + 11, 5, 1, '#3d5fb8');
+      fillRect(ox + 2, y + 12, 3, 1, '#3d5fb8');
+      fillRect(ox + 3, y + 4, 1, 8, '#c8a040');
+      fillRect(ox + 1, y + 6, 5, 1, '#c8a040');
       break;
     }
     case 'neon': {
-      const ox = d.sx < 0 ? x : x + 11,
-        on = (frame + d.tx * 13) % 97 > 3;
-      R(ox, y + 2, 5, 12, '#1a1a24');
+      const ox = deco.sx < 0 ? x : x + 11,
+        on = (frame + deco.tx * 13) % 97 > 3;
+      fillRect(ox, y + 2, 5, 12, '#1a1a24');
       if (on) {
-        R(ox + 1, y + 3, 3, 1, v & 1 ? '#ff4ad8' : '#4af0ff');
-        R(ox + 1, y + 6, 2, 1, '#4af0ff');
-        R(ox + 1, y + 9, 3, 1, v & 1 ? '#4af0ff' : '#ff4ad8');
-        R(ox + 2, y + 12, 1, 1, '#fff');
+        fillRect(ox + 1, y + 3, 3, 1, v & 1 ? '#ff4ad8' : '#4af0ff');
+        fillRect(ox + 1, y + 6, 2, 1, '#4af0ff');
+        fillRect(ox + 1, y + 9, 3, 1, v & 1 ? '#4af0ff' : '#ff4ad8');
+        fillRect(ox + 2, y + 12, 1, 1, '#fff');
       }
       break;
     }
     case 'robot': {
-      R(x + 2, y + 9, 12, 7, '#7a828c');
-      R(x + 3, y + 10, 10, 1, '#9aa2ac');
-      R(x + 4, y + 4, 7, 5, '#8f99a3');
-      R(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
-      R(x + 9, y + 5, 1, 2, '#3a3236');
-      R(x + 11, y + 2, 1, 3, '#5e6670');
-      R(x + 13, y + 13, 3, 2, '#5e6670');
+      fillRect(x + 2, y + 9, 12, 7, '#7a828c');
+      fillRect(x + 3, y + 10, 10, 1, '#9aa2ac');
+      fillRect(x + 4, y + 4, 7, 5, '#8f99a3');
+      fillRect(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
+      fillRect(x + 9, y + 5, 1, 2, '#3a3236');
+      fillRect(x + 11, y + 2, 1, 3, '#5e6670');
+      fillRect(x + 13, y + 13, 3, 2, '#5e6670');
       break;
     }
     case 'holo': {
-      if ((frame + d.tx * 7) % 60 < 3) break;
+      if ((frame + deco.tx * 7) % 60 < 3) break;
       ctx.globalAlpha = 0.45 + Math.sin(frame * 0.2) * 0.1;
       ctx.fillStyle = '#6af8ff';
-      R(x + 6, y - 10, 4, 4, '#6af8ff');
-      R(x + 5, y - 6, 6, 8, '#6af8ff');
-      R(x + 5, y + 2, 2, 8, '#6af8ff');
-      R(x + 9, y + 2, 2, 8, '#6af8ff');
+      fillRect(x + 6, y - 10, 4, 4, '#6af8ff');
+      fillRect(x + 5, y - 6, 6, 8, '#6af8ff');
+      fillRect(x + 5, y + 2, 2, 8, '#6af8ff');
+      fillRect(x + 9, y + 2, 2, 8, '#6af8ff');
       for (let k = 0; k < 4; k++)
-        R(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
-      R(x + 3, y + 14, 10, 2, '#2a6a7a');
+        fillRect(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
+      fillRect(x + 3, y + 14, 10, 2, '#2a6a7a');
       ctx.globalAlpha = 1;
       break;
     }
     case 'rift': {
-      const s = Math.sin(frame * 0.07 + d.tx);
+      const s = Math.sin(frame * 0.07 + deco.tx);
       ctx.save();
       ctx.translate(x + 8, y + 4);
       for (let k = 3; k > 0; k--) {
@@ -838,30 +832,30 @@ function drawDeepDeco(d) {
       break;
     }
     case 'blood': {
-      const ox = d.sx < 0 ? x : x + 10;
+      const ox = deco.sx < 0 ? x : x + 10;
       ctx.globalAlpha = 0.8;
-      R(ox, y + 2, 6, 5, '#5a0a0e');
-      R(ox + 1, y + 7, 2, 6, '#6a0c12');
-      R(ox + 4, y + 6, 1, 8, '#5a0a0e');
-      R(ox + 2, y + 3, 2, 2, '#7a1218');
+      fillRect(ox, y + 2, 6, 5, '#5a0a0e');
+      fillRect(ox + 1, y + 7, 2, 6, '#6a0c12');
+      fillRect(ox + 4, y + 6, 1, 8, '#5a0a0e');
+      fillRect(ox + 2, y + 3, 2, 2, '#7a1218');
       ctx.globalAlpha = 1;
       break;
     }
     case 'hand': {
-      const ox = d.sx < 0 ? x + 1 : x + 9;
+      const ox = deco.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      R(ox, y + 6, 5, 5, '#6a0c12');
+      fillRect(ox, y + 6, 5, 5, '#6a0c12');
       for (let i = 0; i < 4; i++)
-        R(ox + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
-      R(ox + 5, y + 8, 2, 1, '#6a0c12');
-      R(ox + 2, y + 11, 1, 3, '#5a0a0e');
+        fillRect(ox + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
+      fillRect(ox + 5, y + 8, 2, 1, '#6a0c12');
+      fillRect(ox + 2, y + 11, 1, 3, '#5a0a0e');
       ctx.globalAlpha = 1;
       break;
     }
     case 'tally': {
-      const ox = d.sx < 0 ? x + 1 : x + 3;
+      const ox = deco.sx < 0 ? x + 1 : x + 3;
       ctx.globalAlpha = 0.7;
-      for (let i = 0; i < 4; i++) R(ox + i * 2, y + 4, 1, 7, '#8a7a6a');
+      for (let i = 0; i < 4; i++) fillRect(ox + i * 2, y + 4, 1, 7, '#8a7a6a');
       ctx.strokeStyle = '#8a7a6a';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -872,13 +866,13 @@ function drawDeepDeco(d) {
       break;
     }
     case 'scrawl': {
-      const txt = (SCRAWL[LANG] || SCRAWL.en)[d.txt % 9];
+      const txt = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
       ctx.save();
       ctx.font = '5px Silkscreen, monospace';
       ctx.fillStyle = 'rgba(120,10,16,.9)';
       ctx.textBaseline = 'top';
       const w = ctx.measureText(txt).width;
-      ctx.fillText(txt, d.sx < 0 ? x + 1 : x + 15 - w, y + 5);
+      ctx.fillText(txt, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
       ctx.restore();
       break;
     }
@@ -888,33 +882,33 @@ function drawDeepDeco(d) {
   return true;
 }
 function deepLight(hole, glows) {
-  for (const d of decos) {
-    if (d.dead) continue;
-    const x = d.tx * TILE_SIZE + 8,
-      y = d.ty * TILE_SIZE + 8;
-    if (d.k === 'rift') {
+  for (const deco of decos) {
+    if (deco.dead) continue;
+    const x = deco.tx * TILE_SIZE + 8,
+      y = deco.ty * TILE_SIZE + 8;
+    if (deco.k === 'rift') {
       hole(x, y - 4, 2.6 * TILE_SIZE, 0.7);
       glows.push([x, y - 4, 2 * TILE_SIZE, 'rgba(180,110,255,.22)']);
-    } else if (d.k === 'neon' && (frame + d.tx * 13) % 97 > 3) {
+    } else if (deco.k === 'neon' && (frame + deco.tx * 13) % 97 > 3) {
       hole(x, y, 1.8 * TILE_SIZE, 0.55);
-      glows.push([x, y, 1.4 * TILE_SIZE, d.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
-    } else if (d.k === 'holo') {
+      glows.push([x, y, 1.4 * TILE_SIZE, deco.v & 1 ? 'rgba(255,80,220,.16)' : 'rgba(80,240,255,.16)']);
+    } else if (deco.k === 'holo') {
       hole(x, y - 2, 1.6 * TILE_SIZE, 0.5);
       glows.push([x, y - 2, 1.3 * TILE_SIZE, 'rgba(100,240,255,.15)']);
     }
   }
-  for (const f of foes)
-    if (!f.dead && f.type === 'dragon' && f.st === 'breath') {
-      const mx = f.x + f.w / 2 + f.face * 17,
-        my = f.y + 6;
+  for (const foe of foes)
+    if (!foe.dead && foe.type === 'dragon' && foe.st === 'breath') {
+      const mx = foe.x + foe.w / 2 + foe.face * 17,
+        my = foe.y + 6;
       hole(mx, my, 3 * TILE_SIZE, 0.85);
       glows.push([mx, my, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
     }
 }
 /* ambient dread in the deep */
 let nextDread = 0;
-function updDeep() {
-  updRegen();
+function updateDeep() {
+  updateRegen();
   if (level < 6 || domain || state !== 'play') return;
   if (!nextDread) nextDread = frame + 1800;
   if (frame < nextDread) return;
@@ -925,7 +919,7 @@ function updDeep() {
   else sfx.musicbox();
 }
 
-EXTRA_UPD.dragon = updDragon;
+EXTRA_UPD.dragon = updateDragon;
 EXTRA_DRAW.dragon = drawDragon;
 EXTRA_KILL.dragon = f => {
   sfx.roar();
