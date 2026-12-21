@@ -123,109 +123,124 @@ function pickDb() {
 }
 
 /* ------------------------------------------------ generation */
+const VAULT_WIDTH = 9;
+const VAULT_HEIGHT = 5;
+// Treasure placed with the level can be taken at once and does not fall (see addPickup()).
+const PLACED_PICKUP = { t: 99, still: true };
+
 function spawnSecrets(layer, gen) {
-  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom, isFreeRect, protectRect } = gen;
   terms = [];
   vaults = [];
-  // a sealed vault
-  if (layer >= 2 && random() < 0.5) {
-    for (let attempt = 0; attempt < 400; attempt++) {
-      const w = 9,
-        h = 5,
-        x0 = randomInt(4, MAP_WIDTH - w - 4),
-        y0 = randomInt(Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4);
-      if (!isFreeRect(x0, y0, w, h)) continue;
-      const side = random() < 0.5 ? -1 : 1,
-        dx = side < 0 ? x0 : x0 + w - 1;
-      for (let y = y0; y < y0 + h; y++)
-        for (let x = x0; x < x0 + w; x++) {
-          const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
-          grid[tileIndex(x, y)] = wall ? VAULT : AIR;
-        }
-      const door = [];
-      for (const dy of [h - 3, h - 2]) {
-        grid[tileIndex(dx, y0 + dy)] = VAULT_DOOR;
-        door.push([dx, y0 + dy]);
-      }
-      for (let k = 1; k <= 3; k++) {
-        const xx = dx + side * k;
-        for (const dy of [h - 3, h - 2])
-          if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK) grid[tileIndex(xx, y0 + dy)] = AIR;
-        if (!isSolid(xx, y0 + h - 1)) grid[tileIndex(xx, y0 + h - 1)] = STONE;
-      }
-      protectRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
-      const v = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
-      vaults.push(v);
-      // treasure inside
-      const fy = y0 + h - 2,
-        cx = x0 + Math.floor(w / 2);
-      crates.push({ x: cx * TILE_SIZE + 2, y: (fy + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
-      for (let k = 0; k < 3; k++)
-        addPickup('gold', (x0 + 2 + k * 2) * TILE_SIZE + 5, (fy + 1) * TILE_SIZE - 5.001, {
-          value: 120 + randomInt(0, 6) * 20,
-          t: 99,
-          still: true,
-        });
-      if (random() < 0.6) {
-        const rel = chooseRelic();
-        addPickup('relic', (cx + 2) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 8.001, {
-          rid: rel.id,
-          value: rel.value,
-          t: 99,
-          still: true,
-        });
-      }
-      if (random() < 0.5)
-        addPickup('gem', (cx - 2) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 6.001, {
-          value: 500,
-          t: 99,
-          still: true,
-        });
-      {
-        const locked = lockedRecipes();
-        if (locked.length)
-          addPickup('recipe', (x0 + 1) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 6.001, {
-            rid: pickRandom(locked).id,
-            value: 0,
-            t: 99,
-            still: true,
-          });
-      }
-      // the lever or button that opens it, somewhere else in the layer
-      for (let b = 0; b < 3000 && !v.lever; b++) {
-        const x = randomInt(2, MAP_WIDTH - 3),
-          y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-        const distance = Math.hypot(x - dx, y - (y0 + h - 2));
-        if (distance < 3 || distance > (b < 2000 ? 8 : 12)) continue;
-        if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-        if (isAirOverFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && random() < 0.6) {
-          v.lever = { tx: x, ty: y, k: 'lever' };
-          decos.push({ tx: x, ty: y, k: 'lever', sx: 0, sy: 1, on: 0 });
-        } else {
-          const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-          if (s && isSolid(x, y + 1)) {
-            v.lever = { tx: x, ty: y, k: 'wbutton' };
-            decos.push({ tx: x, ty: y, k: 'wbutton', sx: s, sy: 0, on: 0 });
-          }
-        }
-      }
-      if (!v.lever) {
-        const lx = dx + side * 3,
-          ly = y0 + h - 2;
-        if (grid[tileIndex(lx, ly)] === AIR && isSolid(lx, ly + 1)) {
-          v.lever = { tx: lx, ty: ly, k: 'lever' };
-          decos.push({ tx: lx, ty: ly, k: 'lever', sx: 0, sy: 1, on: 0 });
-        }
-      }
-      if (!v.lever) {
-        vaults.pop();
-      } // no lever spot found: leave it sealed forever? no – drop it
-      break;
-    }
+  if (layer >= 2 && gen.random() < 0.5) placeSealedVault(gen);
+  placeOldComputers(layer, gen);
+}
+// A walled room with a door on one side that only a lever or button elsewhere in the layer opens.
+function placeSealedVault(gen) {
+  const { randomInt, random, shaftBottom, isFreeRect, protectRect } = gen;
+  const w = VAULT_WIDTH,
+    h = VAULT_HEIGHT;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const x0 = randomInt(4, MAP_WIDTH - w - 4),
+      y0 = randomInt(Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4);
+    if (!isFreeRect(x0, y0, w, h)) continue;
+    const side = random() < 0.5 ? -1 : 1,
+      doorX = side < 0 ? x0 : x0 + w - 1;
+    const door = buildVaultWalls(x0, y0, side, doorX);
+    protectRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
+    const vault = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
+    vaults.push(vault);
+    fillVault(vault, gen);
+    vault.lever = placeVaultLever(vault, doorX, gen);
+    // without a lever the vault could never open, so it is not counted (its room stays)
+    if (!vault.lever) vaults.pop();
+    break;
   }
-  // old computers
-  const nT = layer >= 2 ? (random() < 0.65 ? 1 : 0) + (layer >= 5 && random() < 0.35 ? 1 : 0) : 0;
-  for (let attempt = 0; attempt < 1500 && terms.length < nT; attempt++) {
+}
+// Carves the room and its two-tile door, clears a short path outside the door and gives it a floor.
+// Returns the door tiles.
+function buildVaultWalls(x0, y0, side, doorX) {
+  const w = VAULT_WIDTH,
+    h = VAULT_HEIGHT;
+  for (let y = y0; y < y0 + h; y++)
+    for (let x = x0; x < x0 + w; x++) {
+      const wall = y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1;
+      grid[tileIndex(x, y)] = wall ? VAULT : AIR;
+    }
+  const door = [];
+  for (const dy of [h - 3, h - 2]) {
+    grid[tileIndex(doorX, y0 + dy)] = VAULT_DOOR;
+    door.push([doorX, y0 + dy]);
+  }
+  for (let step = 1; step <= 3; step++) {
+    const pathX = doorX + side * step;
+    for (const dy of [h - 3, h - 2])
+      if (grid[tileIndex(pathX, y0 + dy)] !== BEDROCK) grid[tileIndex(pathX, y0 + dy)] = AIR;
+    if (!isSolid(pathX, y0 + h - 1)) grid[tileIndex(pathX, y0 + h - 1)] = STONE;
+  }
+  return door;
+}
+// A crate, gold, and maybe a relic, a diamond and a recipe on the vault floor.
+function fillVault(vault, gen) {
+  const { randomInt, random } = gen;
+  const { x0, y0, w, h } = vault;
+  const floorRow = y0 + h - 2,
+    centerX = x0 + Math.floor(w / 2),
+    floorY = (floorRow + 1) * TILE_SIZE;
+  crates.push({ x: centerX * TILE_SIZE + 2, y: floorY - 11.001, w: 12, h: 11 });
+  for (let k = 0; k < 3; k++)
+    addPickup('gold', (x0 + 2 + k * 2) * TILE_SIZE + 5, floorY - 5.001, {
+      value: 120 + randomInt(0, 6) * 20,
+      ...PLACED_PICKUP,
+    });
+  if (random() < 0.6) {
+    const relic = chooseRelic();
+    addPickup('relic', (centerX + 2) * TILE_SIZE + 4, floorY - 8.001, {
+      rid: relic.id,
+      value: relic.value,
+      ...PLACED_PICKUP,
+    });
+  }
+  if (random() < 0.5)
+    addPickup('gem', (centerX - 2) * TILE_SIZE + 4, floorY - 6.001, { value: 500, ...PLACED_PICKUP });
+  const locked = lockedRecipes();
+  if (locked.length)
+    addPickup('recipe', (x0 + 1) * TILE_SIZE + 4, floorY - 6.001, {
+      rid: pickRandom(locked).id,
+      value: 0,
+      ...PLACED_PICKUP,
+    });
+}
+// The lever (on a floor) or wall button that opens the vault: within 8 tiles of the door if
+// possible, then within 12, and as a last resort just outside the door. Null if none fits.
+function placeVaultLever(vault, doorX, gen) {
+  const { randomInt, random, isAirOverFloor, shaftBottom } = gen;
+  const { y0, h, side } = vault;
+  const floorRow = y0 + h - 2;
+  const addSwitch = (x, y, kind, supportX, supportY) => {
+    decos.push({ tx: x, ty: y, k: kind, sx: supportX, sy: supportY, on: 0 });
+    return { tx: x, ty: y, k: kind };
+  };
+  for (let attempt = 0; attempt < 3000; attempt++) {
+    const x = randomInt(2, MAP_WIDTH - 3),
+      y = randomInt(shaftBottom, MAP_HEIGHT - 3);
+    const distance = Math.hypot(x - doorX, y - floorRow);
+    if (distance < 3 || distance > (attempt < 2000 ? 8 : 12)) continue;
+    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
+    if (isAirOverFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && random() < 0.6)
+      return addSwitch(x, y, 'lever', 0, 1);
+    const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+    if (wallSide && isSolid(x, y + 1)) return addSwitch(x, y, 'wbutton', wallSide, 0);
+  }
+  const besideDoorX = doorX + side * 3;
+  if (grid[tileIndex(besideDoorX, floorRow)] === AIR && isSolid(besideDoorX, floorRow + 1))
+    return addSwitch(besideDoorX, floorRow, 'lever', 0, 1);
+  return null;
+}
+// One old computer from layer 2, sometimes a second from layer 5, on a two-tile floor away from the start.
+function placeOldComputers(layer, gen) {
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const computerCount = layer >= 2 ? (random() < 0.65 ? 1 : 0) + (layer >= 5 && random() < 0.35 ? 1 : 0) : 0;
+  for (let attempt = 0; attempt < 1500 && terms.length < computerCount; attempt++) {
     const x = randomInt(3, MAP_WIDTH - 4),
       y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
     if (
