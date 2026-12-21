@@ -458,23 +458,6 @@ const SHOP_ITEMS = [
     },
   },
   {
-    id: 'drill0',
-    n: { en: 'Drill', fi: 'Pora' },
-    d: {
-      en: 'Bores through rock fast. Runs on fuel; comes with a full tank.',
-      fi: 'Poraa kiven läpi nopeasti. Kulkee bensalla, tankki täynnä.',
-    },
-    p: 900,
-    ic: 'drill',
-    once: true,
-    ok: () => !player.hasDrill,
-    buy: () => {
-      player.hasDrill = true;
-      player.fuel = 100;
-      player.slot = 0;
-    },
-  },
-  {
     id: 'bow',
     n: { en: 'Bow', fi: 'Jousipyssy' },
     d: { en: 'A quiet ranged weapon. Comes with 10 arrows.', fi: 'Hiljainen kaukoase. Mukana 10 nuolta.' },
@@ -485,21 +468,6 @@ const SHOP_ITEMS = [
     buy: () => {
       giveWeapon('bow');
       player.arrows += 10;
-    },
-  },
-  {
-    id: 'drill',
-    n: { en: 'Golden drill', fi: 'Kultapora' },
-    d: {
-      en: 'Drills almost twice as fast and saves fuel.',
-      fi: 'Poraa lähes kaksi kertaa nopeammin ja säästää bensaa.',
-    },
-    p: 2200,
-    ic: 'drill2',
-    once: true,
-    ok: () => player.hasDrill && player.drill < 2,
-    buy: () => {
-      player.drill = 2;
     },
   },
   {
@@ -544,32 +512,6 @@ const SHOP_ITEMS = [
     },
   },
   {
-    id: 'pistol',
-    n: { en: 'Pistol', fi: 'Pistooli' },
-    d: { en: 'Quick and accurate. Comes with 10 rounds.', fi: 'Nopea ja tarkka. Mukana 10 patruunaa.' },
-    p: 1800,
-    ic: 'pistol',
-    once: true,
-    ok: () => !player.weapons.includes('pistol'),
-    buy: () => {
-      giveWeapon('pistol');
-      player.ammo += 10;
-    },
-  },
-  {
-    id: 'gun',
-    n: { en: 'Shotgun', fi: 'Haulikko' },
-    d: { en: 'Six pellets per shot. Comes with 8 rounds.', fi: 'Kuusi haulia kerralla. Mukana 8 patruunaa.' },
-    p: 3200,
-    ic: 'gun',
-    once: true,
-    ok: () => !player.weapons.includes('gun'),
-    buy: () => {
-      giveWeapon('gun');
-      player.ammo += 8;
-    },
-  },
-  {
     id: 'arrows',
     n: { en: 'Bundle of arrows', fi: 'Nuolinippu' },
     d: { en: '+10 arrows for the bow and crossbow.', fi: '+10 nuolta jousipyssyyn ja varsijouseen.' },
@@ -578,17 +520,6 @@ const SHOP_ITEMS = [
     ok: () => true,
     buy: () => {
       player.arrows += 10;
-    },
-  },
-  {
-    id: 'ammo',
-    n: { en: 'Box of rounds', fi: 'Patruunarasia' },
-    d: { en: '+10 rounds for the pistol and shotgun.', fi: '+10 patruunaa pistooliin ja haulikkoon.' },
-    p: 400,
-    ic: 'ammo',
-    ok: () => player.weapons.includes('pistol') || player.weapons.includes('gun'),
-    buy: () => {
-      player.ammo += 10;
     },
   },
   {
@@ -741,18 +672,12 @@ function makeStock() {
   ];
   if (!player.rod) base.push('rod');
   const extras = SHOP_ITEMS.filter(
-    item =>
-      (item.once || item.id === 'ammo' || item.id === 'dye' || item.id === 'blueprint') &&
-      !base.includes(item.id)
+    item => (item.once || item.id === 'dye' || item.id === 'blueprint') && !base.includes(item.id)
   )
     .map(i => i.id)
     .sort(() => Math.random() - 0.5)
     .slice(0, 5);
   return { ids: [...base, ...extras], sold: {} };
-}
-for (const id of ['pistol', 'gun', 'ammo', 'drill0', 'drill']) {
-  const i = SHOP_ITEMS.findIndex(item => item.id === id);
-  if (i >= 0) SHOP_ITEMS.splice(i, 1);
 }
 const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : TRADER_LINES);
 function openShop(which) {
