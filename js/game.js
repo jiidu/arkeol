@@ -2073,78 +2073,91 @@ function curDepth() {
     ? Math.max(0, Math.floor((level - 1) * MAP_HEIGHT - firstGround + (player.y + player.h) / TILE_SIZE))
     : 0;
 }
+// In hot places, lava near the player spits a fireball now and then, a few at a time at most.
+const LAVA_SPIT_STEPS = 75;
+const MAX_FIREBALLS = 4;
+// Lava stays calm for the first 8 seconds on a layer.
+const LAVA_CALM_STEPS = 480;
+// A fireball dies after this many bounces or steps.
+const FIREBALL_MAX_BOUNCES = 4;
+const FIREBALL_MAX_LIFE = 420;
+
 function updateFireballs() {
   if (
     (biome === 'hot' || biome === 'void') &&
     state === 'play' &&
-    levelTime > 480 &&
-    frame % 75 === 0 &&
-    fireballs.length < 4
-  ) {
-    const px = Math.floor((player.x + player.w / 2) / TILE_SIZE),
-      py = Math.floor(player.y / TILE_SIZE);
-    let done = false;
-    for (let attempt = 0; attempt < 30 && !done; attempt++) {
-      const x = px + Math.floor(rand(-14, 14)),
-        y = py + Math.floor(rand(-8, 9));
-      if (
-        Math.abs(x - px) >= 4 &&
-        tileAt(x, y) === LAVA &&
-        !IS_LIQUID[tileAt(x, y - 1)] &&
-        !isSolid(x, y - 1)
-      ) {
-        fireballs.push({
-          x: x * TILE_SIZE + 5,
-          y: y * TILE_SIZE - 6,
-          w: 6,
-          h: 6,
-          vx: rand(-1.5, 1.5),
-          vy: -rand(5.5, 7.5),
-          b: 0,
-          life: 0,
-        });
-        sfx.whoosh();
-        done = true;
-      }
-    }
-  }
-  for (const fireball of fireballs) {
-    fireball.life++;
-    fireball.vy = Math.min(fireball.vy + 0.22, 7);
-    const vy0 = fireball.vy,
-      vx0 = fireball.vx;
-    move(fireball);
-    if (fireball.hitY > 0) {
-      fireball.vy = -Math.abs(vy0) * 0.72;
-      fireball.b++;
-      particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
-    } else if (fireball.hitY < 0) fireball.vy = 0;
-    if (fireball.hitX) fireball.vx = -vx0;
-    if (frame % 2 === 0)
-      parts.push({
-        x: fireball.x + 3 + rand(-1, 1),
-        y: fireball.y + 3,
-        vx: rand(-0.2, 0.2),
-        vy: -0.2,
-        life: 16,
-        max: 16,
-        col: pickRandom(['#ffd27a', '#ff8a3a', '#ff5a1a']),
-        g: -0.01,
-        sz: 1,
-      });
-    if (
-      tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
-      fireball.vy > 0 &&
-      fireball.life > 10
-    )
-      fireball.dead = true;
-    if (fireball.b > 4 || fireball.life > 420) fireball.dead = true;
-    if (state === 'play' && !player.dead && overlap(player, fireball)) {
-      hurt(1, 'cFire', fireball.x + 3);
-      fireball.dead = true;
-    }
-  }
+    levelTime > LAVA_CALM_STEPS &&
+    frame % LAVA_SPIT_STEPS === 0 &&
+    fireballs.length < MAX_FIREBALLS
+  )
+    spitFireballFromLava();
+  for (const fireball of fireballs) updateFireball(fireball);
   fireballs = fireballs.filter(fireball => !fireball.dead);
+}
+// Looks for open lava near the player, but not right next to them, and throws a fireball up from it.
+function spitFireballFromLava() {
+  const playerTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE),
+    playerTileY = Math.floor(player.y / TILE_SIZE);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const x = playerTileX + Math.floor(rand(-14, 14)),
+      y = playerTileY + Math.floor(rand(-8, 9));
+    if (
+      Math.abs(x - playerTileX) >= 4 &&
+      tileAt(x, y) === LAVA &&
+      !IS_LIQUID[tileAt(x, y - 1)] &&
+      !isSolid(x, y - 1)
+    ) {
+      fireballs.push({
+        x: x * TILE_SIZE + 5,
+        y: y * TILE_SIZE - 6,
+        w: 6,
+        h: 6,
+        vx: rand(-1.5, 1.5),
+        vy: -rand(5.5, 7.5),
+        b: 0,
+        life: 0,
+      });
+      sfx.whoosh();
+      return;
+    }
+  }
+}
+// A fireball falls, bounces off floors and walls, trails sparks, and dies back in the lava, after
+// too many bounces, or when it hits the player.
+function updateFireball(fireball) {
+  fireball.life++;
+  fireball.vy = Math.min(fireball.vy + 0.22, 7);
+  const speedYBeforeMove = fireball.vy,
+    speedXBeforeMove = fireball.vx;
+  move(fireball);
+  if (fireball.hitY > 0) {
+    fireball.vy = -Math.abs(speedYBeforeMove) * 0.72;
+    fireball.b++;
+    particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
+  } else if (fireball.hitY < 0) fireball.vy = 0;
+  if (fireball.hitX) fireball.vx = -speedXBeforeMove;
+  if (frame % 2 === 0)
+    parts.push({
+      x: fireball.x + 3 + rand(-1, 1),
+      y: fireball.y + 3,
+      vx: rand(-0.2, 0.2),
+      vy: -0.2,
+      life: 16,
+      max: 16,
+      col: pickRandom(['#ffd27a', '#ff8a3a', '#ff5a1a']),
+      g: -0.01,
+      sz: 1,
+    });
+  const fallingIntoLava =
+    tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
+    fireball.vy > 0 &&
+    fireball.life > 10;
+  if (fallingIntoLava || fireball.b > FIREBALL_MAX_BOUNCES || fireball.life > FIREBALL_MAX_LIFE)
+    fireball.dead = true;
+  if (state === 'play' && !player.dead && overlap(player, fireball)) {
+    hurt(1, 'cFire', fireball.x + 3);
+    fireball.dead = true;
+  }
 }
 function updateMummy(foe, dx, dy, dist, sees, fcx) {
   foe.vy = Math.min(foe.vy + 0.33, 7.5);
