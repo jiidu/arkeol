@@ -319,6 +319,9 @@ const TENT_ACTS = {
     },
   },
 };
+// Things in the tent can be used within this reach.
+const TENT_THING_REACH_X = 1.3 * TILE_SIZE;
+const TENT_THING_REACH_Y = 1.6 * TILE_SIZE;
 function tentHint(figure, cx) {
   if (!inTent) {
     if (level === 1 && surface && !inVoid && !inDebug && nearTent()) {
@@ -331,10 +334,7 @@ function tentHint(figure, cx) {
   for (const deco of decos) {
     const action = TENT_ACTS[deco.k];
     if (!action) continue;
-    if (
-      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
-    ) {
+    if (isNearDeco(deco, 8, 8, cx, cy, TENT_THING_REACH_X, TENT_THING_REACH_Y)) {
       if (hit.act || (deco.k === 'tflap' && hit.up)) action.go();
       return action.h();
     }
