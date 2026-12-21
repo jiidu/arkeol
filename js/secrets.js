@@ -16,82 +16,92 @@ store.dbs = store.dbs || {};
 })();
 
 /* ------------------------------------------------ puzzles: always an integer answer */
+// Puzzle makers by kind. Each gets the difficulty (the layer, at most 9) and returns the question
+// `q` and its whole-number answer `a`.
+const PUZZLES = {
+  arith(difficulty) {
+    const x = randInt(3, 6 + difficulty),
+      y = randInt(3, 6 + difficulty),
+      z = randInt(2, Math.min(10 + difficulty * 2, x * y - 1)),
+      add = Math.random() < 0.5;
+    return { q: `${x} * ${y} ${add ? '+' : '-'} ${z}`, a: x * y + (add ? z : -z) };
+  },
+  // geometric, arithmetic, squares or triangular numbers
+  seq(difficulty) {
+    const pattern = randInt(0, 3);
+    const askNext = (terms, next) => ({ q: terms.join(', ') + ', ?', a: next });
+    if (pattern === 0) {
+      const start = randInt(1, 5),
+        ratio = randInt(2, 4);
+      return askNext([start, start * ratio, start * ratio * ratio, start * ratio ** 3], start * ratio ** 4);
+    }
+    if (pattern === 1) {
+      const start = randInt(1, 20),
+        step = randInt(3, 9 + difficulty);
+      return askNext(
+        [0, 1, 2, 3].map(i => start + i * step),
+        start + 4 * step
+      );
+    }
+    if (pattern === 2) {
+      const offset = randInt(0, 3);
+      return askNext(
+        [1, 2, 3, 4, 5].map(n => n * n + offset),
+        36 + offset
+      );
+    }
+    return askNext(
+      [1, 2, 3, 4].map(n => (n * (n + 1)) / 2),
+      15
+    );
+  },
+  fib() {
+    const terms = [randInt(1, 3), randInt(2, 5)];
+    for (let i = 0; i < 4; i++) terms.push(terms[terms.length - 1] + terms[terms.length - 2]);
+    return { q: terms.join(', ') + ', ?', a: terms[terms.length - 1] + terms[terms.length - 2] };
+  },
+  bin(difficulty) {
+    const n = randInt(5, 16 + difficulty * 6);
+    return { q: `0b${n.toString(2)} = ? (decimal)`, a: n };
+  },
+  hex() {
+    const n = randInt(20, 200);
+    return { q: `0x${n.toString(16).toUpperCase()} = ? (decimal)`, a: n };
+  },
+  mod() {
+    const n = randInt(40, 400),
+      m = randInt(3, 9);
+    return { q: `${n} mod ${m} = ?`, a: n % m };
+  },
+  // a linear equation: m·x + c = result
+  eq(difficulty) {
+    const x = randInt(2, 9 + difficulty),
+      m = randInt(2, 6),
+      c = randInt(1, 20);
+    return { q: `${m}x + ${c} = ${m * x + c}   x = ?`, a: x };
+  },
+};
+const ANSWER_CHOICES = 4;
+
 function makePuzzle(layer) {
-  const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
-    d = Math.min(layer, 9);
+  const difficulty = Math.min(layer, 9);
+  // later layers add harder kinds, and a second chance of a sequence
   const kinds = ['arith', 'seq', 'bin', 'eq'];
-  if (d >= 4) kinds.push('mod', 'seq');
-  if (d >= 5) kinds.push('hex', 'fib');
-  const k = pickRandom(kinds);
-  let q, a;
-  if (k === 'arith') {
-    const x = R(3, 6 + d),
-      y = R(3, 6 + d),
-      z = R(2, Math.min(10 + d * 2, x * y - 1)),
-      op = Math.random() < 0.5;
-    q = `${x} * ${y} ${op ? '+' : '-'} ${z}`;
-    a = x * y + (op ? z : -z);
-  } else if (k === 'seq') {
-    const t = R(0, 3);
-    if (t === 0) {
-      const s = R(1, 5),
-        st = R(2, 4);
-      const v = [s, s * st, s * st * st, s * st ** 3];
-      q = v.join(', ') + ', ?';
-      a = s * st ** 4;
-    } else if (t === 1) {
-      const s = R(1, 20),
-        st = R(3, 9 + d);
-      const v = [0, 1, 2, 3].map(i => s + i * st);
-      q = v.join(', ') + ', ?';
-      a = s + 4 * st;
-    } else if (t === 2) {
-      const c = R(0, 3);
-      const v = [1, 2, 3, 4, 5].map(n => n * n + c);
-      q = v.join(', ') + ', ?';
-      a = 36 + c;
-    } else {
-      const v = [1, 2, 3, 4].map(n => (n * (n + 1)) / 2);
-      q = v.join(', ') + ', ?';
-      a = 15;
-    }
-  } else if (k === 'fib') {
-    let x = R(1, 3),
-      y = R(2, 5);
-    const v = [x, y];
-    for (let i = 0; i < 4; i++) {
-      const z = v[v.length - 1] + v[v.length - 2];
-      v.push(z);
-    }
-    a = v[v.length - 1] + v[v.length - 2];
-    q = v.join(', ') + ', ?';
-  } else if (k === 'bin') {
-    const n = R(5, 16 + d * 6);
-    q = `0b${n.toString(2)} = ? (decimal)`;
-    a = n;
-  } else if (k === 'hex') {
-    const n = R(20, 200);
-    q = `0x${n.toString(16).toUpperCase()} = ? (decimal)`;
-    a = n;
-  } else if (k === 'mod') {
-    const n = R(40, 400),
-      m = R(3, 9);
-    q = `${n} mod ${m} = ?`;
-    a = n % m;
-  } else {
-    const x = R(2, 9 + d),
-      m = R(2, 6),
-      c = R(1, 20);
-    q = `${m}x + ${c} = ${m * x + c}   x = ?`;
-    a = x;
+  if (difficulty >= 4) kinds.push('mod', 'seq');
+  if (difficulty >= 5) kinds.push('hex', 'fib');
+  const { q, a } = PUZZLES[pickRandom(kinds)](difficulty);
+  return { q, a, opts: answerChoices(a) };
+}
+// The answer and three plausible wrong ones near it, shuffled.
+function answerChoices(answer) {
+  const choices = new Set([answer]);
+  for (let tries = 0; choices.size < ANSWER_CHOICES && tries < 200; tries++) {
+    const wrong =
+      answer + pickRandom([-1, 1]) * randInt(1, Math.max(3, Math.round(Math.abs(answer) * 0.25) + 2));
+    if (wrong >= 0 || answer < 0) choices.add(wrong);
   }
-  const opts = new Set([a]);
-  for (let g = 0; opts.size < 4 && g < 200; g++) {
-    const o = a + pickRandom([-1, 1]) * R(1, Math.max(3, Math.round(Math.abs(a) * 0.25) + 2));
-    if (o >= 0 || a < 0) opts.add(o);
-  }
-  for (let o = a + 1; opts.size < 4; o++) opts.add(o);
-  return { q, a, opts: [...opts].sort(() => Math.random() - 0.5) };
+  for (let wrong = answer + 1; choices.size < ANSWER_CHOICES; wrong++) choices.add(wrong);
+  return [...choices].sort(() => Math.random() - 0.5);
 }
 
 /* ------------------------------------------------ what the databases hold */
