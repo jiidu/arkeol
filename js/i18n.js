@@ -12,6 +12,65 @@ try {
 } catch (error) {
   console.warn('Arkeol: could not read the saved language, using English.', error);
 }
+/* Words for the run recap on the death screen: singular and plural (in Finnish, the partitive used
+   after a number) for each creature and find, listed in the order the recap mentions them. */
+const RECAP_WORDS = {
+  en: {
+    spider: ['spider', 'spiders'],
+    wolf: ['wolf', 'wolves'],
+    snake: ['snake', 'snakes'],
+    mummy: ['mummy', 'mummies'],
+    dragon: ['dragon', 'dragons'],
+    frog: ['frog', 'frogs'],
+    bat: ['bat', 'bats'],
+    mimic: ['mimic', 'mimics'],
+    worm: ['worm', 'worms'],
+    wisp: ['wisp', 'wisps'],
+    ant: ['ant', 'ants'],
+    scorpion: ['scorpion', 'scorpions'],
+    raptor: ['raptor', 'raptors'],
+    rex: ['tyrant lizard', 'tyrant lizards'],
+    knight: ['knight', 'knights'],
+    mammoth: ['mammoth', 'mammoths'],
+    gems: ['diamond', 'diamonds'],
+    relics: ['relic', 'relics'],
+    lore: ['lost memory', 'lost memories'],
+  },
+  fi: {
+    spider: ['hämähäkki', 'hämähäkkiä'],
+    wolf: ['susi', 'sutta'],
+    snake: ['käärme', 'käärmettä'],
+    mummy: ['muumio', 'muumiota'],
+    dragon: ['lohikäärme', 'lohikäärmettä'],
+    frog: ['sammakko', 'sammakkoa'],
+    bat: ['lepakko', 'lepakkoa'],
+    mimic: ['matkija-arkku', 'matkija-arkkua'],
+    worm: ['kaivajamato', 'kaivajamatoa'],
+    wisp: ['virvatuli', 'virvatulta'],
+    ant: ['muurahainen', 'muurahaista'],
+    scorpion: ['skorpioni', 'skorpionia'],
+    raptor: ['raptori', 'raptoria'],
+    rex: ['tyrannolisko', 'tyrannoliskoa'],
+    knight: ['ritari', 'ritaria'],
+    mammoth: ['mammutti', 'mammuttia'],
+    gems: ['timantti', 'timanttia'],
+    relics: ['relikki', 'relikkiä'],
+    lore: ['kadonnut muisto', 'kadonnutta muistoa'],
+  },
+};
+const RECAP_FINDS = ['gems', 'relics', 'lore'];
+const RECAP_KILLS = Object.keys(RECAP_WORDS.en).filter(key => !RECAP_FINDS.includes(key));
+const countWithWord = (count, [one, many]) => `${count} ${count === 1 ? one : many}`;
+const joinWithAnd = (items, andWord) =>
+  items.length > 1 ? items.slice(0, -1).join(', ') + ` ${andWord} ` + items[items.length - 1] : items[0];
+// The creatures fought and the things found in one run, as counted phrases in the given language.
+function recapLists(run, language) {
+  const words = RECAP_WORDS[language];
+  const kills = RECAP_KILLS.filter(type => run.k[type]).map(type => countWithWord(run.k[type], words[type]));
+  const finds = run.earned ? [run.money] : [];
+  for (const key of RECAP_FINDS) if (run[key]) finds.push(countWithWord(run[key], words[key]));
+  return { kills, finds };
+}
 const STR = {
   en: {
     kicker: 'An archaeological expedition',
@@ -92,30 +151,9 @@ const STR = {
       'Every layer has a bottom. This one was theirs.',
     ],
     recap: d => {
-      const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-      const k = [];
-      if (d.k.spider) k.push(pl(d.k.spider, 'spider', 'spiders'));
-      if (d.k.wolf) k.push(pl(d.k.wolf, 'wolf', 'wolves'));
-      if (d.k.snake) k.push(pl(d.k.snake, 'snake', 'snakes'));
-      if (d.k.mummy) k.push(pl(d.k.mummy, 'mummy', 'mummies'));
-      if (d.k.dragon) k.push(pl(d.k.dragon, 'dragon', 'dragons'));
-      if (d.k.frog) k.push(pl(d.k.frog, 'frog', 'frogs'));
-      if (d.k.bat) k.push(pl(d.k.bat, 'bat', 'bats'));
-      if (d.k.mimic) k.push(pl(d.k.mimic, 'mimic', 'mimics'));
-      if (d.k.worm) k.push(pl(d.k.worm, 'worm', 'worms'));
-      if (d.k.wisp) k.push(pl(d.k.wisp, 'wisp', 'wisps'));
-      if (d.k.ant) k.push(pl(d.k.ant, 'ant', 'ants'));
-      if (d.k.scorpion) k.push(pl(d.k.scorpion, 'scorpion', 'scorpions'));
-      if (d.k.raptor) k.push(pl(d.k.raptor, 'raptor', 'raptors'));
-      if (d.k.rex) k.push(pl(d.k.rex, 'tyrant lizard', 'tyrant lizards'));
-      if (d.k.knight) k.push(pl(d.k.knight, 'knight', 'knights'));
-      if (d.k.mammoth) k.push(pl(d.k.mammoth, 'mammoth', 'mammoths'));
-      const finds = d.earned ? [d.money] : [];
-      if (d.gems) finds.push(pl(d.gems, 'diamond', 'diamonds'));
-      if (d.relics) finds.push(pl(d.relics, 'relic', 'relics'));
-      if (d.lore) finds.push(pl(d.lore, 'lost memory', 'lost memories'));
-      const lst = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]);
-      return `Chapter ${d.ch}, “${d.chName}”. Descended ${d.depth} metres${finds.length ? ` and brought back ${lst(finds)}` : ', empty-handed'}. ${k.length ? `Fought off ${lst(k)}.` : 'Harmed no living thing.'} Taken at last by ${d.cause}.`;
+      const { kills, finds } = recapLists(d, 'en');
+      const list = items => joinWithAnd(items, 'and');
+      return `Chapter ${d.ch}, “${d.chName}”. Descended ${d.depth} metres${finds.length ? ` and brought back ${list(finds)}` : ', empty-handed'}. ${kills.length ? `Fought off ${list(kills)}.` : 'Harmed no living thing.'} Taken at last by ${d.cause}.`;
     },
     chapterN: n => `Chapter ${n}`,
     sDepth: 'Depth',
@@ -411,30 +449,9 @@ const STR = {
       'Jokaisella kerroksella on pohjansa. Tämä oli hänen.',
     ],
     recap: d => {
-      const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-      const k = [];
-      if (d.k.spider) k.push(pl(d.k.spider, 'hämähäkki', 'hämähäkkiä'));
-      if (d.k.wolf) k.push(pl(d.k.wolf, 'susi', 'sutta'));
-      if (d.k.snake) k.push(pl(d.k.snake, 'käärme', 'käärmettä'));
-      if (d.k.mummy) k.push(pl(d.k.mummy, 'muumio', 'muumiota'));
-      if (d.k.dragon) k.push(pl(d.k.dragon, 'lohikäärme', 'lohikäärmettä'));
-      if (d.k.frog) k.push(pl(d.k.frog, 'sammakko', 'sammakkoa'));
-      if (d.k.bat) k.push(pl(d.k.bat, 'lepakko', 'lepakkoa'));
-      if (d.k.mimic) k.push(pl(d.k.mimic, 'matkija-arkku', 'matkija-arkkua'));
-      if (d.k.worm) k.push(pl(d.k.worm, 'kaivajamato', 'kaivajamatoa'));
-      if (d.k.wisp) k.push(pl(d.k.wisp, 'virvatuli', 'virvatulta'));
-      if (d.k.ant) k.push(pl(d.k.ant, 'muurahainen', 'muurahaista'));
-      if (d.k.scorpion) k.push(pl(d.k.scorpion, 'skorpioni', 'skorpionia'));
-      if (d.k.raptor) k.push(pl(d.k.raptor, 'raptori', 'raptoria'));
-      if (d.k.rex) k.push(pl(d.k.rex, 'tyrannolisko', 'tyrannoliskoa'));
-      if (d.k.knight) k.push(pl(d.k.knight, 'ritari', 'ritaria'));
-      if (d.k.mammoth) k.push(pl(d.k.mammoth, 'mammutti', 'mammuttia'));
-      const finds = d.earned ? [d.money] : [];
-      if (d.gems) finds.push(pl(d.gems, 'timantti', 'timanttia'));
-      if (d.relics) finds.push(pl(d.relics, 'relikki', 'relikkiä'));
-      if (d.lore) finds.push(pl(d.lore, 'kadonnut muisto', 'kadonnutta muistoa'));
-      const lst = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' ja ' + a[a.length - 1] : a[0]);
-      return `Luku ${d.ch}, ”${d.chName}”. Laskeutui ${d.depth} metrin syvyyteen${finds.length ? ` ja toi mukanaan ${lst(finds)}` : ' tyhjin käsin'}. ${k.length ? `Voitti matkalla ${lst(k)}.` : 'Ei vahingoittanut ketään.'} Kohtalona lopulta ${d.cause}.`;
+      const { kills, finds } = recapLists(d, 'fi');
+      const list = items => joinWithAnd(items, 'ja');
+      return `Luku ${d.ch}, ”${d.chName}”. Laskeutui ${d.depth} metrin syvyyteen${finds.length ? ` ja toi mukanaan ${list(finds)}` : ' tyhjin käsin'}. ${kills.length ? `Voitti matkalla ${list(kills)}.` : 'Ei vahingoittanut ketään.'} Kohtalona lopulta ${d.cause}.`;
     },
     chapterN: n => `Luku ${n}`,
     sDepth: 'Syvyys',
