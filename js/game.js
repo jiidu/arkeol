@@ -1762,6 +1762,31 @@ function stompEnemy(foe, maxDepth, damage, bounceSpeed) {
   return true;
 }
 
+// Walks along the floor and turns round at a wall, at the edge of a ledge, or when its turn timer
+// runs out; the next turn comes after `turnDelay` plus up to `turnDelaySpread` steps.
+function patrolBackAndForth(foe, speed, turnDelay, turnDelaySpread) {
+  foe.vx = foe.face * speed;
+  foe.turn--;
+  const ahead = Math.floor((foe.face > 0 ? foe.x + foe.w + 1 : foe.x - 1) / TILE_SIZE),
+    row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
+  if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || foe.turn <= 0) {
+    foe.face *= -1;
+    foe.turn = turnDelay + Math.random() * turnDelaySpread;
+  }
+}
+// Counts the steps the player has been out of sight; true (and the count starts over) once there
+// have been more than `giveUpSteps`.
+function hasLostPlayer(foe, sees, giveUpSteps) {
+  if (sees) {
+    foe.lost = 0;
+    return false;
+  }
+  foe.lost++;
+  if (foe.lost <= giveUpSteps) return false;
+  foe.lost = 0;
+  return true;
+}
+
 /* ----------------------------------------------------------- spider */
 // A spider hangs from the ceiling until the player is right below it, then drops and hops around.
 // It can wind up and spit venom; only one enemy shot is started per ENEMY_SHOT_GAP steps.
@@ -1775,13 +1800,37 @@ const SPIDER_AWARE_BEFORE_HOP = 30;
 // Steps the player must stand below a hanging spider before it drops.
 const SPIDER_DROP_DELAY = 55;
 const SPIDER_THREAT = 0.35;
+const SPIDER_THREAT_RANGE = 7 * TILE_SIZE;
+// While winding up a spit the spider keeps this share of its speed each step.
+const SPIDER_WINDUP_SLOWDOWN = 0.7;
+const SPIDER_STOMP_DEPTH = 9;
+const SPIDER_POISON_STEPS = 420;
+// A hanging spider drops when the player is below it: within this distance sideways and this deep.
+const SPIDER_DROP_RANGE_X = 16;
+const SPIDER_DROP_RANGE_Y = 7 * TILE_SIZE;
+const SPIDER_GRAVITY = 0.3;
+const SPIDER_MAX_FALL_SPEED = 7;
+const SPIDER_WATER_GRAVITY = 0.1;
+const SPIDER_WATER_MAX_FALL_SPEED = 1.5;
+const SPIDER_GROUND_SLOWDOWN = 0.8;
+// A hop at the player, then a pause of the first value plus up to the spread.
+const SPIDER_HOP_SPEED = 1.5;
+const SPIDER_HOP_UP_SPEED = 3.6;
+const SPIDER_HOP_PAUSE = 95;
+const SPIDER_HOP_PAUSE_SPREAD = 70;
+// With nothing in sight it hops somewhere at random once its pause is this far below zero.
+const SPIDER_WANDER_AFTER = 120;
+const SPIDER_WANDER_HOP_SPEED = 1.4;
+const SPIDER_WANDER_HOP_UP_SPEED = 3;
+const SPIDER_WANDER_PAUSE = 60;
+const SPIDER_WALL_BOUNCE_KEEP = 0.5;
 function updateSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (dx) spider.face = Math.sign(dx);
   if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY);
   else updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY);
   if (spider.wind > 0) {
     spider.wind--;
-    spider.vx *= 0.7;
+    spider.vx *= SPIDER_WINDUP_SLOWDOWN;
     if (spider.wind === 0) {
       // the player got out of sight during the wind-up: try again a little later
       if (sees && onScreen(foeCenterX, foeCenterY)) spit(spider);
@@ -1790,12 +1839,12 @@ function updateSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   }
   spider.charge = spider.wind > 0 ? 1 : 0;
   if (state === 'play' && overlap(player, spider)) {
-    if (isStomping(spider, 9)) {
+    if (isStomping(spider, SPIDER_STOMP_DEPTH)) {
       killFoe(spider, 'stomp');
       bounceOffEnemy(STOMP_BOUNCE);
-    } else poisonHit(1, 'cBite', foeCenterX, 420);
+    } else poisonHit(1, 'cBite', foeCenterX, SPIDER_POISON_STEPS);
   }
-  return sees && dist < 7 * TILE_SIZE ? SPIDER_THREAT : 0;
+  return sees && dist < SPIDER_THREAT_RANGE ? SPIDER_THREAT : 0;
 }
 function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (!isSolid(Math.floor(foeCenterX / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
@@ -1803,7 +1852,7 @@ function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY)
     spider.st = 'fall';
     return;
   }
-  if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * TILE_SIZE) {
+  if (sees && Math.abs(dx) < SPIDER_DROP_RANGE_X && dy > 0 && dy < SPIDER_DROP_RANGE_Y) {
     spider.dropT = (spider.dropT || 0) + 1;
     if (spider.dropT > SPIDER_DROP_DELAY) spider.st = 'fall';
     return;
@@ -1815,27 +1864,31 @@ function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY)
 }
 function updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY) {
   const wet = inWaterAt(foeCenterX, foeCenterY);
-  applyGravity(spider, wet ? 0.1 : 0.3, wet ? 1.5 : 7);
+  applyGravity(
+    spider,
+    wet ? SPIDER_WATER_GRAVITY : SPIDER_GRAVITY,
+    wet ? SPIDER_WATER_MAX_FALL_SPEED : SPIDER_MAX_FALL_SPEED
+  );
   if (spider.onGround) {
-    spider.vx *= 0.8;
+    spider.vx *= SPIDER_GROUND_SLOWDOWN;
     spider.hop--;
     watchPlayer(spider, sees);
     const inSpitRange = dist > SPIDER_MIN_SPIT_RANGE && dist < SPIDER_SPIT_RANGE;
     if (spiderCanSpit(spider, sees, foeCenterX, foeCenterY) && inSpitRange) startSpiderSpit(spider);
     else if (!spider.wind && sees && spider.aware > SPIDER_AWARE_BEFORE_HOP && spider.hop <= 0) {
       // hop towards the player
-      spider.vx = Math.sign(dx) * 1.5;
-      spider.vy = -3.6;
-      spider.hop = 95 + Math.random() * 70;
-    } else if (!sees && spider.hop <= -120) {
+      spider.vx = Math.sign(dx) * SPIDER_HOP_SPEED;
+      spider.vy = -SPIDER_HOP_UP_SPEED;
+      spider.hop = SPIDER_HOP_PAUSE + Math.random() * SPIDER_HOP_PAUSE_SPREAD;
+    } else if (!sees && spider.hop <= -SPIDER_WANDER_AFTER) {
       // wander with a random hop when nothing is in sight
-      spider.vx = (Math.random() < 0.5 ? -1 : 1) * 1.4;
-      spider.vy = -3;
-      spider.hop = 60;
+      spider.vx = (Math.random() < 0.5 ? -1 : 1) * SPIDER_WANDER_HOP_SPEED;
+      spider.vy = -SPIDER_WANDER_HOP_UP_SPEED;
+      spider.hop = SPIDER_WANDER_PAUSE;
     }
   }
   move(spider);
-  if (spider.hitX) spider.vx *= -0.5;
+  if (spider.hitX) spider.vx *= -SPIDER_WALL_BOUNCE_KEEP;
   if (spider.hitY) spider.vy = 0;
 }
 // Counts the steps the spider has had the player in sight without a break.
@@ -1863,9 +1916,21 @@ function startSpiderSpit(spider) {
 // A wolf wanders ('idle'), stops to growl when it sees the player ('watch'), then hunts ('chase').
 const WOLF_GRAVITY = 0.33;
 const WOLF_MAX_FALL_SPEED = 7.5;
+const WOLF_WATER_GRAVITY = 0.1;
+const WOLF_WATER_MAX_FALL_SPEED = 1.6;
+const WOLF_STOMP_DEPTH = 8;
+const WOLF_STOMP_DAMAGE = 1.5;
+const WOLF_STOMP_BOUNCE = 5;
+// After a bite the wolf jumps back and waits at least this many steps before the next lunge.
+const WOLF_BITE_COOLDOWN = 170;
+const WOLF_BITE_RECOIL_SPEED = 1.6;
 function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX) {
   const wet = inWaterAt(foeCenterX, foeCenterY);
-  applyGravity(wolf, wet ? 0.1 : WOLF_GRAVITY, wet ? 1.6 : WOLF_MAX_FALL_SPEED);
+  applyGravity(
+    wolf,
+    wet ? WOLF_WATER_GRAVITY : WOLF_GRAVITY,
+    wet ? WOLF_WATER_MAX_FALL_SPEED : WOLF_MAX_FALL_SPEED
+  );
   wolf.jcd--;
   let threat = 0;
   if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, foeCenterX);
@@ -1878,14 +1943,14 @@ function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCent
   }
   if (wolf.hitY) wolf.vy = 0;
   if (state === 'play' && overlap(player, wolf)) {
-    if (isStomping(wolf, 8)) {
-      damageFoe(wolf, 1.5, playerCenterX, 'stomp');
-      bounceOffEnemy(5);
+    if (isStomping(wolf, WOLF_STOMP_DEPTH)) {
+      damageFoe(wolf, WOLF_STOMP_DAMAGE, playerCenterX, 'stomp');
+      bounceOffEnemy(WOLF_STOMP_BOUNCE);
     } else {
       // bite, then back off for a while
       hurt(1, 'cWolf', foeCenterX);
-      wolf.cd = Math.max(wolf.cd, 170);
-      wolf.vx = -Math.sign(dx || 1) * 1.6;
+      wolf.cd = Math.max(wolf.cd, WOLF_BITE_COOLDOWN);
+      wolf.vx = -Math.sign(dx || 1) * WOLF_BITE_RECOIL_SPEED;
     }
   }
   return threat;
@@ -1898,10 +1963,23 @@ const WOLF_GROWL_INTERVAL = 60;
 // Steps out of sight before a wolf gives up: while watching, and while chasing.
 const WOLF_WATCH_GIVE_UP = 120;
 const WOLF_CHASE_GIVE_UP = 180;
+const WOLF_WATCH_SLOWDOWN = 0.8;
+// The player must be this many pixels to one side before the wolf turns to face them.
+const WOLF_WATCH_TURN_DEAD_ZONE = 2;
+const WOLF_CHASE_TURN_DEAD_ZONE = 4;
+// A watching wolf attacks when the player comes this close.
+const WOLF_ATTACK_RANGE = 3 * TILE_SIZE;
+const WOLF_NOTICE_RANGE = 8 * TILE_SIZE;
+// It watches for the first value plus up to the spread before it attacks anyway.
+const WOLF_WATCH_STEPS = 150;
+const WOLF_WATCH_STEPS_SPREAD = 90;
+const WOLF_WANDER_SPEED = 0.55;
+const WOLF_WANDER_TURN_DELAY = 90;
+const WOLF_WANDER_TURN_SPREAD = 120;
 // A wolf stands its ground and growls, and attacks when the player comes close or waits too long.
 function wolfWatch(wolf, dx, dist, sees, foeCenterX) {
-  wolf.vx *= 0.8;
-  if (Math.abs(dx) > 2) wolf.face = Math.sign(dx);
+  wolf.vx *= WOLF_WATCH_SLOWDOWN;
+  if (Math.abs(dx) > WOLF_WATCH_TURN_DEAD_ZONE) wolf.face = Math.sign(dx);
   wolf.watch--;
   if (!sees) wolf.lost++;
   else wolf.lost = 0;
@@ -1909,7 +1987,7 @@ function wolfWatch(wolf, dx, dist, sees, foeCenterX) {
   if (wolf.lost > WOLF_WATCH_GIVE_UP) {
     wolf.st = 'idle';
     wolf.lost = 0;
-  } else if (dist < 3 * TILE_SIZE || wolf.watch <= 0) {
+  } else if (dist < WOLF_ATTACK_RANGE || wolf.watch <= 0) {
     wolf.st = 'chase';
     if (!wolf.howled) {
       wolf.howled = true;
@@ -1920,105 +1998,126 @@ function wolfWatch(wolf, dx, dist, sees, foeCenterX) {
 }
 // Walks back and forth, turning at walls, ledges and now and then; starts watching on seeing the player.
 function wolfWander(wolf, dist, sees, foeCenterX) {
-  if (sees && dist < 8 * TILE_SIZE) {
+  if (sees && dist < WOLF_NOTICE_RANGE) {
     wolf.st = 'watch';
-    wolf.watch = 150 + Math.floor(Math.random() * 90);
+    wolf.watch = WOLF_WATCH_STEPS + Math.floor(Math.random() * WOLF_WATCH_STEPS_SPREAD);
     wolf.lost = 0;
     wolf.vx = 0;
     wolfGrowl(wolf, foeCenterX);
-  } else if (wolf.onGround) {
-    wolf.vx = wolf.face * 0.55;
-    wolf.turn--;
-    const ahead = Math.floor((wolf.face > 0 ? wolf.x + wolf.w + 1 : wolf.x - 1) / TILE_SIZE),
-      row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
-    if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || wolf.turn <= 0) {
-      wolf.face *= -1;
-      wolf.turn = 90 + Math.random() * 120;
-    }
-  }
+  } else if (wolf.onGround)
+    patrolBackAndForth(wolf, WOLF_WANDER_SPEED, WOLF_WANDER_TURN_DELAY, WOLF_WANDER_TURN_SPREAD);
 }
 const WOLF_LUNGE_COOLDOWN = 160;
 // After a lunge the wolf backs off while its cooldown is above this.
 const WOLF_BACK_OFF_UNTIL = 100;
+const WOLF_THREAT_SEEN = 0.6;
+const WOLF_THREAT_UNSEEN = 0.25;
+// The lunge starts within this distance sideways and up or down.
+const WOLF_LUNGE_RANGE_X = 2.2 * TILE_SIZE;
+const WOLF_LUNGE_RANGE_Y = 1.2 * TILE_SIZE;
+const WOLF_LUNGE_SPEED = 2.4;
+const WOLF_LUNGE_UP_SPEED = 1.5;
+// Running: speed changes by these amounts each step, toward or away from the player, up to the top speed.
+const WOLF_RUN_ACCELERATION = 0.14;
+const WOLF_BACK_OFF_ACCELERATION = 0.12;
+const WOLF_RUN_SPEED = 1.2;
+// Jumping up a one-tile step, or up to a ledge the player stands on, with a pause before the next jump.
+const WOLF_STEP_JUMP_SPEED = 4.4;
+const WOLF_STEP_JUMP_PAUSE = 40;
+const WOLF_LEDGE_JUMP_SPEED = 4.8;
+const WOLF_LEDGE_JUMP_PAUSE = 70;
+// The ledge counts when it is this far above the wolf and at most this far to the side.
+const WOLF_LEDGE_MIN_HEIGHT = 1.2 * TILE_SIZE;
+const WOLF_LEDGE_MAX_HEIGHT = 2.2 * TILE_SIZE;
+const WOLF_LEDGE_RANGE_X = 2.5 * TILE_SIZE;
 // Runs at the player, lunges when close, and jumps up steps and ledges. Returns the threat level.
 function wolfChase(wolf, dx, dy, sees) {
-  if (!sees) {
-    wolf.lost++;
-    if (wolf.lost > WOLF_CHASE_GIVE_UP) {
-      wolf.st = 'idle';
-      wolf.lost = 0;
-    }
-  } else wolf.lost = 0;
-  const towards = Math.abs(dx) > 4 ? Math.sign(dx) : wolf.face;
+  if (hasLostPlayer(wolf, sees, WOLF_CHASE_GIVE_UP)) wolf.st = 'idle';
+  const towards = Math.abs(dx) > WOLF_CHASE_TURN_DEAD_ZONE ? Math.sign(dx) : wolf.face;
   wolf.face = towards;
-  const threat = sees ? 0.6 : 0.25;
+  const threat = sees ? WOLF_THREAT_SEEN : WOLF_THREAT_UNSEEN;
   if (!wolf.onGround) return threat;
-  if (wolf.cd <= 0 && sees && Math.abs(dx) < 2.2 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2) {
-    wolf.vx = towards * 2.4;
-    wolf.vy = -1.5;
+  if (wolf.cd <= 0 && sees && Math.abs(dx) < WOLF_LUNGE_RANGE_X && Math.abs(dy) < WOLF_LUNGE_RANGE_Y) {
+    wolf.vx = towards * WOLF_LUNGE_SPEED;
+    wolf.vy = -WOLF_LUNGE_UP_SPEED;
     wolf.cd = WOLF_LUNGE_COOLDOWN;
     sfx.growl();
     return threat;
   }
   const backOff = wolf.cd > WOLF_BACK_OFF_UNTIL;
-  wolf.vx = clamp(wolf.vx + (backOff ? -towards * 0.12 : towards * 0.14), -1.2, 1.2);
+  wolf.vx = clamp(
+    wolf.vx + (backOff ? -towards * WOLF_BACK_OFF_ACCELERATION : towards * WOLF_RUN_ACCELERATION),
+    -WOLF_RUN_SPEED,
+    WOLF_RUN_SPEED
+  );
   const ahead = Math.floor((towards > 0 ? wolf.x + wolf.w + 2 : wolf.x - 2) / TILE_SIZE),
     row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
   if (isSolid(ahead, row) && wolf.jcd <= 0 && !isSolid(ahead, row - 1)) {
     // a one-tile step in the way
-    wolf.vy = -4.4;
-    wolf.jcd = 40;
+    wolf.vy = -WOLF_STEP_JUMP_SPEED;
+    wolf.jcd = WOLF_STEP_JUMP_PAUSE;
   } else if (
-    dy < -TILE_SIZE * 1.2 &&
-    dy > -TILE_SIZE * 2.2 &&
-    Math.abs(dx) < 2.5 * TILE_SIZE &&
+    dy < -WOLF_LEDGE_MIN_HEIGHT &&
+    dy > -WOLF_LEDGE_MAX_HEIGHT &&
+    Math.abs(dx) < WOLF_LEDGE_RANGE_X &&
     wolf.jcd <= 0
   ) {
     // the player is on a ledge just above
-    wolf.vy = -4.8;
-    wolf.jcd = 70;
+    wolf.vy = -WOLF_LEDGE_JUMP_SPEED;
+    wolf.jcd = WOLF_LEDGE_JUMP_PAUSE;
   }
   return threat;
 }
+/* ----------------------------------------------------------- snake */
+// Snakes and mummies are heavy and fall alike.
+const SNAKE_AND_MUMMY_GRAVITY = 0.33;
+const SNAKE_AND_MUMMY_MAX_FALL_SPEED = 7.5;
+// A snake slithers about; when the player is close and level with it, it coils (the warning) and strikes.
+const SNAKE_STRIKE_RANGE = 4.5 * TILE_SIZE;
+const SNAKE_STRIKE_RANGE_Y = 1.2 * TILE_SIZE;
+const SNAKE_COIL_STEPS = 42;
+const SNAKE_COIL_SLOWDOWN = 0.6;
+const SNAKE_STRIKE_STEPS = 22;
+const SNAKE_STRIKE_SPEED = 3.1;
+const SNAKE_STRIKE_UP_SPEED = 1.6;
+const SNAKE_STRIKE_COOLDOWN = 100;
+const SNAKE_SLITHER_SPEED = 0.35;
+const SNAKE_TURN_DELAY = 120;
+const SNAKE_TURN_SPREAD = 120;
+const SNAKE_STOMP_DEPTH = 6;
+const SNAKE_STOMP_DAMAGE = 2;
+const SNAKE_POISON_STEPS = 540;
 function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
-  applyGravity(foe, 0.33, 7.5);
+  applyGravity(foe, SNAKE_AND_MUMMY_GRAVITY, SNAKE_AND_MUMMY_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'slither') {
     if (
       sees &&
-      dist < 4.5 * TILE_SIZE &&
-      Math.abs(dy) < TILE_SIZE * 1.2 &&
+      dist < SNAKE_STRIKE_RANGE &&
+      Math.abs(dy) < SNAKE_STRIKE_RANGE_Y &&
       foe.cd <= 0 &&
       onScreen(foeCenterX, foe.y)
     ) {
       foe.st = 'coil';
-      foe.t = 42;
+      foe.t = SNAKE_COIL_STEPS;
       foe.face = Math.sign(dx) || foe.face;
       foe.vx = 0;
       sfx.snakeHiss();
-    } else if (foe.onGround) {
-      foe.vx = foe.face * 0.35;
-      foe.turn--;
-      const ahead = Math.floor((foe.face > 0 ? foe.x + foe.w + 1 : foe.x - 1) / TILE_SIZE),
-        row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || foe.turn <= 0) {
-        foe.face *= -1;
-        foe.turn = 120 + Math.random() * 120;
-      }
-    }
+    } else if (foe.onGround)
+      patrolBackAndForth(foe, SNAKE_SLITHER_SPEED, SNAKE_TURN_DELAY, SNAKE_TURN_SPREAD);
   } else if (foe.st === 'coil') {
-    foe.vx *= 0.6;
+    foe.vx *= SNAKE_COIL_SLOWDOWN;
     foe.face = Math.sign(dx) || foe.face;
     if (--foe.t <= 0) {
       foe.st = 'strike';
-      foe.t = 22;
-      foe.vx = foe.face * 3.1;
-      foe.vy = -1.6;
+      foe.t = SNAKE_STRIKE_STEPS;
+      foe.vx = foe.face * SNAKE_STRIKE_SPEED;
+      foe.vy = -SNAKE_STRIKE_UP_SPEED;
     }
   } else {
     if (--foe.t <= 0) {
       foe.st = 'slither';
-      foe.cd = 100;
+      foe.cd = SNAKE_STRIKE_COOLDOWN;
     }
   }
   move(foe);
@@ -2028,7 +2127,8 @@ function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (!stompEnemy(foe, 6, 2, STOMP_BOUNCE)) poisonHit(1, 'cSnake', foeCenterX, 540);
+    if (!stompEnemy(foe, SNAKE_STOMP_DEPTH, SNAKE_STOMP_DAMAGE, STOMP_BOUNCE))
+      poisonHit(1, 'cSnake', foeCenterX, SNAKE_POISON_STEPS);
   }
 }
 function drawSnake(snake) {
@@ -2189,42 +2289,56 @@ function updateFireball(fireball) {
     fireball.dead = true;
   }
 }
+// A mummy shuffles along with pauses; once it sees the player it groans and follows them for a
+// long time, climbing one-tile steps.
+const MUMMY_NOTICE_RANGE = 7 * TILE_SIZE;
+const MUMMY_NOTICE_SHAKE = 3;
+const MUMMY_SHUFFLE_SPEED = 0.42;
+// Chance per step to stop, for the first value plus up to the spread.
+const MUMMY_PAUSE_CHANCE = 0.004;
+const MUMMY_PAUSE = 60;
+const MUMMY_PAUSE_SPREAD = 90;
+const MUMMY_GIVE_UP = 420;
+const MUMMY_TURN_DEAD_ZONE = 3;
+const MUMMY_CHASE_SPEED = 1.25;
+const MUMMY_STEP_JUMP_SPEED = 4.4;
+// Steps between groans while chasing (the first one comes sooner), and how loud the later ones are.
+const MUMMY_FIRST_GROAN = 220;
+const MUMMY_GROAN_INTERVAL = 220;
+const MUMMY_GROAN_SPREAD = 160;
+const MUMMY_GROAN_VOLUME = 0.7;
+const MUMMY_STOMP_DEPTH = 8;
+const MUMMY_STOMP_BOUNCE = 5;
 function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
-  applyGravity(foe, 0.33, 7.5);
+  applyGravity(foe, SNAKE_AND_MUMMY_GRAVITY, SNAKE_AND_MUMMY_MAX_FALL_SPEED);
   if (foe.st === 'patrol') {
-    if (sees && dist < 7 * TILE_SIZE) {
+    if (sees && dist < MUMMY_NOTICE_RANGE) {
       foe.st = 'chase';
-      foe.groan = 220;
+      foe.groan = MUMMY_FIRST_GROAN;
       sfx.groan();
-      shake = Math.max(shake, 3);
+      shake = Math.max(shake, MUMMY_NOTICE_SHAKE);
     } else if (foe.onGround) {
       if (foe.pause > 0) {
         foe.pause--;
         foe.vx = 0;
       } else {
-        foe.vx = foe.face * 0.42;
-        if (Math.random() < 0.004) foe.pause = 60 + Math.random() * 90;
+        foe.vx = foe.face * MUMMY_SHUFFLE_SPEED;
+        if (Math.random() < MUMMY_PAUSE_CHANCE) foe.pause = MUMMY_PAUSE + Math.random() * MUMMY_PAUSE_SPREAD;
       }
     }
   } else {
-    if (!sees) {
-      foe.lost++;
-      if (foe.lost > 420) {
-        foe.st = 'patrol';
-        foe.lost = 0;
-      }
-    } else foe.lost = 0;
-    const heading = Math.abs(dx) > 3 ? Math.sign(dx) : foe.face;
+    if (hasLostPlayer(foe, sees, MUMMY_GIVE_UP)) foe.st = 'patrol';
+    const heading = Math.abs(dx) > MUMMY_TURN_DEAD_ZONE ? Math.sign(dx) : foe.face;
     foe.face = heading;
     if (foe.onGround) {
-      foe.vx = heading * 1.25;
+      foe.vx = heading * MUMMY_CHASE_SPEED;
       const ahead = Math.floor((heading > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
         row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -4.4;
+      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -MUMMY_STEP_JUMP_SPEED;
     }
     if (--foe.groan <= 0) {
-      foe.groan = 220 + Math.random() * 160;
-      sfx.groan(0.7);
+      foe.groan = MUMMY_GROAN_INTERVAL + Math.random() * MUMMY_GROAN_SPREAD;
+      sfx.groan(MUMMY_GROAN_VOLUME);
     }
   }
   move(foe);
@@ -2234,7 +2348,7 @@ function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (!stompEnemy(foe, 8, 1, 5)) hurt(1, 'cMummy', foeCenterX);
+    if (!stompEnemy(foe, MUMMY_STOMP_DEPTH, 1, MUMMY_STOMP_BOUNCE)) hurt(1, 'cMummy', foeCenterX);
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
