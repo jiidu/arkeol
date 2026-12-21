@@ -371,142 +371,124 @@ function wardrobePreview() {
     ctx = old;
   }
 }
+// A dye the player has not found yet shows as a dark, unnamed sample.
+const LOCKED_DYE_COLOR = '#2a2630';
+// One labelled row of the wardrobe; returns the element its options go in.
+function addWardrobeRow(box, labelKey) {
+  const row = document.createElement('div');
+  row.className = 'wRow';
+  const label = document.createElement('span');
+  label.className = 'wLbl';
+  label.textContent = t(labelKey);
+  row.append(label);
+  const options = document.createElement('div');
+  options.className = 'wOpts';
+  row.append(options);
+  box.append(row);
+  return options;
+}
+// A wardrobe choice: picking it stores the look and redraws the wardrobe.
+function addWardrobeButton(options, className, pressed, pick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.setAttribute('aria-pressed', String(pressed));
+  button.addEventListener('click', () => {
+    pick();
+    save();
+    renderWardrobe();
+  });
+  options.append(button);
+  return button;
+}
+// A round colour sample used for skins, hair and dyes.
+function addColorSwatch(options, color, label, pressed, pick) {
+  const button = addWardrobeButton(options, 'sw', pressed, pick);
+  button.style.setProperty('--c', color);
+  button.setAttribute('aria-label', label);
+  return button;
+}
+function renderBodyRow(box, look) {
+  const options = addWardrobeRow(box, 'wBody');
+  for (const [id, labelKey] of [
+    ['m', 'bodyM'],
+    ['f', 'bodyF'],
+  ]) {
+    const button = addWardrobeButton(
+      options,
+      'wOpt',
+      (look.body || DEFAULT_LOOK.body) === id,
+      () => (look.body = id)
+    );
+    button.textContent = t(labelKey);
+  }
+}
+function renderSkinRow(box, look) {
+  const options = addWardrobeRow(box, 'wSkin');
+  const currentSkin = look.skin || DEFAULT_LOOK.skin;
+  for (const skin of SKINS)
+    addColorSwatch(options, skin, skin, currentSkin.toLowerCase() === skin, () => (look.skin = skin));
+  // any colour: the preview follows the picker live, the swatches update once it closes
+  const picker = document.createElement('label');
+  picker.className = 'wPick';
+  picker.title = t('wSkinPick');
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = currentSkin;
+  input.setAttribute('aria-label', t('wSkinPick'));
+  input.addEventListener('input', () => {
+    look.skin = input.value;
+    save();
+    wardrobePreview();
+  });
+  input.addEventListener('change', () => renderWardrobe());
+  picker.append(input, document.createTextNode(t('wSkinPick')));
+  options.append(picker);
+}
+function renderHairRow(box, look) {
+  const options = addWardrobeRow(box, 'wHairC');
+  const currentHair = look.hair || DEFAULT_LOOK.hair;
+  for (const hair of HAIRS)
+    addColorSwatch(options, hair.c, hair.id, currentHair === hair.id, () => (look.hair = hair.id));
+}
+// A row of collectable items (category key `category`); locked ones show as unknown.
+function renderItemRow(box, look, labelKey, category, items, field) {
+  const options = addWardrobeRow(box, labelKey);
+  for (const item of items) {
+    const owned = ownsWardrobeItem(category + ':' + item.id);
+    const title = owned ? tr(item.n) : t('wLocked');
+    const pick = () => {
+      look[field] = item.id;
+      sfx.ui && sfx.ui();
+    };
+    const pressed = look[field] === item.id;
+    let button;
+    if (category === 'd') {
+      button = addColorSwatch(options, owned ? item.c : LOCKED_DYE_COLOR, title, pressed, pick);
+      if (!owned) button.textContent = '?';
+    } else {
+      button = addWardrobeButton(options, 'wOpt', pressed, pick);
+      button.textContent = owned ? tr(item.n) : '???';
+    }
+    button.title = title;
+    button.disabled = !owned;
+  }
+}
 function renderWardrobe() {
-  const L = store.wardrobe.look,
+  const look = store.wardrobe.look,
     box = $('wRows');
   box.innerHTML = '';
-  const own = WARDROBE_ITEM_KEYS.filter(ownsWardrobeItem).length;
-  $('wProg').textContent = t('wProg', own, WARDROBE_ITEM_KEYS.length);
-  const row = (label, cat, list, field) => {
-    const element = document.createElement('div');
-    element.className = 'wRow';
-    const h = document.createElement('span');
-    h.className = 'wLbl';
-    h.textContent = t(label);
-    element.append(h);
-    const opts = document.createElement('div');
-    opts.className = 'wOpts';
-    for (const it of list) {
-      const key = cat + ':' + it.id,
-        have = ownsWardrobeItem(key),
-        button = document.createElement('button');
-      button.type = 'button';
-      if (cat === 'd') {
-        button.className = 'sw';
-        button.style.setProperty('--c', have ? it.c : '#2a2630');
-        button.title = have ? tr(it.n) : t('wLocked');
-        button.setAttribute('aria-label', have ? tr(it.n) : t('wLocked'));
-        if (!have) button.textContent = '?';
-      } else {
-        button.className = 'wOpt';
-        button.textContent = have ? tr(it.n) : '???';
-        button.title = have ? tr(it.n) : t('wLocked');
-      }
-      button.disabled = !have;
-      button.setAttribute('aria-pressed', String(L[field] === it.id));
-      button.addEventListener('click', () => {
-        L[field] = it.id;
-        save();
-        sfx.ui && sfx.ui();
-        renderWardrobe();
-      });
-      opts.append(button);
-    }
-    element.append(opts);
-    box.append(element);
-  };
-  {
-    const element = document.createElement('div');
-    element.className = 'wRow';
-    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wBody'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const [id, k] of [
-      ['m', 'bodyM'],
-      ['f', 'bodyF'],
-    ]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'wOpt';
-      button.textContent = t(k);
-      button.setAttribute('aria-pressed', String((L.body || 'm') === id));
-      button.addEventListener('click', () => {
-        L.body = id;
-        save();
-        renderWardrobe();
-      });
-      op.append(button);
-    }
-    element.append(op);
-    box.append(element);
-  }
-  {
-    const element = document.createElement('div');
-    element.className = 'wRow';
-    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wSkin'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const skin of SKINS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'sw';
-      button.style.setProperty('--c', skin);
-      button.setAttribute('aria-label', skin);
-      button.setAttribute('aria-pressed', String((L.skin || '#e2b48a').toLowerCase() === skin));
-      button.addEventListener('click', () => {
-        L.skin = skin;
-        save();
-        renderWardrobe();
-      });
-      op.append(button);
-    }
-    const lab = document.createElement('label');
-    lab.className = 'wPick';
-    lab.title = t('wSkinPick');
-    const inp = document.createElement('input');
-    inp.type = 'color';
-    inp.value = L.skin || '#e2b48a';
-    inp.setAttribute('aria-label', t('wSkinPick'));
-    inp.addEventListener('input', () => {
-      L.skin = inp.value;
-      save();
-      wardrobePreview();
-    });
-    inp.addEventListener('change', () => renderWardrobe());
-    lab.append(inp, document.createTextNode(t('wSkinPick')));
-    op.append(lab);
-    element.append(op);
-    box.append(element);
-  }
-  {
-    const element = document.createElement('div');
-    element.className = 'wRow';
-    element.innerHTML = `<span class="wLbl">${escapeHtml(t('wHairC'))}</span>`;
-    const op = document.createElement('div');
-    op.className = 'wOpts';
-    for (const hair of HAIRS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'sw';
-      button.style.setProperty('--c', hair.c);
-      button.setAttribute('aria-label', hair.id);
-      button.setAttribute('aria-pressed', String((L.hair || 'brown') === hair.id));
-      button.addEventListener('click', () => {
-        L.hair = hair.id;
-        save();
-        renderWardrobe();
-      });
-      op.append(button);
-    }
-    element.append(op);
-    box.append(element);
-  }
-  row('wHat', 'h', HATS, 'hat');
-  if (L.hat !== 'none') row('wHatC', 'd', DYES, 'hatC');
-  row('wTop', 't', TOPS, 'top');
-  row('wTopC', 'd', DYES, 'topC');
-  row('wPants', 'd', DYES, 'pants');
-  row('wNeck', 'n', NECKS, 'neck');
-  if (L.neck !== 'none') row('wNeckC', 'd', DYES, 'neckC');
+  const ownedCount = WARDROBE_ITEM_KEYS.filter(ownsWardrobeItem).length;
+  $('wProg').textContent = t('wProg', ownedCount, WARDROBE_ITEM_KEYS.length);
+  renderBodyRow(box, look);
+  renderSkinRow(box, look);
+  renderHairRow(box, look);
+  renderItemRow(box, look, 'wHat', 'h', HATS, 'hat');
+  if (look.hat !== 'none') renderItemRow(box, look, 'wHatC', 'd', DYES, 'hatC');
+  renderItemRow(box, look, 'wTop', 't', TOPS, 'top');
+  renderItemRow(box, look, 'wTopC', 'd', DYES, 'topC');
+  renderItemRow(box, look, 'wPants', 'd', DYES, 'pants');
+  renderItemRow(box, look, 'wNeck', 'n', NECKS, 'neck');
+  if (look.neck !== 'none') renderItemRow(box, look, 'wNeckC', 'd', DYES, 'neckC');
   wardrobePreview();
 }
