@@ -282,7 +282,7 @@ function wearWeapon(w) {
     });
     sfx.knock();
     setTimeout(() => sfx.knock(), 200);
-    floatText(player.x + 5, player.y - 12, t('fellApart', tr(WPN[w].n)), '#ffb0a0');
+    floatText(player.x + 5, player.y - 12, t('fellApart', tr(WEAPONS[w].n)), '#ffb0a0');
     renderHotbar();
     showSlotName();
   }

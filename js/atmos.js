@@ -372,7 +372,7 @@ const SAY = {
     ],
   },
 };
-for (const k in SAY) if (NPCD[k]) NPCD[k].lines = SAY[k];
+for (const k in SAY) if (NPC_TYPES[k]) NPC_TYPES[k].lines = SAY[k];
 REIJO.no = {
   en: [
     'Money first, friend. Even down here.',
@@ -397,5 +397,5 @@ SABU.no = {
 };
 
 // a stoic word about gold
-NPCD.stoic.lines.en.push('Gold is heavy. Carry only as much of it as you can bear.');
-NPCD.stoic.lines.fi.push('Kulta on painavaa. Kanna sitä vain sen verran kuin jaksat kantaa.');
+NPC_TYPES.stoic.lines.en.push('Gold is heavy. Carry only as much of it as you can bear.');
+NPC_TYPES.stoic.lines.fi.push('Kulta on painavaa. Kanna sitä vain sen verran kuin jaksat kantaa.');

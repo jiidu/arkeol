@@ -104,7 +104,7 @@ Entities are plain objects with an axis-aligned box `{x, y, w, h}` in world pixe
 | Array | Contents |
 | --- | --- |
 | `foes` | Enemies (`type` selects the behaviour) |
-| `npcs` | Friendly characters (`type` keys into `NPCD`; the baker carries her shop state in `n.shop`) |
+| `npcs` | Friendly characters (`type` keys into `NPC_TYPES`; the baker carries her shop state in `n.shop`) |
 | `fishes` | Decorative fish in water pools (`folk.js`) |
 | `pickups` | Collectibles (`kind`: `gold`, `gem`, `relic`, `lore`, `mat`, `recipe`, …) |
 | `decos` | Decorations and static props (`k` = kind, `tx`, `ty`, `sx`/`sy` = the support direction) |
@@ -225,14 +225,14 @@ EXTRA_KILL.ghost = f => { addMoney(50, f.x, f.y); };
 
 ### Add a talking character
 
-- Add an entry to `NPCD` with `names`, bilingual `lines` and a `gift()` for the first conversation, and a voice in `VOICE` (`folk.js`): a base pitch and an oscillator type.
+- Add an entry to `NPC_TYPES` with `names`, bilingual `lines` and a `gift()` for the first conversation, and a voice in `VOICE` (`folk.js`): a base pitch and an oscillator type.
 - Draw it in `FOLK_DRAW[type]`; `drawNpc()` uses that before its built-in characters.
 - Spawning happens in the dwellers section of `genLevel()` (`want` list).
 - Speech goes through `showTalk(name, text, voiceKey)` and shop lines through `shopSay(text)`; both type the text out and babble.
 
 ### Melee
 
-Swings call `startMelee(side, reach, dmg, how)`, which keeps a generous box on that side of the player active for a few frames (`updMelee()`). Each enemy is hit once per swing, so timing and aim only need to be roughly right.
+Swings call `startMelee(side, reach, dmg, how)`, which keeps a generous box on that side of the player active for a few frames (`updateMelee()`). Each enemy is hit once per swing, so timing and aim only need to be roughly right.
 
 ### Add a decoration
 
@@ -263,7 +263,7 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `c
 
 1. Add a constant in `core.js`.
 2. Extend `TILE_HP`, `IS_SOLID` and `IS_LIQUID`.
-3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILECOL` in `game.js` (break particles) and the minimap colour in `drawMini()`.
+3. Add a texture to `TEX` in `art.js` (or in a later file, as `void.js` does for `PLANK`), plus `TILE_BREAK_COLORS` in `game.js` (break particles) and the minimap colour in `drawMini()`.
 4. If the tile must never break, also guard it in `breakTile()`.
 
 ### Add a music track

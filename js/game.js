@@ -24,7 +24,7 @@ function particle(x, y, col, n, spd, life, grav, size) {
 function floatText(x, y, txt, col) {
   texts.push({ x, y, txt, col, life: 80 });
 }
-const TILECOL = {
+const TILE_BREAK_COLORS = {
   [SAND]: ['#d0b886', '#b69e6e', '#e4d0a0'],
   [ICE]: ['#cfeeff', '#9ccaf0', '#ffffff'],
   [DIRT]: ['#76503a', '#5c3d26', '#8c6340'],
@@ -50,7 +50,7 @@ function breakTile(tx, ty, quiet, byAcid) {
   const cx = tx * TILE_SIZE + 8,
     cy = ty * TILE_SIZE + 8;
   lastNoise = { x: cx, y: cy, f: frame };
-  particle(cx, cy, TILECOL[tt] || '#777', 10, 2.2, 30, 0.2, 2);
+  particle(cx, cy, TILE_BREAK_COLORS[tt] || '#777', 10, 2.2, 30, 0.2, 2);
   if (tt === GOLD) {
     const n = 2 + ((Math.random() * 2) | 0);
     for (let k = 0; k < n; k++)
@@ -280,7 +280,7 @@ function gameOver() {
   $('over').hidden = false;
   setTimeout(() => $('againBtn').focus(), 50);
 }
-const REACH = 2.1 * TILE_SIZE;
+const MOUSE_DIG_REACH = 2.1 * TILE_SIZE;
 function keyAim() {
   const U = held.up,
     D = held.down,
@@ -329,7 +329,7 @@ function mouseAim() {
   const ang = Math.atan2(dy, dx);
   let tx = null,
     ty = null;
-  for (let s = 3; s <= Math.min(REACH, d + 2); s += 2) {
+  for (let s = 3; s <= Math.min(MOUSE_DIG_REACH, d + 2); s += 2) {
     const x = Math.floor((cx + dx * s) / TILE_SIZE),
       y = Math.floor((cy + dy * s) / TILE_SIZE);
     if (isSolid(x, y)) {
@@ -372,7 +372,7 @@ function meleeTick() {
     }
   return any;
 }
-function updMelee() {
+function updateMelee() {
   if (!melee) return;
   if (--melee.t <= 0) {
     melee = null;
@@ -614,17 +614,17 @@ function openCrate(c) {
 
 /* =========================================================== toolbar: left mouse = pickaxe, right mouse = selected */
 const SLOTS = ['drill', 'weapon', 'rod', 'bomb', 'rope', 'stone', 'plank', 'fire', 'torch'];
-const WPN = {
+const WEAPONS = {
   whip: { n: { en: 'Whip', fi: 'Ruoska' }, ic: 'whip', cd: 22 },
   bow: { n: { en: 'Bow', fi: 'Jousipyssy' }, ic: 'bow', cd: 30, am: 'arrows' },
   xbow: { n: { en: 'Crossbow', fi: 'Varsijousi' }, ic: 'xbow', cd: 58, am: 'arrows' },
   pistol: { n: { en: 'Scrap pistol', fi: 'Romupistooli' }, ic: 'pistol', cd: 16, am: 'ammo' },
   gun: { n: { en: 'Scrap shotgun', fi: 'Romuhaulikko' }, ic: 'gun', cd: 46, am: 'ammo' },
 };
-const curW = () => player.weapons[player.wi] || null;
+const currentWeapon = () => player.weapons[player.wi] || null;
 function ammoKind() {
-  if (player.weapons.some(w => WPN[w].am === 'arrows')) return 'arrows';
-  if (player.weapons.some(w => WPN[w].am === 'ammo')) return 'ammo';
+  if (player.weapons.some(w => WEAPONS[w].am === 'arrows')) return 'arrows';
+  if (player.weapons.some(w => WEAPONS[w].am === 'ammo')) return 'ammo';
   return null;
 }
 function giveWeapon(w) {
@@ -633,13 +633,13 @@ function giveWeapon(w) {
   player.slot = 1;
 }
 function slotNames() {
-  const w = curW();
+  const w = currentWeapon();
   return [
     player.hasDrill ? t(player.drill > 2 ? 'drill3' : player.drill > 1 ? 'drill2' : 'drill') : t('noDrillS'),
     w
-      ? tr(WPN[w].n) +
-        (WPN[w].am
-          ? ` · ${player[WPN[w].am]} ${t(WPN[w].am === 'arrows' ? 'arrowsW' : WPN[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
+      ? tr(WEAPONS[w].n) +
+        (WEAPONS[w].am
+          ? ` · ${player[WEAPONS[w].am]} ${t(WEAPONS[w].am === 'arrows' ? 'arrowsW' : WEAPONS[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
           : '') +
         (player.wdur && player.wdur[w] !== undefined ? ` · ${t('usesLeft', player.wdur[w])}` : '')
       : t('noWeapon'),
@@ -653,7 +653,7 @@ function slotNames() {
   ];
 }
 function slotIcon(i) {
-  const w = curW();
+  const w = currentWeapon();
   return [
     !player.hasDrill
       ? ICON.none
@@ -662,7 +662,7 @@ function slotIcon(i) {
         : player.drill > 1
           ? ICON.drill2
           : ICON.drill,
-    w ? ICON[WPN[w].ic] : ICON.none,
+    w ? ICON[WEAPONS[w].ic] : ICON.none,
     player.rod ? ICON.rod : ICON.none,
     ICON.bomb,
     ICON.rope,
@@ -704,7 +704,7 @@ function renderHotbar() {
     }
   }
   const names = slotNames(),
-    w = curW();
+    w = currentWeapon();
   if (player.bombs > 0) player.gotBomb = true;
   if (player.ropes > 0) player.gotRope = true;
   if (player.stones > 0) player.gotStone = true;
@@ -755,21 +755,21 @@ function renderHotbar() {
                 ? player.fires || 0
                 : i === 8
                   ? player.torches || 0
-                  : i === 1 && w && WPN[w].am
-                    ? player[WPN[w].am]
+                  : i === 1 && w && WEAPONS[w].am
+                    ? player[WEAPONS[w].am]
                     : i === 0 && player.hasDrill
                       ? Math.round(player.fuel) + '%'
                       : '';
   });
   $('fuelGrp').hidden = !player.hasDrill;
 }
-let slotNameT = 0;
+let slotNameTimer = 0;
 function showSlotName() {
   const el = $('slotName');
   el.textContent = slotNames()[player.slot];
   el.classList.add('on');
-  clearTimeout(slotNameT);
-  slotNameT = setTimeout(() => el.classList.remove('on'), 1300);
+  clearTimeout(slotNameTimer);
+  slotNameTimer = setTimeout(() => el.classList.remove('on'), 1300);
 }
 function selectSlot(i) {
   if (!player || !slotHas(i)) return;
@@ -805,7 +805,7 @@ function cycleWeapon() {
 }
 
 /* =========================================================== update */
-let drillSnd = 0;
+let drillSoundCounter = 0;
 function updatePlayer() {
   const p = player;
   p.anim++;
@@ -1059,7 +1059,7 @@ function updatePlayer() {
         particle(
           a.tx * TILE_SIZE + 8,
           a.ty * TILE_SIZE + 8,
-          TILECOL[tileAt(a.tx, a.ty)] || '#888',
+          TILE_BREAK_COLORS[tileAt(a.tx, a.ty)] || '#888',
           4,
           1.6,
           16,
@@ -1069,7 +1069,7 @@ function updatePlayer() {
       }
     }
   }
-  updMelee();
+  updateMelee();
   // selected item: right mouse, V, touch "Use" — plus direct shortcuts
   const kind = SLOTS[p.slot];
   const viaUse = k => held.use && kind === k;
@@ -1094,7 +1094,7 @@ function updatePlayer() {
           particle(
             a.tx * TILE_SIZE + 8,
             a.ty * TILE_SIZE + 8,
-            TILECOL[tileAt(a.tx, a.ty)] || '#999',
+            TILE_BREAK_COLORS[tileAt(a.tx, a.ty)] || '#999',
             2,
             2,
             12,
@@ -1104,7 +1104,7 @@ function updatePlayer() {
         shake = Math.max(shake, 1.2);
       }
       if (frame % 6 === 0) hitStuff({ x: a.hx - 7, y: a.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
-      if (++drillSnd % 5 === 0) sfx.drill();
+      if (++drillSoundCounter % 5 === 0) sfx.drill();
       if (frame % 20 === 0) renderHotbar();
     } else if (!p.fuelWarn) {
       p.fuelWarn = true;
@@ -1641,10 +1641,10 @@ function updateFoes() {
     } else if (EXTRA_UPD[f.type]) {
       threat += EXTRA_UPD[f.type](f, dx, dy, dist, sees, fcx, fcy) || 0;
     } else if (f.type === 'snake') {
-      updSnake(f, dx, dy, dist, sees, fcx);
+      updateSnake(f, dx, dy, dist, sees, fcx);
       if (f.st !== 'slither') threat += 0.4;
     } else if (f.type === 'mummy') {
-      updMummy(f, dx, dy, dist, sees, fcx);
+      updateMummy(f, dx, dy, dist, sees, fcx);
       if (f.st === 'chase') threat += 0.7;
     } else {
       const wet = inWaterAt(fcx, fcy);
@@ -1753,7 +1753,7 @@ function updateFoes() {
   }
   Music.target = clamp(threat, 0, 1);
 }
-function updSnake(f, dx, dy, dist, sees, fcx) {
+function updateSnake(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
   if (f.cd > 0) f.cd--;
   if (f.st === 'slither') {
@@ -1947,7 +1947,7 @@ function updateFireballs() {
   }
   fireballs = fireballs.filter(f => !f.dead);
 }
-function updMummy(f, dx, dy, dist, sees, fcx) {
+function updateMummy(f, dx, dy, dist, sees, fcx) {
   f.vy = Math.min(f.vy + 0.33, 7.5);
   if (f.st === 'patrol') {
     if (sees && dist < 7 * TILE_SIZE) {
@@ -2724,8 +2724,8 @@ function clampCam() {
 /* =========================================================== ranged weapons */
 function fireWeapon(a, cx) {
   const p = player,
-    w = curW(),
-    d = WPN[w];
+    w = currentWeapon(),
+    d = WEAPONS[w];
   if (DEMON_FIRE[w]) {
     if (d.am && !(p[d.am] > 0)) {
       p.wcd = 30;
@@ -3004,7 +3004,7 @@ function rodTip() {
 }
 
 /* =========================================================== underground dwellers */
-const NPCD = {
+const NPC_TYPES = {
   coffee: {
     names: ['Erkki', 'Toivo', 'Veikko'],
     lines: {
@@ -3161,7 +3161,7 @@ const NPCD = {
     },
   },
 };
-let talkT = 0;
+let talkHideTimer = 0;
 /* showTalk and talkTo live in folk.js (voices, tea, bakery) */
 function updateNpcs() {
   updFolk();

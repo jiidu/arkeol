@@ -19,6 +19,8 @@ Done:
 - `core.js`: descriptive names for its shared globals (`TILE_SIZE`, `pixelScale`, `IS_SOLID`, …),
   named constants, per-tile `TILE_PROPERTIES`, shared `readSavedStore()`.
 - The player object `P` is now `player`, and the per-tile damage array `dmgA` is `tileDamage`.
+- `game.js`: its own short globals have descriptive names (`WEAPONS`, `currentWeapon()`,
+  `NPC_TYPES`, `TILE_BREAK_COLORS`, `updateMelee()`, …).
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 

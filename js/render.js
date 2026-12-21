@@ -188,10 +188,10 @@ function drawPlayer(p = player) {
     R(8, -4, 2, 8, head);
     R(7, -4, 1, 1, '#e3f6ff');
     R(7, 3, 1, 1, '#e3f6ff');
-  } else if (p.slot === 1 && curW() && curW() !== 'whip') {
+  } else if (p.slot === 1 && currentWeapon() && currentWeapon() !== 'whip') {
     ctx.rotate(ang);
     R(0, -1, 3, 3, SC);
-    const w = curW();
+    const w = currentWeapon();
     if (DEMON_DRAW[w]) DEMON_DRAW[w](p);
     else if (w === 'bow') {
       ctx.strokeStyle = '#8a5f34';

@@ -301,7 +301,7 @@ function openDemon() {
     player.souls = (player.souls || 0) + 12;
     renderHotbar();
     showSlotName();
-    rareFx({ r: 4, n: WPN[w].n, v: 0 });
+    rareFx({ r: 4, n: WEAPONS[w].n, v: 0 });
   } else {
     addMoney(3000, x, y - 10, '#ff8a8a');
     rareFx({ r: 3, n: { en: 'A heap of cursed gold', fi: 'Kasa kirottua kultaa' }, v: 3000 });
@@ -421,7 +421,7 @@ function spawnVoidDecor(H) {
 }
 
 /* ================================================= demon weapons */
-Object.assign(WPN, {
+Object.assign(WEAPONS, {
   scythe: { n: { en: 'Soul scythe', fi: 'Sieluviikate' }, ic: 'scythe', cd: 26 },
   hellgun: { n: { en: 'Hellfire revolver', fi: 'Helvetinliekki' }, ic: 'hellgun', cd: 30, am: 'souls' },
   bonebow: { n: { en: 'Bone bow', fi: 'Luujousi' }, ic: 'bonebow', cd: 18, am: 'souls' },
@@ -463,7 +463,7 @@ ICON.bonebow = pixIcon((p, g) => {
 const DEMON_FIRE = {
   scythe: (a, cx) => {
     const p = player;
-    p.wcd = WPN.scythe.cd;
+    p.wcd = WEAPONS.scythe.cd;
     p.scy = 14;
     sfx.scythe();
     const bx = p.face > 0 ? p.x + p.w - 4 : p.x - 30;
@@ -486,7 +486,7 @@ const DEMON_FIRE = {
     const p = player,
       ca = Math.cos(a.ang),
       sa = Math.sin(a.ang);
-    p.wcd = WPN.hellgun.cd;
+    p.wcd = WEAPONS.hellgun.cd;
     shots.push({
       x: cx + ca * 9,
       y: p.y + 6 + sa * 9,
@@ -505,7 +505,7 @@ const DEMON_FIRE = {
     const p = player,
       ca = Math.cos(a.ang),
       sa = Math.sin(a.ang);
-    p.wcd = WPN.bonebow.cd;
+    p.wcd = WEAPONS.bonebow.cd;
     shots.push({
       x: cx + ca * 9,
       y: p.y + 6 + sa * 9,
@@ -619,7 +619,7 @@ TEX[PLANK] = [0, 1, 2, 3].map(v =>
     px(13, 9, [60, 44, 30]);
   }, 1900 + v)
 );
-TILECOL[PLANK] = ['#9a6a3a', '#6b4426', '#c49a62'];
+TILE_BREAK_COLORS[PLANK] = ['#9a6a3a', '#6b4426', '#c49a62'];
 function placePlank(src, cx) {
   const p = player;
   if (!(p.planks > 0)) return false;

@@ -697,7 +697,7 @@ function genLevel(lv) {
       } else if (!isSolid(x + face, y + 1)) continue;
       npcs.push({
         type,
-        name: NPCD[type].names[ri(0, 2)],
+        name: NPC_TYPES[type].names[ri(0, 2)],
         x: x * TILE_SIZE + 8,
         y: (y + 1) * TILE_SIZE,
         face,

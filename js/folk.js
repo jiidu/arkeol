@@ -49,9 +49,9 @@ function showTalk(name, txt, vk) {
   const el = $('talk');
   el.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
   el.hidden = false;
-  clearTimeout(talkT);
+  clearTimeout(talkHideTimer);
   typeInto(el.querySelector('span'), txt, vk, () => {
-    talkT = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
+    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
@@ -137,9 +137,9 @@ const MORE = {
   },
 };
 for (const k in MORE) {
-  if (!NPCD[k]) continue;
-  NPCD[k].lines.en.push(...MORE[k].en);
-  NPCD[k].lines.fi.push(...MORE[k].fi);
+  if (!NPC_TYPES[k]) continue;
+  NPC_TYPES[k].lines.en.push(...MORE[k].en);
+  NPC_TYPES[k].lines.fi.push(...MORE[k].fi);
 }
 REIJO.hi.en.push(
   "This one's from an Egyptian merchant. Well, from his bin.",
@@ -173,7 +173,7 @@ SABU.hi.fi.push(
 );
 
 /* ================================================= the stoic who brews herbal tea */
-NPCD.stoic = {
+NPC_TYPES.stoic = {
   names: ['Teofilus', 'Aurelia', 'Zenobius'],
   lines: {
     en: [
@@ -252,7 +252,7 @@ function stoicTalk(n) {
       save();
       store.stats.teas = (store.stats.teas || 0) + 1;
     }
-    const L = tr(NPCD[n.type].tea);
+    const L = tr(NPC_TYPES[n.type].tea);
     const tl = L[(n.ti = (n.ti || 0) + 1) % L.length];
     if (n.domain && !n.welcomed) {
       n.welcomed = true;
@@ -260,7 +260,7 @@ function stoicTalk(n) {
     }
     return tl;
   }
-  const ls = tr(NPCD[n.type].lines);
+  const ls = tr(NPC_TYPES[n.type].lines);
   const l = ls[n.li % ls.length];
   n.li++;
   return l;
@@ -280,7 +280,7 @@ function talkTo(n) {
     checkAch();
     return;
   }
-  const D = NPCD[n.type];
+  const D = NPC_TYPES[n.type];
   let line;
   if (n.type === 'stoic' || n.type === 'hippie') line = stoicTalk(n);
   else if (!n.gift) {

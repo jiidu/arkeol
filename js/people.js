@@ -98,7 +98,7 @@ function extraLine(n) {
 }
 
 /* ================================================= the lost soldier: flowers and quiet music around him */
-NPCD.soldier = {
+NPC_TYPES.soldier = {
   names: ['', '', ''],
   lines: {
     en: [
@@ -151,7 +151,7 @@ const SOUVENIRS = [
   { en: 'a postcard from Valparaíso', fi: 'postikortti Valparaísosta' },
   { en: 'a lucky coin from Petra', fi: 'onnenkolikko Petrasta' },
 ];
-NPCD.traveler = {
+NPC_TYPES.traveler = {
   names: ['', '', ''],
   lines: PLACES,
   gift() {
@@ -188,7 +188,7 @@ function travelerTalk(n) {
   return (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') + pl;
 }
 /* ================================================= the visitor: speaks in symbols, gives things from the future */
-NPCD.alien = {
+NPC_TYPES.alien = {
   names: ['', '', ''],
   lines: { en: [], fi: [] },
   gift() {
@@ -232,13 +232,13 @@ function alienTalk(n) {
   const el = $('talk');
   el.innerHTML = `<b>${escapeHtml(npcTitle(n))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
   el.hidden = false;
-  clearTimeout(talkT);
+  clearTimeout(talkHideTimer);
   for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);
-  talkT = setTimeout(() => (el.hidden = true), 4200);
+  talkHideTimer = setTimeout(() => (el.hidden = true), 4200);
   checkAch();
 }
 /* ================================================= the flower philosopher */
-NPCD.hippie = {
+NPC_TYPES.hippie = {
   names: ['', '', ''],
   lines: {
     en: [
@@ -293,12 +293,12 @@ const PEOPLE_TALK = {
     let line;
     if (!n.gift) {
       n.gift = true;
-      line = NPCD.soldier.gift();
+      line = NPC_TYPES.soldier.gift();
       store.stats.talks++;
       save();
       n.bloom = 1;
     } else {
-      line = extraLine(n) || tr(NPCD.soldier.lines)[n.li++ % 6];
+      line = extraLine(n) || tr(NPC_TYPES.soldier.lines)[n.li++ % 6];
     }
     showTalk(npcTitle(n), line, 'soldier');
   },
@@ -310,7 +310,7 @@ const PEOPLE_TALK = {
 };
 
 /* ================================================= future tech from the visitor */
-Object.assign(WPN, { laser: { n: { en: 'Laser pistol', fi: 'Laserase' }, ic: 'laser', cd: 12 } });
+Object.assign(WEAPONS, { laser: { n: { en: 'Laser pistol', fi: 'Laserase' }, ic: 'laser', cd: 12 } });
 ICON.laser = pixIcon(p => {
   p(2, 6, 9, 4, '#c8d0dc');
   p(2, 6, 9, 1, '#fff');
@@ -335,7 +335,7 @@ DEMON_FIRE.laser = (a, cx) => {
   const p = player,
     ca = Math.cos(a.ang),
     sa = Math.sin(a.ang);
-  p.wcd = WPN.laser.cd;
+  p.wcd = WEAPONS.laser.cd;
   shots.push({
     x: cx + ca * 9,
     y: p.y + 6 + sa * 9,
@@ -796,7 +796,7 @@ PAPERS.push(
 );
 
 /* ================================================= the hermit talks about coffee and his dog; the dog is orange */
-NPCD.coffee.lines = {
+NPC_TYPES.coffee.lines = {
   en: [
     'Coffee has to boil up three times, or it is just brown water.',
     'My dog is called Rusty. He found me, not the other way round.',
@@ -818,7 +818,7 @@ NPCD.coffee.lines = {
     'Ruoste jahtasi kerran lepakkoa tunnin. Sitten ne molemmat ottivat päiväunet.',
   ],
 };
-NPCD.coffee.names = ['', '', ''];
+NPC_TYPES.coffee.names = ['', '', ''];
 function giveDog(n) {
   if (n.dog || n.type !== 'coffee') return;
   n.dog = {
