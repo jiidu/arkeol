@@ -646,32 +646,15 @@ const EXTRA_KILL = {
     particle(f.x + 6, f.y + 5, ['#a06a34', '#8a5a2c', '#f2c84b'], 18, 2.2, 40, 0.2, 1.5);
     addMoney(80, f.x + 6, f.y - 6, '#ffe08a');
     for (let k = 0; k < 3; k++)
-      pickups.push({
-        x: f.x + 3,
-        y: f.y,
-        w: 6,
-        h: 5,
+      addPickup('gold', f.x + 3, f.y, {
         vx: rand(-1.4, 1.4),
         vy: rand(-3, -1.5),
-        kind: 'gold',
         value: 60 + ((Math.random() * 5) | 0) * 10,
-        t: 0,
       });
     dropMat('wood', f.x + 6, f.y + 2, 2);
     const locked = lockedRecipes();
     if (locked.length && Math.random() < 0.4)
-      pickups.push({
-        x: f.x + 2,
-        y: f.y,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: -2,
-        kind: 'recipe',
-        rid: pickRandom(locked).id,
-        value: 0,
-        t: 0,
-      });
+      addPickup('recipe', f.x + 2, f.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
     unlock('mimic1');
   },
   worm: f => {

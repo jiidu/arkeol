@@ -928,31 +928,14 @@ EXTRA_KILL.dragon = f => {
   addMoney(1500, f.x + 17, f.y - 10, '#ffd27a');
   for (let k = 0; k < 3; k++) {
     const gi = 4 + ((Math.random() * 3) | 0);
-    pickups.push({
-      x: f.x + 10 + k * 5,
-      y: f.y,
-      w: 7,
-      h: 6,
+    addPickup('gem', f.x + 10 + k * 5, f.y, {
       vx: rand(-1.5, 1.5),
       vy: rand(-3.5, -2),
-      kind: 'gem',
       gid: Math.min(6, gi),
       value: GEMS[Math.min(6, gi)].v,
-      t: 0,
     });
   }
   const rel = chooseRelic();
-  pickups.push({
-    x: f.x + 16,
-    y: f.y,
-    w: 8,
-    h: 8,
-    vx: 0,
-    vy: -3,
-    kind: 'relic',
-    rid: rel.id,
-    value: rel.value,
-    t: 0,
-  });
+  addPickup('relic', f.x + 16, f.y, { vy: -3, rid: rel.id, value: rel.value });
   unlock('dragon1');
 };

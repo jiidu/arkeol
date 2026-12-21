@@ -161,28 +161,14 @@ function spawnSecrets(layer, gen) {
         cx = x0 + Math.floor(w / 2);
       crates.push({ x: cx * TILE_SIZE + 2, y: (fy + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
       for (let k = 0; k < 3; k++)
-        pickups.push({
-          x: (x0 + 2 + k * 2) * TILE_SIZE + 5,
-          y: (fy + 1) * TILE_SIZE - 5.001,
-          w: 6,
-          h: 5,
-          vx: 0,
-          vy: 0,
-          kind: 'gold',
+        addPickup('gold', (x0 + 2 + k * 2) * TILE_SIZE + 5, (fy + 1) * TILE_SIZE - 5.001, {
           value: 120 + randomInt(0, 6) * 20,
           t: 99,
           still: true,
         });
       if (random() < 0.6) {
         const rel = chooseRelic();
-        pickups.push({
-          x: (cx + 2) * TILE_SIZE + 4,
-          y: (fy + 1) * TILE_SIZE - 8.001,
-          w: 8,
-          h: 8,
-          vx: 0,
-          vy: 0,
-          kind: 'relic',
+        addPickup('relic', (cx + 2) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 8.001, {
           rid: rel.id,
           value: rel.value,
           t: 99,
@@ -190,14 +176,7 @@ function spawnSecrets(layer, gen) {
         });
       }
       if (random() < 0.5)
-        pickups.push({
-          x: (cx - 2) * TILE_SIZE + 4,
-          y: (fy + 1) * TILE_SIZE - 6.001,
-          w: 7,
-          h: 6,
-          vx: 0,
-          vy: 0,
-          kind: 'gem',
+        addPickup('gem', (cx - 2) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 6.001, {
           value: 500,
           t: 99,
           still: true,
@@ -205,14 +184,7 @@ function spawnSecrets(layer, gen) {
       {
         const locked = lockedRecipes();
         if (locked.length)
-          pickups.push({
-            x: (x0 + 1) * TILE_SIZE + 4,
-            y: (fy + 1) * TILE_SIZE - 6.001,
-            w: 8,
-            h: 6,
-            vx: 0,
-            vy: 0,
-            kind: 'recipe',
+          addPickup('recipe', (x0 + 1) * TILE_SIZE + 4, (fy + 1) * TILE_SIZE - 6.001, {
             rid: pickRandom(locked).id,
             value: 0,
             t: 99,
@@ -470,17 +442,11 @@ function answerTerm(v) {
       ],
       () => {}
     );
-    pickups.push({
-      x: tm.tx * TILE_SIZE + 12,
-      y: tm.ty * TILE_SIZE - 2,
-      w: 8,
-      h: 6,
+    addPickup('disc', tm.tx * TILE_SIZE + 12, tm.ty * TILE_SIZE - 2, {
       vx: rand(-0.6, 0.6),
       vy: -2.2,
-      kind: 'disc',
       db: tm.db,
       value: 0,
-      t: 0,
     });
   } else {
     tm.tries--;

@@ -269,17 +269,7 @@ function learnRecipe(id, x, y) {
 /* ------------------------------------------------ materials */
 function dropMat(mat, x, y, count = 1) {
   for (let k = 0; k < count; k++)
-    pickups.push({
-      x: x - 3,
-      y: y - 3,
-      w: 6,
-      h: 5,
-      vx: rand(-1, 1),
-      vy: rand(-2.2, -1),
-      kind: 'mat',
-      mat,
-      t: 0,
-    });
+    addPickup('mat', x - 3, y - 3, { vx: rand(-1, 1), vy: rand(-2.2, -1), mat });
 }
 function gainMat(mat, count, x, y) {
   player.mats[mat] = (player.mats[mat] || 0) + count;

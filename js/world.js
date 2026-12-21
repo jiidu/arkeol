@@ -670,14 +670,7 @@ function placeRelicChamber(gen) {
         { tx: x0 + w - 2, ty: y0 + 2, k: 'torch', sx: 1, sy: 0 }
       );
       const rel = chooseRelic(random);
-      pickups.push({
-        x: cx * TILE_SIZE + 4,
-        y: fy * TILE_SIZE + 2,
-        w: 8,
-        h: 8,
-        vx: 0,
-        vy: 0,
-        kind: 'relic',
+      addPickup('relic', cx * TILE_SIZE + 4, fy * TILE_SIZE + 2, {
         rid: rel.id,
         value: rel.value,
         t: 99,
@@ -1153,14 +1146,7 @@ function placeLore(gen) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (!isAirOverFloor(x, y) || !farFromStart(x, y, 7) || isWater(x, y)) continue;
-      pickups.push({
-        x: x * TILE_SIZE + 4,
-        y: (y + 1) * TILE_SIZE - 6.001,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: 0,
-        kind: 'lore',
+      addPickup('lore', x * TILE_SIZE + 4, (y + 1) * TILE_SIZE - 6.001, {
         cat: item.cat,
         lid: item.id,
         value: 0,
@@ -1459,14 +1445,7 @@ function placeRecipeNote(gen) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(shaftBottom, MAP_HEIGHT - 3);
       if (!isAirOverFloor(x, y) || !farFromStart(x, y, 9) || isWater(x, y)) continue;
-      pickups.push({
-        x: x * TILE_SIZE + 4,
-        y: (y + 1) * TILE_SIZE - 6.001,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: 0,
-        kind: 'recipe',
+      addPickup('recipe', x * TILE_SIZE + 4, (y + 1) * TILE_SIZE - 6.001, {
         rid: locked[randomInt(0, locked.length - 1)].id,
         value: 0,
         t: 99,

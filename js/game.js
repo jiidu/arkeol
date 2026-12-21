@@ -60,8 +60,26 @@ const BRICK_COIN_VALUE = 120;
 // Loose arrows lying within this distance of a broken tile start falling again.
 const LOOSE_ARROW_RANGE = 12;
 
+// Size in pixels of each kind of pickup.
+const PICKUP_SIZES = {
+  gold: [6, 5],
+  gem: [7, 6],
+  relic: [8, 8],
+  recipe: [8, 6],
+  lore: [8, 6],
+  mat: [6, 5],
+  disc: [8, 6],
+  fish: [8, 5],
+};
+// Adds something to pick up at (x, y), at rest unless `fields` gives it a speed. `t` counts the
+// frames since it appeared and must pass PICKUP_COLLECT_DELAY before the player can take it, so
+// a dropped thing is not collected at once; things placed with the level start at 99.
+function addPickup(kind, x, y, fields) {
+  const [width, height] = PICKUP_SIZES[kind];
+  pickups.push({ x, y, w: width, h: height, vx: 0, vy: 0, kind, t: 0, ...fields });
+}
 function spawnGoldPickup(x, y, vx, vy, value) {
-  pickups.push({ x: x - 3, y: y - 3, w: 6, h: 5, vx, vy, kind: 'gold', value, t: 0 });
+  addPickup('gold', x - 3, y - 3, { vx, vy, value });
 }
 function dropGoldNuggets(cx, cy) {
   const count = GOLD_VEIN_MIN_NUGGETS + ((Math.random() * GOLD_VEIN_EXTRA_NUGGETS) | 0);
@@ -78,17 +96,11 @@ function dropGem(tx, ty, cx, cy) {
     gemType = GEMS[gemId];
   const vx = rand(-1, 1);
   const variedValue = gemType.v * (1 - GEM_VALUE_SPREAD / 2 + Math.random() * GEM_VALUE_SPREAD);
-  pickups.push({
-    x: cx - 3,
-    y: cy - 3,
-    w: 7,
-    h: 6,
+  addPickup('gem', cx - 3, cy - 3, {
     vx,
     vy: -2.4,
-    kind: 'gem',
     gid: gemId,
     value: Math.round(variedValue / GEM_VALUE_ROUNDING) * GEM_VALUE_ROUNDING,
-    t: 0,
   });
 }
 // What a broken tile leaves behind: gold, gems, powder, coins or a plank back in the pack.
@@ -228,18 +240,7 @@ function killFoe(foe, how) {
     addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
     if (Math.random() < 0.15) {
       const rel = chooseRelic();
-      pickups.push({
-        x: foe.x,
-        y: foe.y,
-        w: 8,
-        h: 8,
-        vx: 0,
-        vy: -2,
-        kind: 'relic',
-        rid: rel.id,
-        value: rel.value,
-        t: 0,
-      });
+      addPickup('relic', foe.x, foe.y, { vy: -2, rid: rel.id, value: rel.value });
     }
   } else {
     sfx.growl();
@@ -247,18 +248,7 @@ function killFoe(foe, how) {
     store.stats.wolves++;
     addMoney(60, foe.x + 7, foe.y - 4, '#d9dbe2');
     if (Math.random() < 0.5)
-      pickups.push({
-        x: foe.x + 4,
-        y: foe.y,
-        w: 6,
-        h: 5,
-        vx: rand(-1, 1),
-        vy: -2,
-        kind: 'gold',
-        value: 150,
-        t: 0,
-        fang: true,
-      });
+      addPickup('gold', foe.x + 4, foe.y, { vx: rand(-1, 1), vy: -2, value: 150, fang: true });
   }
   if (how === 'stomp') unlock('stomp');
   if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > 6 * TILE_SIZE)
@@ -455,52 +445,22 @@ function breakPot(pot) {
   if (r < 0.4) {
     const n = 1 + ((Math.random() * 2) | 0);
     for (let k = 0; k < n; k++)
-      pickups.push({
-        x: cx,
-        y: cy,
-        w: 6,
-        h: 5,
+      addPickup('gold', cx, cy, {
         vx: rand(-1.2, 1.2),
         vy: rand(-2.5, -1),
-        kind: 'gold',
         value: 40 + ((Math.random() * 5) | 0) * 10,
-        t: 0,
       });
   } else if (r < 0.62) {
-    pickups.push({ x: cx, y: cy, w: 6, h: 5, vx: rand(-1, 1), vy: -2, kind: 'gold', value: 30, t: 0 });
+    addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: 30 });
   } else if (r < 0.73) {
     player.bombs++;
     floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
   } else if (r < 0.77) {
     const it = chooseLore();
-    if (it)
-      pickups.push({
-        x: cx,
-        y: cy,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: -2,
-        kind: 'lore',
-        cat: it.cat,
-        lid: it.id,
-        value: 0,
-        t: 0,
-      });
+    if (it) addPickup('lore', cx, cy, { vy: -2, cat: it.cat, lid: it.id, value: 0 });
   } else if (r < 0.8) {
     const rel = chooseRelic();
-    pickups.push({
-      x: cx,
-      y: cy,
-      w: 8,
-      h: 8,
-      vx: 0,
-      vy: -2.5,
-      kind: 'relic',
-      rid: rel.id,
-      value: rel.value,
-      t: 0,
-    });
+    addPickup('relic', cx, cy, { vy: -2.5, rid: rel.id, value: rel.value });
   }
 }
 function throwRope(down) {
@@ -591,18 +551,7 @@ function openCrate(crate) {
   if (Math.random() < 0.12) {
     const locked = lockedRecipes();
     if (locked.length) {
-      pickups.push({
-        x: crate.x + 2,
-        y: crate.y,
-        w: 8,
-        h: 6,
-        vx: 0,
-        vy: -2,
-        kind: 'recipe',
-        rid: pickRandom(locked).id,
-        value: 0,
-        t: 0,
-      });
+      addPickup('recipe', crate.x + 2, crate.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
       return;
     }
   }
@@ -3368,32 +3317,20 @@ function catchFish(line) {
     dy = player.y - line.y;
   if (f.n === 'relic') {
     const rel = chooseRelic();
-    pickups.push({
-      x: line.x - 4,
-      y: line.y - 6,
-      w: 8,
-      h: 8,
+    addPickup('relic', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      kind: 'relic',
       rid: rel.id,
       value: rel.value,
-      t: 0,
     });
     floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else
-    pickups.push({
-      x: line.x - 4,
-      y: line.y - 6,
-      w: 8,
-      h: 5,
+    addPickup('fish', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      kind: 'fish',
       fname: f.n,
       value: f.v,
       col: f.c,
-      t: 0,
     });
   sfx.splash();
   particle(line.x, line.y, '#cfeaff', 10, 2, 20, 0.15, 1);
@@ -3536,19 +3473,7 @@ const NPC_TYPES = {
     gift() {
       const it = chooseLore();
       if (it) {
-        pickups.push({
-          x: player.x,
-          y: player.y,
-          w: 8,
-          h: 6,
-          vx: 0,
-          vy: -1,
-          kind: 'lore',
-          cat: it.cat,
-          lid: it.id,
-          value: 0,
-          t: 6,
-        });
+        addPickup('lore', player.x, player.y, { vy: -1, cat: it.cat, lid: it.id, value: 0, t: 6 });
         return LANG === 'fi'
           ? 'Lehden välissä oli tämä. Se ei kuulu minulle, ehkä se kuuluu sinulle.'
           : "This was tucked inside the paper. It isn't mine. Maybe it's yours.";
