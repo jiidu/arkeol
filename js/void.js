@@ -1386,7 +1386,19 @@ function drawHorror(ox, oy) {
 }
 
 /* ================================================= the other side is one long, low tunnel full of things that reach */
+// The tunnel to the other side: a long, winding passage through bedrock, lined with eyes and
+// tentacles that grow more common the further in you go. Returns where the player starts.
 function buildVoidTunnel() {
+  resetTilesForVoidTunnel();
+  const { tops, bottoms } = carveVoidTunnel();
+  const middleRow = Math.floor(MAP_HEIGHT / 2);
+  shaft = { x: 4, y0: middleRow, y1: middleRow };
+  addVoidEyes(tops, bottoms);
+  addVoidTentacles(tops, bottoms);
+  addVoidRemains(tops, bottoms);
+  return { sx: 4, fy: bottoms[5] };
+}
+function resetTilesForVoidTunnel() {
   grid.fill(BEDROCK);
   tileDamage.fill(0);
   tileWebs.fill(0);
@@ -1397,42 +1409,49 @@ function buildVoidTunnel() {
   clearPlacedThings();
   surface = null;
   door = { x: -999, y: -999, w: 0, h: 0 };
-  const cy = Math.floor(MAP_HEIGHT / 2),
-    ph = Math.random() * 9,
-    ph2 = Math.random() * 9,
+}
+// A passage about four tiles high whose ceiling and floor wave along it, in a shell of stone, closed
+// at both ends. Returns the first air row (top) and the floor row (bottom) of every column.
+function carveVoidTunnel() {
+  const middleRow = Math.floor(MAP_HEIGHT / 2),
+    phase = Math.random() * 9,
+    phase2 = Math.random() * 9,
     tops = [],
-    bots = [];
+    bottoms = [];
   for (let x = 3; x < MAP_WIDTH - 3; x++) {
-    const top = cy - 2 - Math.round(1.4 + Math.sin(x * 0.31 + ph) * 1.4 + Math.sin(x * 0.13 + ph2)),
-      bot = cy + 2 + Math.round(Math.sin(x * 0.27 + ph2) * 1.1);
+    const top =
+        middleRow - 2 - Math.round(1.4 + Math.sin(x * 0.31 + phase) * 1.4 + Math.sin(x * 0.13 + phase2)),
+      bottom = middleRow + 2 + Math.round(Math.sin(x * 0.27 + phase2) * 1.1);
     tops[x] = top;
-    bots[x] = bot;
-    for (let y = top - 3; y <= bot + 3; y++) grid[tileIndex(x, y)] = STONE;
-    for (let y = top; y < bot; y++) grid[tileIndex(x, y)] = AIR;
+    bottoms[x] = bottom;
+    for (let y = top - 3; y <= bottom + 3; y++) grid[tileIndex(x, y)] = STONE;
+    for (let y = top; y < bottom; y++) grid[tileIndex(x, y)] = AIR;
   }
   for (const x of [3, MAP_WIDTH - 4])
     for (let y = 0; y < MAP_HEIGHT; y++) if (grid[tileIndex(x, y)] === AIR) grid[tileIndex(x, y)] = STONE;
-  shaft = { x: 4, y0: cy, y1: cy };
-  const floorY = x => bots[x] - 1,
-    air = (x, y) => grid[tileIndex(x, y)] === AIR;
-  // eyes in the rock all along the walls
+  return { tops, bottoms };
+}
+// Eyes in the rock all along the ceiling and the floor.
+function addVoidEyes(tops, bottoms) {
   for (let x = 4; x < MAP_WIDTH - 4; x++) {
     if (Math.random() < 0.5)
       decos.push({ tx: x, ty: tops[x], k: Math.random() < 0.25 ? 'bigeye' : 'eyes', sx: 0, sy: -1 });
-    if (Math.random() < 0.3) decos.push({ tx: x, ty: floorY(x), k: 'eyes', sx: 0, sy: 1 });
+    if (Math.random() < 0.3) decos.push({ tx: x, ty: bottoms[x] - 1, k: 'eyes', sx: 0, sy: 1 });
   }
-  // tentacles from the floor and the ceiling; the further you go, the more there are
-  for (let x = 8; x < MAP_WIDTH - 6; x += 1) {
-    const k = (x - 8) / (MAP_WIDTH - 14);
-    if (Math.random() > 0.5 + k * 0.4) continue;
+}
+// Tentacles from the floor and the ceiling; the further in, the more and the longer they are.
+function addVoidTentacles(tops, bottoms) {
+  for (let x = 8; x < MAP_WIDTH - 6; x++) {
+    const depth = (x - 8) / (MAP_WIDTH - 14);
+    if (Math.random() > 0.5 + depth * 0.4) continue;
     const fromTop = Math.random() < 0.5;
     decos.push({
       tx: x,
-      ty: fromTop ? tops[x] : floorY(x),
+      ty: fromTop ? tops[x] : bottoms[x] - 1,
       k: 'tentacle',
       sx: 0,
       sy: fromTop ? -1 : 1,
-      len: 12 + Math.random() * 14 + k * 10,
+      len: 12 + Math.random() * 14 + depth * 10,
       ph: Math.random() * 99,
       reach: 0,
       cd: (Math.random() * 240) | 0,
@@ -1440,16 +1459,19 @@ function buildVoidTunnel() {
       weak: Math.random() < 0.45,
     });
   }
+}
+// Skulls, bones and candles on the floor; chains and veins in the ceiling.
+function addVoidRemains(tops, bottoms) {
   for (let x = 5; x < MAP_WIDTH - 5; x++) {
-    const r = Math.random();
-    if (!air(x, floorY(x))) continue;
-    if (r < 0.06) decos.push({ tx: x, ty: floorY(x), k: 'skulls', sx: 0, sy: 1, v: 0 });
-    else if (r < 0.12)
-      decos.push({ tx: x, ty: floorY(x), k: 'bones', sx: 0, sy: 1, v: (Math.random() * 4) | 0 });
-    else if (r < 0.15) decos.push({ tx: x, ty: floorY(x), k: 'skullcandle', sx: 0, sy: 1 });
+    const pick = Math.random(),
+      floorRow = bottoms[x] - 1;
+    if (grid[tileIndex(x, floorRow)] !== AIR) continue;
+    if (pick < 0.06) decos.push({ tx: x, ty: floorRow, k: 'skulls', sx: 0, sy: 1, v: 0 });
+    else if (pick < 0.12)
+      decos.push({ tx: x, ty: floorRow, k: 'bones', sx: 0, sy: 1, v: (Math.random() * 4) | 0 });
+    else if (pick < 0.15) decos.push({ tx: x, ty: floorRow, k: 'skullcandle', sx: 0, sy: 1 });
     if (Math.random() < 0.1)
       decos.push({ tx: x, ty: tops[x], k: 'chain', sx: 0, sy: -1, v: 1 + ((Math.random() * 2) | 0) });
     if (Math.random() < 0.18) decos.push({ tx: x, ty: tops[x] - 1, k: 'vein', sx: 0, sy: 0 });
   }
-  return { sx: 4, fy: bots[5] };
 }
