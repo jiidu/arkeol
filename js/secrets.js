@@ -136,25 +136,31 @@ function spawnSecrets(layer, gen) {
 }
 // A walled room with a door on one side that only a lever or button elsewhere in the layer opens.
 function placeSealedVault(gen) {
-  const { randomInt, random, shaftBottom, isFreeRect, protectRect } = gen;
+  const { random, shaftBottom, isFreeRect, protectRect } = gen;
   const w = VAULT_WIDTH,
     h = VAULT_HEIGHT;
-  for (let attempt = 0; attempt < 400; attempt++) {
-    const x0 = randomInt(4, MAP_WIDTH - w - 4),
-      y0 = randomInt(Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4);
-    if (!isFreeRect(x0, y0, w, h)) continue;
-    const side = random() < 0.5 ? -1 : 1,
-      doorX = side < 0 ? x0 : x0 + w - 1;
-    const door = buildVaultWalls(x0, y0, side, doorX);
-    protectRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
-    const vault = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
-    vaults.push(vault);
-    fillVault(vault, gen);
-    vault.lever = placeVaultLever(vault, doorX, gen);
-    // without a lever the vault could never open, so it is not counted (its room stays)
-    if (!vault.lever) vaults.pop();
-    break;
-  }
+  placeAtRandomTiles(
+    gen,
+    {
+      count: 1,
+      attempts: 400,
+      columns: [4, MAP_WIDTH - w - 4],
+      rows: [Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4],
+    },
+    (x0, y0) => {
+      if (!isFreeRect(x0, y0, w, h)) return false;
+      const side = random() < 0.5 ? -1 : 1,
+        doorX = side < 0 ? x0 : x0 + w - 1;
+      const door = buildVaultWalls(x0, y0, side, doorX);
+      protectRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
+      const vault = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
+      vaults.push(vault);
+      fillVault(vault, gen);
+      vault.lever = placeVaultLever(vault, doorX, gen);
+      if (!vault.lever) vaults.pop();
+      return true;
+    }
+  );
 }
 // Carves the room and its two-tile door, clears a short path outside the door and gives it a floor.
 // Returns the door tiles.
@@ -238,24 +244,32 @@ function placeVaultLever(vault, doorX, gen) {
 }
 // One old computer from layer 2, sometimes a second from layer 5, on a two-tile floor away from the start.
 function placeOldComputers(layer, gen) {
-  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   const computerCount = layer >= 2 ? (random() < 0.65 ? 1 : 0) + (layer >= 5 && random() < 0.35 ? 1 : 0) : 0;
-  for (let attempt = 0; attempt < 1500 && terms.length < computerCount; attempt++) {
-    const x = randomInt(3, MAP_WIDTH - 4),
-      y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
-    if (
-      !isAirOverFloor(x, y) ||
-      !isAirOverFloor(x + 1, y) ||
-      grid[tileIndex(x, y - 1)] !== AIR ||
-      grid[tileIndex(x + 1, y - 1)] !== AIR ||
-      !farFromStart(x, y, 8) ||
-      isWater(x, y)
-    )
-      continue;
-    if (decos.some(deco => Math.abs(deco.tx - x) < 2 && deco.ty === y)) continue;
-    terms.push({ tx: x, ty: y, solved: false, tries: 3, locked: false, puz: null });
-    decos.push({ tx: x, ty: y, k: 'terminal', sx: 0, sy: 1 });
-  }
+  placeAtRandomTiles(
+    gen,
+    {
+      count: computerCount,
+      attempts: 1500,
+      columns: [3, MAP_WIDTH - 4],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (
+        !isAirOverFloor(x, y) ||
+        !isAirOverFloor(x + 1, y) ||
+        grid[tileIndex(x, y - 1)] !== AIR ||
+        grid[tileIndex(x + 1, y - 1)] !== AIR ||
+        !farFromStart(x, y, 8) ||
+        isWater(x, y)
+      )
+        return false;
+      if (decos.some(deco => Math.abs(deco.tx - x) < 2 && deco.ty === y)) return false;
+      terms.push({ tx: x, ty: y, solved: false, tries: 3, locked: false, puz: null });
+      decos.push({ tx: x, ty: y, k: 'terminal', sx: 0, sy: 1 });
+      return true;
+    }
+  );
 }
 
 /* ------------------------------------------------ interaction */

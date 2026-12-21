@@ -115,95 +115,125 @@ function mkWisp(x, y) {
 }
 
 function spawnExtraFoes(layer, gen) {
-  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
-  // bats roost in little groups under ceilings
-  const nG = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
-  let g = 0;
-  for (let attempt = 0; attempt < 2000 && g < nG; attempt++) {
-    const x = randomInt(3, MAP_WIDTH - 4),
-      y = randomInt(shaftBottom + 2, MAP_HEIGHT - 5);
-    if (
-      grid[tileIndex(x, y)] !== AIR ||
-      protectedTiles[tileIndex(x, y)] ||
-      !isSolid(x, y - 1) ||
-      isSolid(x, y + 1) ||
-      isSolid(x, y + 2) ||
-      isWater(x, y) ||
-      !farFromStart(x, y, 10)
-    )
-      continue;
-    let n = 0;
-    for (let dx = -2; dx <= 2 && n < 2 + randomInt(0, 2); dx++) {
+  spawnBatRoosts(layer, gen);
+  if (layer >= 3) spawnMimics(layer, gen);
+  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || gen.random() < 0.55)) spawnWorm(gen);
+  spawnFrogs(layer, gen);
+  if (layer >= 4) spawnWisps(gen);
+}
+// Bats roost in little groups of two to four under ceilings with room below.
+function spawnBatRoosts(layer, gen) {
+  const { randomInt, farFromStart, shaftBottom } = gen;
+  const roostCount = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
+  const isRoostSpot = (x, y) =>
+    grid[tileIndex(x, y)] === AIR && !protectedTiles[tileIndex(x, y)] && isSolid(x, y - 1);
+  placeAtRandomTiles(
+    gen,
+    {
+      count: roostCount,
+      attempts: 2000,
+      columns: [3, MAP_WIDTH - 4],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 5],
+    },
+    (x, y) => {
       if (
-        grid[tileIndex(x + dx, y)] === AIR &&
-        !protectedTiles[tileIndex(x + dx, y)] &&
-        isSolid(x + dx, y - 1)
-      ) {
-        foes.push(mkBat((x + dx) * TILE_SIZE + 4, y * TILE_SIZE + 0.5));
-        n++;
+        !isRoostSpot(x, y) ||
+        isSolid(x, y + 1) ||
+        isSolid(x, y + 2) ||
+        isWater(x, y) ||
+        !farFromStart(x, y, 10)
+      )
+        return false;
+      let bats = 0;
+      for (let dx = -2; dx <= 2 && bats < 2 + randomInt(0, 2); dx++) {
+        if (isRoostSpot(x + dx, y)) {
+          foes.push(mkBat((x + dx) * TILE_SIZE + 4, y * TILE_SIZE + 0.5));
+          bats++;
+        }
       }
+      return true;
     }
-    g++;
-  }
-  // a mimic sits where a chest would be
-  if (layer >= 3) {
-    const nM = (random() < 0.55 ? 1 : 0) + (layer >= 6 && random() < 0.35 ? 1 : 0);
-    let m = 0;
-    for (let attempt = 0; attempt < 1500 && m < nM; attempt++) {
-      const x = randomInt(2, MAP_WIDTH - 3),
-        y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
-      if (!isAirOverFloor(x, y) || !farFromStart(x, y, 10) || isWater(x, y)) continue;
+  );
+}
+// A mimic sits where a chest would be.
+function spawnMimics(layer, gen) {
+  const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const mimicCount = (random() < 0.55 ? 1 : 0) + (layer >= 6 && random() < 0.35 ? 1 : 0);
+  placeAtRandomTiles(
+    gen,
+    {
+      count: mimicCount,
+      attempts: 1500,
+      columns: [2, MAP_WIDTH - 3],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (!isAirOverFloor(x, y) || !farFromStart(x, y, 10) || isWater(x, y)) return false;
       foes.push(mkMimic(x * TILE_SIZE + 2, (y + 1) * TILE_SIZE - 11.001));
-      m++;
+      return true;
     }
-  }
-  // one burrowing worm in soft ground
-  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || random() < 0.55)) {
-    for (let attempt = 0; attempt < 1500; attempt++) {
-      const x = randomInt(4, MAP_WIDTH - 5),
-        y = randomInt(Math.max(shaftBottom + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
-      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !farFromStart(x, y, 16)) continue;
+  );
+}
+// One burrowing worm in soft ground, in the lower part of the layer.
+function spawnWorm(gen) {
+  const { farFromStart, shaftBottom } = gen;
+  const lowerPart = Math.max(shaftBottom + 6, (MAP_HEIGHT * 0.35) | 0);
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 1500, columns: [4, MAP_WIDTH - 5], rows: [lowerPart, MAP_HEIGHT - 4] },
+    (x, y) => {
+      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !farFromStart(x, y, 16)) return false;
       foes.push(mkWorm(x * TILE_SIZE + 2, y * TILE_SIZE + 2));
-      break;
+      return true;
     }
-  }
-  // leaping frogs in damp, green places (the bright ones are poisonous)
-  {
-    const nF =
-      biome === 'moss'
-        ? 3 + Math.floor(layer / 3)
-        : biome === 'normal'
-          ? 1 + (layer > 2 ? 1 : 0)
-          : biome === 'shroom'
-            ? 1
-            : 0;
-    let fc = 0;
-    for (let attempt = 0; attempt < 1500 && fc < nF; attempt++) {
-      const x = randomInt(2, MAP_WIDTH - 3),
-        y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
-      if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !farFromStart(x, y, 10)) continue;
+  );
+}
+// Leaping frogs in damp, green places; in moss some are bright and poisonous.
+function spawnFrogs(layer, gen) {
+  const { random, isAirOverFloor, farFromStart, shaftBottom } = gen;
+  const frogCount =
+    biome === 'moss'
+      ? 3 + Math.floor(layer / 3)
+      : biome === 'normal'
+        ? 1 + (layer > 2 ? 1 : 0)
+        : biome === 'shroom'
+          ? 1
+          : 0;
+  placeAtRandomTiles(
+    gen,
+    {
+      count: frogCount,
+      attempts: 1500,
+      columns: [2, MAP_WIDTH - 3],
+      rows: [shaftBottom + 2, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !farFromStart(x, y, 10)) return false;
       foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && random() < 0.4));
-      fc++;
+      return true;
     }
-  }
-  // will-o'-the-wisps in the deep
-  if (layer >= 4) {
-    const nW = 1 + (random() < 0.4 ? 1 : 0);
-    let w = 0;
-    for (let attempt = 0; attempt < 1500 && w < nW; attempt++) {
-      const x = randomInt(3, MAP_WIDTH - 4),
-        y = randomInt(Math.max(shaftBottom + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
+  );
+}
+// One or two will-o'-the-wisps floating in the open, deep in the layer.
+function spawnWisps(gen) {
+  const { random, farFromStart, shaftBottom } = gen;
+  const wispCount = 1 + (random() < 0.4 ? 1 : 0);
+  const lowerPart = Math.max(shaftBottom + 4, (MAP_HEIGHT * 0.35) | 0);
+  placeAtRandomTiles(
+    gen,
+    { count: wispCount, attempts: 1500, columns: [3, MAP_WIDTH - 4], rows: [lowerPart, MAP_HEIGHT - 4] },
+    (x, y) => {
       if (
         grid[tileIndex(x, y)] !== AIR ||
         protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
         !farFromStart(x, y, 14)
       )
-        continue;
+        return false;
       foes.push(mkWisp(x * TILE_SIZE + 4, y * TILE_SIZE + 4));
-      w++;
+      return true;
     }
-  }
+  );
 }
 
 /* ------------------------------------------------ behaviour (each returns how much it adds to the music's tension) */

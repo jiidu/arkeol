@@ -1275,47 +1275,49 @@ function spawnCorruption(layer, gen) {
       }
   }
   const put = (kind, n, extra) => {
-    let c = 0;
-    for (let attempt = 0; attempt < 1500 && c < n; attempt++) {
-      const x = randomInt(2, MAP_WIDTH - 3),
-        y = randomInt(4, MAP_HEIGHT - 3);
-      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-      const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-      if (!s) continue;
-      decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
-      c++;
-    }
+    placeAtRandomTiles(
+      gen,
+      { count: n, attempts: 1500, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+      (x, y) => {
+        if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+        const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+        if (!s) return false;
+        decos.push({ tx: x, ty: y, k: kind, sx: s, sy: 0, v: 0, ...extra });
+        return true;
+      }
+    );
   };
   put('eyes', 4 + Math.round(k * 18));
   put('bigeye', 1 + Math.round(k * 5));
   put('vein', 6 + Math.round(k * 16));
-  let c = 0;
   const nT = Math.round(k * 12) + 1;
-  for (let attempt = 0; attempt < 2000 && c < nT; attempt++) {
-    const x = randomInt(2, MAP_WIDTH - 3),
-      y = randomInt(4, MAP_HEIGHT - 3);
-    if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-    let sx = 0,
-      sy = 0;
-    if (isSolid(x - 1, y)) sx = -1;
-    else if (isSolid(x + 1, y)) sx = 1;
-    else if (isSolid(x, y - 1)) sy = -1;
-    else continue;
-    decos.push({
-      tx: x,
-      ty: y,
-      k: 'tentacle',
-      sx,
-      sy,
-      len: 14 + randomInt(0, 14),
-      ph: Math.random() * 99,
-      reach: 0,
-      cd: randomInt(0, 300),
-      grab: 0,
-      weak: layer < 10,
-    });
-    c++;
-  }
+  placeAtRandomTiles(
+    gen,
+    { count: nT, attempts: 2000, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    (x, y) => {
+      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
+      let sx = 0,
+        sy = 0;
+      if (isSolid(x - 1, y)) sx = -1;
+      else if (isSolid(x + 1, y)) sx = 1;
+      else if (isSolid(x, y - 1)) sy = -1;
+      else return false;
+      decos.push({
+        tx: x,
+        ty: y,
+        k: 'tentacle',
+        sx,
+        sy,
+        len: 14 + randomInt(0, 14),
+        ph: Math.random() * 99,
+        reach: 0,
+        cd: randomInt(0, 300),
+        grab: 0,
+        weak: layer < 10,
+      });
+      return true;
+    }
+  );
 }
 const corruptAt = i => !!(corruptedTiles && corruptedTiles[i]);
 function drawSeep() {

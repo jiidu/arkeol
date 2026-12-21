@@ -89,23 +89,28 @@ const mkMammoth = (x, y) =>
   });
 
 function placeOnFloor(gen, w, h, far, count, mk) {
-  const { randomInt, isAirOverFloor } = gen;
-  let c = 0;
-  for (let attempt = 0; attempt < 2500 && c < count; attempt++) {
-    const x = randomInt(3, MAP_WIDTH - 5),
-      y = randomInt(gen.shaftBottom + 3, MAP_HEIGHT - 3);
-    if (!gen.farFromStart(x, y, far)) continue;
-    let ok = true;
-    const tw = Math.ceil(w / TILE_SIZE),
-      th = Math.ceil(h / TILE_SIZE);
-    for (let yy = y - th + 1; yy <= y && ok; yy++)
-      for (let xx = x; xx < x + tw && ok; xx++)
-        if (grid[tileIndex(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
-    for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-    if (!ok) continue;
-    foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
-    c++;
-  }
+  placeAtRandomTiles(
+    gen,
+    {
+      count: count,
+      attempts: 2500,
+      columns: [3, MAP_WIDTH - 5],
+      rows: [gen.shaftBottom + 3, MAP_HEIGHT - 3],
+    },
+    (x, y) => {
+      if (!gen.farFromStart(x, y, far)) return false;
+      let ok = true;
+      const tw = Math.ceil(w / TILE_SIZE),
+        th = Math.ceil(h / TILE_SIZE);
+      for (let yy = y - th + 1; yy <= y && ok; yy++)
+        for (let xx = x; xx < x + tw && ok; xx++)
+          if (grid[tileIndex(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
+      for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
+      if (!ok) return false;
+      foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
+      return true;
+    }
+  );
 }
 function spawnEraFoes(layer, gen) {
   if (inVoid || !era) return;

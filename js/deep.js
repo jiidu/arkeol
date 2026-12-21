@@ -398,19 +398,21 @@ function spawnDeep(layer, gen) {
   }
   // the dragon sleeps only far below
   if ((debugOptions && debugOptions.dragon) || (layer >= 7 && random() < (layer >= 10 ? 0.45 : 0.28))) {
-    for (let attempt = 0; attempt < 2000; attempt++) {
-      const x = randomInt(4, MAP_WIDTH - 8),
-        y = randomInt(shaftBottom + 4, MAP_HEIGHT - 4);
-      if (!farFromStart(x, y, 18)) continue;
-      let ok = true;
-      for (let yy = y - 3; yy <= y && ok; yy++)
-        for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-          if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
-      for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-      if (!ok) continue;
-      foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
-      break;
-    }
+    placeAtRandomTiles(
+      gen,
+      { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [shaftBottom + 4, MAP_HEIGHT - 4] },
+      (x, y) => {
+        if (!farFromStart(x, y, 18)) return false;
+        let ok = true;
+        for (let yy = y - 3; yy <= y && ok; yy++)
+          for (let xx = x - 1; xx <= x + 3 && ok; xx++)
+            if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
+        for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
+        if (!ok) return false;
+        foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
+        return true;
+      }
+    );
   }
 }
 
