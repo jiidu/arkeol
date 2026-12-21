@@ -454,95 +454,113 @@ Object.assign(sfx, {
     );
   },
 });
+/* The dragon sleeps on the floor, snoring smoke, until it sees or hears the player. Awake, it
+   circles above the player and now and then breathes a fan of five fireballs. */
+const DRAGON_WAKE_SIGHT = 8 * TILE_SIZE;
+const DRAGON_WAKE_HEARING = 5 * TILE_SIZE;
+const DRAGON_FIRE_RANGE = 11 * TILE_SIZE;
+const DRAGON_MAX_SPEED = 1.6;
+// Steps spent drawing breath before the fire comes out.
+const DRAGON_INHALE_STEPS = 48;
+const DRAGON_FIREBALL_SPEED = 4.2;
+// Angle between the fireballs of one breath, in radians.
+const DRAGON_FIRE_SPREAD = 0.16;
+
 function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
   foe.anim++;
-  if (foe.st === 'sleep') {
-    foe.vx = 0;
-    foe.vy = Math.min(foe.vy + 0.3, 6);
-    move(foe);
-    if (foe.hitY) foe.vy = 0;
-    if (frame % 70 === 0)
-      parts.push({
-        x: fcx + foe.face * 14,
-        y: foe.y + 4,
-        vx: 0.1,
-        vy: -0.3,
-        life: 60,
-        max: 60,
-        col: 'rgba(160,160,160,.5)',
-        g: -0.002,
-        sz: 2,
-      });
-    if ((sees && dist < 8 * TILE_SIZE) || heardNoise(fcx, fcy, 5 * TILE_SIZE, SLEEPER_NOISE_STEPS))
-      wakeDragon(foe);
-    return dist < 10 * TILE_SIZE ? 0.2 : 0;
-  }
+  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, fcx, fcy);
   foe.cd--;
-  if (foe.st === 'fly') {
-    if (foe.anim % 420 === 0) foe.side *= -1;
-    const tx = pcx + foe.side * 70,
-      ty = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
-    foe.vx += clamp((tx - fcx) * 0.004, -0.08, 0.08);
-    foe.vy += clamp((ty - fcy) * 0.004, -0.08, 0.08);
-    const distance = Math.hypot(foe.vx, foe.vy);
-    if (distance > 1.6) {
-      foe.vx *= 1.6 / distance;
-      foe.vy *= 1.6 / distance;
-    }
-    foe.face = Math.sign(dx) || foe.face;
-    if (foe.cd <= 0 && sees && dist < 11 * TILE_SIZE) {
-      foe.st = 'breath';
-      foe.t = 48;
-      sfx.inhale();
-    }
-  } else if (foe.st === 'breath') {
-    foe.vx *= 0.9;
-    foe.vy *= 0.9;
-    foe.face = Math.sign(dx) || foe.face;
-    foe.t--;
-    const mx = fcx + foe.face * 17,
-      my = foe.y + 6;
-    if (frame % 3 === 0)
-      parts.push({
-        x: mx,
-        y: my,
-        vx: foe.face * rand(0.2, 0.6),
-        vy: rand(-0.3, 0.1),
-        life: 20,
-        max: 20,
-        col: pickRandom(['#ffb347', '#ff6a1a', '#fff1b0']),
-        g: -0.01,
-        sz: 1,
-      });
-    if (foe.t <= 0) {
-      const angle = Math.atan2(pcy - my, pcx - mx);
-      for (let k = -2; k <= 2; k++) {
-        const a = angle + k * 0.16,
-          s = 4.2;
-        fireballs.push({
-          x: mx - 3,
-          y: my - 3,
-          w: 6,
-          h: 6,
-          vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s,
-          b: 2,
-          life: 120,
-        });
-      }
-      sfx.whoosh();
-      shake = Math.max(shake, 4);
-      foe.st = 'fly';
-      foe.cd = 190 + Math.random() * 60;
-    }
-  }
+  if (foe.st === 'fly') dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy);
+  else if (foe.st === 'breath') dragonBreathe(foe, dx, pcx, pcy, fcx);
   move(foe);
   if (foe.hitX) foe.vx *= -0.5;
   if (foe.hitY) foe.vy *= -0.5;
   if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', fcx);
   return 1;
+}
+function dragonSleep(foe, dist, sees, fcx, fcy) {
+  foe.vx = 0;
+  foe.vy = Math.min(foe.vy + 0.3, 6);
+  move(foe);
+  if (foe.hitY) foe.vy = 0;
+  // a puff of smoke from the nostrils
+  if (frame % 70 === 0)
+    parts.push({
+      x: fcx + foe.face * 14,
+      y: foe.y + 4,
+      vx: 0.1,
+      vy: -0.3,
+      life: 60,
+      max: 60,
+      col: 'rgba(160,160,160,.5)',
+      g: -0.002,
+      sz: 2,
+    });
+  if ((sees && dist < DRAGON_WAKE_SIGHT) || heardNoise(fcx, fcy, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS))
+    wakeDragon(foe);
+  return dist < 10 * TILE_SIZE ? 0.2 : 0;
+}
+// Hovers above and to one side of the player, switching sides now and then, and starts a breath
+// when it is ready and the player is in sight.
+function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
+  if (foe.anim % 420 === 0) foe.side *= -1;
+  const targetX = pcx + foe.side * 70,
+    targetY = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
+  foe.vx += clamp((targetX - fcx) * 0.004, -0.08, 0.08);
+  foe.vy += clamp((targetY - fcy) * 0.004, -0.08, 0.08);
+  const speed = Math.hypot(foe.vx, foe.vy);
+  if (speed > DRAGON_MAX_SPEED) {
+    foe.vx *= DRAGON_MAX_SPEED / speed;
+    foe.vy *= DRAGON_MAX_SPEED / speed;
+  }
+  foe.face = Math.sign(dx) || foe.face;
+  if (foe.cd <= 0 && sees && dist < DRAGON_FIRE_RANGE) {
+    foe.st = 'breath';
+    foe.t = DRAGON_INHALE_STEPS;
+    sfx.inhale();
+  }
+}
+// Slows down with sparks at the mouth, then breathes five fireballs at the player.
+function dragonBreathe(foe, dx, pcx, pcy, fcx) {
+  foe.vx *= 0.9;
+  foe.vy *= 0.9;
+  foe.face = Math.sign(dx) || foe.face;
+  foe.t--;
+  const mouthX = fcx + foe.face * 17,
+    mouthY = foe.y + 6;
+  if (frame % 3 === 0)
+    parts.push({
+      x: mouthX,
+      y: mouthY,
+      vx: foe.face * rand(0.2, 0.6),
+      vy: rand(-0.3, 0.1),
+      life: 20,
+      max: 20,
+      col: pickRandom(['#ffb347', '#ff6a1a', '#fff1b0']),
+      g: -0.01,
+      sz: 1,
+    });
+  if (foe.t > 0) return;
+  const aim = Math.atan2(pcy - mouthY, pcx - mouthX);
+  for (let k = -2; k <= 2; k++) {
+    const angle = aim + k * DRAGON_FIRE_SPREAD;
+    fireballs.push({
+      x: mouthX - 3,
+      y: mouthY - 3,
+      w: 6,
+      h: 6,
+      vx: Math.cos(angle) * DRAGON_FIREBALL_SPEED,
+      vy: Math.sin(angle) * DRAGON_FIREBALL_SPEED,
+      b: 2,
+      life: 120,
+    });
+  }
+  sfx.whoosh();
+  shake = Math.max(shake, 4);
+  foe.st = 'fly';
+  foe.cd = 190 + Math.random() * 60;
 }
 function wakeDragon(foe) {
   if (foe.st !== 'sleep') return;
