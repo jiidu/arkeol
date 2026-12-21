@@ -456,7 +456,6 @@ const DEMON_FIRE = {
     p.wcd = WEAPONS.scythe.cd;
     p.scy = 14;
     sfx.scythe();
-    const bx = p.face > 0 ? p.x + p.w - 4 : p.x - 30;
     hitStuff({ x: p.face > 0 ? p.x + p.w - 4 : p.x - 38, y: p.y - 12, w: 42, h: p.h + 16 }, 6, cx, 'whip');
     startMelee(p.face, 40, 6, 'whip');
     for (let k = 0; k < 10; k++)

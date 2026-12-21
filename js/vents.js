@@ -116,7 +116,6 @@ function updateVents() {
         }
       }
     } else {
-      const k = deco.t / (deco.strong ? 46 : 70);
       for (let i = 0; i < (deco.strong ? 4 : 2); i++) {
         const sp = (deco.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
         parts.push({

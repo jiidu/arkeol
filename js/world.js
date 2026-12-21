@@ -1686,9 +1686,6 @@ function buildLevel() {
   cam.y = player.y - viewHeight / 2;
   clampCam();
   if (shop) shop.stock = makeStock();
-  const sp = foes.filter(foe => foe.type === 'spider').length,
-    wo = foes.filter(foe => foe.type === 'wolf').length;
-  const mu = foes.filter(foe => foe.type === 'mummy').length;
   levelTime = 0;
   nextAmbient = frame + 400;
   showToast(

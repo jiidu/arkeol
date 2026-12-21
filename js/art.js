@@ -612,7 +612,6 @@ const ICON = {};
     p(6, 11, 2, 2, '#c99a2a');
     p(9, 11, 2, 2, '#3c6a34');
   });
-  const matIcon = (c, shape) => pixIcon(p => shape(p, c));
   ICON.m_fiber = pixIcon(p => {
     for (let i = 0; i < 4; i++) {
       p(4 + i * 2, 3 + i, 1, 10 - i, '#5f8a40');

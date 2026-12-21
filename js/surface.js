@@ -441,15 +441,14 @@ function updateSurface() {
   if (frame % 20 === 0) setWeatherAudio();
 }
 function skyLabel() {
-  const o = skyNow(),
-    tod =
-      skyState.hour < 5.5 || skyState.hour >= 21
-        ? 'night'
-        : skyState.hour < 9
-          ? 'morning'
-          : skyState.hour < 17
-            ? 'day'
-            : 'evening';
+  const tod =
+    skyState.hour < 5.5 || skyState.hour >= 21
+      ? 'night'
+      : skyState.hour < 9
+        ? 'morning'
+        : skyState.hour < 17
+          ? 'day'
+          : 'evening';
   const S = t('sky_' + skyState.season),
     Td = t('tod_' + tod),
     name = LANG === 'fi' ? S + (S.slice(-1) === Td[0] ? '-' : '') + Td : S + ' ' + Td;
