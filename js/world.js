@@ -806,94 +806,100 @@ function placeWaterBasins(gen) {
   Object.assign(gen, { basins });
 }
 // The friendly people who live on this layer.
+// People who live underground: who comes depends on the layer and luck, and each gets a quiet spot
+// away from the others, the start and the exit.
 function placeDwellers(gen) {
-  const { layer, random, randomInt, shaftBottom, exitX, exitY, protectRect, farFromStart, basins } = gen;
-  // underground dwellers
-  const want = [];
-  if (inVoid) {
-  } else if (debugOptions && debugOptions.people) {
-    want.push('soldier', 'traveler', 'alien', 'hippie');
-  } else if (layer === 1) {
-    if (random() < 0.5) want.push('coffee');
-  } else {
-    if (random() < 0.4) want.push(random() < 0.35 ? 'hippie' : 'stoic');
-    if (layer >= 3 && random() < 0.16) want.push('soldier');
-    if (random() < 0.16) want.push('traveler');
-    if (
-      basins.length &&
-      (biome === 'normal' || biome === 'moss' || biome === 'desert') &&
-      !want.includes('fisher') &&
-      random() < 0.4
-    )
-      want.push('fisher');
-    if (layer >= 4 && random() < 0.11) want.push('alien');
-    const pool = DWELLER_TYPES.filter(
-      q => q !== 'fisher' || ((biome === 'normal' || biome === 'moss' || biome === 'desert') && basins.length)
-    );
-    if (random() < 0.45) {
-      want.push(pool[randomInt(0, pool.length - 1)]);
-      if (random() < 0.12) {
-        const p2 = pool.filter(q => q !== want[0]);
-        want.push(p2[randomInt(0, p2.length - 1)]);
-      }
-    }
-  }
-  for (const type of want) {
+  for (const type of chooseDwellers(gen)) {
     placeAtRandomTiles(
       gen,
-      { count: 1, attempts: 900, columns: [3, MAP_WIDTH - 4], rows: [shaftBottom, MAP_HEIGHT - 3] },
+      { count: 1, attempts: 900, columns: [3, MAP_WIDTH - 4], rows: [gen.shaftBottom, MAP_HEIGHT - 3] },
       (x, y) => {
-        if (npcs.some(npc => Math.abs(npc.x / TILE_SIZE - x) < 8 && Math.abs(npc.y / TILE_SIZE - y) < 6))
-          return false;
-        let ok = true;
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dy = -1; dy <= 0; dy++) {
-            const i = tileIndex(x + dx, y + dy);
-            if (grid[i] !== AIR || protectedTiles[i]) ok = false;
-          }
-          if (!IS_SOLID[tileAt(x + dx, y + 1)] && type !== 'fisher') ok = false;
-        }
-        if (
-          !ok ||
-          !isSolid(x, y + 1) ||
-          !farFromStart(x, y, layer === 1 ? 5 : 9) ||
-          Math.hypot(x - exitX, y - exitY) < 4
-        )
-          return false;
-        let face = random() < 0.5 ? -1 : 1,
-          wx = 0,
-          wy = 0;
+        if (!isGoodDwellerSpot(gen, x, y, type)) return false;
+        let face = gen.random() < 0.5 ? -1 : 1,
+          waterX = 0,
+          waterY = 0;
         if (type === 'fisher') {
-          let found = false;
-          for (const s of [-1, 1])
-            for (let k = 1; k <= 2 && !found; k++)
-              if (isWater(x + s * k, y + 1) || isWater(x + s * k, y)) {
-                face = s;
-                found = true;
-                let yy = isWater(x + s * k, y) ? y : y + 1;
-                while (isWater(x + s * k, yy - 1)) yy--;
-                wx = (x + s * k) * TILE_SIZE + 8;
-                wy = yy * TILE_SIZE + 3;
-              }
-          if (!found) return false;
+          const water = findFishingWater(x, y);
+          if (!water) return false;
+          ({ face, waterX, waterY } = water);
         } else if (!isSolid(x + face, y + 1)) return false;
         npcs.push({
           type,
-          name: NPC_TYPES[type].names[randomInt(0, 2)],
+          name: NPC_TYPES[type].names[gen.randomInt(0, 2)],
           x: x * TILE_SIZE + 8,
           y: (y + 1) * TILE_SIZE,
           face,
           gift: false,
           li: 0,
-          anim: random() * 99,
-          wx,
-          wy,
+          anim: gen.random() * 99,
+          wx: waterX,
+          wy: waterY,
         });
-        protectRect(x - 2, y - 2, x + 2, y + 1);
+        gen.protectRect(x - 2, y - 2, x + 2, y + 1);
         return true;
       }
     );
   }
+}
+// The kinds of dweller this layer gets, in the order they are placed.
+function chooseDwellers({ layer, random, randomInt, basins }) {
+  if (inVoid) return [];
+  if (debugOptions && debugOptions.people) return ['soldier', 'traveler', 'alien', 'hippie'];
+  const dwellers = [];
+  if (layer === 1) {
+    if (random() < 0.5) dwellers.push('coffee');
+    return dwellers;
+  }
+  // a fisher needs a pond, in a biome where fish live
+  const fisherFits = basins.length && (biome === 'normal' || biome === 'moss' || biome === 'desert');
+  if (random() < 0.4) dwellers.push(random() < 0.35 ? 'hippie' : 'stoic');
+  if (layer >= 3 && random() < 0.16) dwellers.push('soldier');
+  if (random() < 0.16) dwellers.push('traveler');
+  if (fisherFits && random() < 0.4) dwellers.push('fisher');
+  if (layer >= 4 && random() < 0.11) dwellers.push('alien');
+  // sometimes one or two more, of any kind that fits
+  const pool = DWELLER_TYPES.filter(type => type !== 'fisher' || fisherFits);
+  if (random() < 0.45) {
+    dwellers.push(pool[randomInt(0, pool.length - 1)]);
+    if (random() < 0.12) {
+      const others = pool.filter(type => type !== dwellers[0]);
+      dwellers.push(others[randomInt(0, others.length - 1)]);
+    }
+  }
+  return dwellers;
+}
+// Open, unprotected air three tiles wide and two high on solid floor (a fisher may stand at the
+// water's edge), not near another person, the start or the exit.
+function isGoodDwellerSpot({ layer, exitX, exitY, farFromStart }, x, y, type) {
+  if (npcs.some(npc => Math.abs(npc.x / TILE_SIZE - x) < 8 && Math.abs(npc.y / TILE_SIZE - y) < 6))
+    return false;
+  let ok = true;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 0; dy++) {
+      const i = tileIndex(x + dx, y + dy);
+      if (grid[i] !== AIR || protectedTiles[i]) ok = false;
+    }
+    if (!IS_SOLID[tileAt(x + dx, y + 1)] && type !== 'fisher') ok = false;
+  }
+  return (
+    ok &&
+    isSolid(x, y + 1) &&
+    farFromStart(x, y, layer === 1 ? 5 : 9) &&
+    Math.hypot(x - exitX, y - exitY) >= 4
+  );
+}
+// Water one or two tiles to the left (checked first) or right of a fisher at (x, y): the way to
+// face and the point on the surface where the line goes in, or null if there is none.
+function findFishingWater(x, y) {
+  for (const side of [-1, 1])
+    for (let distance = 1; distance <= 2; distance++) {
+      const waterColumn = x + side * distance;
+      if (!isWater(waterColumn, y + 1) && !isWater(waterColumn, y)) continue;
+      let surfaceRow = isWater(waterColumn, y) ? y : y + 1;
+      while (isWater(waterColumn, surfaceRow - 1)) surfaceRow--;
+      return { face: side, waterX: waterColumn * TILE_SIZE + 8, waterY: surfaceRow * TILE_SIZE + 3 };
+    }
+  return null;
 }
 // Pressure plates linked to arrow traps in the walls.
 function placeArrowTraps(gen) {
