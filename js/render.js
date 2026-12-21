@@ -820,11 +820,8 @@ function drawCampfire(x, y, tx) {
       sz: 2,
     });
 }
-function drawDeco(d) {
-  if (drawDeepDeco(d) || drawShamanDeco(d) || drawVoidDeco(d) || drawFolkDeco(d)) return;
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
+// Stalactites, roots, mushrooms, sprouts, bones and crystals. Returns false for kinds it does not draw.
+function drawCaveGrowthDeco(d, x, y, v) {
   switch (d.k) {
     case 'stal': {
       ctx.fillStyle = biome === 'cold' ? '#bfe4fa' : '#6a6c77';
@@ -928,213 +925,34 @@ function drawDeco(d) {
       }
       break;
     }
-    case 'beam': {
-      const hh = (v || 2) * TILE_SIZE,
-        yb = y + TILE_SIZE - hh;
-      fillRect(x + 2, yb, 3, hh, '#6b4426');
-      fillRect(x + 3, yb, 1, hh, '#8a5a32');
-      fillRect(x + 2 * TILE_SIZE + 11, yb, 3, hh, '#6b4426');
-      fillRect(x + 2 * TILE_SIZE + 12, yb, 1, hh, '#8a5a32');
-      fillRect(x, yb, 3 * TILE_SIZE, 3, '#5a3a20');
-      fillRect(x, yb, 3 * TILE_SIZE, 1, '#8a5a32');
-      fillRect(x + 3, yb + 1, 1, 1, '#b0b4bc');
-      fillRect(x + 3 * TILE_SIZE - 4, yb + 1, 1, 1, '#b0b4bc');
-      ctx.strokeStyle = '#4a3020';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 5, yb + 3);
-      ctx.lineTo(x + 12, yb + 10);
-      ctx.moveTo(x + 3 * TILE_SIZE - 5, yb + 3);
-      ctx.lineTo(x + 3 * TILE_SIZE - 12, yb + 10);
-      ctx.stroke();
-      break;
-    }
-    case 'oldpick': {
-      ctx.strokeStyle = '#6b4426';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x + 5, y + 16);
-      ctx.lineTo(x + 11, y + 6);
-      ctx.stroke();
-      fillRect(x + 7, y + 4, 8, 2, '#7a7c84');
-      fillRect(x + 6, y + 5, 2, 2, '#5a5c64');
-      fillRect(x + 14, y + 5, 1, 2, '#5a5c64');
-      break;
-    }
-    case 'bedroll': {
-      fillRect(x + 1, y + 11, 14, 5, '#4a5a34');
-      fillRect(x + 1, y + 12, 14, 1, '#a3261c');
-      fillRect(x + 1, y + 14, 14, 1, '#a3261c');
-      fillRect(x + 1, y + 11, 2, 5, '#3a4628');
-      fillRect(x + 13, y + 11, 2, 5, '#3a4628');
-      break;
-    }
-    case 'tripod': {
-      ctx.strokeStyle = '#8a6a40';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 8, y + 5);
-      ctx.lineTo(x + 3, y + 16);
-      ctx.moveTo(x + 8, y + 5);
-      ctx.lineTo(x + 13, y + 16);
-      ctx.moveTo(x + 8, y + 5);
-      ctx.lineTo(x + 8, y + 16);
-      ctx.stroke();
-      fillRect(x + 5, y + 2, 6, 3, '#c9a043');
-      fillRect(x + 10, y + 3, 2, 1, '#3a3236');
-      break;
-    }
-    case 'oldlamp': {
-      fillRect(x + 5, y + 9, 6, 7, v ? '#ffcf7a' : '#3a3a40');
-      fillRect(x + 5, y + 8, 6, 1, '#2a2a30');
-      fillRect(x + 7, y + 6, 2, 2, '#2a2a30');
-      fillRect(x + 5, y + 15, 6, 1, '#2a2a30');
-      fillRect(x + 5, y + 9, 1, 6, '#2a2a30');
-      fillRect(x + 10, y + 9, 1, 6, '#2a2a30');
-      break;
-    }
-    case 'flag': {
-      fillRect(x + 7, y + 3, 1, 13, '#c4b090');
-      fillRect(x + 8, y + 3, 5, 3, '#e2483d');
-      fillRect(x + 8, y + 4, 5, 1, '#efe8dc');
-      break;
-    }
-    case 'cavepaint': {
-      ctx.globalAlpha = 0.5;
-      const C = v & 1 ? '#a83a1e' : '#8a4a1e';
-      if (v % 3 === 0) {
-        fillRect(x + 2, y + 6, 9, 4, C);
-        fillRect(x + 10, y + 4, 3, 3, C);
-        fillRect(x + 12, y + 2, 1, 2, C);
-        fillRect(x + 13, y + 1, 2, 1, C);
-        fillRect(x + 3, y + 10, 1, 4, C);
-        fillRect(x + 9, y + 10, 1, 4, C);
-        fillRect(x + 1, y + 6, 1, 2, C);
-      } else if (v % 3 === 1) {
-        for (let i = 0; i < 3; i++) {
-          const hx = x + 2 + i * 5;
-          fillRect(hx, y + 3, 1, 4, C);
-          fillRect(hx - 1, y + 5, 3, 1, C);
-          fillRect(hx - 1, y + 7, 1, 3, C);
-          fillRect(hx + 1, y + 7, 1, 3, C);
-          fillRect(hx, y + 1, 1, 1, C);
+    case 'crys': {
+      const up = d.sy < 0;
+      ctx.fillStyle = ['#b48cff', '#7fe8ff', '#ff8cc8', '#b48cff'][v];
+      for (let i = 0; i < 3; i++) {
+        const cx = x + 4 + i * 4,
+          h = 4 + ((i + v) % 3) * 2;
+        ctx.beginPath();
+        if (up) {
+          ctx.moveTo(cx - 1.5, y);
+          ctx.lineTo(cx + 1.5, y);
+          ctx.lineTo(cx, y + h);
+        } else {
+          ctx.moveTo(cx - 1.5, y + 16);
+          ctx.lineTo(cx + 1.5, y + 16);
+          ctx.lineTo(cx, y + 16 - h);
         }
-        fillRect(x + 1, y + 12, 14, 1, C);
-        fillRect(x + 3, y + 13, 10, 1, C);
-      } else {
-        fillRect(x + 4, y + 4, 6, 6, C);
-        fillRect(x + 5, y + 3, 1, 1, C);
-        fillRect(x + 7, y + 2, 1, 2, C);
-        fillRect(x + 9, y + 3, 1, 1, C);
-        fillRect(x + 3, y + 5, 1, 1, C);
-        for (let i = 0; i < 3; i++) fillRect(x + 11, y + 3 + i * 3, 3, 1, C);
+        ctx.fill();
       }
-      ctx.globalAlpha = 1;
       break;
     }
-    case 'campchair': {
-      fillRect(x + 3, y + 9, 10, 2, '#3a5a7a');
-      fillRect(x + 11, y + 3, 2, 8, '#3a5a7a');
-      fillRect(x + 3, y + 9, 10, 1, '#4a6a8a');
-      ctx.strokeStyle = '#8f99a3';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 4, y + 11);
-      ctx.lineTo(x + 12, y + 16);
-      ctx.moveTo(x + 12, y + 11);
-      ctx.lineTo(x + 4, y + 16);
-      ctx.moveTo(x + 13, y + 3);
-      ctx.lineTo(x + 12, y + 11);
-      ctx.stroke();
-      break;
-    }
-    case 'kettle': {
-      const bx = x + 8;
-      ctx.strokeStyle = '#4a3220';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(bx - 6, y + 16);
-      ctx.lineTo(bx, y - 1);
-      ctx.lineTo(bx + 6, y + 16);
-      ctx.stroke();
-      fillRect(bx, y - 1, 1, 3, '#3a3236');
-      fillRect(bx - 2, y + 2, 5, 4, '#8f99a3');
-      fillRect(bx - 2, y + 2, 5, 1, '#6a6c77');
-      fillRect(bx - 2, y + 3, 1, 3, '#b0b8c0');
-      if (frame % 12 === 0)
-        parts.push({
-          x: bx,
-          y: y + 1,
-          vx: windAt(d.tx) * 0.1,
-          vy: -0.3,
-          life: 45,
-          max: 45,
-          col: 'rgba(230,230,230,.4)',
-          g: -0.002,
-          sz: 1,
-        });
-      break;
-    }
-    case 'mark': {
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = '#e8e2d0';
-      if (v === 0) {
-        fillRect(x + 3, y + 8, 9, 1, '#e8e2d0');
-        fillRect(x + 10, y + 6, 1, 5, '#e8e2d0');
-        fillRect(x + 11, y + 7, 1, 3, '#e8e2d0');
-      } else if (v === 1) {
-        fillRect(x + 7, y + 3, 1, 9, '#e8e2d0');
-        fillRect(x + 5, y + 9, 5, 1, '#e8e2d0');
-        fillRect(x + 6, y + 10, 3, 1, '#e8e2d0');
-      } else if (v === 2) {
-        const MK = [
-            'E.V.|09',
-            'J.H.|06',
-            'N.F.|CAIRO',
-            'A.T.|ICI AUSSI',
-            'T.M.|HARARE',
-            'I.Q.|11',
-            'Z.M.|LAMU',
-            'B.G.|3 NOTES',
-            'K.|TITAN?',
-            'Z.B.|120 m',
-            'I.S.|4112',
-            'M.D.|ICI',
-            'A.L.F.|07',
-            'R.O.|ÄRA',
-            'E.L.|08',
-            'H-P.K.|HIER',
-            'K.T.|7',
-            'A.N.|09',
-            'LINDQ.|9',
-            'J+E|',
-            'SOS|',
-            'E.V.|→ 3',
-            'I.S.|NED',
-            'M.D.|NON',
-            'A.L.F.|NÃO',
-            'H-P.K.|NEIN',
-            'R.O.|TAGASI',
-          ],
-          mk = MK[hash(d.tx * 3, d.ty * 7) % MK.length].split('|');
-        ctx.font = '5px "Pixelify Sans", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(mk[0], x + 8, y + 7);
-        if (mk[1]) ctx.fillText(mk[1], x + 8, y + 13);
-        ctx.textAlign = 'left';
-      } else if (v === 3) {
-        for (let k = 0; k < 4; k++) fillRect(x + 3 + k * 2, y + 5, 1, 6, '#e8e2d0');
-        fillRect(x + 2, y + 8, 10, 1, '#e8e2d0');
-      } else {
-        fillRect(x + 4, y + 4, 1, 1, '#e8e2d0');
-        for (let k = 0; k < 6; k++) {
-          fillRect(x + 4 + k, y + 4 + k, 1, 1, '#e8e2d0');
-          fillRect(x + 10 - k, y + 4 + k, 1, 1, '#e8e2d0');
-        }
-      }
-      ctx.globalAlpha = 1;
-      break;
-    }
+    default:
+      return false;
+  }
+  return true;
+}
+// Vines, big mushrooms, glow-worms, ferns, glowing flowers, moss and grass. Returns false for kinds it does not draw.
+function drawPlantDeco(d, x, y, v) {
+  switch (d.k) {
     case 'vine': {
       for (let k = 0; k < v; k++) {
         const yy = y + k * TILE_SIZE;
@@ -1307,26 +1125,186 @@ function drawDeco(d) {
         fillRect(x + side + (d.sx > 0 ? -2 : 2), y + 6, 1, 1, '#d8ff9a');
       break;
     }
-    case 'crys': {
-      const up = d.sy < 0;
-      ctx.fillStyle = ['#b48cff', '#7fe8ff', '#ff8cc8', '#b48cff'][v];
-      for (let i = 0; i < 3; i++) {
-        const cx = x + 4 + i * 4,
-          h = 4 + ((i + v) % 3) * 2;
-        ctx.beginPath();
-        if (up) {
-          ctx.moveTo(cx - 1.5, y);
-          ctx.lineTo(cx + 1.5, y);
-          ctx.lineTo(cx, y + h);
-        } else {
-          ctx.moveTo(cx - 1.5, y + 16);
-          ctx.lineTo(cx + 1.5, y + 16);
-          ctx.lineTo(cx, y + 16 - h);
-        }
-        ctx.fill();
-      }
+    default:
+      return false;
+  }
+  return true;
+}
+// What earlier expeditions left: beams, tools, bedrolls, lamps, flags, marks and cave paintings. Returns false for kinds it does not draw.
+function drawExpeditionDeco(d, x, y, v) {
+  switch (d.k) {
+    case 'beam': {
+      const hh = (v || 2) * TILE_SIZE,
+        yb = y + TILE_SIZE - hh;
+      fillRect(x + 2, yb, 3, hh, '#6b4426');
+      fillRect(x + 3, yb, 1, hh, '#8a5a32');
+      fillRect(x + 2 * TILE_SIZE + 11, yb, 3, hh, '#6b4426');
+      fillRect(x + 2 * TILE_SIZE + 12, yb, 1, hh, '#8a5a32');
+      fillRect(x, yb, 3 * TILE_SIZE, 3, '#5a3a20');
+      fillRect(x, yb, 3 * TILE_SIZE, 1, '#8a5a32');
+      fillRect(x + 3, yb + 1, 1, 1, '#b0b4bc');
+      fillRect(x + 3 * TILE_SIZE - 4, yb + 1, 1, 1, '#b0b4bc');
+      ctx.strokeStyle = '#4a3020';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, yb + 3);
+      ctx.lineTo(x + 12, yb + 10);
+      ctx.moveTo(x + 3 * TILE_SIZE - 5, yb + 3);
+      ctx.lineTo(x + 3 * TILE_SIZE - 12, yb + 10);
+      ctx.stroke();
       break;
     }
+    case 'oldpick': {
+      ctx.strokeStyle = '#6b4426';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y + 16);
+      ctx.lineTo(x + 11, y + 6);
+      ctx.stroke();
+      fillRect(x + 7, y + 4, 8, 2, '#7a7c84');
+      fillRect(x + 6, y + 5, 2, 2, '#5a5c64');
+      fillRect(x + 14, y + 5, 1, 2, '#5a5c64');
+      break;
+    }
+    case 'bedroll': {
+      fillRect(x + 1, y + 11, 14, 5, '#4a5a34');
+      fillRect(x + 1, y + 12, 14, 1, '#a3261c');
+      fillRect(x + 1, y + 14, 14, 1, '#a3261c');
+      fillRect(x + 1, y + 11, 2, 5, '#3a4628');
+      fillRect(x + 13, y + 11, 2, 5, '#3a4628');
+      break;
+    }
+    case 'tripod': {
+      ctx.strokeStyle = '#8a6a40';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y + 5);
+      ctx.lineTo(x + 3, y + 16);
+      ctx.moveTo(x + 8, y + 5);
+      ctx.lineTo(x + 13, y + 16);
+      ctx.moveTo(x + 8, y + 5);
+      ctx.lineTo(x + 8, y + 16);
+      ctx.stroke();
+      fillRect(x + 5, y + 2, 6, 3, '#c9a043');
+      fillRect(x + 10, y + 3, 2, 1, '#3a3236');
+      break;
+    }
+    case 'oldlamp': {
+      fillRect(x + 5, y + 9, 6, 7, v ? '#ffcf7a' : '#3a3a40');
+      fillRect(x + 5, y + 8, 6, 1, '#2a2a30');
+      fillRect(x + 7, y + 6, 2, 2, '#2a2a30');
+      fillRect(x + 5, y + 15, 6, 1, '#2a2a30');
+      fillRect(x + 5, y + 9, 1, 6, '#2a2a30');
+      fillRect(x + 10, y + 9, 1, 6, '#2a2a30');
+      break;
+    }
+    case 'flag': {
+      fillRect(x + 7, y + 3, 1, 13, '#c4b090');
+      fillRect(x + 8, y + 3, 5, 3, '#e2483d');
+      fillRect(x + 8, y + 4, 5, 1, '#efe8dc');
+      break;
+    }
+    case 'cavepaint': {
+      ctx.globalAlpha = 0.5;
+      const C = v & 1 ? '#a83a1e' : '#8a4a1e';
+      if (v % 3 === 0) {
+        fillRect(x + 2, y + 6, 9, 4, C);
+        fillRect(x + 10, y + 4, 3, 3, C);
+        fillRect(x + 12, y + 2, 1, 2, C);
+        fillRect(x + 13, y + 1, 2, 1, C);
+        fillRect(x + 3, y + 10, 1, 4, C);
+        fillRect(x + 9, y + 10, 1, 4, C);
+        fillRect(x + 1, y + 6, 1, 2, C);
+      } else if (v % 3 === 1) {
+        for (let i = 0; i < 3; i++) {
+          const hx = x + 2 + i * 5;
+          fillRect(hx, y + 3, 1, 4, C);
+          fillRect(hx - 1, y + 5, 3, 1, C);
+          fillRect(hx - 1, y + 7, 1, 3, C);
+          fillRect(hx + 1, y + 7, 1, 3, C);
+          fillRect(hx, y + 1, 1, 1, C);
+        }
+        fillRect(x + 1, y + 12, 14, 1, C);
+        fillRect(x + 3, y + 13, 10, 1, C);
+      } else {
+        fillRect(x + 4, y + 4, 6, 6, C);
+        fillRect(x + 5, y + 3, 1, 1, C);
+        fillRect(x + 7, y + 2, 1, 2, C);
+        fillRect(x + 9, y + 3, 1, 1, C);
+        fillRect(x + 3, y + 5, 1, 1, C);
+        for (let i = 0; i < 3; i++) fillRect(x + 11, y + 3 + i * 3, 3, 1, C);
+      }
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case 'mark': {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#e8e2d0';
+      if (v === 0) {
+        fillRect(x + 3, y + 8, 9, 1, '#e8e2d0');
+        fillRect(x + 10, y + 6, 1, 5, '#e8e2d0');
+        fillRect(x + 11, y + 7, 1, 3, '#e8e2d0');
+      } else if (v === 1) {
+        fillRect(x + 7, y + 3, 1, 9, '#e8e2d0');
+        fillRect(x + 5, y + 9, 5, 1, '#e8e2d0');
+        fillRect(x + 6, y + 10, 3, 1, '#e8e2d0');
+      } else if (v === 2) {
+        const MK = [
+            'E.V.|09',
+            'J.H.|06',
+            'N.F.|CAIRO',
+            'A.T.|ICI AUSSI',
+            'T.M.|HARARE',
+            'I.Q.|11',
+            'Z.M.|LAMU',
+            'B.G.|3 NOTES',
+            'K.|TITAN?',
+            'Z.B.|120 m',
+            'I.S.|4112',
+            'M.D.|ICI',
+            'A.L.F.|07',
+            'R.O.|ÄRA',
+            'E.L.|08',
+            'H-P.K.|HIER',
+            'K.T.|7',
+            'A.N.|09',
+            'LINDQ.|9',
+            'J+E|',
+            'SOS|',
+            'E.V.|→ 3',
+            'I.S.|NED',
+            'M.D.|NON',
+            'A.L.F.|NÃO',
+            'H-P.K.|NEIN',
+            'R.O.|TAGASI',
+          ],
+          mk = MK[hash(d.tx * 3, d.ty * 7) % MK.length].split('|');
+        ctx.font = '5px "Pixelify Sans", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(mk[0], x + 8, y + 7);
+        if (mk[1]) ctx.fillText(mk[1], x + 8, y + 13);
+        ctx.textAlign = 'left';
+      } else if (v === 3) {
+        for (let k = 0; k < 4; k++) fillRect(x + 3 + k * 2, y + 5, 1, 6, '#e8e2d0');
+        fillRect(x + 2, y + 8, 10, 1, '#e8e2d0');
+      } else {
+        fillRect(x + 4, y + 4, 1, 1, '#e8e2d0');
+        for (let k = 0; k < 6; k++) {
+          fillRect(x + 4 + k, y + 4 + k, 1, 1, '#e8e2d0');
+          fillRect(x + 10 - k, y + 4 + k, 1, 1, '#e8e2d0');
+        }
+      }
+      ctx.globalAlpha = 1;
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}
+// Torches, lanterns and candles. Returns false for kinds it does not draw.
+function drawLightDeco(d, x, y, v) {
+  switch (d.k) {
     case 'ftorch': {
       fillRect(x + 7, y + 6, 2, 10, '#5a3a20');
       fillRect(x + 6, y + 15, 4, 1, '#3a2614');
@@ -1376,6 +1354,24 @@ function drawDeco(d) {
       fillRect(x + 5, y + 11, 5, 1, '#3a3236');
       break;
     }
+    case 'candle': {
+      const f = Math.sin(frame * 0.25 + d.tx * 3);
+      fillRect(x + 6, y + 10, 3, 6, '#d8d0b8');
+      fillRect(x + 5, y + 15, 5, 1, '#8a7a5a');
+      fillRect(x + 7, y + 9, 1, 1, '#2a1e16');
+      fillRect(x + 6 + (f > 0.6 ? 1 : 0), y + 6, 2, 3, '#ffb347');
+      fillRect(x + 7, y + 5 + (f > 0 ? 1 : 0), 1, 2, '#fff1b0');
+      fillRect(x + 9, y + 12, 1, 3, '#e8e0c8');
+      break;
+    }
+    default:
+      return false;
+  }
+  return true;
+}
+// Furnishing of special rooms: banners, jars, terminals, levers, coffins, webs, junk and murals. Returns false for kinds it does not draw.
+function drawRoomDeco(d, x, y, v) {
+  switch (d.k) {
     case 'banner': {
       for (let i = -2; i <= 2; i++) {
         fillRect(x + i * 16 + 2, y, 12, 10, i % 2 ? '#3d5fb8' : '#c0392b');
@@ -1418,16 +1414,6 @@ function drawDeco(d) {
     }
     case 'wbutton': {
       drawWButton(d);
-      break;
-    }
-    case 'candle': {
-      const f = Math.sin(frame * 0.25 + d.tx * 3);
-      fillRect(x + 6, y + 10, 3, 6, '#d8d0b8');
-      fillRect(x + 5, y + 15, 5, 1, '#8a7a5a');
-      fillRect(x + 7, y + 9, 1, 1, '#2a1e16');
-      fillRect(x + 6 + (f > 0.6 ? 1 : 0), y + 6, 2, 3, '#ffb347');
-      fillRect(x + 7, y + 5 + (f > 0 ? 1 : 0), 1, 2, '#fff1b0');
-      fillRect(x + 9, y + 12, 1, 3, '#e8e0c8');
       break;
     }
     case 'sarcoph': {
@@ -1566,6 +1552,57 @@ function drawDeco(d) {
       ctx.globalAlpha = 1;
       break;
     }
+    default:
+      return false;
+  }
+  return true;
+}
+// The surface camp: chair, kettle, trees, campfire, tent and derrick. Returns false for kinds it does not draw.
+function drawCampDeco(d, x, y, v) {
+  switch (d.k) {
+    case 'campchair': {
+      fillRect(x + 3, y + 9, 10, 2, '#3a5a7a');
+      fillRect(x + 11, y + 3, 2, 8, '#3a5a7a');
+      fillRect(x + 3, y + 9, 10, 1, '#4a6a8a');
+      ctx.strokeStyle = '#8f99a3';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 11);
+      ctx.lineTo(x + 12, y + 16);
+      ctx.moveTo(x + 12, y + 11);
+      ctx.lineTo(x + 4, y + 16);
+      ctx.moveTo(x + 13, y + 3);
+      ctx.lineTo(x + 12, y + 11);
+      ctx.stroke();
+      break;
+    }
+    case 'kettle': {
+      const bx = x + 8;
+      ctx.strokeStyle = '#4a3220';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, y + 16);
+      ctx.lineTo(bx, y - 1);
+      ctx.lineTo(bx + 6, y + 16);
+      ctx.stroke();
+      fillRect(bx, y - 1, 1, 3, '#3a3236');
+      fillRect(bx - 2, y + 2, 5, 4, '#8f99a3');
+      fillRect(bx - 2, y + 2, 5, 1, '#6a6c77');
+      fillRect(bx - 2, y + 3, 1, 3, '#b0b8c0');
+      if (frame % 12 === 0)
+        parts.push({
+          x: bx,
+          y: y + 1,
+          vx: windAt(d.tx) * 0.1,
+          vy: -0.3,
+          life: 45,
+          max: 45,
+          col: 'rgba(230,230,230,.4)',
+          g: -0.002,
+          sz: 1,
+        });
+      break;
+    }
     case 'tree': {
       drawTree(x, y, v, d.tx);
       break;
@@ -1627,7 +1664,26 @@ function drawDeco(d) {
       fillRect(x + 13, y + 8, 7, 1, '#8a5a32');
       break;
     }
+    default:
+      return false;
   }
+  return true;
+}
+// Each group draws the decoration kinds it knows; x, y is the tile's top-left pixel, v its variant.
+const DECO_GROUPS = [
+  drawCaveGrowthDeco,
+  drawPlantDeco,
+  drawExpeditionDeco,
+  drawLightDeco,
+  drawRoomDeco,
+  drawCampDeco,
+];
+function drawDeco(d) {
+  if (drawDeepDeco(d) || drawShamanDeco(d) || drawVoidDeco(d) || drawFolkDeco(d)) return;
+  const x = d.tx * TILE_SIZE,
+    y = d.ty * TILE_SIZE,
+    v = d.v || 0;
+  for (const drawGroup of DECO_GROUPS) if (drawGroup(d, x, y, v)) return;
 }
 // Share of the remaining distance the camera moves each frame: slow on the title screen, quick in play.
 const MENU_CAMERA_EASE = 0.02;

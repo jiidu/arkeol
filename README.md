@@ -30,14 +30,15 @@ Done:
   `gen` context, and its shared locals have descriptive names.
 - The pixel-rectangle drawing helper `R()` is `fillRect()`.
 - `render.js`: the 959-line `render()` is a list of drawing steps from back to front, then the
-  lighting and the screen effects; the camera follow is `followCamera()`.
+  lighting and the screen effects; the camera follow is `followCamera()`. `drawDeco()` hands each
+  decoration to one of six themed groups (`DECO_GROUPS`).
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
 - Rename remaining short global names defined in other files, and short local names inside
   functions.
 - Replace magic numbers with named constants that explain the value.
-- Split long functions such as `drawDeco()` (796 lines) and `drawPlayer()` into smaller ones.
+- Split long functions such as `drawPlayer()` and `drawTree()` into smaller ones.
 - Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
