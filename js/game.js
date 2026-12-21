@@ -6,13 +6,13 @@
 /* =========================================================== helpers */
 function particle(x, y, color, count, speed, life, gravity, size) {
   for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2,
-      s = Math.random() * speed;
+    const angle = Math.random() * Math.PI * 2,
+      launchSpeed = Math.random() * speed;
     parts.push({
       x,
       y,
-      vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - (gravity > 0 ? speed * 0.4 : 0),
+      vx: Math.cos(angle) * launchSpeed,
+      vy: Math.sin(angle) * launchSpeed - (gravity > 0 ? speed * 0.4 : 0),
       life: life * (0.6 + Math.random() * 0.6),
       max: life,
       col: Array.isArray(color) ? color[i % color.length] : color,
@@ -173,6 +173,13 @@ function damageTile(tx, ty, amount) {
   if (tileDamage[index] >= TILE_HP[tile]) breakTile(tx, ty);
   return true;
 }
+// The player can never have more hearts than this.
+const MAX_HEARTS = 8;
+// Gives back hearts, up to MAX_HEARTS; the best health reached is remembered for the run recap.
+function healPlayer(hearts) {
+  player.hp = Math.min(MAX_HEARTS, player.hp + hearts);
+  player.maxHp = Math.max(player.maxHp, player.hp);
+}
 function hurt(damage, why, fromX) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
   player.hp -= damage;
@@ -206,8 +213,8 @@ function damageFoe(foe, dmg, fromX, how) {
     foe.mt = frame;
   }
   if (fromX !== undefined) {
-    const d = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
-    foe.vx = d * (foe.type === 'wolf' ? 2.4 : 1.8);
+    const pushDirection = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
+    foe.vx = pushDirection * (foe.type === 'wolf' ? 2.4 : 1.8);
     if (foe.st === 'hang') foe.st = 'fall';
     else foe.vy = Math.min(foe.vy, -1.8);
   }
@@ -239,8 +246,8 @@ function killFoe(foe, how) {
     store.stats.mummies = (store.stats.mummies || 0) + 1;
     addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
     if (Math.random() < 0.15) {
-      const rel = chooseRelic();
-      addPickup('relic', foe.x, foe.y, { vy: -2, rid: rel.id, value: rel.value });
+      const relic = chooseRelic();
+      addPickup('relic', foe.x, foe.y, { vy: -2, rid: relic.id, value: relic.value });
     }
   } else {
     sfx.growl();
@@ -255,32 +262,32 @@ function killFoe(foe, how) {
     unlock('sniper');
   save();
 }
-function addMoney(amount, x, y, col) {
+function addMoney(amount, x, y, color) {
   if (x !== undefined && amount > 0 && player.goldK) amount = Math.round(amount * player.goldK);
   player.money += amount;
   player.earned += amount;
-  if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, col || '#ffe08a');
+  if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, color || '#ffe08a');
 }
 function recordRun() {
-  let nr = false;
+  let newRecord = false;
   if (player.earned > store.best && player.earned > 0) {
     store.best = player.earned;
-    nr = true;
+    newRecord = true;
   }
   if ((player.maxDepth || 0) > store.bestDepth) {
     store.bestDepth = player.maxDepth;
-    nr = true;
+    newRecord = true;
   }
   save();
-  return nr;
+  return newRecord;
 }
 function gameOver() {
-  const nr = recordRun();
-  $('newRec').hidden = !nr;
+  const newRecord = recordRun();
+  $('newRec').hidden = !newRecord;
   $('newRec').textContent = t('newRecord');
   state = 'over';
-  const ep = STR[LANG].epitaphs;
-  $('epitaph').textContent = ep[Math.floor(Math.random() * ep.length)];
+  const epitaphs = STR[LANG].epitaphs;
+  $('epitaph').textContent = epitaphs[Math.floor(Math.random() * epitaphs.length)];
   $('cause').textContent = t('recap', {
     ch: level,
     chName: chapterName(level),
@@ -303,17 +310,17 @@ function gameOver() {
 }
 const MOUSE_DIG_REACH = 2.1 * TILE_SIZE;
 function keyAim() {
-  const U = held.up,
-    D = held.down,
+  const holdingUp = held.up,
+    holdingDown = held.down,
     cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;
   if (typeof gamepad !== 'undefined' && gamepad.aim !== null) {
-    const an = gamepad.aim,
-      hx = cx + Math.cos(an) * 14,
-      hy = cy + Math.sin(an) * 14;
-    return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: an, hx, hy };
+    const angle = gamepad.aim,
+      hx = cx + Math.cos(angle) * 14,
+      hy = cy + Math.sin(angle) * 14;
+    return { tx: Math.floor(hx / TILE_SIZE), ty: Math.floor(hy / TILE_SIZE), ang: angle, hx, hy };
   }
-  if (U && !player.climb)
+  if (holdingUp && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
       ty: Math.floor((player.y - 3) / TILE_SIZE),
@@ -321,7 +328,7 @@ function keyAim() {
       hx: cx,
       hy: player.y - 6,
     };
-  if (D && !player.climb)
+  if (holdingDown && !player.climb)
     return {
       tx: Math.floor(cx / TILE_SIZE),
       ty: Math.floor((player.y + player.h + 3) / TILE_SIZE),
@@ -344,15 +351,15 @@ function mouseAim() {
     cy = player.y + player.h / 2 - 2;
   let dx = cursor.x - cx,
     dy = cursor.y - cy;
-  const d = Math.hypot(dx, dy) || 1;
-  dx /= d;
-  dy /= d;
+  const distance = Math.hypot(dx, dy) || 1;
+  dx /= distance;
+  dy /= distance;
   const ang = Math.atan2(dy, dx);
   let tx = null,
     ty = null;
-  for (let s = 3; s <= Math.min(MOUSE_DIG_REACH, d + 2); s += 2) {
-    const x = Math.floor((cx + dx * s) / TILE_SIZE),
-      y = Math.floor((cy + dy * s) / TILE_SIZE);
+  for (let reach = 3; reach <= Math.min(MOUSE_DIG_REACH, distance + 2); reach += 2) {
+    const x = Math.floor((cx + dx * reach) / TILE_SIZE),
+      y = Math.floor((cy + dy * reach) / TILE_SIZE);
     if (isSolid(x, y)) {
       tx = x;
       ty = y;
@@ -363,18 +370,23 @@ function mouseAim() {
 }
 const aimFor = src => (src === 'mouse' ? mouseAim() : keyAim());
 function setFaceFromAim(aim) {
-  const c = Math.cos(aim.ang);
-  if (Math.abs(c) > 0.2) player.face = c > 0 ? 1 : -1;
+  const horizontal = Math.cos(aim.ang);
+  if (Math.abs(horizontal) > 0.2) player.face = horizontal > 0 ? 1 : -1;
   player.ang = aim.ang;
-  let d = aim.ang - player.aimAng;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  player.aimAng += d * 0.7;
+  let turn = aim.ang - player.aimAng;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  player.aimAng += turn * 0.7;
 }
 /* forgiving melee: a swing hits any enemy roughly on that side, and keeps hitting for a few frames */
 let melee = null;
 function meleeBox(side, reach) {
-  const p = player;
-  return { x: side > 0 ? p.x + p.w - 3 : p.x + 3 - reach, y: p.y - 12, w: reach, h: p.h + 16 };
+  const attacker = player;
+  return {
+    x: side > 0 ? attacker.x + attacker.w - 3 : attacker.x + 3 - reach,
+    y: attacker.y - 12,
+    w: reach,
+    h: attacker.h + 16,
+  };
 }
 function startMelee(side, reach, dmg, how) {
   melee = { t: 7, side, reach, dmg, how, done: new Set() };
@@ -401,6 +413,8 @@ function updateMelee() {
   }
   meleeTick();
 }
+// Cutting a web gives silk this often.
+const WEB_SILK_CHANCE = 0.6;
 function hitStuff(box, dmg, fromX, how) {
   let any = false;
   for (const foe of foes)
@@ -428,7 +442,7 @@ function hitStuff(box, dmg, fromX, how) {
         any = true;
         sfx.cut();
         particle(x * TILE_SIZE + 8, y * TILE_SIZE + 6, 'rgba(230,232,240,.8)', 8, 1.2, 24, 0.03, 1);
-        if (Math.random() < 0.6) dropMat('silk', x * TILE_SIZE + 8, y * TILE_SIZE + 8);
+        if (Math.random() < WEB_SILK_CHANCE) dropMat('silk', x * TILE_SIZE + 8, y * TILE_SIZE + 8);
       }
     }
   return any;
@@ -439,28 +453,28 @@ function breakPot(pot) {
   sfx.pot();
   particle(pot.x + 5, pot.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
   if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
-  const r = Math.random(),
+  const roll = Math.random(),
     cx = pot.x + 2,
     cy = pot.y;
-  if (r < 0.4) {
-    const n = 1 + ((Math.random() * 2) | 0);
-    for (let k = 0; k < n; k++)
+  if (roll < 0.4) {
+    const shardCount = 1 + ((Math.random() * 2) | 0);
+    for (let k = 0; k < shardCount; k++)
       addPickup('gold', cx, cy, {
         vx: rand(-1.2, 1.2),
         vy: rand(-2.5, -1),
         value: 40 + ((Math.random() * 5) | 0) * 10,
       });
-  } else if (r < 0.62) {
+  } else if (roll < 0.62) {
     addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: 30 });
-  } else if (r < 0.73) {
+  } else if (roll < 0.73) {
     player.bombs++;
     floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
-  } else if (r < 0.77) {
-    const it = chooseLore();
-    if (it) addPickup('lore', cx, cy, { vy: -2, cat: it.cat, lid: it.id, value: 0 });
-  } else if (r < 0.8) {
-    const rel = chooseRelic();
-    addPickup('relic', cx, cy, { vy: -2.5, rid: rel.id, value: rel.value });
+  } else if (roll < 0.77) {
+    const lore = chooseLore();
+    if (lore) addPickup('lore', cx, cy, { vy: -2, cat: lore.cat, lid: lore.id, value: 0 });
+  } else if (roll < 0.8) {
+    const relic = chooseRelic();
+    addPickup('relic', cx, cy, { vy: -2.5, rid: relic.id, value: relic.value });
   }
 }
 function throwRope(down) {
@@ -468,11 +482,11 @@ function throwRope(down) {
   let tx = Math.floor(cx / TILE_SIZE),
     ty = Math.floor((player.y + player.h / 2) / TILE_SIZE);
   if (down && player.onGround) {
-    const fx = tx + player.face;
-    if (isSolid(fx, ty)) return false;
+    const frontX = tx + player.face;
+    if (isSolid(frontX, ty)) return false;
     let len = 0;
-    while (len < 10 && !isSolid(fx, ty + len)) len++;
-    ropes.push({ tx: fx, top: ty, len, cur: 0, head: ty * TILE_SIZE });
+    while (len < 10 && !isSolid(frontX, ty + len)) len++;
+    ropes.push({ tx: frontX, top: ty, len, cur: 0, head: ty * TILE_SIZE });
     sfx.rope();
     return true;
   }
@@ -502,43 +516,62 @@ function ropeAt() {
   }
   return null;
 }
+// A blast breaks every tile within the radius. Its reach is longer for the player, creatures,
+// other bombs and loose pickups (shares of the radius below).
+const BLAST_RADIUS = 2.6 * TILE_SIZE;
+const BLAST_SHAKE = 16;
+const BLAST_FLASH_TILES = 7;
+const BLAST_PLAYER_REACH = 1.35;
+const BLAST_DAMAGE = 2;
+const BLAST_KNOCK_UP_SPEED = 5;
+const BLAST_FOE_REACH = 1.4;
+// Nearby bombs go off this many steps later.
+const BLAST_CHAIN_REACH = 1.3;
+const BLAST_CHAIN_FUSE = 6;
+// Pickups are pushed away from the blast and a little upward.
+const BLAST_PICKUP_REACH = 1.5;
+const BLAST_PICKUP_PUSH = 3;
+const BLAST_PICKUP_LIFT = 2;
 function explode(x, y) {
-  const R = 2.6 * TILE_SIZE;
+  const radius = BLAST_RADIUS;
   sfx.boom();
-  shake = 16;
-  flashes.push({ x, y, life: 26, max: 26, r: 7 * TILE_SIZE });
+  shake = BLAST_SHAKE;
+  flashes.push({ x, y, life: 26, max: 26, r: BLAST_FLASH_TILES * TILE_SIZE });
   store.stats.bombs++;
-  for (let ty = Math.floor((y - R) / TILE_SIZE); ty <= Math.floor((y + R) / TILE_SIZE); ty++)
-    for (let tx = Math.floor((x - R) / TILE_SIZE); tx <= Math.floor((x + R) / TILE_SIZE); tx++) {
-      if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= R) continue;
+  for (let ty = Math.floor((y - radius) / TILE_SIZE); ty <= Math.floor((y + radius) / TILE_SIZE); ty++)
+    for (let tx = Math.floor((x - radius) / TILE_SIZE); tx <= Math.floor((x + radius) / TILE_SIZE); tx++) {
+      if (Math.hypot(tx * TILE_SIZE + 8 - x, ty * TILE_SIZE + 8 - y) >= radius) continue;
       if (IS_SOLID[tileAt(tx, ty)]) breakTile(tx, ty, true);
       if (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT) tileWebs[tileIndex(tx, ty)] = 0;
     }
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
   const distance = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
-  if (distance < R * 1.35) {
+  if (distance < radius * BLAST_PLAYER_REACH) {
     player.inv = 0;
-    hurt(2, 'cBomb', x);
-    player.vy = -5;
+    hurt(BLAST_DAMAGE, 'cBomb', x);
+    player.vy = -BLAST_KNOCK_UP_SPEED;
   }
   for (const foe of foes)
-    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < R * 1.4) killFoe(foe, 'bomb');
-  for (const bomb of bombs) if (bomb.fuse > 6 && Math.hypot(bomb.x - x, bomb.y - y) < R * 1.3) bomb.fuse = 6;
+    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < radius * BLAST_FOE_REACH)
+      killFoe(foe, 'bomb');
+  for (const bomb of bombs)
+    if (bomb.fuse > BLAST_CHAIN_FUSE && Math.hypot(bomb.x - x, bomb.y - y) < radius * BLAST_CHAIN_REACH)
+      bomb.fuse = BLAST_CHAIN_FUSE;
   for (const pickup of pickups) {
-    if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < R) pickup.still = false;
+    if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < radius) pickup.still = false;
     if (pickup.still) continue;
     const dx = pickup.x - x,
       dy = pickup.y - y,
-      dd = Math.hypot(dx, dy) || 1;
-    if (dd < R * 1.5) {
-      pickup.vx += (dx / dd) * 3;
-      pickup.vy += (dy / dd) * 3 - 2;
+      distance = Math.hypot(dx, dy) || 1;
+    if (distance < radius * BLAST_PICKUP_REACH) {
+      pickup.vx += (dx / distance) * BLAST_PICKUP_PUSH;
+      pickup.vy += (dy / distance) * BLAST_PICKUP_PUSH - BLAST_PICKUP_LIFT;
     }
   }
   for (const crate of crates)
-    if (!crate.open && Math.hypot(crate.x + 6 - x, crate.y + 5 - y) < R) openCrate(crate);
-  for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < R) breakPot(pot);
+    if (!crate.open && Math.hypot(crate.x + 6 - x, crate.y + 5 - y) < radius) openCrate(crate);
+  for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < radius) breakPot(pot);
   save();
 }
 function openCrate(crate) {
@@ -559,37 +592,37 @@ function openCrate(crate) {
     renderHotbar();
     return;
   }
-  const r = Math.random();
-  let txt;
-  if (!player.hasDrill && r < 0.3) {
+  const roll = Math.random();
+  let text;
+  if (!player.hasDrill && roll < 0.3) {
     player.hasDrill = true;
     player.fuel = 60;
-    txt = t('foundDrill');
+    text = t('foundDrill');
     sfx.relic();
-  } else if (!player.weapons.length && r < 0.42) {
+  } else if (!player.weapons.length && roll < 0.42) {
     giveWeapon('bow');
     player.slot = 1;
     player.arrows += 6;
-    txt = t('foundBow');
+    text = t('foundBow');
     sfx.relic();
-  } else if (r < 0.48) {
+  } else if (roll < 0.48) {
     player.bombs += 2;
-    txt = t('plus2Bombs');
-  } else if (r < 0.72) {
+    text = t('plus2Bombs');
+  } else if (roll < 0.72) {
     player.ropes += 2;
-    txt = t('plus2Ropes');
-  } else if (r < 0.84 && player.hasDrill) {
+    text = t('plus2Ropes');
+  } else if (roll < 0.84 && player.hasDrill) {
     player.fuel = Math.min(100, player.fuel + 50);
-    txt = t('fuel50');
-  } else if (r < 0.92 && ammoKind()) {
-    const k = ammoKind();
-    player[k] += k === 'arrows' ? 5 : 4;
-    txt = k === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
+    text = t('fuel50');
+  } else if (roll < 0.92 && ammoKind()) {
+    const ammoField = ammoKind();
+    player[ammoField] += ammoField === 'arrows' ? 5 : 4;
+    text = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
     player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
-    txt = t('plusHeart');
+    text = t('plusHeart');
   }
-  floatText(crate.x + 6, crate.y - 6, txt, '#ffe7a8');
+  floatText(crate.x + 6, crate.y - 6, text, '#ffe7a8');
   renderHotbar();
 }
 
@@ -614,15 +647,15 @@ function giveWeapon(w) {
   player.slot = 1;
 }
 function slotNames() {
-  const w = currentWeapon();
+  const weapon = currentWeapon();
   return [
     player.hasDrill ? t(player.drill > 2 ? 'drill3' : player.drill > 1 ? 'drill2' : 'drill') : t('noDrillS'),
-    w
-      ? tr(WEAPONS[w].n) +
-        (WEAPONS[w].am
-          ? ` · ${player[WEAPONS[w].am]} ${t(WEAPONS[w].am === 'arrows' ? 'arrowsW' : WEAPONS[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
+    weapon
+      ? tr(WEAPONS[weapon].n) +
+        (WEAPONS[weapon].am
+          ? ` · ${player[WEAPONS[weapon].am]} ${t(WEAPONS[weapon].am === 'arrows' ? 'arrowsW' : WEAPONS[weapon].am === 'souls' ? 'soulsW' : 'ammoW')}`
           : '') +
-        (player.wdur && player.wdur[w] !== undefined ? ` · ${t('usesLeft', player.wdur[w])}` : '')
+        (player.wdur && player.wdur[weapon] !== undefined ? ` · ${t('usesLeft', player.wdur[weapon])}` : '')
       : t('noWeapon'),
     player.rod ? t('rod') : t('noRodS'),
     t('bomb'),
@@ -634,7 +667,7 @@ function slotNames() {
   ];
 }
 function slotIcon(slot) {
-  const w = currentWeapon();
+  const weapon = currentWeapon();
   return [
     !player.hasDrill
       ? ICON.none
@@ -643,7 +676,7 @@ function slotIcon(slot) {
         : player.drill > 1
           ? ICON.drill2
           : ICON.drill,
-    w ? ICON[WEAPONS[w].ic] : ICON.none,
+    weapon ? ICON[WEAPONS[weapon].ic] : ICON.none,
     player.rod ? ICON.rod : ICON.none,
     ICON.bomb,
     ICON.rope,
@@ -666,83 +699,87 @@ function slotHas(slot) {
     player.gotTorch || player.torches > 0,
   ][slot];
 }
+// Hotbar slots that hold a counted item: the slot, the player field with the count, and the flag
+// that remembers the item was ever carried (a slot stays in the hotbar order once it has been used).
+const COUNTED_SLOTS = [
+  { slot: 3, field: 'bombs', gotFlag: 'gotBomb' },
+  { slot: 4, field: 'ropes', gotFlag: 'gotRope' },
+  { slot: 5, field: 'stones', gotFlag: 'gotStone' },
+  { slot: 6, field: 'planks', gotFlag: 'gotPlank' },
+  { slot: 7, field: 'fires', gotFlag: 'gotFire' },
+  { slot: 8, field: 'torches', gotFlag: 'gotTorch' },
+];
+const HOTBAR_SLOTS = 9;
+// New slots join the hotbar order in this order: weapon, drill, rod, then the items.
+const HOTBAR_JOIN_ORDER = [1, 0, 2, 3, 4, 5, 6, 7, 8];
+const DRILL_SLOT = 0;
+const WEAPON_SLOT = 1;
+const ROD_SLOT = 2;
+
 function renderHotbar() {
   if (!player) return;
   const element = $('hotbar');
-  if (!element.children.length) {
-    for (let i = 0; i < 9; i++) {
-      const button = document.createElement('button');
-      button.className = 'slot';
-      button.type = 'button';
-      button.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
-      button.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-        e.preventDefault();
-        ensureAudio();
-        pickSlot(i);
-      });
-      element.appendChild(button);
-    }
+  if (!element.children.length) createHotbarButtons(element);
+  for (const { field, gotFlag } of COUNTED_SLOTS) if (player[field] > 0) player[gotFlag] = true;
+  player.order = player.order || [];
+  for (const i of HOTBAR_JOIN_ORDER) if (slotHas(i) && !player.order.includes(i)) player.order.push(i);
+  if (!slotHas(player.slot)) {
+    const firstAvailable = player.order.find(slotHas);
+    if (firstAvailable !== undefined) player.slot = firstAvailable;
   }
   const names = slotNames(),
-    w = currentWeapon();
-  if (player.bombs > 0) player.gotBomb = true;
-  if (player.ropes > 0) player.gotRope = true;
-  if (player.stones > 0) player.gotStone = true;
-  if (player.planks > 0) player.gotPlank = true;
-  if (player.fires > 0) player.gotFire = true;
-  if (player.torches > 0) player.gotTorch = true;
-  player.order = player.order || [];
-  for (const i of [1, 0, 2, 3, 4, 5, 6, 7, 8])
-    if (slotHas(i) && !player.order.includes(i)) player.order.push(i);
-  if (!slotHas(player.slot)) {
-    const f = player.order.find(slotHas);
-    if (f !== undefined) player.slot = f;
-  }
-  [...element.children].forEach((b, i) => {
-    b.hidden = !slotHas(i);
-    const pos = player.order.indexOf(i);
-    b.style.order = pos < 0 ? 9 : pos;
-    b.querySelector('.k').textContent = pos < 0 ? '' : pos + 1;
-    const img = b.querySelector('img');
-    const src = slotIcon(i);
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-    b.classList.toggle('sel', player.slot === i);
-    b.title = names[i];
-    b.setAttribute('aria-label', names[i]);
-    b.dataset.btn = t('rmb');
-    b.classList.toggle(
-      'off',
-      (i === 1 && !w) ||
-        (i === 2 && !player.rod) ||
-        (i === 3 && !player.bombs) ||
-        (i === 4 && !player.ropes) ||
-        (i === 5 && !player.stones) ||
-        (i === 6 && !player.planks) ||
-        (i === 7 && !player.fires) ||
-        (i === 8 && !player.torches) ||
-        (i === 0 && (!player.hasDrill || player.fuel <= 0))
-    );
-    b.querySelector('.n').textContent =
-      i === 3
-        ? player.bombs
-        : i === 4
-          ? player.ropes
-          : i === 5
-            ? player.stones
-            : i === 6
-              ? player.planks
-              : i === 7
-                ? player.fires || 0
-                : i === 8
-                  ? player.torches || 0
-                  : i === 1 && w && WEAPONS[w].am
-                    ? player[WEAPONS[w].am]
-                    : i === 0 && player.hasDrill
-                      ? Math.round(player.fuel) + '%'
-                      : '';
-  });
+    weapon = currentWeapon();
+  [...element.children].forEach((button, i) => updateHotbarButton(button, i, names[i], weapon));
   $('fuelGrp').hidden = !player.hasDrill;
+}
+function createHotbarButtons(element) {
+  for (let i = 0; i < HOTBAR_SLOTS; i++) {
+    const button = document.createElement('button');
+    button.className = 'slot';
+    button.type = 'button';
+    button.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
+    button.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      ensureAudio();
+      pickSlot(i);
+    });
+    element.appendChild(button);
+  }
+}
+// Shows the slot in its place in the hotbar order with its key number, icon, name, and count, and
+// greys it out when it cannot be used.
+function updateHotbarButton(button, i, name, weapon) {
+  button.hidden = !slotHas(i);
+  const position = player.order.indexOf(i);
+  button.style.order = position < 0 ? HOTBAR_SLOTS : position;
+  button.querySelector('.k').textContent = position < 0 ? '' : position + 1;
+  const img = button.querySelector('img');
+  const src = slotIcon(i);
+  if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  button.classList.toggle('sel', player.slot === i);
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.dataset.btn = t('rmb');
+  const counted = COUNTED_SLOTS.find(entry => entry.slot === i);
+  const unusable = counted
+    ? !player[counted.field]
+    : (i === WEAPON_SLOT && !weapon) ||
+      (i === ROD_SLOT && !player.rod) ||
+      (i === DRILL_SLOT && (!player.hasDrill || player.fuel <= 0));
+  button.classList.toggle('off', unusable);
+  button.querySelector('.n').textContent = hotbarCount(i, counted, weapon);
+}
+// The number shown on a slot: how many items, the weapon's ammunition, or the drill's fuel.
+function hotbarCount(i, counted, weapon) {
+  // fires and torches show 0 before the player has had any; the other items show their field as is
+  if (counted)
+    return counted.field === 'fires' || counted.field === 'torches'
+      ? player[counted.field] || 0
+      : player[counted.field];
+  if (i === WEAPON_SLOT && weapon && WEAPONS[weapon].am) return player[WEAPONS[weapon].am];
+  if (i === DRILL_SLOT && player.hasDrill) return Math.round(player.fuel) + '%';
+  return '';
 }
 let slotNameTimer = 0;
 function showSlotName() {
@@ -759,17 +796,17 @@ function selectSlot(slot) {
   renderHotbar();
   showSlotName();
 }
-function slotAtPos(n) {
-  return player && player.order && player.order[n] !== undefined ? player.order[n] : n;
+function slotAtPos(position) {
+  return player && player.order && player.order[position] !== undefined ? player.order[position] : position;
 }
 function stepSlot(direction) {
   if (!player || !player.order || !player.order.length) return;
-  let k = player.order.indexOf(player.slot);
+  let orderIndex = player.order.indexOf(player.slot);
   for (let j = 0; j < 9; j++) {
-    k = (k + direction + player.order.length) % player.order.length;
-    if (slotHas(player.order[k])) break;
+    orderIndex = (orderIndex + direction + player.order.length) % player.order.length;
+    if (slotHas(player.order[orderIndex])) break;
   }
-  selectSlot(player.order[k]);
+  selectSlot(player.order[orderIndex]);
 }
 function pickSlot(slot) {
   if (slot === 1 && player.slot === 1 && player.weapons.length > 1) cycleWeapon();
@@ -792,21 +829,21 @@ let drillSoundCounter = 0;
 // this order. cx is the player's centre before this step's movement; the later phases keep using it.
 function updatePlayer() {
   tickPlayerTimers();
-  const up = held.up,
+  const holdingUp = held.up,
     down = held.down;
   const dir = (held.right ? 1 : 0) - (held.left ? 1 : 0);
   if (dir) player.face = dir;
   const cx = player.x + player.w / 2;
   player.maxDepth = Math.max(player.maxDepth || 0, curDepth());
-  updateAim(cx, up, down);
+  updateAim(cx, holdingUp, down);
   player.inWater = inWaterAt(cx, player.y + player.h * 0.6);
   const headUnderwater = inWaterAt(cx, player.y + 2);
   const webbed = isTouchingWeb();
   if (webbed && !player.wasWebbed) unlock('web');
   player.wasWebbed = webbed;
-  grabOrLeaveRope(up, down);
-  if (player.climb) climbRope(dir, up, down);
-  else walkSwimAndJump(dir, up, cx, headUnderwater, webbed);
+  grabOrLeaveRope(holdingUp, down);
+  if (player.climb) climbRope(dir, holdingUp, down);
+  else walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed);
   updateBreath(cx, headUnderwater);
   burnInLava(cx);
   if (biome === 'cold' && frame % COLD_BREATH_INTERVAL === 0) breatheColdAir(cx);
@@ -865,14 +902,14 @@ const MOUSE_IDLE_MS = 6000;
 const AIM_TURN_RATE = 0.3;
 // Aiming forward points slightly down (radians), towards the tiles in front of the feet.
 const AIM_FORWARD_TILT = 0.15;
-function updateAim(cx, up, down) {
-  const target = aimTargetAngle(cx, up, down);
+function updateAim(cx, holdingUp, down) {
+  const target = aimTargetAngle(cx, holdingUp, down);
   let turn = target - player.aimAng;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   player.aimAng += turn * AIM_TURN_RATE;
 }
 // The cursor while the mouse is in use, otherwise up, down or the facing direction.
-function aimTargetAngle(cx, up, down) {
+function aimTargetAngle(cx, holdingUp, down) {
   const mouseInUse =
     inputMode === 'mouse' &&
     mouse.seen &&
@@ -886,7 +923,7 @@ function aimTargetAngle(cx, up, down) {
     if (Math.abs(dx) > 3) player.face = dx > 0 ? 1 : -1;
     return angle;
   }
-  if (up && !player.climb) return -Math.PI / 2;
+  if (holdingUp && !player.climb) return -Math.PI / 2;
   if (down && !player.climb) return Math.PI / 2;
   return player.face > 0 ? AIM_FORWARD_TILT : Math.PI - AIM_FORWARD_TILT;
 }
@@ -903,10 +940,10 @@ function isTouchingWeb() {
   return false;
 }
 // Up grabs a rope; so does down while in the air. Moving off the rope lets go.
-function grabOrLeaveRope(up, down) {
+function grabOrLeaveRope(holdingUp, down) {
   if (!player.climb) {
     const rope = ropeAt();
-    if (rope && (up || (down && !player.onGround))) player.climb = rope;
+    if (rope && (holdingUp || (down && !player.onGround))) player.climb = rope;
   }
   if (player.climb && ropeAt() !== player.climb) player.climb = null;
 }
@@ -914,11 +951,11 @@ const ROPE_CLIMB_SPEED = 1.6;
 const ROPE_SLIDE_SPEED = 1.9;
 const ROPE_JUMP_SPEED = 4.2;
 const ROPE_JUMP_SIDE_SPEED = 2;
-function climbRope(dir, up, down) {
+function climbRope(dir, holdingUp, down) {
   const rope = player.climb;
   player.x = rope.tx * TILE_SIZE + TILE_SIZE / 2 - player.w / 2;
   player.vx = 0;
-  player.vy = up ? -ROPE_CLIMB_SPEED : down ? ROPE_SLIDE_SPEED : 0;
+  player.vy = holdingUp ? -ROPE_CLIMB_SPEED : down ? ROPE_SLIDE_SPEED : 0;
   // stop just below the top of the rope
   if (player.y + player.vy < rope.top * TILE_SIZE - 4) player.vy = 0;
   player.peak = player.y;
@@ -937,16 +974,21 @@ function climbRope(dir, up, down) {
 const COYOTE_STEPS = 6;
 // A jump pressed this many steps before landing still happens on landing.
 const JUMP_BUFFER_STEPS = 7;
-function walkSwimAndJump(dir, up, cx, headUnderwater, webbed) {
+// In a spider web the player keeps this share of their speed, and moves at most this fast up or down.
+const WEB_SIDE_SLOWDOWN = 0.45;
+const WEB_FALL_SLOWDOWN = 0.5;
+const WEB_MAX_FALL_SPEED = 0.8;
+const WEB_MAX_RISE_SPEED = 1;
+function walkSwimAndJump(dir, holdingUp, cx, headUnderwater, webbed) {
   accelerateSideways(dir);
   player.coy = player.onGround ? COYOTE_STEPS : player.coy - 1;
   player.jbuf = hit.jump ? JUMP_BUFFER_STEPS : player.jbuf - 1;
-  if (player.inWater) swim(up, cx, headUnderwater);
+  if (player.inWater) swim(holdingUp, cx, headUnderwater);
   else jumpAndFall();
   if (webbed) {
-    player.vx *= 0.45;
-    player.vy = Math.min(player.vy * 0.5, 0.8);
-    if (player.vy < -1) player.vy = -1;
+    player.vx *= WEB_SIDE_SLOWDOWN;
+    player.vy = Math.min(player.vy * WEB_FALL_SLOWDOWN, WEB_MAX_FALL_SPEED);
+    if (player.vy < -WEB_MAX_RISE_SPEED) player.vy = -WEB_MAX_RISE_SPEED;
   }
   const wasOnGround = player.onGround;
   move(player);
@@ -958,38 +1000,64 @@ function walkSwimAndJump(dir, up, cx, headUnderwater, webbed) {
   playFootsteps(cx);
 }
 // Acceleration, friction and top speed differ on ice, on the ground, in the air and in water.
+const ICE_ACCELERATION = 0.13;
+const GROUND_ACCELERATION = 0.45;
+const AIR_ACCELERATION = 0.28;
+const WATER_TOP_SPEED = 1.4;
+const ICE_TOP_SPEED = 2.5;
+const TOP_SPEED = 2.1;
+// Share of the speed kept each step with no direction held.
+const ICE_FRICTION_KEEP = 0.975;
+const GROUND_FRICTION_KEEP = 0.68;
+const AIR_FRICTION_KEEP = 0.93;
+const VENT_LAUNCH_SLOWDOWN = 0.985;
+// Speed above the top speed is allowed up to this margin and bleeds off by this share per step.
+const TOP_SPEED_MARGIN = 0.6;
+const OVER_TOP_SPEED_SLOWDOWN = 0.9;
+// Slower than this counts as standing still.
+const MIN_WALK_SPEED = 0.05;
 function accelerateSideways(dir) {
   const footRow = Math.floor((player.y + player.h + 1) / TILE_SIZE);
   const onIce =
     player.onGround &&
     (tileAt(Math.floor((player.x + 1) / TILE_SIZE), footRow) === ICE ||
       tileAt(Math.floor((player.x + player.w - 1) / TILE_SIZE), footRow) === ICE);
-  const acceleration = onIce ? 0.13 : player.onGround ? 0.45 : 0.28,
-    topSpeed = player.inWater ? 1.4 : onIce ? 2.5 : 2.1;
+  const acceleration = onIce ? ICE_ACCELERATION : player.onGround ? GROUND_ACCELERATION : AIR_ACCELERATION,
+    topSpeed = player.inWater ? WATER_TOP_SPEED : onIce ? ICE_TOP_SPEED : TOP_SPEED;
   if (dir) player.vx += dir * acceleration;
-  else player.vx *= onIce ? 0.975 : player.onGround ? 0.68 : 0.93;
+  else player.vx *= onIce ? ICE_FRICTION_KEEP : player.onGround ? GROUND_FRICTION_KEEP : AIR_FRICTION_KEEP;
   if (player.launch > 0) {
     // a steam vent launch carries the player past the normal top speed
     player.launch--;
-    player.vx *= 0.985;
+    player.vx *= VENT_LAUNCH_SLOWDOWN;
   } else {
-    player.vx = clamp(player.vx, -topSpeed - 0.6, topSpeed + 0.6);
-    if (Math.abs(player.vx) > topSpeed) player.vx *= 0.9;
+    player.vx = clamp(player.vx, -topSpeed - TOP_SPEED_MARGIN, topSpeed + TOP_SPEED_MARGIN);
+    if (Math.abs(player.vx) > topSpeed) player.vx *= OVER_TOP_SPEED_SLOWDOWN;
   }
-  if (Math.abs(player.vx) < 0.05) player.vx = 0;
+  if (Math.abs(player.vx) < MIN_WALK_SPEED) player.vx = 0;
 }
-function swim(up, cx, headUnderwater) {
+// A swim stroke underwater; at the surface the player jumps out a little lower than on land.
+const SWIM_STROKE_SPEED = 2.7;
+const JUMP_OUT_OF_WATER_SHARE = 0.85;
+// Holding up pushes against the slow sinking.
+const SWIM_UP_PUSH = 0.12;
+const WATER_GRAVITY = 0.12;
+const WATER_MAX_FALL_SPEED = 1.5;
+function swim(holdingUp, cx, headUnderwater) {
   if (hit.jump) {
-    player.vy = headUnderwater ? -2.7 : -player.jumpV * 0.85;
+    player.vy = headUnderwater ? -SWIM_STROKE_SPEED : -player.jumpV * JUMP_OUT_OF_WATER_SHARE;
     sfx.splash();
     particle(cx, player.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
   }
-  if (up) player.vy -= 0.12;
-  player.vy = Math.min(player.vy + 0.12, 1.5);
+  if (holdingUp) player.vy -= SWIM_UP_PUSH;
+  applyGravity(player, WATER_GRAVITY, WATER_MAX_FALL_SPEED);
   player.peak = player.y;
 }
 const GRAVITY = 0.33;
 const MAX_FALL_SPEED = 7.5;
+// Letting go of jump while still rising faster than this keeps only this share of the speed each step.
+const SHORT_JUMP_MIN_SPEED = 2;
+const SHORT_JUMP_SLOWDOWN = 0.84;
 function jumpAndFall() {
   if (player.jbuf > 0 && player.coy > 0) {
     player.vy = -player.jumpV;
@@ -998,13 +1066,15 @@ function jumpAndFall() {
     sfx.jump();
   }
   // letting go of jump early makes a lower jump (a vent launch is not cut short)
-  if (!held.jump && player.vy < -2 && !(player.launch > 0)) player.vy *= 0.84;
-  player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
+  if (!held.jump && player.vy < -SHORT_JUMP_MIN_SPEED && !(player.launch > 0))
+    player.vy *= SHORT_JUMP_SLOWDOWN;
+  applyGravity(player, GRAVITY, MAX_FALL_SPEED);
 }
 // Fall heights in tiles, measured from the highest point of the jump or fall.
 const HARD_LANDING_TILES = 3;
 const FALL_HURT_TILES = 7.5;
 const FALL_HURT_BADLY_TILES = 11;
+const HARD_LANDING_SHAKE = 4;
 function land(cx) {
   const fallTiles = (player.y - player.peak) / TILE_SIZE;
   particle(cx, player.y + player.h, '#6b5a4c', fallTiles > HARD_LANDING_TILES ? 8 : 2, 1.2, 16, 0.05, 1);
@@ -1015,7 +1085,7 @@ function land(cx) {
     if (!(level === 1 && player.y / TILE_SIZE <= surface.ground)) player.safeFall = false;
     if (fallTiles > HARD_LANDING_TILES) {
       sfx.land();
-      shake = Math.max(shake, 4);
+      shake = Math.max(shake, HARD_LANDING_SHAKE);
     }
   } else if (fallTiles >= FALL_HURT_TILES + (player.fallPlus || 0) && !player.softBoots)
     hurt(fallTiles >= FALL_HURT_BADLY_TILES + (player.fallPlus || 0) ? 2 : 1, 'cFall');
@@ -1126,17 +1196,29 @@ function tileDust(tx, ty, fallbackColor, count, speed, life, gravity) {
 }
 const PICK_SWING_STEPS = 12;
 const PICK_MELEE_REACH = 24;
+// Steps between swings with the first pickaxe and the better one, and the damage each does.
+const PICK_COOLDOWN = 14;
+const BETTER_PICK_COOLDOWN = 11;
+const PICK_DAMAGE = 1;
+const BETTER_PICK_DAMAGE = 1.5;
+// Haste makes swings this much shorter and the drill this much stronger.
+const HASTE_SWING_SHARE = 0.55;
+const HASTE_DRILL_BOOST = 1.7;
+// The aimed spot hits things within this box around it.
+const PICK_HIT_BOX = 16;
 function swingPickaxe(cx) {
   const aim = aimFor(held.mdig ? 'mouse' : 'key');
   setFaceFromAim(aim);
   player.swing = PICK_SWING_STEPS;
-  const baseCooldown = player.pick > 1 ? 11 : 14;
-  player.swingCd = Math.round(baseCooldown * (player.haste > 0 ? 0.55 : 1) * (player.digK || 1));
+  const baseCooldown = player.pick > 1 ? BETTER_PICK_COOLDOWN : PICK_COOLDOWN;
+  player.swingCd = Math.round(baseCooldown * (player.haste > 0 ? HASTE_SWING_SHARE : 1) * (player.digK || 1));
   const side = Math.abs(aim.hx - cx) > 3 ? Math.sign(aim.hx - cx) : player.face,
-    damage = player.pick > 1 ? 1.5 : 1;
+    damage = player.pick > 1 ? BETTER_PICK_DAMAGE : PICK_DAMAGE;
   // a swing hits creatures first, then things at the aimed spot, and only then digs
   if (startMelee(side, PICK_MELEE_REACH, damage, 'pick')) return;
-  if (hitStuff({ x: aim.hx - 8, y: aim.hy - 8, w: 16, h: 16 }, damage, cx, 'pick')) return;
+  const half = PICK_HIT_BOX / 2;
+  if (hitStuff({ x: aim.hx - half, y: aim.hy - half, w: PICK_HIT_BOX, h: PICK_HIT_BOX }, damage, cx, 'pick'))
+    return;
   if (aim.tx !== null && damageTile(aim.tx, aim.ty, player.pick)) {
     sfx.dig();
     tileDust(aim.tx, aim.ty, '#888', 4, 1.6, 16, 0.15);
@@ -1173,6 +1255,13 @@ function useSelectedItem(cx) {
 const DRILL_FUEL_USE = [0.16, 0.11, 0.015];
 const DRILL_DAMAGE = [0.24, 0.42, 0.85];
 const DRILL_SOUND_INTERVAL = 5;
+const DRILL_SHAKE = 1.2;
+// Every DRILL_HIT_INTERVAL steps the drill bit also hits what is in a box around it.
+const DRILL_HIT_INTERVAL = 6;
+const DRILL_HIT_BOX = 14;
+const DRILL_HIT_DAMAGE = 0.35;
+// The fuel gauge in the hotbar is redrawn this often while drilling.
+const DRILL_HOTBAR_INTERVAL = 20;
 function runDrill(aimSource, cx) {
   if (!player.hasDrill) {
     if (!player.noDrillWarn) {
@@ -1193,14 +1282,22 @@ function runDrill(aimSource, cx) {
   player.drilling = true;
   const drillLevel = player.drill > 2 ? 2 : player.drill > 1 ? 1 : 0;
   player.fuel = Math.max(0, player.fuel - DRILL_FUEL_USE[drillLevel]);
-  const damage = DRILL_DAMAGE[drillLevel] * (player.haste > 0 ? 1.7 : 1);
+  const damage = DRILL_DAMAGE[drillLevel] * (player.haste > 0 ? HASTE_DRILL_BOOST : 1);
   if (aim.tx !== null && damageTile(aim.tx, aim.ty, damage)) {
     if (frame % 3 === 0) tileDust(aim.tx, aim.ty, '#999', 2, 2, 12, 0.1);
-    shake = Math.max(shake, 1.2);
+    shake = Math.max(shake, DRILL_SHAKE);
   }
-  if (frame % 6 === 0) hitStuff({ x: aim.hx - 7, y: aim.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
+  if (frame % DRILL_HIT_INTERVAL === 0) {
+    const half = DRILL_HIT_BOX / 2;
+    hitStuff(
+      { x: aim.hx - half, y: aim.hy - half, w: DRILL_HIT_BOX, h: DRILL_HIT_BOX },
+      DRILL_HIT_DAMAGE,
+      cx,
+      'drill'
+    );
+  }
   if (++drillSoundCounter % DRILL_SOUND_INTERVAL === 0) sfx.drill();
-  if (frame % 20 === 0) renderHotbar();
+  if (frame % DRILL_HOTBAR_INTERVAL === 0) renderHotbar();
 }
 const BOMB_FUSE_STEPS = 150;
 function throwBomb(towardsCursor, cx) {
@@ -1209,13 +1306,18 @@ function throwBomb(towardsCursor, cx) {
   else bombs.push(bombFromHand(cx));
   renderHotbar();
 }
-// Thrown towards the cursor: the further away the cursor, the harder the throw.
+// Thrown towards the cursor: the further away the cursor, the harder the throw (one more speed for
+// every this many pixels, between the minimum and the maximum), and a little upward.
+const BOMB_PIXELS_PER_SPEED = 22;
+const BOMB_MIN_SPEED = 2;
+const BOMB_MAX_SPEED = 6;
+const BOMB_LIFT = 1.6;
 function bombTowardsCursor(cx) {
   const cursor = mouseWorld();
   const dx = cursor.x - cx,
     dy = cursor.y - (player.y + 4),
     distance = Math.hypot(dx, dy) || 1;
-  const power = clamp(distance / 22, 2, 6);
+  const power = clamp(distance / BOMB_PIXELS_PER_SPEED, BOMB_MIN_SPEED, BOMB_MAX_SPEED);
   player.face = dx > 0 ? 1 : -1;
   return {
     x: cx - 3,
@@ -1223,11 +1325,16 @@ function bombTowardsCursor(cx) {
     w: 6,
     h: 6,
     vx: (dx / distance) * power,
-    vy: (dy / distance) * power - 1.6,
+    vy: (dy / distance) * power - BOMB_LIFT,
     fuse: BOMB_FUSE_STEPS,
   };
 }
 // With the keys a bomb is tossed forward, higher when holding up, or dropped at the feet when holding down.
+// Some of the player's own speed carries over.
+const BOMB_TOSS_SPEED = 3.6;
+const BOMB_CARRY_SPEED = 0.5;
+const BOMB_HIGH_TOSS_SPEED = 5.2;
+const BOMB_TOSS_UP_SPEED = 3.2;
 function bombFromHand(cx) {
   const drop = held.down;
   return {
@@ -1235,8 +1342,8 @@ function bombFromHand(cx) {
     y: player.y + 4,
     w: 6,
     h: 6,
-    vx: drop ? 0 : player.face * 3.6 + player.vx * 0.5,
-    vy: drop ? 0 : held.up ? -5.2 : -3.2,
+    vx: drop ? 0 : player.face * BOMB_TOSS_SPEED + player.vx * BOMB_CARRY_SPEED,
+    vy: drop ? 0 : held.up ? -BOMB_HIGH_TOSS_SPEED : -BOMB_TOSS_UP_SPEED,
     fuse: BOMB_FUSE_STEPS,
   };
 }
@@ -1409,12 +1516,16 @@ function fireTrapArrow(link, byPlayer, byRock) {
   setTimeout(sfx.arrow, 40);
   if (byRock && !byPlayer) unlock('rockplate');
 }
-// Below the map is a deadly fall, except through the golden hole on the last layer.
+// Below the map is a deadly fall, except through the golden hole on the last layer, where the
+// ending starts once the player has fallen this far below the map.
+const ENDING_FALL_DEPTH = 3 * TILE_SIZE;
+// More than any player can have, so the fall always kills.
+const FALL_OUT_DAMAGE = MAX_HEARTS + 1;
 function fallOutOfMap() {
   if (player.y <= MAP_HEIGHT * TILE_SIZE) return;
   if (bottom) {
-    if (player.y > MAP_HEIGHT * TILE_SIZE + 3 * TILE_SIZE) startEnding();
-  } else hurt(9, 'cFall');
+    if (player.y > MAP_HEIGHT * TILE_SIZE + ENDING_FALL_DEPTH) startEnding();
+  } else hurt(FALL_OUT_DAMAGE, 'cFall');
 }
 // Standing under a spring's falling water.
 function showerUnderSprings(cx) {
@@ -1491,16 +1602,10 @@ function eatFood(food) {
     floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
     particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
   } else if (food.kind === 'berryR') {
-    if (player.hp < 8) {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    }
+    if (player.hp < MAX_HEARTS) healPlayer(1);
     floatText(cx, player.y - 10, t('plusHeart'), '#ff8a7a');
   } else {
-    if (player.hp < 8) {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    }
+    if (player.hp < MAX_HEARTS) healPlayer(1);
     player.poison = Math.max(0, (player.poison || 0) - 200);
     floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
@@ -1510,13 +1615,13 @@ function drawFood(food) {
     y = Math.round(food.y);
   if (food.kind === 'mushP') {
     const spent = food.cd > 0,
-      cap = spent ? '#6a4a8a' : '#9a5ad8',
-      sw = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
+      capColor = spent ? '#6a4a8a' : '#9a5ad8',
+      sway = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
-    fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
-    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sw * 0, 6, 1, cap);
+    fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, capColor);
+    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sway * 0, 6, 1, capColor);
     if (!spent) {
-      fillRect(x + 3, y + 1, 4, 1, cap);
+      fillRect(x + 3, y + 1, 4, 1, capColor);
       fillRect(x + 3, y + 3, 1, 1, '#e8c8ff');
       fillRect(x + 6, y + 2, 1, 1, '#e8c8ff');
       if (((frame + food.ph * 40) | 0) % 50 === 0)
@@ -1533,100 +1638,103 @@ function drawFood(food) {
         });
     }
   } else if (food.kind === 'mushR') {
-    const cap = '#d83a2a';
+    const capColor = '#d83a2a';
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
-    fillRect(x + 1, y + 3, 8, 2, cap);
-    fillRect(x + 2, y + 2, 6, 1, cap);
-    fillRect(x + 3, y + 1, 4, 1, cap);
+    fillRect(x + 1, y + 3, 8, 2, capColor);
+    fillRect(x + 2, y + 2, 6, 1, capColor);
+    fillRect(x + 3, y + 1, 4, 1, capColor);
     fillRect(x + 3, y + 3, 1, 1, '#fff');
     fillRect(x + 6, y + 2, 1, 1, '#fff');
   } else {
-    const b = food.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
+    const berryColor = food.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
     fillRect(x, y + 5, 10, 4, '#3e6a2a');
     fillRect(x + 1, y + 4, 8, 2, '#4f7a32');
     fillRect(x + 4, y + 3, 2, 2, '#5e9238');
-    for (const [bx, by] of [
+    for (const [berryX, berryY] of [
       [1, 5],
       [4, 6],
       [7, 5],
       [3, 4],
       [8, 7],
     ])
-      fillRect(x + bx, y + by, 1, 1, b);
+      fillRect(x + berryX, y + berryY, 1, 1, berryColor);
   }
 }
+// How close, in tiles, the player must stand to click a merchant, or food, a rock or a person.
+const MERCHANT_CLICK_REACH = 4;
+const CLICK_REACH = 3;
+
+// A click in the world talks, trades, eats, picks up or goes through the door, if the player is
+// close enough to the thing under the cursor. Returns whether the click was used.
 function clickInteract() {
   const cursor = mouseWorld(),
-    cx = player.x + player.w / 2;
-  if (secretsClick(cursor, cx)) return true;
-  if (junk) {
-    const mm = junk.merchant;
-    if (
-      cursor.x > mm.x - 4 &&
-      cursor.x < mm.x + mm.w + 4 &&
-      cursor.y > mm.y - 6 &&
-      cursor.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
-    ) {
-      openShop(junk);
-      return true;
-    }
+    playerCenterX = player.x + player.w / 2;
+  if (secretsClick(cursor, playerCenterX)) return true;
+  if (junk && isMerchantClicked(junk.merchant, cursor, playerCenterX)) {
+    openShop(junk);
+    return true;
   }
-  if (shop) {
-    const mm = shop.merchant;
-    if (
-      cursor.x > mm.x - 4 &&
-      cursor.x < mm.x + mm.w + 4 &&
-      cursor.y > mm.y - 6 &&
-      cursor.y < mm.y + mm.h &&
-      Math.hypot(mm.x + 7 - cx, mm.y + 9 - player.y) < 4 * TILE_SIZE
-    ) {
-      openShop();
-      return true;
-    }
+  if (shop && isMerchantClicked(shop.merchant, cursor, playerCenterX)) {
+    openShop();
+    return true;
   }
-  if (
-    overlap(player, door) &&
-    cursor.x > door.x - 4 &&
-    cursor.x < door.x + 20 &&
-    cursor.y > door.y - 4 &&
-    cursor.y < door.y + 28
-  ) {
+  if (overlap(player, door) && isPointInBox(cursor, door.x - 4, door.y - 4, door.x + 20, door.y + 28)) {
     enterDoor();
     return true;
   }
-  for (const food of foods)
-    if (
+  const withinReach = (x, y) => Math.hypot(x - playerCenterX, y - player.y) < CLICK_REACH * TILE_SIZE;
+  const food = foods.find(
+    food =>
       food.kind !== 'mushP' &&
       Math.abs(cursor.x - (food.x + 5)) < 9 &&
       Math.abs(cursor.y - (food.y + 5)) < 9 &&
-      Math.hypot(food.x - cx, food.y - player.y) < 3 * TILE_SIZE
-    ) {
-      eatFood(food);
-      return true;
-    }
-  for (const rock of rocks)
-    if (
+      withinReach(food.x, food.y)
+  );
+  if (food) {
+    eatFood(food);
+    return true;
+  }
+  const rock = rocks.find(
+    rock =>
       !rock.thrown &&
       player.stones < MAX_CARRIED_STONES &&
       Math.abs(cursor.x - (rock.x + 3)) < 8 &&
       Math.abs(cursor.y - (rock.y + 2)) < 8 &&
-      Math.hypot(rock.x - cx, rock.y - player.y) < 3 * TILE_SIZE
-    ) {
-      pickRock(rock);
-      return true;
-    }
-  for (const npc of npcs)
-    if (
+      withinReach(rock.x, rock.y)
+  );
+  if (rock) {
+    pickRock(rock);
+    return true;
+  }
+  // people are measured from the player's feet, since they stand on the ground
+  const npc = npcs.find(
+    npc =>
       Math.abs(cursor.x - npc.x) < 10 &&
       cursor.y > npc.y - 24 &&
       cursor.y < npc.y + 2 &&
-      Math.hypot(npc.x - cx, npc.y - (player.y + player.h)) < 3 * TILE_SIZE
-    ) {
-      talkTo(npc);
-      return true;
-    }
+      Math.hypot(npc.x - playerCenterX, npc.y - (player.y + player.h)) < CLICK_REACH * TILE_SIZE
+  );
+  if (npc) {
+    talkTo(npc);
+    return true;
+  }
   return false;
+}
+// Whether a point lies strictly inside the box from (left, top) to (right, bottom).
+function isPointInBox(point, left, top, right, bottom) {
+  return point.x > left && point.x < right && point.y > top && point.y < bottom;
+}
+function isMerchantClicked(merchant, cursor, playerCenterX) {
+  return (
+    isPointInBox(
+      cursor,
+      merchant.x - 4,
+      merchant.y - 6,
+      merchant.x + merchant.w + 4,
+      merchant.y + merchant.h
+    ) &&
+    Math.hypot(merchant.x + 7 - playerCenterX, merchant.y + 9 - player.y) < MERCHANT_CLICK_REACH * TILE_SIZE
+  );
 }
 function fallBottom(spring) {
   const x = spring.tx;
@@ -1637,13 +1745,13 @@ function fallBottom(spring) {
 
 // Updates every enemy and sets the music's danger level from how threatening they are right now.
 function updateFoes() {
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2;
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
   let threat = 0;
   if (player.dark > 0) player.dark--;
   for (const foe of foes) {
     if (foe.dead) continue;
-    threat += updateFoe(foe, pcx, pcy);
+    threat += updateFoe(foe, playerCenterX, playerCenterY);
   }
   Music.target = clamp(threat, 0, 1);
 }
@@ -1660,33 +1768,34 @@ const FOE_MEMORY_STEPS = 240;
 const WORM_FEEL_RANGE = 7 * TILE_SIZE;
 
 // Updates one enemy and returns how much it adds to the music's danger level.
-// cx/cy pairs are centres: pcx/pcy the player's, fcx/fcy the enemy's at the start of the step.
-function updateFoe(foe, pcx, pcy) {
+// The centre points: playerCenterX/Y is the player's, foeCenterX/Y the enemy's at the start of the step.
+function updateFoe(foe, playerCenterX, playerCenterY) {
   foe.anim++;
   foe.cd--;
   if (foe.hurt > 0) foe.hurt--;
-  const fcx = foe.x + foe.w / 2,
-    fcy = foe.y + foe.h / 2,
-    realDx = pcx - fcx,
-    realDy = pcy - fcy,
+  const foeCenterX = foe.x + foe.w / 2,
+    foeCenterY = foe.y + foe.h / 2,
+    realDx = playerCenterX - foeCenterX,
+    realDy = playerCenterY - foeCenterY,
     dist = Math.hypot(realDx, realDy);
-  const sees = foeSeesPlayer(fcx, fcy, pcx, pcy, dist);
-  rememberPlayer(foe, sees, pcx, pcy, fcx, fcy);
-  const { dx, dy } = directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy);
+  const sees = foeSeesPlayer(foeCenterX, foeCenterY, playerCenterX, playerCenterY, dist);
+  rememberPlayer(foe, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
+  const { dx, dy } = directionToPlayer(foe, sees, realDx, realDy, dist, foeCenterX, foeCenterY);
   let threat = 0;
-  if (foe.type === 'spider') threat = updateSpider(foe, dx, dy, dist, sees, fcx, fcy);
-  else if (EXTRA_UPD[foe.type]) threat = EXTRA_UPD[foe.type](foe, dx, dy, dist, sees, fcx, fcy) || 0;
+  if (foe.type === 'spider') threat = updateSpider(foe, dx, dy, dist, sees, foeCenterX, foeCenterY);
+  else if (EXTRA_UPD[foe.type])
+    threat = EXTRA_UPD[foe.type](foe, dx, dy, dist, sees, foeCenterX, foeCenterY) || 0;
   else if (foe.type === 'snake') {
-    updateSnake(foe, dx, dy, dist, sees, fcx);
+    updateSnake(foe, dx, dy, dist, sees, foeCenterX);
     if (foe.st !== 'slither') threat = 0.4;
   } else if (foe.type === 'mummy') {
-    updateMummy(foe, dx, dy, dist, sees, fcx);
+    updateMummy(foe, dx, dy, dist, sees, foeCenterX);
     if (foe.st === 'chase') threat = 0.7;
-  } else threat = updateWolf(foe, dx, dy, dist, sees, fcx, fcy, pcx);
+  } else threat = updateWolf(foe, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX);
   if (foe.y > MAP_HEIGHT * TILE_SIZE) foe.dead = true;
   if (
     !foe.dead &&
-    tileAt(Math.floor(fcx / TILE_SIZE), Math.floor((foe.y + foe.h - 3) / TILE_SIZE)) === LAVA
+    tileAt(Math.floor(foeCenterX / TILE_SIZE), Math.floor((foe.y + foe.h - 3) / TILE_SIZE)) === LAVA
   ) {
     sfx.sizzle();
     killFoe(foe, 'lava');
@@ -1694,37 +1803,81 @@ function updateFoe(foe, pcx, pcy) {
   return threat;
 }
 // Two sight lines, slightly above and below the centres, so a thin ledge does not hide the player.
-function foeSeesPlayer(fcx, fcy, pcx, pcy, dist) {
+function foeSeesPlayer(foeCenterX, foeCenterY, playerCenterX, playerCenterY, dist) {
   return (
     !player.dead &&
     dist < FOE_SIGHT_RANGE &&
-    hasLineOfSight(fcx, fcy - 2, pcx, pcy - 2) &&
-    hasLineOfSight(fcx, fcy + 2, pcx, pcy + 2)
+    hasLineOfSight(foeCenterX, foeCenterY - 2, playerCenterX, playerCenterY - 2) &&
+    hasLineOfSight(foeCenterX, foeCenterY + 2, playerCenterX, playerCenterY + 2)
   );
 }
 // Enemies only know what they have seen or heard: a remembered position, never the live one.
-function rememberPlayer(foe, sees, pcx, pcy, fcx, fcy) {
+function rememberPlayer(foe, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
   if (sees) {
-    foe.mx = pcx;
-    foe.my = pcy;
+    foe.mx = playerCenterX;
+    foe.my = playerCenterY;
     foe.mt = frame;
-  } else if (heardNoise(fcx, fcy, FOE_HEARING_RANGE, NOISE_FRESH_STEPS)) {
+  } else if (heardNoise(foeCenterX, foeCenterY, FOE_HEARING_RANGE, NOISE_FRESH_STEPS)) {
     foe.mx = lastNoise.x;
     foe.my = lastNoise.y;
     foe.mt = frame;
   }
 }
 // The live direction when the enemy sees (or feels) the player, else towards the remembered spot, else none.
-function directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy) {
+function directionToPlayer(foe, sees, realDx, realDy, dist, foeCenterX, foeCenterY) {
   const feels = foe.type === 'worm' && dist < WORM_FEEL_RANGE && player.onGround,
     remembers = foe.mt !== undefined && frame - foe.mt < FOE_MEMORY_STEPS;
   if (sees || feels) return { dx: realDx, dy: realDy };
-  if (remembers) return { dx: foe.mx - fcx, dy: foe.my - fcy };
+  if (remembers) return { dx: foe.mx - foeCenterX, dy: foe.my - foeCenterY };
   return { dx: 0, dy: 0 };
+}
+// The enemy hunts while it sees the player within `sightRange`, and keeps going for `memorySteps`
+// after it last saw or heard them, as long as it still has somewhere to go.
+function isHuntingPlayer(foe, sees, dist, dx, dy, sightRange, memorySteps) {
+  return (sees && dist < sightRange) || (foe.mt !== undefined && frame - foe.mt < memorySteps && (dx || dy));
 }
 // The player lands on the enemy from above (falling, feet near its top) rather than walking into it.
 function isStomping(foe, maxDepth) {
   return player.vy > 1 && player.y + player.h - foe.y < maxDepth && !player.climb;
+}
+// The usual upward speed the player bounces off an enemy with; big enemies throw them higher.
+const STOMP_BOUNCE = 4.6;
+function bounceOffEnemy(bounceSpeed) {
+  player.vy = -bounceSpeed;
+  player.peak = player.y;
+}
+// The player lands on the enemy: it takes `damage` and the player bounces off. Returns whether it
+// was a stomp, so the caller can hurt the player otherwise.
+function stompEnemy(foe, maxDepth, damage, bounceSpeed) {
+  if (!isStomping(foe, maxDepth)) return false;
+  damageFoe(foe, damage, player.x + player.w / 2, 'stomp');
+  bounceOffEnemy(bounceSpeed);
+  return true;
+}
+
+// Walks along the floor and turns round at a wall, at the edge of a ledge, or when its turn timer
+// runs out; the next turn comes after `turnDelay` plus up to `turnDelaySpread` steps.
+function patrolBackAndForth(foe, speed, turnDelay, turnDelaySpread) {
+  foe.vx = foe.face * speed;
+  foe.turn--;
+  const ahead = Math.floor((foe.face > 0 ? foe.x + foe.w + 1 : foe.x - 1) / TILE_SIZE),
+    row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
+  if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || foe.turn <= 0) {
+    foe.face *= -1;
+    foe.turn = turnDelay + Math.random() * turnDelaySpread;
+  }
+}
+// Counts the steps the player has been out of sight; true (and the count starts over) once there
+// have been more than `giveUpSteps`.
+function hasLostPlayer(foe, sees, giveUpSteps) {
+  if (sees) {
+    foe.lost = 0;
+    return false;
+  }
+  foe.lost++;
+  if (foe.lost <= giveUpSteps) return false;
+  foe.lost = 0;
+  return true;
 }
 
 /* ----------------------------------------------------------- spider */
@@ -1740,67 +1893,95 @@ const SPIDER_AWARE_BEFORE_HOP = 30;
 // Steps the player must stand below a hanging spider before it drops.
 const SPIDER_DROP_DELAY = 55;
 const SPIDER_THREAT = 0.35;
-function updateSpider(spider, dx, dy, dist, sees, fcx, fcy) {
+const SPIDER_THREAT_RANGE = 7 * TILE_SIZE;
+// While winding up a spit the spider keeps this share of its speed each step.
+const SPIDER_WINDUP_SLOWDOWN = 0.7;
+const SPIDER_STOMP_DEPTH = 9;
+const SPIDER_POISON_STEPS = 420;
+// A hanging spider drops when the player is below it: within this distance sideways and this deep.
+const SPIDER_DROP_RANGE_X = 16;
+const SPIDER_DROP_RANGE_Y = 7 * TILE_SIZE;
+const SPIDER_GRAVITY = 0.3;
+const SPIDER_MAX_FALL_SPEED = 7;
+const SPIDER_WATER_GRAVITY = 0.1;
+const SPIDER_WATER_MAX_FALL_SPEED = 1.5;
+const SPIDER_GROUND_SLOWDOWN = 0.8;
+// A hop at the player, then a pause of the first value plus up to the spread.
+const SPIDER_HOP_SPEED = 1.5;
+const SPIDER_HOP_UP_SPEED = 3.6;
+const SPIDER_HOP_PAUSE = 95;
+const SPIDER_HOP_PAUSE_SPREAD = 70;
+// With nothing in sight it hops somewhere at random once its pause is this far below zero.
+const SPIDER_WANDER_AFTER = 120;
+const SPIDER_WANDER_HOP_SPEED = 1.4;
+const SPIDER_WANDER_HOP_UP_SPEED = 3;
+const SPIDER_WANDER_PAUSE = 60;
+const SPIDER_WALL_BOUNCE_KEEP = 0.5;
+function updateSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (dx) spider.face = Math.sign(dx);
-  if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy);
-  else updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy);
+  if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY);
+  else updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY);
   if (spider.wind > 0) {
     spider.wind--;
-    spider.vx *= 0.7;
+    spider.vx *= SPIDER_WINDUP_SLOWDOWN;
     if (spider.wind === 0) {
       // the player got out of sight during the wind-up: try again a little later
-      if (sees && onScreen(fcx, fcy)) spit(spider);
+      if (sees && onScreen(foeCenterX, foeCenterY)) spit(spider);
       else spider.cd = SPIDER_SPIT_WINDUP;
     }
   }
   spider.charge = spider.wind > 0 ? 1 : 0;
   if (state === 'play' && overlap(player, spider)) {
-    if (isStomping(spider, 9)) {
+    if (isStomping(spider, SPIDER_STOMP_DEPTH)) {
       killFoe(spider, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
-    } else poisonHit(1, 'cBite', fcx, 420);
+      bounceOffEnemy(STOMP_BOUNCE);
+    } else poisonHit(1, 'cBite', foeCenterX, SPIDER_POISON_STEPS);
   }
-  return sees && dist < 7 * TILE_SIZE ? SPIDER_THREAT : 0;
+  return sees && dist < SPIDER_THREAT_RANGE ? SPIDER_THREAT : 0;
 }
-function updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy) {
-  if (!isSolid(Math.floor(fcx / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
+function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
+  if (!isSolid(Math.floor(foeCenterX / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
     // the ceiling it hung from is gone
     spider.st = 'fall';
     return;
   }
-  if (sees && Math.abs(dx) < 16 && dy > 0 && dy < 7 * TILE_SIZE) {
+  if (sees && Math.abs(dx) < SPIDER_DROP_RANGE_X && dy > 0 && dy < SPIDER_DROP_RANGE_Y) {
     spider.dropT = (spider.dropT || 0) + 1;
     if (spider.dropT > SPIDER_DROP_DELAY) spider.st = 'fall';
     return;
   }
   if (spider.dropT > 0) spider.dropT--;
   watchPlayer(spider, sees);
-  if (spiderCanSpit(spider, sees, fcx, fcy) && dist < SPIDER_SPIT_RANGE) startSpiderSpit(spider);
+  if (spiderCanSpit(spider, sees, foeCenterX, foeCenterY) && dist < SPIDER_SPIT_RANGE)
+    startSpiderSpit(spider);
 }
-function updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy) {
-  const wet = inWaterAt(fcx, fcy);
-  spider.vy = Math.min(spider.vy + (wet ? 0.1 : 0.3), wet ? 1.5 : 7);
+function updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY) {
+  const wet = inWaterAt(foeCenterX, foeCenterY);
+  applyGravity(
+    spider,
+    wet ? SPIDER_WATER_GRAVITY : SPIDER_GRAVITY,
+    wet ? SPIDER_WATER_MAX_FALL_SPEED : SPIDER_MAX_FALL_SPEED
+  );
   if (spider.onGround) {
-    spider.vx *= 0.8;
+    spider.vx *= SPIDER_GROUND_SLOWDOWN;
     spider.hop--;
     watchPlayer(spider, sees);
     const inSpitRange = dist > SPIDER_MIN_SPIT_RANGE && dist < SPIDER_SPIT_RANGE;
-    if (spiderCanSpit(spider, sees, fcx, fcy) && inSpitRange) startSpiderSpit(spider);
+    if (spiderCanSpit(spider, sees, foeCenterX, foeCenterY) && inSpitRange) startSpiderSpit(spider);
     else if (!spider.wind && sees && spider.aware > SPIDER_AWARE_BEFORE_HOP && spider.hop <= 0) {
       // hop towards the player
-      spider.vx = Math.sign(dx) * 1.5;
-      spider.vy = -3.6;
-      spider.hop = 95 + Math.random() * 70;
-    } else if (!sees && spider.hop <= -120) {
+      spider.vx = Math.sign(dx) * SPIDER_HOP_SPEED;
+      spider.vy = -SPIDER_HOP_UP_SPEED;
+      spider.hop = SPIDER_HOP_PAUSE + Math.random() * SPIDER_HOP_PAUSE_SPREAD;
+    } else if (!sees && spider.hop <= -SPIDER_WANDER_AFTER) {
       // wander with a random hop when nothing is in sight
-      spider.vx = (Math.random() < 0.5 ? -1 : 1) * 1.4;
-      spider.vy = -3;
-      spider.hop = 60;
+      spider.vx = (Math.random() < 0.5 ? -1 : 1) * SPIDER_WANDER_HOP_SPEED;
+      spider.vy = -SPIDER_WANDER_HOP_UP_SPEED;
+      spider.hop = SPIDER_WANDER_PAUSE;
     }
   }
   move(spider);
-  if (spider.hitX) spider.vx *= -0.5;
+  if (spider.hitX) spider.vx *= -SPIDER_WALL_BOUNCE_KEEP;
   if (spider.hitY) spider.vy = 0;
 }
 // Counts the steps the spider has had the player in sight without a break.
@@ -1808,13 +1989,13 @@ function watchPlayer(spider, sees) {
   if (sees) spider.aware = (spider.aware || 0) + 1;
   else spider.aware = 0;
 }
-function spiderCanSpit(spider, sees, fcx, fcy) {
+function spiderCanSpit(spider, sees, foeCenterX, foeCenterY) {
   return (
     !spider.wind &&
     sees &&
     spider.aware > SPIDER_AWARE_BEFORE_SPIT &&
     spider.cd <= 0 &&
-    onScreen(fcx, fcy) &&
+    onScreen(foeCenterX, foeCenterY) &&
     frame - lastEnemyShot > ENEMY_SHOT_GAP
   );
 }
@@ -1828,13 +2009,25 @@ function startSpiderSpit(spider) {
 // A wolf wanders ('idle'), stops to growl when it sees the player ('watch'), then hunts ('chase').
 const WOLF_GRAVITY = 0.33;
 const WOLF_MAX_FALL_SPEED = 7.5;
-function updateWolf(wolf, dx, dy, dist, sees, fcx, fcy, pcx) {
-  const wet = inWaterAt(fcx, fcy);
-  wolf.vy = Math.min(wolf.vy + (wet ? 0.1 : WOLF_GRAVITY), wet ? 1.6 : WOLF_MAX_FALL_SPEED);
+const WOLF_WATER_GRAVITY = 0.1;
+const WOLF_WATER_MAX_FALL_SPEED = 1.6;
+const WOLF_STOMP_DEPTH = 8;
+const WOLF_STOMP_DAMAGE = 1.5;
+const WOLF_STOMP_BOUNCE = 5;
+// After a bite the wolf jumps back and waits at least this many steps before the next lunge.
+const WOLF_BITE_COOLDOWN = 170;
+const WOLF_BITE_RECOIL_SPEED = 1.6;
+function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX) {
+  const wet = inWaterAt(foeCenterX, foeCenterY);
+  applyGravity(
+    wolf,
+    wet ? WOLF_WATER_GRAVITY : WOLF_GRAVITY,
+    wet ? WOLF_WATER_MAX_FALL_SPEED : WOLF_MAX_FALL_SPEED
+  );
   wolf.jcd--;
   let threat = 0;
-  if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, fcx);
-  else if (wolf.st === 'idle') wolfWander(wolf, dist, sees, fcx);
+  if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, foeCenterX);
+  else if (wolf.st === 'idle') wolfWander(wolf, dist, sees, foeCenterX);
   else threat = wolfChase(wolf, dx, dy, sees);
   move(wolf);
   if (wolf.hitX) {
@@ -1843,148 +2036,181 @@ function updateWolf(wolf, dx, dy, dist, sees, fcx, fcy, pcx) {
   }
   if (wolf.hitY) wolf.vy = 0;
   if (state === 'play' && overlap(player, wolf)) {
-    if (isStomping(wolf, 8)) {
-      damageFoe(wolf, 1.5, pcx, 'stomp');
-      player.vy = -5;
-      player.peak = player.y;
+    if (isStomping(wolf, WOLF_STOMP_DEPTH)) {
+      damageFoe(wolf, WOLF_STOMP_DAMAGE, playerCenterX, 'stomp');
+      bounceOffEnemy(WOLF_STOMP_BOUNCE);
     } else {
       // bite, then back off for a while
-      hurt(1, 'cWolf', fcx);
-      wolf.cd = Math.max(wolf.cd, 170);
-      wolf.vx = -Math.sign(dx || 1) * 1.6;
+      hurt(1, 'cWolf', foeCenterX);
+      wolf.cd = Math.max(wolf.cd, WOLF_BITE_COOLDOWN);
+      wolf.vx = -Math.sign(dx || 1) * WOLF_BITE_RECOIL_SPEED;
     }
   }
   return threat;
 }
-function wolfGrowl(wolf, fcx) {
+function wolfGrowl(wolf, foeCenterX) {
   sfx.growl();
-  floatText(fcx, wolf.y - 6, t('growl'), '#d9dbe2');
+  floatText(foeCenterX, wolf.y - 6, t('growl'), '#d9dbe2');
 }
 const WOLF_GROWL_INTERVAL = 60;
 // Steps out of sight before a wolf gives up: while watching, and while chasing.
 const WOLF_WATCH_GIVE_UP = 120;
 const WOLF_CHASE_GIVE_UP = 180;
+const WOLF_WATCH_SLOWDOWN = 0.8;
+// The player must be this many pixels to one side before the wolf turns to face them.
+const WOLF_WATCH_TURN_DEAD_ZONE = 2;
+const WOLF_CHASE_TURN_DEAD_ZONE = 4;
+// A watching wolf attacks when the player comes this close.
+const WOLF_ATTACK_RANGE = 3 * TILE_SIZE;
+const WOLF_NOTICE_RANGE = 8 * TILE_SIZE;
+// It watches for the first value plus up to the spread before it attacks anyway.
+const WOLF_WATCH_STEPS = 150;
+const WOLF_WATCH_STEPS_SPREAD = 90;
+const WOLF_WANDER_SPEED = 0.55;
+const WOLF_WANDER_TURN_DELAY = 90;
+const WOLF_WANDER_TURN_SPREAD = 120;
 // A wolf stands its ground and growls, and attacks when the player comes close or waits too long.
-function wolfWatch(wolf, dx, dist, sees, fcx) {
-  wolf.vx *= 0.8;
-  if (Math.abs(dx) > 2) wolf.face = Math.sign(dx);
+function wolfWatch(wolf, dx, dist, sees, foeCenterX) {
+  wolf.vx *= WOLF_WATCH_SLOWDOWN;
+  if (Math.abs(dx) > WOLF_WATCH_TURN_DEAD_ZONE) wolf.face = Math.sign(dx);
   wolf.watch--;
   if (!sees) wolf.lost++;
   else wolf.lost = 0;
-  if (wolf.watch % WOLF_GROWL_INTERVAL === 0) wolfGrowl(wolf, fcx);
+  if (wolf.watch % WOLF_GROWL_INTERVAL === 0) wolfGrowl(wolf, foeCenterX);
   if (wolf.lost > WOLF_WATCH_GIVE_UP) {
     wolf.st = 'idle';
     wolf.lost = 0;
-  } else if (dist < 3 * TILE_SIZE || wolf.watch <= 0) {
+  } else if (dist < WOLF_ATTACK_RANGE || wolf.watch <= 0) {
     wolf.st = 'chase';
     if (!wolf.howled) {
       wolf.howled = true;
       sfx.howl();
-      floatText(fcx, wolf.y - 10, t('howl'), '#d9dbe2');
+      floatText(foeCenterX, wolf.y - 10, t('howl'), '#d9dbe2');
     }
   }
 }
 // Walks back and forth, turning at walls, ledges and now and then; starts watching on seeing the player.
-function wolfWander(wolf, dist, sees, fcx) {
-  if (sees && dist < 8 * TILE_SIZE) {
+function wolfWander(wolf, dist, sees, foeCenterX) {
+  if (sees && dist < WOLF_NOTICE_RANGE) {
     wolf.st = 'watch';
-    wolf.watch = 150 + Math.floor(Math.random() * 90);
+    wolf.watch = WOLF_WATCH_STEPS + Math.floor(Math.random() * WOLF_WATCH_STEPS_SPREAD);
     wolf.lost = 0;
     wolf.vx = 0;
-    wolfGrowl(wolf, fcx);
-  } else if (wolf.onGround) {
-    wolf.vx = wolf.face * 0.55;
-    wolf.turn--;
-    const ahead = Math.floor((wolf.face > 0 ? wolf.x + wolf.w + 1 : wolf.x - 1) / TILE_SIZE),
-      row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
-    if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || wolf.turn <= 0) {
-      wolf.face *= -1;
-      wolf.turn = 90 + Math.random() * 120;
-    }
-  }
+    wolfGrowl(wolf, foeCenterX);
+  } else if (wolf.onGround)
+    patrolBackAndForth(wolf, WOLF_WANDER_SPEED, WOLF_WANDER_TURN_DELAY, WOLF_WANDER_TURN_SPREAD);
 }
 const WOLF_LUNGE_COOLDOWN = 160;
 // After a lunge the wolf backs off while its cooldown is above this.
 const WOLF_BACK_OFF_UNTIL = 100;
+const WOLF_THREAT_SEEN = 0.6;
+const WOLF_THREAT_UNSEEN = 0.25;
+// The lunge starts within this distance sideways and up or down.
+const WOLF_LUNGE_RANGE_X = 2.2 * TILE_SIZE;
+const WOLF_LUNGE_RANGE_Y = 1.2 * TILE_SIZE;
+const WOLF_LUNGE_SPEED = 2.4;
+const WOLF_LUNGE_UP_SPEED = 1.5;
+// Running: speed changes by these amounts each step, toward or away from the player, up to the top speed.
+const WOLF_RUN_ACCELERATION = 0.14;
+const WOLF_BACK_OFF_ACCELERATION = 0.12;
+const WOLF_RUN_SPEED = 1.2;
+// Jumping up a one-tile step, or up to a ledge the player stands on, with a pause before the next jump.
+const WOLF_STEP_JUMP_SPEED = 4.4;
+const WOLF_STEP_JUMP_PAUSE = 40;
+const WOLF_LEDGE_JUMP_SPEED = 4.8;
+const WOLF_LEDGE_JUMP_PAUSE = 70;
+// The ledge counts when it is this far above the wolf and at most this far to the side.
+const WOLF_LEDGE_MIN_HEIGHT = 1.2 * TILE_SIZE;
+const WOLF_LEDGE_MAX_HEIGHT = 2.2 * TILE_SIZE;
+const WOLF_LEDGE_RANGE_X = 2.5 * TILE_SIZE;
 // Runs at the player, lunges when close, and jumps up steps and ledges. Returns the threat level.
 function wolfChase(wolf, dx, dy, sees) {
-  if (!sees) {
-    wolf.lost++;
-    if (wolf.lost > WOLF_CHASE_GIVE_UP) {
-      wolf.st = 'idle';
-      wolf.lost = 0;
-    }
-  } else wolf.lost = 0;
-  const towards = Math.abs(dx) > 4 ? Math.sign(dx) : wolf.face;
+  if (hasLostPlayer(wolf, sees, WOLF_CHASE_GIVE_UP)) wolf.st = 'idle';
+  const towards = Math.abs(dx) > WOLF_CHASE_TURN_DEAD_ZONE ? Math.sign(dx) : wolf.face;
   wolf.face = towards;
-  const threat = sees ? 0.6 : 0.25;
+  const threat = sees ? WOLF_THREAT_SEEN : WOLF_THREAT_UNSEEN;
   if (!wolf.onGround) return threat;
-  if (wolf.cd <= 0 && sees && Math.abs(dx) < 2.2 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2) {
-    wolf.vx = towards * 2.4;
-    wolf.vy = -1.5;
+  if (wolf.cd <= 0 && sees && Math.abs(dx) < WOLF_LUNGE_RANGE_X && Math.abs(dy) < WOLF_LUNGE_RANGE_Y) {
+    wolf.vx = towards * WOLF_LUNGE_SPEED;
+    wolf.vy = -WOLF_LUNGE_UP_SPEED;
     wolf.cd = WOLF_LUNGE_COOLDOWN;
     sfx.growl();
     return threat;
   }
   const backOff = wolf.cd > WOLF_BACK_OFF_UNTIL;
-  wolf.vx = clamp(wolf.vx + (backOff ? -towards * 0.12 : towards * 0.14), -1.2, 1.2);
+  wolf.vx = clamp(
+    wolf.vx + (backOff ? -towards * WOLF_BACK_OFF_ACCELERATION : towards * WOLF_RUN_ACCELERATION),
+    -WOLF_RUN_SPEED,
+    WOLF_RUN_SPEED
+  );
   const ahead = Math.floor((towards > 0 ? wolf.x + wolf.w + 2 : wolf.x - 2) / TILE_SIZE),
     row = Math.floor((wolf.y + wolf.h - 2) / TILE_SIZE);
   if (isSolid(ahead, row) && wolf.jcd <= 0 && !isSolid(ahead, row - 1)) {
     // a one-tile step in the way
-    wolf.vy = -4.4;
-    wolf.jcd = 40;
+    wolf.vy = -WOLF_STEP_JUMP_SPEED;
+    wolf.jcd = WOLF_STEP_JUMP_PAUSE;
   } else if (
-    dy < -TILE_SIZE * 1.2 &&
-    dy > -TILE_SIZE * 2.2 &&
-    Math.abs(dx) < 2.5 * TILE_SIZE &&
+    dy < -WOLF_LEDGE_MIN_HEIGHT &&
+    dy > -WOLF_LEDGE_MAX_HEIGHT &&
+    Math.abs(dx) < WOLF_LEDGE_RANGE_X &&
     wolf.jcd <= 0
   ) {
     // the player is on a ledge just above
-    wolf.vy = -4.8;
-    wolf.jcd = 70;
+    wolf.vy = -WOLF_LEDGE_JUMP_SPEED;
+    wolf.jcd = WOLF_LEDGE_JUMP_PAUSE;
   }
   return threat;
 }
-function updateSnake(foe, dx, dy, dist, sees, fcx) {
-  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+/* ----------------------------------------------------------- snake */
+// Snakes and mummies are heavy and fall alike.
+const SNAKE_AND_MUMMY_GRAVITY = 0.33;
+const SNAKE_AND_MUMMY_MAX_FALL_SPEED = 7.5;
+// A snake slithers about; when the player is close and level with it, it coils (the warning) and strikes.
+const SNAKE_STRIKE_RANGE = 4.5 * TILE_SIZE;
+const SNAKE_STRIKE_RANGE_Y = 1.2 * TILE_SIZE;
+const SNAKE_COIL_STEPS = 42;
+const SNAKE_COIL_SLOWDOWN = 0.6;
+const SNAKE_STRIKE_STEPS = 22;
+const SNAKE_STRIKE_SPEED = 3.1;
+const SNAKE_STRIKE_UP_SPEED = 1.6;
+const SNAKE_STRIKE_COOLDOWN = 100;
+const SNAKE_SLITHER_SPEED = 0.35;
+const SNAKE_TURN_DELAY = 120;
+const SNAKE_TURN_SPREAD = 120;
+const SNAKE_STOMP_DEPTH = 6;
+const SNAKE_STOMP_DAMAGE = 2;
+const SNAKE_POISON_STEPS = 540;
+function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
+  applyGravity(foe, SNAKE_AND_MUMMY_GRAVITY, SNAKE_AND_MUMMY_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'slither') {
     if (
       sees &&
-      dist < 4.5 * TILE_SIZE &&
-      Math.abs(dy) < TILE_SIZE * 1.2 &&
+      dist < SNAKE_STRIKE_RANGE &&
+      Math.abs(dy) < SNAKE_STRIKE_RANGE_Y &&
       foe.cd <= 0 &&
-      onScreen(fcx, foe.y)
+      onScreen(foeCenterX, foe.y)
     ) {
       foe.st = 'coil';
-      foe.t = 42;
+      foe.t = SNAKE_COIL_STEPS;
       foe.face = Math.sign(dx) || foe.face;
       foe.vx = 0;
       sfx.snakeHiss();
-    } else if (foe.onGround) {
-      foe.vx = foe.face * 0.35;
-      foe.turn--;
-      const ahead = Math.floor((foe.face > 0 ? foe.x + foe.w + 1 : foe.x - 1) / TILE_SIZE),
-        row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || foe.turn <= 0) {
-        foe.face *= -1;
-        foe.turn = 120 + Math.random() * 120;
-      }
-    }
+    } else if (foe.onGround)
+      patrolBackAndForth(foe, SNAKE_SLITHER_SPEED, SNAKE_TURN_DELAY, SNAKE_TURN_SPREAD);
   } else if (foe.st === 'coil') {
-    foe.vx *= 0.6;
+    foe.vx *= SNAKE_COIL_SLOWDOWN;
     foe.face = Math.sign(dx) || foe.face;
     if (--foe.t <= 0) {
       foe.st = 'strike';
-      foe.t = 22;
-      foe.vx = foe.face * 3.1;
-      foe.vy = -1.6;
+      foe.t = SNAKE_STRIKE_STEPS;
+      foe.vx = foe.face * SNAKE_STRIKE_SPEED;
+      foe.vy = -SNAKE_STRIKE_UP_SPEED;
     }
   } else {
     if (--foe.t <= 0) {
       foe.st = 'slither';
-      foe.cd = 100;
+      foe.cd = SNAKE_STRIKE_COOLDOWN;
     }
   }
   move(foe);
@@ -1994,37 +2220,34 @@ function updateSnake(foe, dx, dy, dist, sees, fcx) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
-      damageFoe(foe, 2, player.x + player.w / 2, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
-    } else poisonHit(1, 'cSnake', fcx, 540);
+    if (!stompEnemy(foe, SNAKE_STOMP_DEPTH, SNAKE_STOMP_DAMAGE, STOMP_BOUNCE))
+      poisonHit(1, 'cSnake', foeCenterX, SNAKE_POISON_STEPS);
   }
 }
 function drawSnake(snake) {
   ctx.save();
   ctx.translate(Math.round(snake.x + snake.w / 2), Math.round(snake.y + snake.h));
   if (snake.face < 0) ctx.scale(-1, 1);
-  const c1 = snake.hurt ? '#c8e0a0' : '#5a8a3a',
-    c2 = '#3e6a26',
-    c3 = '#d8c04a',
-    up = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
+  const scaleLight = snake.hurt ? '#c8e0a0' : '#5a8a3a',
+    scaleDark = '#3e6a26',
+    bellyColor = '#d8c04a',
+    raise = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
   for (let i = 0; i < 7; i++) {
     const x = -8 + i * 2,
-      w = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
-    fillRect(x, -3 + w, 2, 3, i % 2 ? c1 : c2);
-    if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, c3);
+      wiggle = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
+    fillRect(x, -3 + wiggle, 2, 3, i % 2 ? scaleLight : scaleDark);
+    if (i % 3 === 1) fillRect(x, -3 + wiggle, 1, 1, bellyColor);
   }
-  fillRect(5, -4 - up, 4, 3, c1);
-  fillRect(6, -4 - up, 3, 1, c2);
-  fillRect(8, -3 - up, 1, 1, '#1a1410');
+  fillRect(5, -4 - raise, 4, 3, scaleLight);
+  fillRect(6, -4 - raise, 3, 1, scaleDark);
+  fillRect(8, -3 - raise, 1, 1, '#1a1410');
   if ((snake.anim >> 3) % 3 === 0 || snake.st !== 'slither') {
-    fillRect(9, -2 - up, 2, 1, '#e2483d');
-    fillRect(11, -3 - up, 1, 1, '#e2483d');
-    fillRect(11, -1 - up, 1, 1, '#e2483d');
+    fillRect(9, -2 - raise, 2, 1, '#e2483d');
+    fillRect(11, -3 - raise, 1, 1, '#e2483d');
+    fillRect(11, -1 - raise, 1, 1, '#e2483d');
   }
-  if (up) {
-    fillRect(4, -2 - up, 2, up, c2);
+  if (raise) {
+    fillRect(4, -2 - raise, 2, raise, scaleDark);
   }
   ctx.restore();
 }
@@ -2081,6 +2304,22 @@ const LAVA_CALM_STEPS = 480;
 // A fireball dies after this many bounces or steps.
 const FIREBALL_MAX_BOUNCES = 4;
 const FIREBALL_MAX_LIFE = 420;
+// Lava is looked for this many times at random spots within the reach (in tiles; the lower reach is one
+// more because the random pick is rounded down), but not closer than the minimum to the side.
+const LAVA_SPIT_TRIES = 30;
+const LAVA_SPIT_REACH_X = 14;
+const LAVA_SPIT_REACH_UP = 8;
+const LAVA_SPIT_REACH_DOWN = 9;
+const LAVA_SPIT_MIN_DISTANCE = 4;
+const FIREBALL_MAX_SIDE_SPEED = 1.5;
+const FIREBALL_MIN_UP_SPEED = 5.5;
+const FIREBALL_MAX_UP_SPEED = 7.5;
+const FIREBALL_GRAVITY = 0.22;
+const FIREBALL_MAX_FALL_SPEED = 7;
+// Share of the falling speed kept on bouncing off a floor.
+const FIREBALL_BOUNCE = 0.72;
+// A fireball just spat from the lava does not die in it straight away.
+const FIREBALL_LAVA_GRACE_STEPS = 10;
 
 function updateFireballs() {
   if (
@@ -2098,11 +2337,11 @@ function updateFireballs() {
 function spitFireballFromLava() {
   const playerTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE),
     playerTileY = Math.floor(player.y / TILE_SIZE);
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const x = playerTileX + Math.floor(rand(-14, 14)),
-      y = playerTileY + Math.floor(rand(-8, 9));
+  for (let attempt = 0; attempt < LAVA_SPIT_TRIES; attempt++) {
+    const x = playerTileX + Math.floor(rand(-LAVA_SPIT_REACH_X, LAVA_SPIT_REACH_X)),
+      y = playerTileY + Math.floor(rand(-LAVA_SPIT_REACH_UP, LAVA_SPIT_REACH_DOWN));
     if (
-      Math.abs(x - playerTileX) >= 4 &&
+      Math.abs(x - playerTileX) >= LAVA_SPIT_MIN_DISTANCE &&
       tileAt(x, y) === LAVA &&
       !IS_LIQUID[tileAt(x, y - 1)] &&
       !isSolid(x, y - 1)
@@ -2112,8 +2351,8 @@ function spitFireballFromLava() {
         y: y * TILE_SIZE - 6,
         w: 6,
         h: 6,
-        vx: rand(-1.5, 1.5),
-        vy: -rand(5.5, 7.5),
+        vx: rand(-FIREBALL_MAX_SIDE_SPEED, FIREBALL_MAX_SIDE_SPEED),
+        vy: -rand(FIREBALL_MIN_UP_SPEED, FIREBALL_MAX_UP_SPEED),
         b: 0,
         life: 0,
       });
@@ -2126,12 +2365,12 @@ function spitFireballFromLava() {
 // too many bounces, or when it hits the player.
 function updateFireball(fireball) {
   fireball.life++;
-  fireball.vy = Math.min(fireball.vy + 0.22, 7);
+  applyGravity(fireball, FIREBALL_GRAVITY, FIREBALL_MAX_FALL_SPEED);
   const speedYBeforeMove = fireball.vy,
     speedXBeforeMove = fireball.vx;
   move(fireball);
   if (fireball.hitY > 0) {
-    fireball.vy = -Math.abs(speedYBeforeMove) * 0.72;
+    fireball.vy = -Math.abs(speedYBeforeMove) * FIREBALL_BOUNCE;
     fireball.b++;
     particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
   } else if (fireball.hitY < 0) fireball.vy = 0;
@@ -2151,7 +2390,7 @@ function updateFireball(fireball) {
   const fallingIntoLava =
     tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
     fireball.vy > 0 &&
-    fireball.life > 10;
+    fireball.life > FIREBALL_LAVA_GRACE_STEPS;
   if (fallingIntoLava || fireball.b > FIREBALL_MAX_BOUNCES || fireball.life > FIREBALL_MAX_LIFE)
     fireball.dead = true;
   if (state === 'play' && !player.dead && overlap(player, fireball)) {
@@ -2159,42 +2398,56 @@ function updateFireball(fireball) {
     fireball.dead = true;
   }
 }
-function updateMummy(foe, dx, dy, dist, sees, fcx) {
-  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+// A mummy shuffles along with pauses; once it sees the player it groans and follows them for a
+// long time, climbing one-tile steps.
+const MUMMY_NOTICE_RANGE = 7 * TILE_SIZE;
+const MUMMY_NOTICE_SHAKE = 3;
+const MUMMY_SHUFFLE_SPEED = 0.42;
+// Chance per step to stop, for the first value plus up to the spread.
+const MUMMY_PAUSE_CHANCE = 0.004;
+const MUMMY_PAUSE = 60;
+const MUMMY_PAUSE_SPREAD = 90;
+const MUMMY_GIVE_UP = 420;
+const MUMMY_TURN_DEAD_ZONE = 3;
+const MUMMY_CHASE_SPEED = 1.25;
+const MUMMY_STEP_JUMP_SPEED = 4.4;
+// Steps between groans while chasing (the first one comes sooner), and how loud the later ones are.
+const MUMMY_FIRST_GROAN = 220;
+const MUMMY_GROAN_INTERVAL = 220;
+const MUMMY_GROAN_SPREAD = 160;
+const MUMMY_GROAN_VOLUME = 0.7;
+const MUMMY_STOMP_DEPTH = 8;
+const MUMMY_STOMP_BOUNCE = 5;
+function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
+  applyGravity(foe, SNAKE_AND_MUMMY_GRAVITY, SNAKE_AND_MUMMY_MAX_FALL_SPEED);
   if (foe.st === 'patrol') {
-    if (sees && dist < 7 * TILE_SIZE) {
+    if (sees && dist < MUMMY_NOTICE_RANGE) {
       foe.st = 'chase';
-      foe.groan = 220;
+      foe.groan = MUMMY_FIRST_GROAN;
       sfx.groan();
-      shake = Math.max(shake, 3);
+      shake = Math.max(shake, MUMMY_NOTICE_SHAKE);
     } else if (foe.onGround) {
       if (foe.pause > 0) {
         foe.pause--;
         foe.vx = 0;
       } else {
-        foe.vx = foe.face * 0.42;
-        if (Math.random() < 0.004) foe.pause = 60 + Math.random() * 90;
+        foe.vx = foe.face * MUMMY_SHUFFLE_SPEED;
+        if (Math.random() < MUMMY_PAUSE_CHANCE) foe.pause = MUMMY_PAUSE + Math.random() * MUMMY_PAUSE_SPREAD;
       }
     }
   } else {
-    if (!sees) {
-      foe.lost++;
-      if (foe.lost > 420) {
-        foe.st = 'patrol';
-        foe.lost = 0;
-      }
-    } else foe.lost = 0;
-    const tg = Math.abs(dx) > 3 ? Math.sign(dx) : foe.face;
-    foe.face = tg;
+    if (hasLostPlayer(foe, sees, MUMMY_GIVE_UP)) foe.st = 'patrol';
+    const heading = Math.abs(dx) > MUMMY_TURN_DEAD_ZONE ? Math.sign(dx) : foe.face;
+    foe.face = heading;
     if (foe.onGround) {
-      foe.vx = tg * 1.25;
-      const ahead = Math.floor((tg > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
+      foe.vx = heading * MUMMY_CHASE_SPEED;
+      const ahead = Math.floor((heading > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
         row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -4.4;
+      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -MUMMY_STEP_JUMP_SPEED;
     }
     if (--foe.groan <= 0) {
-      foe.groan = 220 + Math.random() * 160;
-      sfx.groan(0.7);
+      foe.groan = MUMMY_GROAN_INTERVAL + Math.random() * MUMMY_GROAN_SPREAD;
+      sfx.groan(MUMMY_GROAN_VOLUME);
     }
   }
   move(foe);
@@ -2204,16 +2457,23 @@ function updateMummy(foe, dx, dy, dist, sees, fcx) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 8 && !player.climb) {
-      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -5;
-      player.peak = player.y;
-    } else hurt(1, 'cMummy', fcx);
+    if (!stompEnemy(foe, MUMMY_STOMP_DEPTH, 1, MUMMY_STOMP_BOUNCE)) hurt(1, 'cMummy', foeCenterX);
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
+// A drip notices a player below it within this many pixels to the left and right of its own left
+// edge, and at most this deep.
+const DRIP_TRIGGER_LEFT = 8;
+const DRIP_TRIGGER_RIGHT = 16;
+const DRIP_TRIGGER_DEPTH = 9 * TILE_SIZE;
+const DRIP_SHAKE_STEPS = 26;
+const DRIP_START_SPEED = 1;
+const DRIP_GRAVITY = 0.42;
+const DRIP_MAX_FALL_SPEED = 9;
+const DRIP_PLAYER_DAMAGE = 2;
+const DRIP_FOE_DAMAGE = 3;
 function updateDrips() {
-  const pcx = player.x + player.w / 2;
+  const playerCenterX = player.x + player.w / 2;
   for (const drip of drips) {
     if (drip.dead) continue;
     const tx = Math.floor((drip.x + 4) / TILE_SIZE);
@@ -2222,34 +2482,34 @@ function updateDrips() {
       else if (
         state === 'play' &&
         !player.dead &&
-        pcx > drip.x - 8 &&
-        pcx < drip.x + 16 &&
+        playerCenterX > drip.x - DRIP_TRIGGER_LEFT &&
+        playerCenterX < drip.x + DRIP_TRIGGER_RIGHT &&
         player.y > drip.y &&
-        player.y - drip.y < 9 * TILE_SIZE &&
+        player.y - drip.y < DRIP_TRIGGER_DEPTH &&
         onScreen(drip.x + 4, drip.y + 4) &&
-        hasLineOfSight(drip.x + 4, drip.y + 12, pcx, player.y + 4)
+        hasLineOfSight(drip.x + 4, drip.y + 12, playerCenterX, player.y + 4)
       ) {
         drip.st = 'shake';
-        drip.t = 26;
+        drip.t = DRIP_SHAKE_STEPS;
         sfx.creak();
       }
     } else if (drip.st === 'shake') {
       if (--drip.t <= 0) {
         drip.st = 'fall';
-        drip.vy = 1;
+        drip.vy = DRIP_START_SPEED;
       }
     } else {
-      drip.vy = Math.min(drip.vy + 0.42, 9);
+      applyGravity(drip, DRIP_GRAVITY, DRIP_MAX_FALL_SPEED);
       drip.y += drip.vy;
       const box = { x: drip.x + 1, y: drip.y, w: 6, h: 12 };
       if (state === 'play' && !player.dead && overlap(player, box)) {
-        hurt(2, 'cStal', drip.x + 4);
+        hurt(DRIP_PLAYER_DAMAGE, 'cStal', drip.x + 4);
         shatter(drip);
         continue;
       }
       for (const foe of foes)
         if (!foe.dead && overlap(foe, box)) {
-          damageFoe(foe, 3, drip.x + 4, 'drip');
+          damageFoe(foe, DRIP_FOE_DAMAGE, drip.x + 4, 'drip');
           shatter(drip);
           break;
         }
@@ -2258,13 +2518,13 @@ function updateDrips() {
   }
   drips = drips.filter(drip => !drip.dead);
 }
-function shatter(d) {
-  d.dead = true;
+function shatter(pot) {
+  pot.dead = true;
   sfx.crash();
   particle(
-    d.x + 4,
-    d.y + 10,
-    d.ice ? ['#d8f0ff', '#9ccaf0', '#ffffff'] : ['#8a8c96', '#6a6c77', '#a8aab4'],
+    pot.x + 4,
+    pot.y + 10,
+    pot.ice ? ['#d8f0ff', '#9ccaf0', '#ffffff'] : ['#8a8c96', '#6a6c77', '#a8aab4'],
     14,
     2.2,
     30,
@@ -2281,63 +2541,104 @@ function pickRock(rock) {
   floatText(rock.x + 3, rock.y - 4, t('plusStone'), '#d8d0c4');
   renderHotbar();
 }
+// Thrown with the mouse, a stone flies faster the farther the cursor is, from the minimum to the
+// maximum speed, and a little upward. Thrown with the keys it flies forward, high when up is held,
+// or is dropped when down is held; some of the player's own speed carries over.
+// Every this many pixels to the cursor add one to the speed.
+const STONE_PIXELS_PER_SPEED = 16;
+const STONE_MIN_SPEED = 3;
+const STONE_MAX_SPEED = 7.5;
+const STONE_LIFT = 1.4;
+const STONE_FORWARD_SPEED = 5.5;
+const STONE_CARRY_SPEED = 0.4;
+const STONE_HIGH_SPEED = 6;
+const STONE_DROP_SPEED = 1;
+const STONE_LOB_SPEED = 2.6;
+const STONE_THROW_STEPS = 8;
 function throwStone(src, cx) {
-  const p = player;
-  if (p.stones <= 0) return;
-  p.stones--;
+  const thrower = player;
+  if (thrower.stones <= 0) return;
+  thrower.stones--;
   let vx, vy;
   if (src === 'mouse' && mouse.seen) {
     const cursor = mouseWorld(),
       dx = cursor.x - cx,
-      dy = cursor.y - (p.y + 4),
-      d = Math.hypot(dx, dy) || 1,
-      pw = clamp(d / 16, 3, 7.5);
-    vx = (dx / d) * pw;
-    vy = (dy / d) * pw - 1.4;
-    p.face = dx > 0 ? 1 : -1;
+      dy = cursor.y - (thrower.y + 4),
+      distance = Math.hypot(dx, dy) || 1,
+      power = clamp(distance / STONE_PIXELS_PER_SPEED, STONE_MIN_SPEED, STONE_MAX_SPEED);
+    vx = (dx / distance) * power;
+    vy = (dy / distance) * power - STONE_LIFT;
+    thrower.face = dx > 0 ? 1 : -1;
   } else {
-    vx = p.face * 5.5 + p.vx * 0.4;
-    vy = held.up ? -6 : held.down ? 1 : -2.6;
+    vx = thrower.face * STONE_FORWARD_SPEED + thrower.vx * STONE_CARRY_SPEED;
+    vy = held.up ? -STONE_HIGH_SPEED : held.down ? STONE_DROP_SPEED : -STONE_LOB_SPEED;
   }
-  rocks.push({ x: cx - 3, y: p.y + 3, w: 6, h: 5, vx, vy, thrown: true, byPlayer: true, t: 0 });
-  p.swing = 8;
+  rocks.push({ x: cx - 3, y: thrower.y + 3, w: 6, h: 5, vx, vy, thrown: true, byPlayer: true, t: 0 });
+  thrower.swing = STONE_THROW_STEPS;
   sfx.throwS();
   renderHotbar();
 }
+// Stones fall and bounce; one thrown hard enough hurts creatures and breaks pots, and stops counting
+// as thrown once it lies still on the ground.
+const STONE_GRAVITY = 0.3;
+const STONE_MAX_FALL_SPEED = 7;
+const STONE_WATER_GRAVITY = 0.12;
+const STONE_WATER_MAX_FALL_SPEED = 1.4;
+// Share of the speed kept on bouncing off a wall or the floor, and floor and ground friction.
+const STONE_WALL_BOUNCE = 0.4;
+const STONE_FLOOR_BOUNCE = 0.3;
+const STONE_MIN_FLOOR_BOUNCE_SPEED = 1.5;
+const STONE_FLOOR_FRICTION = 0.7;
+const STONE_GROUND_FRICTION = 0.85;
+const STONE_MIN_ROLL_SPEED = 0.03;
+// Hits faster than these make a knock.
+const STONE_KNOCK_WALL_SPEED = 2;
+const STONE_KNOCK_FLOOR_SPEED = 2;
+const STONE_HIT_MIN_SPEED = 2.5;
+const STONE_DAMAGE = 1.2;
+const STONE_HIT_REBOUND = 0.3;
+const STONE_HIT_POP_UP_SPEED = 1.5;
+const STONE_REST_SPEED = 0.4;
+const STONE_MIN_FLIGHT_STEPS = 10;
 function updateRocks() {
   for (const rock of rocks) {
     rock.t++;
     const wet = inWaterAt(rock.x + 3, rock.y + 3);
-    rock.vy = Math.min(rock.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
-    const vx0 = rock.vx,
-      vy0 = rock.vy,
-      distance = Math.hypot(vx0, vy0);
+    applyGravity(
+      rock,
+      wet ? STONE_WATER_GRAVITY : STONE_GRAVITY,
+      wet ? STONE_WATER_MAX_FALL_SPEED : STONE_MAX_FALL_SPEED
+    );
+    const startVx = rock.vx,
+      startVy = rock.vy,
+      distance = Math.hypot(startVx, startVy);
     move(rock);
     if (rock.hitX) {
-      rock.vx = -vx0 * 0.4;
-      if (distance > 2) sfx.knock();
+      rock.vx = -startVx * STONE_WALL_BOUNCE;
+      if (distance > STONE_KNOCK_WALL_SPEED) sfx.knock();
     }
     if (rock.hitY > 0) {
-      rock.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
-      rock.vx *= 0.7;
-      if (Math.abs(vy0) > 2) sfx.knock();
+      rock.vy = Math.abs(startVy) > STONE_MIN_FLOOR_BOUNCE_SPEED ? -startVy * STONE_FLOOR_BOUNCE : 0;
+      rock.vx *= STONE_FLOOR_FRICTION;
+      if (Math.abs(startVy) > STONE_KNOCK_FLOOR_SPEED) sfx.knock();
     } else if (rock.hitY < 0) rock.vy = 0;
-    if (rock.onGround) rock.vx *= 0.85;
-    if (Math.abs(rock.vx) < 0.03) rock.vx = 0;
+    if (rock.onGround) rock.vx *= STONE_GROUND_FRICTION;
+    if (Math.abs(rock.vx) < STONE_MIN_ROLL_SPEED) rock.vx = 0;
     if (rock.thrown) {
-      if (distance > 2.5) {
+      if (distance > STONE_HIT_MIN_SPEED) {
         const box = { x: rock.x - 1, y: rock.y - 1, w: rock.w + 2, h: rock.h + 2 };
         for (const foe of foes)
           if (!foe.dead && overlap(foe, box)) {
-            damageFoe(foe, 1.2, rock.x - rock.vx, 'ranged');
-            rock.vx *= -0.3;
-            rock.vy = -1.5;
+            damageFoe(foe, STONE_DAMAGE, rock.x - rock.vx, 'ranged');
+            rock.vx *= -STONE_HIT_REBOUND;
+            rock.vy = -STONE_HIT_POP_UP_SPEED;
             sfx.knock();
             break;
           }
         for (const pot of pots) if (!pot.broken && overlap(pot, box)) breakPot(pot);
       }
-      if (rock.onGround && distance < 0.4 && rock.t > 10) rock.thrown = false;
+      if (rock.onGround && distance < STONE_REST_SPEED && rock.t > STONE_MIN_FLIGHT_STEPS)
+        rock.thrown = false;
     }
     if (tileAt(Math.floor((rock.x + 3) / TILE_SIZE), Math.floor((rock.y + 3) / TILE_SIZE)) === LAVA)
       rock.gone = true;
@@ -2345,14 +2646,20 @@ function updateRocks() {
   rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
 function spit(foe) {
-  const scx = foe.x + foe.w / 2,
-    scy = foe.y + (foe.st === 'hang' ? foe.h : 2);
-  const dx = player.x + player.w / 2 - scx + rand(-26, 26),
-    dy = player.y + player.h / 2 - scy + rand(-10, 8);
+  const spitX = foe.x + foe.w / 2,
+    spitY = foe.y + (foe.st === 'hang' ? foe.h : 2);
+  const dx = player.x + player.w / 2 - spitX + rand(-26, 26),
+    dy = player.y + player.h / 2 - spitY + rand(-10, 8);
   const dist = Math.hypot(dx, dy);
-  const tt = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
-    g = 0.18;
-  acids.push({ x: scx, y: scy, vx: dx / tt, vy: dy / tt - 0.5 * g * tt, life: 0 });
+  const flightSteps = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
+    gravity = 0.18;
+  acids.push({
+    x: spitX,
+    y: spitY,
+    vx: dx / flightSteps,
+    vy: dy / flightSteps - 0.5 * gravity * flightSteps,
+    life: 0,
+  });
   foe.cd = 230 + Math.random() * 160;
   lastEnemyShot = frame;
   sfx.spit();
@@ -2365,35 +2672,39 @@ let sandAwake = true;
 function sandStep() {
   if (!sandAwake) return;
   let moved = false;
-  const occ = new Set();
+  const occupied = new Set();
   const mark = e => {
-    for (let yy = Math.floor(e.y / TILE_SIZE); yy <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); yy++)
-      for (let xx = Math.floor(e.x / TILE_SIZE); xx <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE); xx++)
-        occ.add(xx + yy * MAP_WIDTH);
+    for (let row = Math.floor(e.y / TILE_SIZE); row <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); row++)
+      for (
+        let column = Math.floor(e.x / TILE_SIZE);
+        column <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE);
+        column++
+      )
+        occupied.add(column + row * MAP_WIDTH);
   };
   for (const npc of npcs) mark({ x: npc.x - 6, y: npc.y - 16, w: 12, h: 16 });
   for (const foe of foes)
     if (!foe.dead && foe.type !== 'bat' && foe.type !== 'wisp' && foe.type !== 'worm') mark(foe);
   for (const crate of crates) mark(crate);
   for (const pot of pots) if (!pot.broken) mark(pot);
-  const px0 = Math.floor(player.x / TILE_SIZE),
-    px1 = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
-    py0 = Math.floor(player.y / TILE_SIZE),
-    py1 = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
+  const playerLeft = Math.floor(player.x / TILE_SIZE),
+    playerRight = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
+    playerTop = Math.floor(player.y / TILE_SIZE),
+    playerBottom = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
       if (grid[i] !== SAND) continue;
-      const b = tileIndex(x, y + 1),
-        tile = grid[b];
+      const below = tileIndex(x, y + 1),
+        tile = grid[below];
       if (
         (tile === AIR || tile === WATER) &&
-        !(x >= px0 && x <= px1 && y + 1 >= py0 && y + 1 <= py1) &&
-        !occ.has(b)
+        !(x >= playerLeft && x <= playerRight && y + 1 >= playerTop && y + 1 <= playerBottom) &&
+        !occupied.has(below)
       ) {
-        grid[b] = SAND;
+        grid[below] = SAND;
         grid[i] = tile;
-        tileDamage[b] = 0;
+        tileDamage[below] = 0;
         tileDamage[i] = 0;
         moved = true;
         if (!isSolid(x, y + 2) && Math.random() < 0.3)
@@ -2409,41 +2720,41 @@ function waterStep() {
   const stamp = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   const flip = (frame >> 2) & 1;
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
-    for (let k = 1; k < MAP_WIDTH - 1; k++) {
-      const x = flip ? k : MAP_WIDTH - 1 - k,
+    for (let step = 1; step < MAP_WIDTH - 1; step++) {
+      const x = flip ? step : MAP_WIDTH - 1 - step,
         i = tileIndex(x, y);
       const tile = grid[i];
       if (!IS_LIQUID[tile] || stamp[i]) continue;
-      const b = tileIndex(x, y + 1);
-      if (grid[b] === AIR) {
-        grid[b] = tile;
+      const below = tileIndex(x, y + 1);
+      if (grid[below] === AIR) {
+        grid[below] = tile;
         grid[i] = AIR;
-        stamp[b] = 1;
+        stamp[below] = 1;
         moved = true;
         continue;
       }
-      let go = 0;
+      let flowSide = 0;
       const open = [true, true];
-      for (let d = 1; d <= 16 && !go && (open[0] || open[1]); d++) {
-        for (let si = 0; si < 2; si++) {
-          if (!open[si]) continue;
-          const s = si ^ flip ? 1 : -1;
-          const xx = x + s * d;
-          if (xx < 1 || xx > MAP_WIDTH - 2 || grid[tileIndex(xx, y)] !== AIR) {
-            open[si] = false;
+      for (let distance = 1; distance <= 16 && !flowSide && (open[0] || open[1]); distance++) {
+        for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+          if (!open[sideIndex]) continue;
+          const side = sideIndex ^ flip ? 1 : -1;
+          const column = x + side * distance;
+          if (column < 1 || column > MAP_WIDTH - 2 || grid[tileIndex(column, y)] !== AIR) {
+            open[sideIndex] = false;
             continue;
           }
-          if (grid[tileIndex(xx, y + 1)] === AIR) {
-            go = s;
+          if (grid[tileIndex(column, y + 1)] === AIR) {
+            flowSide = side;
             break;
           }
         }
       }
-      if (go) {
-        const j = tileIndex(x + go, y);
-        grid[j] = tile;
+      if (flowSide) {
+        const target = tileIndex(x + flowSide, y);
+        grid[target] = tile;
         grid[i] = AIR;
-        stamp[j] = 1;
+        stamp[target] = 1;
         moved = true;
       }
     }
@@ -2496,6 +2807,7 @@ const ACID_GRAVITY = 0.18;
 // An acid drop is removed by setting its life past this limit.
 const ACID_DROP_DONE = 999;
 const ACID_DROP_MAX_LIFE = 300;
+const ACID_POISON_STEPS = 480;
 function updateAcidDrops() {
   for (const drop of acids) {
     drop.life++;
@@ -2511,7 +2823,7 @@ function updateAcidDrops() {
       continue;
     }
     if (acidDropHitsPlayer(drop)) {
-      poisonHit(1, 'cAcid', drop.x, 480);
+      poisonHit(1, 'cAcid', drop.x, ACID_POISON_STEPS);
       drop.life = ACID_DROP_DONE;
       particle(drop.x, drop.y, ['#a6f03a', '#d8ff8a'], 10, 2, 24, 0.15, 1);
       sfx.hiss();
@@ -3063,19 +3375,26 @@ function collectLore(pickup, x, y) {
   checkAch();
 }
 function markSeen() {
-  const r = Math.ceil(player.lampR) + 1,
+  const radius = Math.ceil(player.lampR) + 1,
     cx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
     cy = Math.floor((player.y + player.h / 2) / TILE_SIZE);
-  for (let y = cy - r; y <= cy + r; y++)
-    for (let x = cx - r; x <= cx + r; x++)
-      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && (x - cx) ** 2 + (y - cy) ** 2 <= r * r)
+  for (let y = cy - radius; y <= cy + radius; y++)
+    for (let x = cx - radius; x <= cx + radius; x++)
+      if (
+        x >= 0 &&
+        y >= 0 &&
+        x < MAP_WIDTH &&
+        y < MAP_HEIGHT &&
+        (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius
+      )
         seen[tileIndex(x, y)] = 1;
 }
 function clampCam() {
-  const mw = MAP_WIDTH * TILE_SIZE,
-    mh = MAP_HEIGHT * TILE_SIZE;
-  cam.x = viewWidth >= mw ? (mw - viewWidth) / 2 : clamp(cam.x, 0, mw - viewWidth);
-  cam.y = viewHeight >= mh ? (mh - viewHeight) / 2 : clamp(cam.y, 0, mh - viewHeight);
+  const mapWidthPx = MAP_WIDTH * TILE_SIZE,
+    mapHeightPx = MAP_HEIGHT * TILE_SIZE;
+  cam.x = viewWidth >= mapWidthPx ? (mapWidthPx - viewWidth) / 2 : clamp(cam.x, 0, mapWidthPx - viewWidth);
+  cam.y =
+    viewHeight >= mapHeightPx ? (mapHeightPx - viewHeight) / 2 : clamp(cam.y, 0, mapHeightPx - viewHeight);
 }
 
 /* =========================================================== ranged weapons */
@@ -3097,7 +3416,18 @@ const SINGLE_SHOT_WEAPONS = {
 };
 // How far in front of the player a shot starts, in pixels.
 const MUZZLE_DISTANCE = 9;
+// The shotgun fires a spread of short-lived pellets (angle spread in radians either way) and
+// kicks the player back.
 const SHOTGUN_PELLETS = 6;
+const SHOTGUN_SPREAD = 0.2;
+const SHOTGUN_MIN_SPEED = 7;
+const SHOTGUN_MAX_SPEED = 9;
+const SHOTGUN_PELLET_GRAVITY = 0.05;
+const SHOTGUN_PELLET_DAMAGE = 1.4;
+const SHOTGUN_PELLET_LIFE = 22;
+const SHOTGUN_SHAKE = 5;
+const SHOTGUN_FLASH_TILES = 4;
+const SHOTGUN_KICK = 2.2;
 // Waiting time before trying again after a dry fire, in steps.
 const DRY_FIRE_WAIT = 30;
 
@@ -3157,25 +3487,31 @@ function fireSingleShot(shot, angle, muzzleX, muzzleY) {
 // A spread of short-lived pellets, a big flash and a kick back.
 function fireShotgun(angle, muzzleX, muzzleY) {
   for (let i = 0; i < SHOTGUN_PELLETS; i++) {
-    const pelletAngle = angle + rand(-0.2, 0.2),
-      speed = rand(7, 9);
+    const pelletAngle = angle + rand(-SHOTGUN_SPREAD, SHOTGUN_SPREAD),
+      speed = rand(SHOTGUN_MIN_SPEED, SHOTGUN_MAX_SPEED);
     shots.push({
       x: muzzleX,
       y: muzzleY,
       vx: Math.cos(pelletAngle) * speed,
       vy: Math.sin(pelletAngle) * speed,
-      g: 0.05,
-      dmg: 1.4,
+      g: SHOTGUN_PELLET_GRAVITY,
+      dmg: SHOTGUN_PELLET_DAMAGE,
       k: 'pellet',
-      life: 22,
+      life: SHOTGUN_PELLET_LIFE,
     });
   }
   sfx.shot();
-  shake = Math.max(shake, 5);
-  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: 4 * TILE_SIZE });
+  shake = Math.max(shake, SHOTGUN_SHAKE);
+  flashes.push({ x: muzzleX, y: muzzleY, life: 6, max: 6, r: SHOTGUN_FLASH_TILES * TILE_SIZE });
   particle(muzzleX, muzzleY, ['#fff1b0', '#ffb347'], 8, 2, 10, 0, 1);
-  player.vx -= Math.cos(angle) * 2.2;
+  player.vx -= Math.cos(angle) * SHOTGUN_KICK;
 }
+// Shots keep this share of their speed each step in water.
+const SHOT_WATER_SLOWDOWN = 0.9;
+// Shots hit what is in this box around their tip.
+const SHOT_HIT_BOX = 4;
+// An arrow or bolt that hits something can be picked up again this often; one stuck in a wall always.
+const ARROW_RECOVER_CHANCE = 0.5;
 function updateShots() {
   for (const shot of shots) {
     shot.life--;
@@ -3183,13 +3519,15 @@ function updateShots() {
     shot.x += shot.vx;
     shot.y += shot.vy;
     if (inWaterAt(shot.x, shot.y)) {
-      shot.vx *= 0.9;
-      shot.vy *= 0.9;
+      shot.vx *= SHOT_WATER_SLOWDOWN;
+      shot.vy *= SHOT_WATER_SLOWDOWN;
     }
-    if (hitStuff({ x: shot.x - 2, y: shot.y - 2, w: 4, h: 4 }, shot.dmg, shot.x - shot.vx, 'ranged')) {
+    const half = SHOT_HIT_BOX / 2;
+    const hitBox = { x: shot.x - half, y: shot.y - half, w: SHOT_HIT_BOX, h: SHOT_HIT_BOX };
+    if (hitStuff(hitBox, shot.dmg, shot.x - shot.vx, 'ranged')) {
       shot.life = 0;
       if (shot.k === 'hell') hellBurst(shot.x, shot.y);
-      if ((shot.k === 'arrow' || shot.k === 'bolt') && Math.random() < 0.5)
+      if ((shot.k === 'arrow' || shot.k === 'bolt') && Math.random() < ARROW_RECOVER_CHANCE)
         pickups.push({
           x: shot.x - 4,
           y: shot.y - 2,
@@ -3237,34 +3575,34 @@ const FISH = [
   { n: 'relic', w: 3 },
 ];
 function useRod(src, cx) {
-  const p = player;
-  if (!p.rod) {
-    floatText(cx, p.y - 8, t('noRod'), '#c7d3d9');
+  const angler = player;
+  if (!angler.rod) {
+    floatText(cx, angler.y - 8, t('noRod'), '#c7d3d9');
     return;
   }
-  if (!p.line) {
+  if (!angler.line) {
     let vx, vy;
-    const ox = cx + p.face * 12,
-      oy = p.y - 4;
+    const rodTipX = cx + angler.face * 12,
+      rodTipY = angler.y - 4;
     let tx = null,
       ty = null;
     if (src === 'mouse' && mouse.seen) {
       const cursor = mouseWorld();
       tx = cursor.x;
       ty = cursor.y;
-      p.face = cursor.x > cx ? 1 : -1;
+      angler.face = cursor.x > cx ? 1 : -1;
     } else {
       let best = 1e9;
-      const px = Math.floor(cx / TILE_SIZE),
-        py = Math.floor(p.y / TILE_SIZE);
+      const anglerTileX = Math.floor(cx / TILE_SIZE),
+        anglerTileY = Math.floor(angler.y / TILE_SIZE);
       for (let dy = -3; dy <= 5; dy++)
-        for (let k = 1; k <= 8; k++) {
-          const x = px + p.face * k,
-            y = py + dy;
+        for (let distance = 1; distance <= 8; distance++) {
+          const x = anglerTileX + angler.face * distance,
+            y = anglerTileY + dy;
           if (isWater(x, y) && !isWater(x, y - 1) && !isSolid(x, y - 1)) {
-            const d = k + Math.abs(dy) * 0.5;
-            if (d < best) {
-              best = d;
+            const score = distance + Math.abs(dy) * 0.5;
+            if (score < best) {
+              best = score;
               tx = x * TILE_SIZE + 8;
               ty = y * TILE_SIZE + 4;
             }
@@ -3272,108 +3610,108 @@ function useRod(src, cx) {
         }
     }
     if (tx !== null) {
-      const dx = tx - (cx + p.face * 12),
-        dy = ty - (p.y - 4),
-        tt = clamp(Math.hypot(dx, dy) / 4, 14, 40);
-      vx = dx / tt;
-      vy = dy / tt - 0.5 * 0.2 * tt;
+      const dx = tx - (cx + angler.face * 12),
+        dy = ty - (angler.y - 4),
+        flightSteps = clamp(Math.hypot(dx, dy) / 4, 14, 40);
+      vx = dx / flightSteps;
+      vy = dy / flightSteps - 0.5 * 0.2 * flightSteps;
     } else {
-      vx = p.face * 2.2;
+      vx = angler.face * 2.2;
       vy = -2;
     }
-    if (p.slot !== 2) selectSlot(2);
-    p.line = { x: ox, y: oy, vx, vy, st: 'fly', t: 0, wait: 0 };
+    if (angler.slot !== 2) selectSlot(2);
+    angler.line = { x: rodTipX, y: rodTipY, vx, vy, st: 'fly', t: 0, wait: 0 };
     sfx.cast();
     return;
   }
-  if (p.line.st === 'bite') catchFish(p.line);
+  if (angler.line.st === 'bite') catchFish(angler.line);
   else sfx.reel();
-  p.line = null;
+  angler.line = null;
 }
 function updateLine(cx) {
-  const L = player.line;
-  if (!L) return;
-  if (player.dead || player.climb || Math.hypot(L.x - cx, L.y - player.y) > 12 * TILE_SIZE) {
+  const line = player.line;
+  if (!line) return;
+  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > 12 * TILE_SIZE) {
     player.line = null;
     return;
   }
-  if (L.st === 'fly') {
-    L.vy += 0.2;
-    L.x += L.vx;
-    L.y += L.vy;
-    const tx = Math.floor(L.x / TILE_SIZE),
-      ty = Math.floor(L.y / TILE_SIZE);
+  if (line.st === 'fly') {
+    line.vy += 0.2;
+    line.x += line.vx;
+    line.y += line.vy;
+    const tx = Math.floor(line.x / TILE_SIZE),
+      ty = Math.floor(line.y / TILE_SIZE);
     if (isWater(tx, ty)) {
-      let sy = ty;
-      while (isWater(tx, sy - 1)) sy--;
-      L.y = sy * TILE_SIZE + 3;
-      L.st = 'float';
-      L.wait = rand(150, 460);
-      if (spotLeft(L.x, L.y) <= 0) {
-        L.wait = 1e9;
+      let surfaceRow = ty;
+      while (isWater(tx, surfaceRow - 1)) surfaceRow--;
+      line.y = surfaceRow * TILE_SIZE + 3;
+      line.st = 'float';
+      line.wait = rand(150, 460);
+      if (spotLeft(line.x, line.y) <= 0) {
+        line.wait = 1e9;
         setTimeout(() => {
-          if (player.line === L) floatText(L.x, L.y - 10, t('noBites'), '#c7d3d9');
+          if (player.line === line) floatText(line.x, line.y - 10, t('noBites'), '#c7d3d9');
         }, 2600);
       }
       sfx.splash();
-      particle(L.x, L.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
-    } else if (isSolid(tx, ty) || ++L.t > 200) {
+      particle(line.x, line.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
+    } else if (isSolid(tx, ty) || ++line.t > 200) {
       player.line = null;
       floatText(cx, player.y - 8, t('noWater'), '#c7d3d9');
     }
   } else {
-    if (!isWater(Math.floor(L.x / TILE_SIZE), Math.floor((L.y + 2) / TILE_SIZE))) {
+    if (!isWater(Math.floor(line.x / TILE_SIZE), Math.floor((line.y + 2) / TILE_SIZE))) {
       player.line = null;
       return;
     }
-    if (L.st === 'float') {
-      L.wait--;
-      if (L.wait <= 0) {
-        L.st = 'bite';
-        L.t = 50;
+    if (line.st === 'float') {
+      line.wait--;
+      if (line.wait <= 0) {
+        line.st = 'bite';
+        line.t = 50;
         sfx.plop();
-        particle(L.x, L.y, '#cfeaff', 5, 1, 12, 0.1, 1);
+        particle(line.x, line.y, '#cfeaff', 5, 1, 12, 0.1, 1);
       }
-    } else if (L.st === 'bite') {
-      L.t--;
-      if (L.t <= 0) {
-        L.st = 'float';
-        L.wait = rand(150, 420);
-        floatText(L.x, L.y - 8, t('bait'), '#c7d3d9');
+    } else if (line.st === 'bite') {
+      line.t--;
+      if (line.t <= 0) {
+        line.st = 'float';
+        line.wait = rand(150, 420);
+        floatText(line.x, line.y - 8, t('bait'), '#c7d3d9');
       }
     }
   }
 }
 function catchFish(line) {
   spotCaught(line.x, line.y);
-  const tot = FISH.reduce((s, f) => s + f.w, 0);
-  let r = Math.random() * tot,
-    f = FISH[0];
+  const total = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
+  let roll = Math.random() * total,
+    fish = FISH[0];
   for (const fishKind of FISH) {
-    r -= fishKind.w;
-    if (r <= 0) {
-      f = fishKind;
+    roll -= fishKind.w;
+    if (roll <= 0) {
+      fish = fishKind;
       break;
     }
   }
   const dx = player.x + player.w / 2 - line.x,
     dy = player.y - line.y;
-  if (f.n === 'relic') {
-    const rel = chooseRelic();
+  if (fish.n === 'relic') {
+    const relic = chooseRelic();
     addPickup('relic', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      rid: rel.id,
-      value: rel.value,
+      rid: relic.id,
+      value: relic.value,
     });
     floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else
     addPickup('fish', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      fname: f.n,
-      value: f.v,
-      col: f.c,
+      fname: fish.n,
+      value: fish.v,
+      col: fish.c,
     });
   sfx.splash();
   particle(line.x, line.y, '#cfeaff', 10, 2, 20, 0.15, 1);
@@ -3402,10 +3740,7 @@ const NPC_TYPES = {
     },
     gift() {
       player.poison = 0;
-      if (player.hp < 8) {
-        player.hp++;
-        player.maxHp = Math.max(player.maxHp, player.hp);
-      }
+      if (player.hp < MAX_HEARTS) healPlayer(1);
       unlock('coffee');
       return LANG === 'fi'
         ? 'Pannukahvi on just kiehahtanut. Ota kuppi, se lämmittää. (+1 sydän)'
@@ -3514,9 +3849,9 @@ const NPC_TYPES = {
       ],
     },
     gift() {
-      const it = chooseLore();
-      if (it) {
-        addPickup('lore', player.x, player.y, { vy: -1, cat: it.cat, lid: it.id, value: 0, t: 6 });
+      const lore = chooseLore();
+      if (lore) {
+        addPickup('lore', player.x, player.y, { vy: -1, cat: lore.cat, lid: lore.id, value: 0, t: 6 });
         return LANG === 'fi'
           ? 'Lehden välissä oli tämä. Se ei kuulu minulle, ehkä se kuuluu sinulle.'
           : "This was tucked inside the paper. It isn't mine. Maybe it's yours.";
@@ -3535,11 +3870,11 @@ function updateNpcs() {
   for (const npc of npcs) {
     npc.anim++;
     if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
-    const fx = npc.x + npc.face * 13;
+    const frontX = npc.x + npc.face * 13;
     if (npc.type === 'coffee') {
       if (frame % 4 === 0)
         parts.push({
-          x: fx + rand(-3, 3),
+          x: frontX + rand(-3, 3),
           y: npc.y - 5,
           vx: rand(-0.2, 0.2),
           vy: -rand(0.4, 0.9),
@@ -3551,7 +3886,7 @@ function updateNpcs() {
         });
       if (frame % 9 === 0)
         parts.push({
-          x: fx + 3,
+          x: frontX + 3,
           y: npc.y - 14,
           vx: rand(-0.1, 0.2),
           vy: -0.35,

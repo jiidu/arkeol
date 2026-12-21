@@ -5,10 +5,10 @@
 */
 'use strict';
 const gamepad = { on: false, prev: [], held: {}, aim: null, nav: 0 };
-function padToast(txt) {
+function padToast(text) {
   const element = document.createElement('div');
   element.className = 'achT';
-  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
+  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(text)}</b>`;
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 2600);
 }
@@ -18,106 +18,142 @@ addEventListener('gamepadconnected', () => {
 });
 addEventListener('gamepaddisconnected', () => {
   gamepad.on = false;
-  for (const a in gamepad.held) if (gamepad.held[a]) release(a);
+  for (const action in gamepad.held) if (gamepad.held[action]) release(action);
   gamepad.held = {};
   gamepad.aim = null;
   padToast(t('padOff'));
 });
 function padFocusables() {
-  const scr = [...document.querySelectorAll('.screen:not([hidden])')].pop();
-  if (!scr) return [];
-  return [...scr.querySelectorAll('button,input,[tabindex]')].filter(
-    el => !el.disabled && el.offsetParent !== null && !el.closest('[hidden]')
+  const screen = [...document.querySelectorAll('.screen:not([hidden])')].pop();
+  if (!screen) return [];
+  return [...screen.querySelectorAll('button,input,[tabindex]')].filter(
+    element => !element.disabled && element.offsetParent !== null && !element.closest('[hidden]')
   );
 }
 function padNav(direction) {
-  const els = padFocusables();
-  if (!els.length) return;
-  let i = els.indexOf(document.activeElement);
-  i = i < 0 ? 0 : (i + direction + els.length) % els.length;
-  els[i].focus();
+  const focusables = padFocusables();
+  if (!focusables.length) return;
+  let i = focusables.indexOf(document.activeElement);
+  i = i < 0 ? 0 : (i + direction + focusables.length) % focusables.length;
+  focusables[i].focus();
 }
+// Button numbers in the standard gamepad mapping (Xbox names).
+const PAD = {
+  a: 0,
+  b: 1,
+  x: 2,
+  y: 3,
+  leftBumper: 4,
+  rightBumper: 5,
+  leftTrigger: 6,
+  rightTrigger: 7,
+  back: 8,
+  start: 9,
+  leftStick: 10,
+  rightStick: 11,
+  up: 12,
+  down: 13,
+  left: 14,
+  right: 15,
+};
+// Stick dead zones: sideways movement, up and down, and aiming with the right stick.
+const STICK_DEAD_ZONE = 0.35;
+const STICK_VERTICAL_DEAD_ZONE = 0.55;
+const AIM_DEAD_ZONE = 0.45;
+// Holding a direction in a menu moves the focus at once, again 8 polls later, then every 17 polls.
+const MENU_WAIT_AFTER_FIRST_MOVE = 7;
+const MENU_WAIT_BETWEEN_MOVES = 16;
+
 function pollPad() {
-  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
-  let gp = null;
-  for (const g of gps)
-    if (g && g.connected) {
-      gp = g;
-      break;
-    }
-  if (gp) {
-    const B = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)),
-      E = i => B(i) && !gamepad.prev[i];
-    const ax = gp.axes[0] || 0,
-      ay = gp.axes[1] || 0,
-      rx = gp.axes[2] || 0,
-      ry = gp.axes[3] || 0,
-      dz = 0.35;
-    const L = B(14) || ax < -dz,
-      Rt = B(15) || ax > dz,
-      U = B(12) || ay < -0.55,
-      D = B(13) || ay > 0.55;
-    if (Math.hypot(rx, ry) > 0.45) gamepad.aim = Math.atan2(ry, rx);
-    else gamepad.aim = null;
-    if (state === 'play') {
-      if (gp.buttons.some(b => b && b.pressed) || Math.hypot(ax, ay) > dz) {
-        inputMode = 'key';
-        useSrc = 'key';
-      }
-      const map = {
-        left: L,
-        right: Rt,
-        up: U,
-        down: D,
-        jump: B(0),
-        act: B(1),
-        dig: B(2),
-        use: B(3) || B(7),
-        bomb: B(6),
-        rope: B(11),
-      };
-      for (const [a, v] of Object.entries(map)) {
-        if (v && !gamepad.held[a]) {
-          ensureAudio();
-          press(a);
-        } else if (!v && gamepad.held[a]) release(a);
-        gamepad.held[a] = v;
-      }
-      if (E(4)) stepSlot(-1);
-      if (E(5)) stepSlot(1);
-      if (E(10)) toggleMap();
-      if (E(8)) openCraft();
-      if (E(9)) togglePause();
-    } else {
-      for (const a in gamepad.held)
-        if (gamepad.held[a]) {
-          release(a);
-          gamepad.held[a] = false;
-        }
-      const ud = U ? -1 : D ? 1 : L ? -1 : Rt ? 1 : 0;
-      if (ud) {
-        if (gamepad.nav <= 0) {
-          padNav(ud);
-          gamepad.nav = gamepad.nav < 0 ? 7 : 16;
-        } else gamepad.nav--;
-      } else gamepad.nav = -1;
-      if (E(0)) {
-        ensureAudio();
-        const a = document.activeElement;
-        if (a && a !== document.body && a.click) a.click();
-        else if (state === 'menu') newGame();
-        else padNav(1);
-      }
-      if (E(1)) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-      if (E(9)) {
-        if (state === 'menu' && !openPanel) newGame();
-        else if (state === 'pause') togglePause();
-        else if (state === 'over') newGame();
-      }
-      if (E(8) && state === 'craft') closeCraft();
-    }
-    gamepad.prev = gp.buttons.map(b => !!(b && (b.pressed || b.value > 0.5)));
-  }
+  const pad = firstConnectedPad();
+  if (pad) readPad(pad);
   requestAnimationFrame(pollPad);
+}
+function firstConnectedPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const pad of pads) if (pad && pad.connected) return pad;
+  return null;
+}
+const isPadButtonDown = button => !!(button && (button.pressed || button.value > 0.5));
+function readPad(pad) {
+  const isDown = i => isPadButtonDown(pad.buttons[i]),
+    wasPressed = i => isDown(i) && !gamepad.prev[i];
+  const stickX = pad.axes[0] || 0,
+    stickY = pad.axes[1] || 0,
+    aimX = pad.axes[2] || 0,
+    aimY = pad.axes[3] || 0;
+  const directions = {
+    left: isDown(PAD.left) || stickX < -STICK_DEAD_ZONE,
+    right: isDown(PAD.right) || stickX > STICK_DEAD_ZONE,
+    up: isDown(PAD.up) || stickY < -STICK_VERTICAL_DEAD_ZONE,
+    down: isDown(PAD.down) || stickY > STICK_VERTICAL_DEAD_ZONE,
+  };
+  gamepad.aim = Math.hypot(aimX, aimY) > AIM_DEAD_ZONE ? Math.atan2(aimY, aimX) : null;
+  if (state === 'play') {
+    if (
+      pad.buttons.some(button => button && button.pressed) ||
+      Math.hypot(stickX, stickY) > STICK_DEAD_ZONE
+    ) {
+      inputMode = 'key';
+      useSrc = 'key';
+    }
+    padPlayInput(directions, isDown, wasPressed);
+  } else padMenuInput(directions, wasPressed);
+  gamepad.prev = pad.buttons.map(isPadButtonDown);
+}
+// In play the pad holds the same actions as the keyboard, and the shoulder and menu buttons switch
+// the hotbar, the map, crafting and pause.
+function padPlayInput(directions, isDown, wasPressed) {
+  const actions = {
+    ...directions,
+    jump: isDown(PAD.a),
+    act: isDown(PAD.b),
+    dig: isDown(PAD.x),
+    use: isDown(PAD.y) || isDown(PAD.rightTrigger),
+    bomb: isDown(PAD.leftTrigger),
+    rope: isDown(PAD.rightStick),
+  };
+  for (const [action, down] of Object.entries(actions)) {
+    if (down && !gamepad.held[action]) {
+      ensureAudio();
+      press(action);
+    } else if (!down && gamepad.held[action]) release(action);
+    gamepad.held[action] = down;
+  }
+  if (wasPressed(PAD.leftBumper)) stepSlot(-1);
+  if (wasPressed(PAD.rightBumper)) stepSlot(1);
+  if (wasPressed(PAD.leftStick)) toggleMap();
+  if (wasPressed(PAD.back)) openCraft();
+  if (wasPressed(PAD.start)) togglePause();
+}
+// In menus the pad lets go of held actions, moves the focus, clicks with A and backs out with B.
+function padMenuInput(directions, wasPressed) {
+  for (const action in gamepad.held)
+    if (gamepad.held[action]) {
+      release(action);
+      gamepad.held[action] = false;
+    }
+  const { left, right, up, down } = directions;
+  const focusStep = up ? -1 : down ? 1 : left ? -1 : right ? 1 : 0;
+  if (focusStep) {
+    if (gamepad.nav <= 0) {
+      padNav(focusStep);
+      gamepad.nav = gamepad.nav < 0 ? MENU_WAIT_AFTER_FIRST_MOVE : MENU_WAIT_BETWEEN_MOVES;
+    } else gamepad.nav--;
+  } else gamepad.nav = -1;
+  if (wasPressed(PAD.a)) {
+    ensureAudio();
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused.click) focused.click();
+    else if (state === 'menu') newGame();
+    else padNav(1);
+  }
+  if (wasPressed(PAD.b)) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+  if (wasPressed(PAD.start)) {
+    if (state === 'menu' && !openPanel) newGame();
+    else if (state === 'pause') togglePause();
+    else if (state === 'over') newGame();
+  }
+  if (wasPressed(PAD.back) && state === 'craft') closeCraft();
 }
 requestAnimationFrame(pollPad);

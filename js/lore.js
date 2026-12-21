@@ -694,29 +694,29 @@ const RELICS = [
 ];
 
 /* painters for photographs, relics and the merchant's portrait */
-function drawPhoto(kind, c) {
-  const W = 96,
-    H = 64;
-  c.width = W;
-  c.height = H;
-  const context = c.getContext('2d');
+function drawPhoto(kind, canvas) {
+  const photoWidth = 96,
+    photoHeight = 64;
+  canvas.width = photoWidth;
+  canvas.height = photoHeight;
+  const context = canvas.getContext('2d');
   const random = mulberry32(kind.length * 97 + 7);
-  const sep = v => {
-    v = clamp(v, 0, 1);
-    return `rgb(${(43 + 193 * v) | 0},${(32 + 188 * v) | 0},${(22 + 160 * v) | 0})`;
+  const sepia = tone => {
+    tone = clamp(tone, 0, 1);
+    return `rgb(${(43 + 193 * tone) | 0},${(32 + 188 * tone) | 0},${(22 + 160 * tone) | 0})`;
   };
-  const R = (x, y, w, h, v) => {
-    context.fillStyle = sep(v);
+  const fillSepia = (x, y, w, h, tone) => {
+    context.fillStyle = sepia(tone);
     context.fillRect(x, y, w, h);
   };
-  const sky = (a, b, h) => {
-    for (let y = 0; y < h; y++) R(0, y, W, 1, a + ((b - a) * y) / h);
+  const sky = (topTone, bottomTone, h) => {
+    for (let y = 0; y < h; y++) fillSepia(0, y, photoWidth, 1, topTone + ((bottomTone - topTone) * y) / h);
   };
   if (kind === 'puijo') {
     sky(0.9, 0.7, 40);
-    R(0, 40, W, 24, 0.5);
-    for (let y = 42; y < 64; y += 3) R((y * 11) % 50, y, 22, 1, 0.66);
-    context.fillStyle = sep(0.28);
+    fillSepia(0, 40, photoWidth, 24, 0.5);
+    for (let y = 42; y < 64; y += 3) fillSepia((y * 11) % 50, y, 22, 1, 0.66);
+    context.fillStyle = sepia(0.28);
     context.beginPath();
     context.moveTo(0, 44);
     context.quadraticCurveTo(40, 14, 96, 40);
@@ -725,91 +725,91 @@ function drawPhoto(kind, c) {
     for (let i = 0; i < 30; i++) {
       const x = random() * 90,
         y = 26 + random() * 14;
-      R(x, y, 3, 5, 0.18);
+      fillSepia(x, y, 3, 5, 0.18);
     }
-    R(46, 4, 4, 22, 0.12);
-    R(43, 2, 10, 5, 0.1);
-    R(44, 3, 8, 1, 0.7);
-    R(47, 0, 2, 2, 0.15);
+    fillSepia(46, 4, 4, 22, 0.12);
+    fillSepia(43, 2, 10, 5, 0.1);
+    fillSepia(44, 3, 8, 1, 0.7);
+    fillSepia(47, 0, 2, 2, 0.15);
   }
   if (kind === 'steamer') {
     sky(0.88, 0.7, 30);
-    R(0, 30, W, 34, 0.5);
-    for (let y = 32; y < 64; y += 3) R((y * 13) % 60, y, 24, 1, 0.68);
-    R(0, 28, W, 3, 0.3);
-    R(18, 36, 58, 8, 0.15);
-    R(22, 32, 40, 5, 0.85);
-    R(24, 33, 36, 1, 0.4);
-    for (let x = 26; x < 58; x += 5) R(x, 34, 2, 2, 0.3);
-    R(46, 20, 5, 13, 0.12);
-    R(46, 20, 5, 2, 0.6);
-    context.fillStyle = sep(0.7);
+    fillSepia(0, 30, photoWidth, 34, 0.5);
+    for (let y = 32; y < 64; y += 3) fillSepia((y * 13) % 60, y, 24, 1, 0.68);
+    fillSepia(0, 28, photoWidth, 3, 0.3);
+    fillSepia(18, 36, 58, 8, 0.15);
+    fillSepia(22, 32, 40, 5, 0.85);
+    fillSepia(24, 33, 36, 1, 0.4);
+    for (let x = 26; x < 58; x += 5) fillSepia(x, 34, 2, 2, 0.3);
+    fillSepia(46, 20, 5, 13, 0.12);
+    fillSepia(46, 20, 5, 2, 0.6);
+    context.fillStyle = sepia(0.7);
     for (let i = 0; i < 4; i++) {
       context.beginPath();
       context.arc(50 - i * 5, 14 - i * 3, 3 + i, 0, 7);
       context.fill();
     }
-    R(16, 44, 62, 2, 0.3);
+    fillSepia(16, 44, 62, 2, 0.3);
   }
   if (kind === 'market') {
     sky(0.85, 0.68, 30);
-    R(0, 30, W, 34, 0.55);
-    R(30, 6, 36, 26, 0.3);
-    R(34, 10, 8, 8, 0.6);
-    R(54, 10, 8, 8, 0.6);
-    R(44, 0, 8, 8, 0.25);
-    context.fillStyle = sep(0.85);
+    fillSepia(0, 30, photoWidth, 34, 0.55);
+    fillSepia(30, 6, 36, 26, 0.3);
+    fillSepia(34, 10, 8, 8, 0.6);
+    fillSepia(54, 10, 8, 8, 0.6);
+    fillSepia(44, 0, 8, 8, 0.25);
+    context.fillStyle = sepia(0.85);
     context.beginPath();
     context.arc(48, 4, 3, 0, 7);
     context.fill();
     for (let i = 0; i < 5; i++) {
       const x = 4 + i * 19;
-      R(x, 36, 15, 3, 0.85 - (i % 2) * 0.4);
-      R(x + 1, 39, 13, 8, 0.35);
-      R(x, 39, 1, 9, 0.2);
-      R(x + 14, 39, 1, 9, 0.2);
+      fillSepia(x, 36, 15, 3, 0.85 - (i % 2) * 0.4);
+      fillSepia(x + 1, 39, 13, 8, 0.35);
+      fillSepia(x, 39, 1, 9, 0.2);
+      fillSepia(x + 14, 39, 1, 9, 0.2);
     }
     for (let i = 0; i < 9; i++) {
       const x = random() * 90;
-      R(x, 52 + random() * 6, 2, 6, 0.12);
-      R(x, 50 + random() * 6, 2, 2, 0.2);
+      fillSepia(x, 52 + random() * 6, 2, 6, 0.12);
+      fillSepia(x, 50 + random() * 6, 2, 2, 0.2);
     }
   }
   if (kind === 'jh') {
     sky(0.4, 0.25, 64);
-    context.fillStyle = sep(0.75);
+    context.fillStyle = sepia(0.75);
     context.beginPath();
     context.arc(48, 30, 22, 0, 7);
     context.fill();
     sky;
-    R(36, 40, 24, 24, 0.25);
-    R(40, 22, 16, 16, 0.68);
-    R(38, 18, 20, 5, 0.2);
-    R(36, 22, 24, 2, 0.15);
-    R(42, 28, 4, 4, 0.12);
-    R(50, 28, 4, 4, 0.12);
-    R(46, 34, 4, 2, 0.4);
-    R(44, 44, 10, 7, 0.1);
-    R(47, 46, 4, 3, 0.8);
-    R(30, 40, 6, 2, 0.55);
-    R(26, 42, 8, 14, 0.6);
+    fillSepia(36, 40, 24, 24, 0.25);
+    fillSepia(40, 22, 16, 16, 0.68);
+    fillSepia(38, 18, 20, 5, 0.2);
+    fillSepia(36, 22, 24, 2, 0.15);
+    fillSepia(42, 28, 4, 4, 0.12);
+    fillSepia(50, 28, 4, 4, 0.12);
+    fillSepia(46, 34, 4, 2, 0.4);
+    fillSepia(44, 44, 10, 7, 0.1);
+    fillSepia(47, 46, 4, 3, 0.8);
+    fillSepia(30, 40, 6, 2, 0.55);
+    fillSepia(26, 42, 8, 14, 0.6);
   }
   if (kind === 'pier') {
     sky(0.9, 0.72, 34);
-    context.fillStyle = sep(0.98);
+    context.fillStyle = sepia(0.98);
     context.beginPath();
     context.arc(70, 20, 7, 0, 7);
     context.fill();
-    for (let x = 0; x < W; x += 6) R(x, (26 + Math.sin(x) * 1.5) | 0, 7, 8, 0.25);
-    R(0, 34, W, 30, 0.45);
-    for (let y = 36; y < 64; y += 3) R((y * 7) % 40, y, 18, 1, 0.62);
-    for (let i = 0; i < 14; i++) R(2 + i * 3, 40 + i, 30 - i * 1.5, 3, 0.2);
-    R(40, 52, 30, 3, 0.18);
-    for (let x = 42; x < 70; x += 6) R(x, 55, 2, 9, 0.12);
-    R(58, 44, 4, 8, 0.08);
-    R(64, 45, 4, 7, 0.1);
-    R(58, 41, 4, 4, 0.12);
-    R(64, 42, 4, 4, 0.12);
+    for (let x = 0; x < photoWidth; x += 6) fillSepia(x, (26 + Math.sin(x) * 1.5) | 0, 7, 8, 0.25);
+    fillSepia(0, 34, photoWidth, 30, 0.45);
+    for (let y = 36; y < 64; y += 3) fillSepia((y * 7) % 40, y, 18, 1, 0.62);
+    for (let i = 0; i < 14; i++) fillSepia(2 + i * 3, 40 + i, 30 - i * 1.5, 3, 0.2);
+    fillSepia(40, 52, 30, 3, 0.18);
+    for (let x = 42; x < 70; x += 6) fillSepia(x, 55, 2, 9, 0.12);
+    fillSepia(58, 44, 4, 8, 0.08);
+    fillSepia(64, 45, 4, 7, 0.1);
+    fillSepia(58, 41, 4, 4, 0.12);
+    fillSepia(64, 42, 4, 4, 0.12);
   }
   if (kind === 'city') {
     sky(0.85, 0.65, 64);
@@ -817,54 +817,55 @@ function drawPhoto(kind, c) {
       const w = (5 + random() * 8) | 0,
         h = (14 + random() * 36) | 0,
         x = i * 7 + ((random() * 3) | 0);
-      R(x, 64 - h, w, h, 0.18 + random() * 0.1);
+      fillSepia(x, 64 - h, w, h, 0.18 + random() * 0.1);
       for (let y = 64 - h + 3; y < 62; y += 4)
-        for (let xx = x + 1; xx < x + w - 1; xx += 3) if (random() < 0.5) R(xx, y, 1, 2, 0.7);
+        for (let columnX = x + 1; columnX < x + w - 1; columnX += 3)
+          if (random() < 0.5) fillSepia(columnX, y, 1, 2, 0.7);
     }
-    R(0, 58, W, 6, 0.12);
+    fillSepia(0, 58, photoWidth, 6, 0.12);
   }
   if (kind === 'dog') {
     sky(0.8, 0.6, 40);
-    R(0, 40, W, 24, 0.35);
-    for (let i = 0; i < 60; i++) R(random() * W, 40 + random() * 24, 1, 2, 0.25);
-    context.fillStyle = sep(0.15);
+    fillSepia(0, 40, photoWidth, 24, 0.35);
+    for (let i = 0; i < 60; i++) fillSepia(random() * photoWidth, 40 + random() * 24, 1, 2, 0.25);
+    context.fillStyle = sepia(0.15);
     context.beginPath();
     context.ellipse(46, 40, 16, 9, 0, 0, 7);
     context.fill();
     context.beginPath();
     context.arc(64, 30, 8, 0, 7);
     context.fill();
-    R(66, 30, 9, 6, 0.15);
-    R(58, 20, 4, 7, 0.1);
-    R(66, 21, 4, 6, 0.1);
-    for (const x of [34, 40, 50, 56]) R(x, 46, 4, 12, 0.13);
-    R(28, 32, 3, 8, 0.15);
-    R(72, 33, 2, 2, 0.05);
-    R(74, 35, 3, 4, 0.55);
-    R(66, 27, 2, 2, 0.9);
+    fillSepia(66, 30, 9, 6, 0.15);
+    fillSepia(58, 20, 4, 7, 0.1);
+    fillSepia(66, 21, 4, 6, 0.1);
+    for (const x of [34, 40, 50, 56]) fillSepia(x, 46, 4, 12, 0.13);
+    fillSepia(28, 32, 3, 8, 0.15);
+    fillSepia(72, 33, 2, 2, 0.05);
+    fillSepia(74, 35, 3, 4, 0.55);
+    fillSepia(66, 27, 2, 2, 0.9);
   }
   if (kind === 'train') {
     sky(0.88, 0.7, 38);
-    context.fillStyle = sep(0.75);
+    context.fillStyle = sepia(0.75);
     for (let i = 0; i < 5; i++) {
       context.beginPath();
       context.arc(30 - i * 6, 18 - i * 3, 4 + i * 2, 0, 7);
       context.fill();
     }
-    R(0, 48, W, 16, 0.4);
-    for (let x = 0; x < W; x += 5) R(x, 52, 3, 2, 0.22);
-    R(0, 51, W, 1, 0.15);
-    R(0, 55, W, 1, 0.15);
-    R(20, 30, 30, 18, 0.12);
-    R(44, 24, 10, 24, 0.1);
-    R(28, 22, 5, 8, 0.08);
-    R(54, 34, 40, 14, 0.18);
-    for (let x = 56; x < 92; x += 8) R(x, 36, 5, 5, 0.6);
-    for (const x of [24, 36, 48, 60, 74, 86]) R(x - 3, 46, 6, 6, 0.05);
+    fillSepia(0, 48, photoWidth, 16, 0.4);
+    for (let x = 0; x < photoWidth; x += 5) fillSepia(x, 52, 3, 2, 0.22);
+    fillSepia(0, 51, photoWidth, 1, 0.15);
+    fillSepia(0, 55, photoWidth, 1, 0.15);
+    fillSepia(20, 30, 30, 18, 0.12);
+    fillSepia(44, 24, 10, 24, 0.1);
+    fillSepia(28, 22, 5, 8, 0.08);
+    fillSepia(54, 34, 40, 14, 0.18);
+    for (let x = 56; x < 92; x += 8) fillSepia(x, 36, 5, 5, 0.6);
+    for (const x of [24, 36, 48, 60, 74, 86]) fillSepia(x - 3, 46, 6, 6, 0.05);
   }
   if (kind === 'lighthouse') {
     sky(0.6, 0.85, 44);
-    context.fillStyle = sep(0.95);
+    context.fillStyle = sepia(0.95);
     context.globalAlpha = 0.4;
     context.beginPath();
     context.moveTo(52, 14);
@@ -877,9 +878,9 @@ function drawPhoto(kind, c) {
     context.lineTo(0, 22);
     context.fill();
     context.globalAlpha = 1;
-    R(0, 44, W, 20, 0.3);
-    for (let y = 46; y < 64; y += 3) R((y * 13) % 60, y, 26, 1, 0.5);
-    context.fillStyle = sep(0.12);
+    fillSepia(0, 44, photoWidth, 20, 0.3);
+    for (let y = 46; y < 64; y += 3) fillSepia((y * 13) % 60, y, 26, 1, 0.5);
+    context.fillStyle = sepia(0.12);
     context.beginPath();
     context.moveTo(30, 64);
     context.lineTo(40, 46);
@@ -888,16 +889,16 @@ function drawPhoto(kind, c) {
     context.fill();
     for (let y = 16; y < 48; y++) {
       const w = 6 + (y - 16) * 0.18;
-      R(48 - w / 2, y, w, 1, (y >> 2) % 2 ? 0.85 : 0.2);
+      fillSepia(48 - w / 2, y, w, 1, (y >> 2) % 2 ? 0.85 : 0.2);
     }
-    R(44, 10, 8, 6, 0.95);
-    R(43, 8, 10, 2, 0.1);
+    fillSepia(44, 10, 8, 6, 0.95);
+    fillSepia(43, 8, 10, 2, 0.1);
   }
   if (kind === 'expedition') {
     sky(0.92, 0.78, 36);
-    R(0, 36, W, 28, 0.62);
-    for (let i = 0; i < 40; i++) R(random() * W, 36 + random() * 28, 2, 1, 0.5);
-    context.fillStyle = sep(0.35);
+    fillSepia(0, 36, photoWidth, 28, 0.62);
+    for (let i = 0; i < 40; i++) fillSepia(random() * photoWidth, 36 + random() * 28, 2, 1, 0.5);
+    context.fillStyle = sepia(0.35);
     context.beginPath();
     context.moveTo(4, 44);
     context.lineTo(16, 26);
@@ -908,55 +909,55 @@ function drawPhoto(kind, c) {
     context.lineTo(80, 28);
     context.lineTo(92, 42);
     context.fill();
-    const fig = (x, hat, v) => {
-      R(x, 34, 6, 16, v);
-      R(x + 1, 28, 4, 6, 0.55);
+    const figure = (x, hat, tone) => {
+      fillSepia(x, 34, 6, 16, tone);
+      fillSepia(x + 1, 28, 4, 6, 0.55);
       if (hat) {
-        R(x - 1, 27, 8, 2, v);
-        R(x + 1, 25, 4, 2, v);
+        fillSepia(x - 1, 27, 8, 2, tone);
+        fillSepia(x + 1, 25, 4, 2, tone);
       }
-      R(x + 1, 50, 1, 8, v);
-      R(x + 4, 50, 1, 8, v);
+      fillSepia(x + 1, 50, 1, 8, tone);
+      fillSepia(x + 4, 50, 1, 8, tone);
     };
-    fig(30, 1, 0.15);
-    fig(40, 1, 0.2);
-    fig(50, 0, 0.18);
-    R(51, 24, 4, 4, 0.2);
-    R(60, 34, 7, 16, 0.85);
-    R(61, 28, 5, 6, 0.4);
-    R(59, 27, 9, 3, 0.7);
-    R(58, 29, 2, 7, 0.7);
-    R(67, 29, 2, 7, 0.7);
+    figure(30, 1, 0.15);
+    figure(40, 1, 0.2);
+    figure(50, 0, 0.18);
+    fillSepia(51, 24, 4, 4, 0.2);
+    fillSepia(60, 34, 7, 16, 0.85);
+    fillSepia(61, 28, 5, 6, 0.4);
+    fillSepia(59, 27, 9, 3, 0.7);
+    fillSepia(58, 29, 2, 7, 0.7);
+    fillSepia(67, 29, 2, 7, 0.7);
     for (let y = 27; y < 36; y += 2) {
-      R(58, y, 2, 1, 0.3);
-      R(67, y, 2, 1, 0.3);
+      fillSepia(58, y, 2, 1, 0.3);
+      fillSepia(67, y, 2, 1, 0.3);
     }
-    R(61, 50, 1, 8, 0.4);
-    R(65, 50, 1, 8, 0.4);
+    fillSepia(61, 50, 1, 8, 0.4);
+    fillSepia(65, 50, 1, 8, 0.4);
   }
   if (kind === 'pyramid') {
     sky(0.95, 0.7, 46);
-    context.fillStyle = sep(1);
+    context.fillStyle = sepia(1);
     context.beginPath();
     context.arc(22, 30, 6, 0, 7);
     context.fill();
-    context.fillStyle = sep(0.55);
+    context.fillStyle = sepia(0.55);
     context.beginPath();
     context.moveTo(26, 46);
     context.lineTo(58, 12);
     context.lineTo(90, 46);
     context.fill();
-    context.fillStyle = sep(0.35);
+    context.fillStyle = sepia(0.35);
     context.beginPath();
     context.moveTo(58, 12);
     context.lineTo(90, 46);
     context.lineTo(66, 46);
     context.fill();
-    for (let y = 16; y < 46; y += 4) R(58 - (y - 12) * 0.94, y, (y - 12) * 1.88, 1, 0.42);
-    R(0, 46, W, 18, 0.7);
-    R(8, 30, 2, 18, 0.15);
+    for (let y = 16; y < 46; y += 4) fillSepia(58 - (y - 12) * 0.94, y, (y - 12) * 1.88, 1, 0.42);
+    fillSepia(0, 46, photoWidth, 18, 0.7);
+    fillSepia(8, 30, 2, 18, 0.15);
     for (let attempt = 0; attempt < 5; attempt++) {
-      context.strokeStyle = sep(0.12);
+      context.strokeStyle = sepia(0.12);
       context.lineWidth = 2;
       context.beginPath();
       context.moveTo(9, 30);
@@ -966,7 +967,7 @@ function drawPhoto(kind, c) {
   }
   if (kind === 'wheel') {
     sky(0.4, 0.65, 64);
-    context.strokeStyle = sep(0.12);
+    context.strokeStyle = sepia(0.12);
     context.lineWidth = 1.5;
     context.beginPath();
     context.arc(48, 28, 20, 0, 7);
@@ -978,63 +979,66 @@ function drawPhoto(kind, c) {
       context.moveTo(48, 28);
       context.lineTo(x, y);
       context.stroke();
-      R(x - 2, y, 4, 4, 0.15);
+      fillSepia(x - 2, y, 4, 4, 0.15);
     }
     context.beginPath();
     context.moveTo(40, 64);
     context.lineTo(48, 28);
     context.lineTo(56, 64);
     context.stroke();
-    R(0, 58, W, 6, 0.15);
-    for (let x = 0; x < W; x += 5) R(x, 52 + Math.sin(x / 9) * 2, 1, 1, 0.98);
+    fillSepia(0, 58, photoWidth, 6, 0.15);
+    for (let x = 0; x < photoWidth; x += 5) fillSepia(x, 52 + Math.sin(x / 9) * 2, 1, 1, 0.98);
   }
-  drawPhotoDeep(kind, context, R, sky, sep, random, W, H);
-  const id = context.getImageData(0, 0, W, H);
-  for (let i = 0; i < id.data.length; i += 4) {
-    const n = (random() - 0.5) * 18;
-    const x = (i / 4) % W,
-      y = (i / 4 / W) | 0;
-    const vg = 1 - Math.pow(Math.hypot((x - W / 2) / W, (y - H / 2) / H) * 1.35, 2) * 0.55;
-    id.data[i] = (id.data[i] + n) * vg;
-    id.data[i + 1] = (id.data[i + 1] + n) * vg;
-    id.data[i + 2] = (id.data[i + 2] + n) * vg;
+  drawPhotoDeep(kind, context, fillSepia, sky, sepia, random, photoWidth, photoHeight);
+  const imageData = context.getImageData(0, 0, photoWidth, photoHeight);
+  for (let i = 0; i < imageData.data.length; i += 4) {
+    const grain = (random() - 0.5) * 18;
+    const x = (i / 4) % photoWidth,
+      y = (i / 4 / photoWidth) | 0;
+    const vignette =
+      1 -
+      Math.pow(Math.hypot((x - photoWidth / 2) / photoWidth, (y - photoHeight / 2) / photoHeight) * 1.35, 2) *
+        0.55;
+    imageData.data[i] = (imageData.data[i] + grain) * vignette;
+    imageData.data[i + 1] = (imageData.data[i + 1] + grain) * vignette;
+    imageData.data[i + 2] = (imageData.data[i + 2] + grain) * vignette;
   }
-  context.putImageData(id, 0, 0);
+  context.putImageData(imageData, 0, 0);
   context.fillStyle = 'rgba(240,225,190,.35)';
-  for (let k = 0; k < 3; k++) context.fillRect(random() * W, 0, 1, H * random());
+  for (let k = 0; k < 3; k++) context.fillRect(random() * photoWidth, 0, 1, photoHeight * random());
 }
-function drawRelic(id, c) {
-  const n = 24;
-  c.width = n;
-  c.height = n;
-  const context = c.getContext('2d');
-  const p = (x, y, w, h, col) => {
-    context.fillStyle = col;
+function drawRelic(relicId, canvas) {
+  const size = 24;
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
-  if (id === 'cassette') {
-    p(3, 6, 18, 13, '#c4c8cc');
-    p(3, 6, 18, 1, '#e8ecef');
-    p(5, 8, 14, 5, '#2a2d34');
-    p(7, 9, 3, 3, '#e8ecef');
-    p(14, 9, 3, 3, '#e8ecef');
-    p(5, 15, 14, 2, '#8a9098');
-    for (let i = 0; i < 4; i++) p(6 + i * 3, 15, 2, 1, '#4a4f58');
+  if (relicId === 'cassette') {
+    paint(3, 6, 18, 13, '#c4c8cc');
+    paint(3, 6, 18, 1, '#e8ecef');
+    paint(5, 8, 14, 5, '#2a2d34');
+    paint(7, 9, 3, 3, '#e8ecef');
+    paint(14, 9, 3, 3, '#e8ecef');
+    paint(5, 15, 14, 2, '#8a9098');
+    for (let i = 0; i < 4; i++) paint(6 + i * 3, 15, 2, 1, '#4a4f58');
     context.strokeStyle = '#2a2a2a';
     context.lineWidth = 1.2;
     context.beginPath();
     context.arc(12, 6, 8, Math.PI, 0);
     context.stroke();
-    p(2, 3, 3, 5, '#d24a2e');
-    p(19, 3, 3, 5, '#d24a2e');
+    paint(2, 3, 3, 5, '#d24a2e');
+    paint(19, 3, 3, 5, '#d24a2e');
   }
-  if (id === 'landline') {
-    p(3, 13, 18, 8, '#c9c2b0');
-    p(3, 13, 18, 1, '#e6dfcc');
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) p(8 + x * 3, 15 + y * 2, 2, 1, '#5a5550');
-    p(2, 8, 20, 4, '#c9c2b0');
-    p(2, 7, 4, 3, '#b0a894');
-    p(18, 7, 4, 3, '#b0a894');
+  if (relicId === 'landline') {
+    paint(3, 13, 18, 8, '#c9c2b0');
+    paint(3, 13, 18, 1, '#e6dfcc');
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) paint(8 + x * 3, 15 + y * 2, 2, 1, '#5a5550');
+    paint(2, 8, 20, 4, '#c9c2b0');
+    paint(2, 7, 4, 3, '#b0a894');
+    paint(18, 7, 4, 3, '#b0a894');
     context.strokeStyle = '#8a8478';
     context.lineWidth = 1;
     context.beginPath();
@@ -1044,16 +1048,16 @@ function drawRelic(id, c) {
     }
     context.stroke();
   }
-  if (id === 'flip') {
-    p(7, 2, 10, 10, '#5a6fa8');
-    p(8, 3, 8, 7, '#a8d8c8');
-    p(8, 3, 8, 1, '#d0f0e4');
-    p(7, 12, 10, 1, '#3a4a78');
-    p(7, 13, 10, 9, '#4a5e98');
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) p(9 + x * 2.4, 15 + y * 2, 1.6, 1, '#c8d0e0');
-    p(10, 5, 4, 1, '#3a5a4a');
+  if (relicId === 'flip') {
+    paint(7, 2, 10, 10, '#5a6fa8');
+    paint(8, 3, 8, 7, '#a8d8c8');
+    paint(8, 3, 8, 1, '#d0f0e4');
+    paint(7, 12, 10, 1, '#3a4a78');
+    paint(7, 13, 10, 9, '#4a5e98');
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) paint(9 + x * 2.4, 15 + y * 2, 1.6, 1, '#c8d0e0');
+    paint(10, 5, 4, 1, '#3a5a4a');
   }
-  if (id === 'cd') {
+  if (relicId === 'cd') {
     context.fillStyle = '#d8dce4';
     context.beginPath();
     context.arc(12, 12, 10, 0, 7);
@@ -1070,13 +1074,13 @@ function drawRelic(id, c) {
     context.beginPath();
     context.arc(12, 12, 2, 0, 7);
     context.fill();
-    p(6, 7, 9, 1, '#2a2a2a');
-    p(7, 9, 6, 1, '#2a2a2a');
+    paint(6, 7, 9, 1, '#2a2a2a');
+    paint(7, 9, 6, 1, '#2a2a2a');
   }
-  if (id === 'mp3') {
-    p(7, 3, 10, 18, '#efeff2');
-    p(7, 3, 10, 1, '#fff');
-    p(9, 5, 6, 5, '#5a8ac8');
+  if (relicId === 'mp3') {
+    paint(7, 3, 10, 18, '#efeff2');
+    paint(7, 3, 10, 1, '#fff');
+    paint(9, 5, 6, 5, '#5a8ac8');
     context.fillStyle = '#c8c8cc';
     context.beginPath();
     context.arc(12, 15, 3.5, 0, 7);
@@ -1092,19 +1096,19 @@ function drawRelic(id, c) {
     context.quadraticCurveTo(14, 24, 20, 22);
     context.stroke();
   }
-  if (id === 'vhs') {
-    p(2, 6, 20, 12, '#1d1d22');
-    p(2, 6, 20, 1, '#3a3a44');
-    p(5, 8, 14, 4, '#efe8dc');
-    p(6, 9, 10, 1, '#c0392b');
-    p(6, 11, 7, 1, '#5a5550');
-    p(5, 14, 4, 3, '#3a3a44');
-    p(15, 14, 4, 3, '#3a3a44');
+  if (relicId === 'vhs') {
+    paint(2, 6, 20, 12, '#1d1d22');
+    paint(2, 6, 20, 1, '#3a3a44');
+    paint(5, 8, 14, 4, '#efe8dc');
+    paint(6, 9, 10, 1, '#c0392b');
+    paint(6, 11, 7, 1, '#5a5550');
+    paint(5, 14, 4, 3, '#3a3a44');
+    paint(15, 14, 4, 3, '#3a3a44');
   }
-  if (id === 'camera') {
-    p(3, 7, 18, 12, '#9aa0a8');
-    p(3, 7, 18, 1, '#c8ccd2');
-    p(6, 5, 5, 2, '#9aa0a8');
+  if (relicId === 'camera') {
+    paint(3, 7, 18, 12, '#9aa0a8');
+    paint(3, 7, 18, 1, '#c8ccd2');
+    paint(6, 5, 5, 2, '#9aa0a8');
     context.fillStyle = '#2a2d34';
     context.beginPath();
     context.arc(12, 13, 4.5, 0, 7);
@@ -1113,10 +1117,10 @@ function drawRelic(id, c) {
     context.beginPath();
     context.arc(12, 13, 2.5, 0, 7);
     context.fill();
-    p(11, 12, 1, 1, '#cfe0ff');
-    p(17, 9, 2, 2, '#e8ecef');
+    paint(11, 12, 1, 1, '#cfe0ff');
+    paint(17, 9, 2, 2, '#e8ecef');
   }
-  if (id === 'pad') {
+  if (relicId === 'pad') {
     context.fillStyle = '#3a3a44';
     context.beginPath();
     context.ellipse(7, 14, 5, 6, 0, 0, 7);
@@ -1124,39 +1128,39 @@ function drawRelic(id, c) {
     context.beginPath();
     context.ellipse(17, 14, 5, 6, 0, 0, 7);
     context.fill();
-    p(6, 9, 12, 7, '#3a3a44');
-    p(5, 12, 4, 1, '#9aa0a8');
-    p(6, 11, 1, 3, '#9aa0a8');
-    p(16, 11, 2, 2, '#d24a2e');
-    p(18, 13, 2, 2, '#3d9fbf');
-    p(14, 13, 2, 2, '#f2c84b');
-    p(16, 15, 2, 2, '#5ab04a');
+    paint(6, 9, 12, 7, '#3a3a44');
+    paint(5, 12, 4, 1, '#9aa0a8');
+    paint(6, 11, 1, 3, '#9aa0a8');
+    paint(16, 11, 2, 2, '#d24a2e');
+    paint(18, 13, 2, 2, '#3d9fbf');
+    paint(14, 13, 2, 2, '#f2c84b');
+    paint(16, 15, 2, 2, '#5ab04a');
     context.fillStyle = '#55555f';
     context.beginPath();
     context.arc(10, 16, 1.6, 0, 7);
     context.fill();
   }
-  if (id === 'pet') {
+  if (relicId === 'pet') {
     context.fillStyle = '#e87aa8';
     context.beginPath();
     context.ellipse(12, 13, 8, 9, 0, 0, 7);
     context.fill();
-    p(8, 8, 8, 7, '#b8c8a0');
-    p(10, 10, 1, 1, '#2a2d24');
-    p(13, 10, 1, 1, '#2a2d24');
-    p(11, 12, 2, 1, '#2a2d24');
-    p(9, 17, 2, 2, '#f3ead6');
-    p(12, 18, 2, 2, '#f3ead6');
-    p(15, 17, 2, 2, '#f3ead6');
-    p(11, 2, 2, 3, '#c9a043');
+    paint(8, 8, 8, 7, '#b8c8a0');
+    paint(10, 10, 1, 1, '#2a2d24');
+    paint(13, 10, 1, 1, '#2a2d24');
+    paint(11, 12, 2, 1, '#2a2d24');
+    paint(9, 17, 2, 2, '#f3ead6');
+    paint(12, 18, 2, 2, '#f3ead6');
+    paint(15, 17, 2, 2, '#f3ead6');
+    paint(11, 2, 2, 3, '#c9a043');
   }
-  if (id === 'usb') {
-    p(5, 9, 12, 6, '#3d5fb8');
-    p(5, 9, 12, 1, '#5a7ad0');
-    p(17, 10, 5, 4, '#c8ccd2');
-    p(18, 11, 1, 1, '#3a3a44');
-    p(20, 11, 1, 1, '#3a3a44');
-    p(7, 11, 6, 2, '#efe8dc');
+  if (relicId === 'usb') {
+    paint(5, 9, 12, 6, '#3d5fb8');
+    paint(5, 9, 12, 1, '#5a7ad0');
+    paint(17, 10, 5, 4, '#c8ccd2');
+    paint(18, 11, 1, 1, '#3a3a44');
+    paint(20, 11, 1, 1, '#3a3a44');
+    paint(7, 11, 6, 2, '#efe8dc');
     context.strokeStyle = '#d24a2e';
     context.lineWidth = 1.4;
     context.beginPath();
@@ -1165,35 +1169,35 @@ function drawRelic(id, c) {
     context.stroke();
   }
 }
-function drawSabu(c) {
-  const context = c.getContext('2d');
-  c.width = 32;
-  c.height = 32;
-  const p = (x, y, w, h, col) => {
-    context.fillStyle = col;
+function drawSabu(canvas) {
+  const context = canvas.getContext('2d');
+  canvas.width = 32;
+  canvas.height = 32;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
-  p(6, 6, 20, 22, '#d6b04a');
+  paint(6, 6, 20, 22, '#d6b04a');
   for (let y = 8; y < 28; y += 3) {
-    p(5, y, 6, 2, '#3d5fb8');
-    p(21, y, 6, 2, '#3d5fb8');
+    paint(5, y, 6, 2, '#3d5fb8');
+    paint(21, y, 6, 2, '#3d5fb8');
   }
-  p(8, 4, 16, 4, '#d6b04a');
-  for (let x = 9; x < 24; x += 3) p(x, 4, 2, 4, '#3d5fb8');
-  p(10, 9, 12, 15, '#9c6a3e');
-  p(10, 9, 12, 2, '#b07c3a');
-  p(11, 13, 4, 2, '#1b120a');
-  p(17, 13, 4, 2, '#1b120a');
-  p(12, 13, 2, 1, '#f3ead6');
-  p(18, 13, 2, 1, '#f3ead6');
-  p(10, 14, 2, 1, '#1b120a');
-  p(20, 14, 2, 1, '#1b120a');
-  p(15, 16, 2, 3, '#7a4f2c');
-  p(13, 20, 6, 1, '#5a2a1a');
-  p(14, 21, 4, 1, '#f3ead6');
-  p(14, 23, 4, 5, '#2a1e16');
-  p(8, 27, 16, 5, '#efe8dc');
-  p(12, 27, 8, 2, '#d6b04a');
+  paint(8, 4, 16, 4, '#d6b04a');
+  for (let x = 9; x < 24; x += 3) paint(x, 4, 2, 4, '#3d5fb8');
+  paint(10, 9, 12, 15, '#9c6a3e');
+  paint(10, 9, 12, 2, '#b07c3a');
+  paint(11, 13, 4, 2, '#1b120a');
+  paint(17, 13, 4, 2, '#1b120a');
+  paint(12, 13, 2, 1, '#f3ead6');
+  paint(18, 13, 2, 1, '#f3ead6');
+  paint(10, 14, 2, 1, '#1b120a');
+  paint(20, 14, 2, 1, '#1b120a');
+  paint(15, 16, 2, 3, '#7a4f2c');
+  paint(13, 20, 6, 1, '#5a2a1a');
+  paint(14, 21, 4, 1, '#f3ead6');
+  paint(14, 23, 4, 5, '#2a1e16');
+  paint(8, 27, 16, 5, '#efe8dc');
+  paint(12, 27, 8, 2, '#d6b04a');
 }
 
 /* an alien script: every letter gets its own deterministic glyph, drawn stroke by stroke */
@@ -1201,40 +1205,40 @@ const alienCache = {};
 function alienImg(text) {
   if (alienCache[text]) return alienCache[text];
   const words = text.split(' '),
-    G = 11,
-    LH = 18,
+    glyphWidth = 11,
+    lineHeight = 18,
     maxW = 24,
     lines = [[]];
-  let w = 0;
+  let lineLength = 0;
   for (const word of words) {
-    if (w + word.length > maxW && w > 0) {
+    if (lineLength + word.length > maxW && lineLength > 0) {
       lines.push([]);
-      w = 0;
+      lineLength = 0;
     }
     lines[lines.length - 1].push(word);
-    w += word.length + 1;
+    lineLength += word.length + 1;
   }
-  const cw = (Math.max(...lines.map(line => line.join(' ').length)) + 1) * G,
+  const textWidth = (Math.max(...lines.map(line => line.join(' ').length)) + 1) * glyphWidth,
     canvas = document.createElement('canvas');
-  canvas.width = cw * 2;
-  canvas.height = (lines.length * LH + 6) * 2;
+  canvas.width = textWidth * 2;
+  canvas.height = (lines.length * lineHeight + 6) * 2;
   const context = canvas.getContext('2d');
   context.scale(2, 2);
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  const H = s => {
+  const hashText = text => {
     let h = 2166136261;
-    for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    for (const character of text) h = Math.imul(h ^ character.charCodeAt(0), 16777619);
     return h >>> 0;
   };
-  const glyph = (ch, x, y) => {
-    let h = H('glyph' + ch);
-    const rnd = () => {
-      h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
-      h ^= h >>> 13;
-      return (h >>> 0) / 4294967296;
+  const glyph = (character, x, y) => {
+    let state = hashText('glyph' + character);
+    const nextRandom = () => {
+      state = Math.imul(state ^ (state >>> 15), 2246822507) >>> 0;
+      state ^= state >>> 13;
+      return (state >>> 0) / 4294967296;
     };
-    const P = [
+    const strokePoints = [
       [1, 1],
       [5, 1],
       [9, 1],
@@ -1244,31 +1248,36 @@ function alienImg(text) {
       [1, 13],
       [5, 13],
       [9, 13],
-    ].map(([a, b]) => [x + a * 0.85, y + b * 0.95]);
+    ].map(([column, row]) => [x + column * 0.85, y + row * 0.95]);
     context.strokeStyle = '#8ff0c8';
     context.fillStyle = '#8ff0c8';
     context.lineWidth = 1.3;
-    const n = 2 + ((rnd() * 3) | 0);
-    for (let k = 0; k < n; k++) {
-      const a = P[(rnd() * 9) | 0],
-        b = P[(rnd() * 9) | 0],
-        t = rnd();
+    const strokeCount = 2 + ((nextRandom() * 3) | 0);
+    for (let k = 0; k < strokeCount; k++) {
+      const from = strokePoints[(nextRandom() * 9) | 0],
+        to = strokePoints[(nextRandom() * 9) | 0],
+        shape = nextRandom();
       context.beginPath();
-      if (t < 0.45) {
-        context.moveTo(a[0], a[1]);
-        context.lineTo(b[0], b[1]);
-      } else if (t < 0.8) {
-        context.moveTo(a[0], a[1]);
-        context.quadraticCurveTo(x + 5 + (rnd() - 0.5) * 10, y + 7 + (rnd() - 0.5) * 10, b[0], b[1]);
+      if (shape < 0.45) {
+        context.moveTo(from[0], from[1]);
+        context.lineTo(to[0], to[1]);
+      } else if (shape < 0.8) {
+        context.moveTo(from[0], from[1]);
+        context.quadraticCurveTo(
+          x + 5 + (nextRandom() - 0.5) * 10,
+          y + 7 + (nextRandom() - 0.5) * 10,
+          to[0],
+          to[1]
+        );
       } else {
-        context.arc(a[0], a[1], 1.6 + rnd() * 2, 0, Math.PI * (1 + rnd()));
+        context.arc(from[0], from[1], 1.6 + nextRandom() * 2, 0, Math.PI * (1 + nextRandom()));
       }
       context.stroke();
     }
-    if (rnd() < 0.5) {
-      const d = P[(rnd() * 9) | 0];
+    if (nextRandom() < 0.5) {
+      const dot = strokePoints[(nextRandom() * 9) | 0];
       context.beginPath();
-      context.arc(d[0], d[1], 1.1, 0, 7);
+      context.arc(dot[0], dot[1], 1.1, 0, 7);
       context.fill();
     }
   };
@@ -1276,164 +1285,171 @@ function alienImg(text) {
   context.shadowBlur = 3;
   lines.forEach((line, i) => {
     let x = 4;
-    for (const ch of line.join(' ')) {
-      if (ch !== ' ') glyph(ch, x, 4 + i * LH);
-      x += G;
+    for (const character of line.join(' ')) {
+      if (character !== ' ') glyph(character, x, 4 + i * lineHeight);
+      x += glyphWidth;
     }
   });
   return (alienCache[text] = canvas.toDataURL());
 }
 
 /* photographs from the deeper layers (some of them are not nice) */
-function drawPhotoDeep(kind, g, R, sky, sep, r, W, H) {
+function drawPhotoDeep(kind, context, fillSepia, sky, sepia, random, photoWidth, photoHeight) {
   if (kind === 'well') {
-    R(0, 0, W, H, 0.55);
+    fillSepia(0, 0, photoWidth, photoHeight, 0.55);
     for (let k = 0; k < 9; k++) {
-      const rr = 46 - k * 5;
-      g.fillStyle = sep(0.55 - k * 0.06);
-      g.beginPath();
-      g.ellipse(48, 34, rr, rr * 0.7, 0, 0, 7);
-      g.fill();
+      const radius = 46 - k * 5;
+      context.fillStyle = sepia(0.55 - k * 0.06);
+      context.beginPath();
+      context.ellipse(48, 34, radius, radius * 0.7, 0, 0, 7);
+      context.fill();
     }
-    R(0, 0, W, 4, 0.75);
-    g.fillStyle = sep(0.02);
-    g.beginPath();
-    g.ellipse(48, 36, 6, 4, 0, 0, 7);
-    g.fill();
-    R(47, 35, 1, 1, 0.9);
-    R(49, 35, 1, 1, 0.9);
+    fillSepia(0, 0, photoWidth, 4, 0.75);
+    context.fillStyle = sepia(0.02);
+    context.beginPath();
+    context.ellipse(48, 36, 6, 4, 0, 0, 7);
+    context.fill();
+    fillSepia(47, 35, 1, 1, 0.9);
+    fillSepia(49, 35, 1, 1, 0.9);
   }
   if (kind === 'camp5') {
-    R(0, 0, W, H, 0.2);
-    R(0, 46, W, 18, 0.3);
-    g.fillStyle = sep(0.95);
-    g.beginPath();
-    g.arc(48, 48, 6, 0, 7);
-    g.fill();
+    fillSepia(0, 0, photoWidth, photoHeight, 0.2);
+    fillSepia(0, 46, photoWidth, 18, 0.3);
+    context.fillStyle = sepia(0.95);
+    context.beginPath();
+    context.arc(48, 48, 6, 0, 7);
+    context.fill();
     for (let i = 0; i < 5; i++) {
       const x = 6 + i * 18;
-      g.fillStyle = sep(i === 4 ? 0.08 : 0.55);
-      g.beginPath();
-      g.moveTo(x, 48);
-      g.lineTo(x + 7, 34);
-      g.lineTo(x + 14, 48);
-      g.fill();
+      context.fillStyle = sepia(i === 4 ? 0.08 : 0.55);
+      context.beginPath();
+      context.moveTo(x, 48);
+      context.lineTo(x + 7, 34);
+      context.lineTo(x + 14, 48);
+      context.fill();
     }
-    for (const x of [30, 38, 56, 64]) R(x, 40, 3, 8, 0.12);
-    R(83, 36, 2, 2, 0.95);
-    R(87, 36, 2, 2, 0.95);
+    for (const x of [30, 38, 56, 64]) fillSepia(x, 40, 3, 8, 0.12);
+    fillSepia(83, 36, 2, 2, 0.95);
+    fillSepia(87, 36, 2, 2, 0.95);
   }
   if (kind === 'stairs') {
-    R(0, 0, W, H, 0.08);
+    fillSepia(0, 0, photoWidth, photoHeight, 0.08);
     for (let k = 0; k < 14; k++) {
       const w = 60 - k * 4,
         y = 8 + k * 4;
-      R(48 - w / 2, y, w, 2, 0.6 - k * 0.04);
-      R(48 - w / 2, y + 2, w, 2, 0.3 - k * 0.02);
+      fillSepia(48 - w / 2, y, w, 2, 0.6 - k * 0.04);
+      fillSepia(48 - w / 2, y + 2, w, 2, 0.3 - k * 0.02);
     }
-    g.fillStyle = sep(0);
-    g.beginPath();
-    g.ellipse(48, 62, 10, 4, 0, 0, 7);
-    g.fill();
-    R(12, 10, 4, 6, 0.5);
+    context.fillStyle = sepia(0);
+    context.beginPath();
+    context.ellipse(48, 62, 10, 4, 0, 0, 7);
+    context.fill();
+    fillSepia(12, 10, 4, 6, 0.5);
   }
   if (kind === 'bigdoor') {
     sky(0.7, 0.45, 64);
-    for (let y = 0; y < H; y += 6) for (let x = ((y / 6) % 2) * 8; x < W; x += 16) R(x, y, 15, 5, 0.62);
-    R(30, 10, 36, 54, 0.08);
-    R(30, 10, 36, 2, 0.4);
-    R(28, 10, 2, 54, 0.4);
-    R(66, 10, 2, 54, 0.4);
-    for (let k = 0; k < 5; k++) R(36 + k * 6, 22, 2, 8, 0.5);
-    R(40, 52, 16, 6, 0.75);
-    R(42, 53, 3, 3, 0.6);
-    R(50, 54, 4, 2, 0.6);
+    for (let y = 0; y < photoHeight; y += 6)
+      for (let x = ((y / 6) % 2) * 8; x < photoWidth; x += 16) fillSepia(x, y, 15, 5, 0.62);
+    fillSepia(30, 10, 36, 54, 0.08);
+    fillSepia(30, 10, 36, 2, 0.4);
+    fillSepia(28, 10, 2, 54, 0.4);
+    fillSepia(66, 10, 2, 54, 0.4);
+    for (let k = 0; k < 5; k++) fillSepia(36 + k * 6, 22, 2, 8, 0.5);
+    fillSepia(40, 52, 16, 6, 0.75);
+    fillSepia(42, 53, 3, 3, 0.6);
+    fillSepia(50, 54, 4, 2, 0.6);
   }
   if (kind === 'bird') {
     sky(0.6, 0.4, 64);
-    R(36, 30, 24, 34, 0.5);
-    R(36, 30, 24, 2, 0.7);
-    g.fillStyle = sep(0.35);
-    g.beginPath();
-    g.moveTo(34, 30);
-    g.quadraticCurveTo(46, 18, 62, 24);
-    g.lineTo(58, 32);
-    g.fill();
-    R(56, 26, 8, 4, 0.3);
-    R(62, 30, 4, 6, 0.3);
-    R(58, 26, 2, 2, 0.9);
+    fillSepia(36, 30, 24, 34, 0.5);
+    fillSepia(36, 30, 24, 2, 0.7);
+    context.fillStyle = sepia(0.35);
+    context.beginPath();
+    context.moveTo(34, 30);
+    context.quadraticCurveTo(46, 18, 62, 24);
+    context.lineTo(58, 32);
+    context.fill();
+    fillSepia(56, 26, 8, 4, 0.3);
+    fillSepia(62, 30, 4, 6, 0.3);
+    fillSepia(58, 26, 2, 2, 0.9);
   }
   if (kind === 'figure') {
-    R(0, 0, W, H, 0.5);
+    fillSepia(0, 0, photoWidth, photoHeight, 0.5);
     for (let k = 0; k < 8; k++) {
-      g.fillStyle = sep(0.5 - k * 0.06);
-      g.beginPath();
-      g.ellipse(48, 34, 44 - k * 5.5, 30 - k * 3.8, 0, 0, 7);
-      g.fill();
+      context.fillStyle = sepia(0.5 - k * 0.06);
+      context.beginPath();
+      context.ellipse(48, 34, 44 - k * 5.5, 30 - k * 3.8, 0, 0, 7);
+      context.fill();
     }
-    R(47, 30, 2, 7, 0.92);
-    R(46, 28, 4, 3, 0.95);
-    R(46, 37, 1, 3, 0.9);
-    R(49, 37, 1, 3, 0.9);
+    fillSepia(47, 30, 2, 7, 0.92);
+    fillSepia(46, 28, 4, 3, 0.95);
+    fillSepia(46, 37, 1, 3, 0.9);
+    fillSepia(49, 37, 1, 3, 0.9);
   }
   if (kind === 'hands') {
-    R(0, 0, W, H, 0.45);
-    for (let i = 0; i < 70; i++) R(r() * W, r() * H, 2, 1, 0.38);
-    const hand = (x, y, s) => {
-      g.fillStyle = sep(0.08);
-      g.beginPath();
-      g.ellipse(x, y, 4 * s, 5 * s, 0, 0, 7);
-      g.fill();
-      for (let f = 0; f < 5; f++)
-        R(x - 4 * s + f * 2 * s, y - 9 * s + (f === 0 || f === 4 ? 3 * s : 0), 1.4 * s, 5 * s, 0.08);
+    fillSepia(0, 0, photoWidth, photoHeight, 0.45);
+    for (let i = 0; i < 70; i++) fillSepia(random() * photoWidth, random() * photoHeight, 2, 1, 0.38);
+    const hand = (x, y, scale) => {
+      context.fillStyle = sepia(0.08);
+      context.beginPath();
+      context.ellipse(x, y, 4 * scale, 5 * scale, 0, 0, 7);
+      context.fill();
+      for (let finger = 0; finger < 5; finger++)
+        fillSepia(
+          x - 4 * scale + finger * 2 * scale,
+          y - 9 * scale + (finger === 0 || finger === 4 ? 3 * scale : 0),
+          1.4 * scale,
+          5 * scale,
+          0.08
+        );
     };
-    for (let i = 0; i < 11; i++) hand(8 + r() * 80, 10 + r() * 44, 0.7 + r() * 0.6);
+    for (let i = 0; i < 11; i++) hand(8 + random() * 80, 10 + random() * 44, 0.7 + random() * 0.6);
   }
   if (kind === 'smile') {
     sky(0.98, 0.8, 64);
-    g.fillStyle = sep(0.62);
-    g.beginPath();
-    g.ellipse(48, 64, 24, 18, 0, 0, 7);
-    g.fill();
-    g.fillStyle = sep(0.86);
-    g.beginPath();
-    g.ellipse(48, 26, 15, 18, 0, 0, 7);
-    g.fill();
-    R(40, 21, 5, 3, 0.05);
-    R(52, 21, 5, 3, 0.05);
-    g.strokeStyle = sep(0.05);
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(48, 28, 11, 0.25, Math.PI - 0.25);
-    g.stroke();
-    for (let k = 0; k < 9; k++) R(39 + k * 2, 36 + Math.abs(k - 4) * -0.6, 1, 2, 0.98);
+    context.fillStyle = sepia(0.62);
+    context.beginPath();
+    context.ellipse(48, 64, 24, 18, 0, 0, 7);
+    context.fill();
+    context.fillStyle = sepia(0.86);
+    context.beginPath();
+    context.ellipse(48, 26, 15, 18, 0, 0, 7);
+    context.fill();
+    fillSepia(40, 21, 5, 3, 0.05);
+    fillSepia(52, 21, 5, 3, 0.05);
+    context.strokeStyle = sepia(0.05);
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(48, 28, 11, 0.25, Math.PI - 0.25);
+    context.stroke();
+    for (let k = 0; k < 9; k++) fillSepia(39 + k * 2, 36 + Math.abs(k - 4) * -0.6, 1, 2, 0.98);
   }
   if (kind === 'eyeswall') {
-    R(0, 0, W, H, 0.05);
+    fillSepia(0, 0, photoWidth, photoHeight, 0.05);
     for (let i = 0; i < 34; i++) {
-      const x = 4 + r() * 86,
-        y = 4 + r() * 54,
-        s = r() < 0.2 ? 2 : 1;
-      R(x, y, 3 * s, 2 * s, 0.95);
-      R(x + s, y, s, 2 * s, 0.02);
-      R(x + 4 * s + 1, y, 3 * s, 2 * s, 0.95);
-      R(x + 5 * s + 1, y, s, 2 * s, 0.02);
+      const x = 4 + random() * 86,
+        y = 4 + random() * 54,
+        scale = random() < 0.2 ? 2 : 1;
+      fillSepia(x, y, 3 * scale, 2 * scale, 0.95);
+      fillSepia(x + scale, y, scale, 2 * scale, 0.02);
+      fillSepia(x + 4 * scale + 1, y, 3 * scale, 2 * scale, 0.95);
+      fillSepia(x + 5 * scale + 1, y, scale, 2 * scale, 0.02);
     }
   }
   if (kind === 'tentacle') {
-    R(0, 0, W, H, 0.12);
-    R(0, 40, W, 24, 0.25);
-    for (let y = 42; y < 64; y += 3) R((y * 9) % 50, y, 20, 1, 0.35);
-    g.strokeStyle = sep(0.04);
-    g.lineCap = 'round';
+    fillSepia(0, 0, photoWidth, photoHeight, 0.12);
+    fillSepia(0, 40, photoWidth, 24, 0.25);
+    for (let y = 42; y < 64; y += 3) fillSepia((y * 9) % 50, y, 20, 1, 0.35);
+    context.strokeStyle = sepia(0.04);
+    context.lineCap = 'round';
     for (let k = 0; k < 14; k++) {
-      g.lineWidth = 7 - k * 0.45;
-      g.beginPath();
-      const a = k / 14;
-      g.moveTo(52 + Math.sin(a * 5) * 10, 44 - a * 36);
-      g.lineTo(52 + Math.sin((a + 0.07) * 5) * 10, 44 - (a + 0.07) * 36);
-      g.stroke();
+      context.lineWidth = 7 - k * 0.45;
+      context.beginPath();
+      const share = k / 14;
+      context.moveTo(52 + Math.sin(share * 5) * 10, 44 - share * 36);
+      context.lineTo(52 + Math.sin((share + 0.07) * 5) * 10, 44 - (share + 0.07) * 36);
+      context.stroke();
     }
-    for (let k = 0; k < 6; k++) R(55 + Math.sin(k * 0.9) * 8, 38 - k * 5, 1, 1, 0.7);
+    for (let k = 0; k < 6; k++) fillSepia(55 + Math.sin(k * 0.9) * 8, 38 - k * 5, 1, 1, 0.7);
   }
 }

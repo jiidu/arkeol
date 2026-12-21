@@ -7,8 +7,8 @@ const VERSION = '0.3.5';
 /* =========================================================== language */
 let LANG = 'en';
 try {
-  const l = localStorage.getItem('arkeol-lang');
-  if (l === 'fi' || l === 'en') LANG = l;
+  const savedLanguage = localStorage.getItem('arkeol-lang');
+  if (savedLanguage === 'fi' || savedLanguage === 'en') LANG = savedLanguage;
 } catch (error) {
   console.warn('Arkeol: could not read the saved language, using English.', error);
 }
@@ -80,7 +80,8 @@ const STR = {
     achievements: 'Achievements',
     language: 'Language',
     credit: 'Arkeol v0.3.5 · © 2026 JP Hakoluoto · free software under the GPL-3.0',
-    best: (b, a, at, l, lt) => `Achievements ${a}/${at} · Archive ${l}/${lt}`,
+    best: (bestHaul, achieved, achievementTotal, archived, archiveTotal) =>
+      `Achievements ${achieved}/${achievementTotal} · Archive ${archived}/${archiveTotal}`,
     recTitle: 'Your records',
     recBest: 'Best haul',
     recDepth: 'Deepest',
@@ -123,9 +124,9 @@ const STR = {
     fireTag: 'campfire',
     make: 'Make',
     recipeLocked: 'Find old notes or buy a blueprint from Sabu to learn this.',
-    recipesKnown: (a, b) => `Recipes known: ${a}/${b} · open with H`,
-    place_torch: n => `Place a torch (${n})`,
-    place_ladder: n => `Place a ladder (${n})`,
+    recipesKnown: (known, total) => `Recipes known: ${known}/${total} · open with H`,
+    place_torch: count => `Place a torch (${count})`,
+    place_ladder: count => `Place a ladder (${count})`,
     cantPlace: 'No room here',
     newRecipe: 'New recipe!',
     newRecipeHint: 'Find it in Crafting (Q).',
@@ -150,12 +151,12 @@ const STR = {
       'Somewhere far beneath Vaskikylä, a lantern went out.',
       'Every layer has a bottom. This one was theirs.',
     ],
-    recap: d => {
-      const { kills, finds } = recapLists(d, 'en');
+    recap: run => {
+      const { kills, finds } = recapLists(run, 'en');
       const list = items => joinWithAnd(items, 'and');
-      return `Chapter ${d.ch}, “${d.chName}”. Descended ${d.depth} metres${finds.length ? ` and brought back ${list(finds)}` : ', empty-handed'}. ${kills.length ? `Fought off ${list(kills)}.` : 'Harmed no living thing.'} Taken at last by ${d.cause}.`;
+      return `Chapter ${run.ch}, “${run.chName}”. Descended ${run.depth} metres${finds.length ? ` and brought back ${list(finds)}` : ', empty-handed'}. ${kills.length ? `Fought off ${list(kills)}.` : 'Harmed no living thing.'} Taken at last by ${run.cause}.`;
     },
-    chapterN: n => `Chapter ${n}`,
+    chapterN: chapter => `Chapter ${chapter}`,
     sDepth: 'Depth',
     sEarned: 'Earned',
     sGems: 'Diamonds',
@@ -198,41 +199,42 @@ const STR = {
     wx_fog: 'Fog',
     wx_cloudy: 'Overcast',
     tabItems: 'Keepsakes',
-    rareFind: r => `${r} find!`,
+    rareFind: rarity => `${rarity} find!`,
     dragonWakes: 'Something huge wakes up…',
     cDragon: 'a dragon',
     era_stone: 'Echoes of the Stone Age',
     era_roman: 'Roman ruins, out of place',
     era_medieval: 'A medieval hall, somehow',
     era_future: 'Fragments of the future',
-    place_fire: n => `Build a campfire (${n})`,
+    place_fire: count => `Build a campfire (${count})`,
     notFound: 'Not found yet',
     photo: 'Photograph',
-    archProg: (p, pt, f, ft, r, rt) => `Paper scraps ${p}/${pt} · photographs ${f}/${ft} · relics ${r}/${rt}`,
+    archProg: (papers, paperTotal, photos, photoTotal, relics, relicTotal) =>
+      `Paper scraps ${papers}/${paperTotal} · photographs ${photos}/${photoTotal} · relics ${relics}/${relicTotal}`,
     achSecret: 'Secret achievement. Keep exploring.',
-    achProg: (n, tot, b, s, w, bo) =>
-      `${n} / ${tot} unlocked · dug ${b} tiles · spiders ${s} · wolves ${w} · bombs ${bo}`,
+    achProg: (unlocked, total, blocks, spiders, wolves, bombs) =>
+      `${unlocked} / ${total} unlocked · dug ${blocks} tiles · spiders ${spiders} · wolves ${wolves} · bombs ${bombs}`,
     achUnlocked: 'Achievement unlocked',
     shopTitle: "Sabu's Bazaar",
-    wallet: m => `Your money: ${m}`,
+    wallet: money => `Your money: ${money}`,
     leaveShop: 'Leave the shop',
     escCloses: 'Esc closes',
     sold: 'Sold',
-    layerN: l => `Layer ${l}`,
-    lvl: (l, bn, sh, jk) =>
-      `${bn}${sh ? ' · Sabu has a shop here' : ''}${jk ? ' · Reijo is selling scrap' : ''}`,
+    layerN: layer => `Layer ${layer}`,
+    lvl: (layer, biomeName, hasShop, hasJunk) =>
+      `${biomeName}${hasShop ? ' · Sabu has a shop here' : ''}${hasJunk ? ' · Reijo is selling scrap' : ''}`,
     junkTitle: "Reijo's Scrap",
     hintJunk: "E or click: Reijo's scrap",
     hintJunkT: "Act: Reijo's scrap",
     junkHi: 'Well hello there!',
-    usesLeft: n => `${n} uses left`,
+    usesLeft: uses => `${uses} uses left`,
     creaks: 'Creak…',
-    fellApart: n => `${n} fell apart!`,
+    fellApart: weapon => `${weapon} fell apart!`,
     noBites: 'Nothing bites here any more.',
     fishGone: 'That was the last fish here.',
     fxBlue: 'Blueberries! +1',
     introSay: 'Right. Down we go.',
-    eatMeal: (n, c) => `Eat: ${n} (${c})`,
+    eatMeal: (meal, count) => `Eat: ${meal} (${count})`,
     wBody: 'Character',
     bodyM: 'Man',
     bodyF: 'Woman',
@@ -241,8 +243,8 @@ const STR = {
     hintDoorT: 'Act: next layer',
     hintShop: "E or click: Sabu's shop",
     hintShopT: "Act: Sabu's shop",
-    hintTalk: n => `E: talk (${n})`,
-    hintTalkT: n => `Act: talk (${n})`,
+    hintTalk: name => `E: talk (${name})`,
+    hintTalkT: name => `Act: talk (${name})`,
     noFuel: 'Out of drill fuel',
     noArrows: 'No arrows',
     noAmmo: 'No rounds',
@@ -288,13 +290,14 @@ const STR = {
     wPants: 'Trousers',
     wNeck: 'Neckwear',
     wNeckC: 'Neckwear colour',
-    wProg: (a, b) =>
-      `Clothes and dyes found: ${a}/${b}. More are hidden in chests, pots and with the people of the deep.`,
+    wProg: (found, total) =>
+      `Clothes and dyes found: ${found}/${total}. More are hidden in chests, pots and with the people of the deep.`,
     wLocked: 'Not found yet',
     newClothes: 'New clothes!',
     wHint: 'Try it on in the Wardrobe.',
     wDyeSuffix: 'dye',
-    recLine: (b, d, r) => `Best\u00a0haul\u00a0${b} · Deepest\u00a0${d} · ${r}\u00a0expeditions`,
+    recLine: (bestHaul, deepest, runs) =>
+      `Best\u00a0haul\u00a0${bestHaul} · Deepest\u00a0${deepest} · ${runs}\u00a0expeditions`,
     settings: 'Settings',
     credits: 'Credits',
     license: 'License',
@@ -307,8 +310,8 @@ const STR = {
     noDrillS: 'No drill',
     foundDrill: 'Found a drill!',
     foundBow: 'Found a bow!',
-    hintEat: n => `E: eat ${n}`,
-    hintEatT: n => `Act: eat ${n}`,
+    hintEat: food => `E: eat ${food}`,
+    hintEatT: food => `Act: eat ${food}`,
     fxHaste: 'Digging frenzy!',
     fxTrip: 'The walls are breathing…',
     fxBitter: 'Bitter!',
@@ -335,19 +338,19 @@ const STR = {
     termDone: 'The computer hums contentedly.',
     termDead: 'The computer is dead.',
     termLocked: 'Archive is encrypted. Solve the challenge to decrypt.',
-    termSolve: n => `Type the answer and press Enter (${n} ${n === 1 ? 'try' : 'tries'} left):`,
+    termSolve: tries => `Type the answer and press Enter (${tries} ${tries === 1 ? 'try' : 'tries'} left):`,
     hintLever: 'E or click: pull the lever',
     hintButton: 'E or click: press the button',
     leverDone: 'It has already been used.',
     vaultLocked: 'A sealed door.',
     doorFar: 'Somewhere, a heavy door grinds open…',
     doorNear: 'The door is opening!',
-    dbRecipe: n => `RECIPE FOUND: ${n}`,
+    dbRecipe: recipe => `RECIPE FOUND: ${recipe}`,
     dbMap: 'SURVEY DATA LOADED. The map of this layer is now complete.',
-    dbVault: (dx, ew, dy, ud) =>
-      `DOOR CONTROL: lever is about ${dx} m ${ew} and ${dy} m ${ud} of here. Marked on your map.`,
+    dbVault: (distanceX, eastOrWest, distanceY, upOrDown) =>
+      `DOOR CONTROL: lever is about ${distanceX} m ${eastOrWest} and ${distanceY} m ${upOrDown} of here. Marked on your map.`,
     dbVaultNone: 'DOOR CONTROL: no doors in this layer.',
-    dbCash: v => `wallet.dat: 0.5 bitcoin (mined in 2009). Sold for ${v}`,
+    dbCash: cash => `wallet.dat: 0.5 bitcoin (mined in 2009). Sold for ${cash}`,
     west: 'west',
     east: 'east',
     up: 'up',
@@ -366,8 +369,8 @@ const STR = {
     cLava: 'lava',
     lmb: 'LMB',
     rmb: 'RMB',
-    foundPaper: (n, t) => `You found a scrap of paper · archive ${n}/${t}`,
-    foundPhoto: (n, t) => `You found a photograph · archive ${n}/${t}`,
+    foundPaper: (found, total) => `You found a scrap of paper · archive ${found}/${total}`,
+    foundPhoto: (found, total) => `You found a photograph · archive ${found}/${total}`,
     newFind: 'new find',
   },
   fi: {
@@ -378,7 +381,8 @@ const STR = {
     achievements: 'Saavutukset',
     language: 'Kieli',
     credit: 'Arkeol v0.3.5 · © 2026 JP Hakoluoto · vapaa ohjelmisto GPL-3.0-lisenssillä',
-    best: (b, a, at, l, lt) => `Saavutuksia ${a}/${at} · Arkistossa ${l}/${lt}`,
+    best: (bestHaul, achieved, achievementTotal, archived, archiveTotal) =>
+      `Saavutuksia ${achieved}/${achievementTotal} · Arkistossa ${archived}/${archiveTotal}`,
     recTitle: 'Ennätyksesi',
     recBest: 'Paras saalis',
     recDepth: 'Syvin',
@@ -421,9 +425,9 @@ const STR = {
     fireTag: 'nuotio',
     make: 'Tee',
     recipeLocked: 'Löydä vanhoja muistiinpanoja tai osta piirustus Sabulta.',
-    recipesKnown: (a, b) => `Reseptejä osattu: ${a}/${b} · avaa H-näppäimellä`,
-    place_torch: n => `Aseta soihtu (${n})`,
-    place_ladder: n => `Aseta tikkaat (${n})`,
+    recipesKnown: (known, total) => `Reseptejä osattu: ${known}/${total} · avaa H-näppäimellä`,
+    place_torch: count => `Aseta soihtu (${count})`,
+    place_ladder: count => `Aseta tikkaat (${count})`,
     cantPlace: 'Ei tilaa tässä',
     newRecipe: 'Uusi resepti!',
     newRecipeHint: 'Löydät sen käsityöstä (Q).',
@@ -448,12 +452,12 @@ const STR = {
       'Jossain syvällä Vaskikylän alla sammui lyhty.',
       'Jokaisella kerroksella on pohjansa. Tämä oli hänen.',
     ],
-    recap: d => {
-      const { kills, finds } = recapLists(d, 'fi');
+    recap: run => {
+      const { kills, finds } = recapLists(run, 'fi');
       const list = items => joinWithAnd(items, 'ja');
-      return `Luku ${d.ch}, ”${d.chName}”. Laskeutui ${d.depth} metrin syvyyteen${finds.length ? ` ja toi mukanaan ${list(finds)}` : ' tyhjin käsin'}. ${kills.length ? `Voitti matkalla ${list(kills)}.` : 'Ei vahingoittanut ketään.'} Kohtalona lopulta ${d.cause}.`;
+      return `Luku ${run.ch}, ”${run.chName}”. Laskeutui ${run.depth} metrin syvyyteen${finds.length ? ` ja toi mukanaan ${list(finds)}` : ' tyhjin käsin'}. ${kills.length ? `Voitti matkalla ${list(kills)}.` : 'Ei vahingoittanut ketään.'} Kohtalona lopulta ${run.cause}.`;
     },
-    chapterN: n => `Luku ${n}`,
+    chapterN: chapter => `Luku ${chapter}`,
     sDepth: 'Syvyys',
     sEarned: 'Ansaittu',
     sGems: 'Timantteja',
@@ -496,41 +500,42 @@ const STR = {
     wx_fog: 'Sumua',
     wx_cloudy: 'Pilvistä',
     tabItems: 'Muistoesineet',
-    rareFind: r => `${r} löytö!`,
+    rareFind: rarity => `${rarity} löytö!`,
     dragonWakes: 'Jokin valtava herää…',
     cDragon: 'lohikäärme',
     era_stone: 'Kivikauden kaikuja',
     era_roman: 'Roomalaisraunioita, väärässä paikassa',
     era_medieval: 'Keskiaikainen sali, jotenkin',
     era_future: 'Palasia tulevaisuudesta',
-    place_fire: n => `Rakenna nuotio (${n})`,
+    place_fire: count => `Rakenna nuotio (${count})`,
     notFound: 'Ei vielä löydetty',
     photo: 'Valokuva',
-    archProg: (p, pt, f, ft, r, rt) =>
-      `Paperinpaloja ${p}/${pt} · valokuvia ${f}/${ft} · relikkejä ${r}/${rt}`,
+    archProg: (papers, paperTotal, photos, photoTotal, relics, relicTotal) =>
+      `Paperinpaloja ${papers}/${paperTotal} · valokuvia ${photos}/${photoTotal} · relikkejä ${relics}/${relicTotal}`,
     achSecret: 'Salainen saavutus. Jatka tutkimista.',
-    achProg: (n, tot, b, s, w, bo) =>
-      `${n} / ${tot} avattu · kaivettu ${b} ruutua · hämähäkkejä ${s} · susia ${w} · pommeja ${bo}`,
+    achProg: (unlocked, total, blocks, spiders, wolves, bombs) =>
+      `${unlocked} / ${total} avattu · kaivettu ${blocks} ruutua · hämähäkkejä ${spiders} · susia ${wolves} · pommeja ${bombs}`,
     achUnlocked: 'Saavutus avattu',
     shopTitle: 'Sabun kauppa',
-    wallet: m => `Rahasi: ${m}`,
+    wallet: money => `Rahasi: ${money}`,
     leaveShop: 'Poistu kaupasta',
     escCloses: 'Esc sulkee',
     sold: 'Myyty',
-    layerN: l => `Kerros ${l}`,
-    lvl: (l, bn, sh, jk) => `${bn}${sh ? ' · Sabun kauppa on täällä' : ''}${jk ? ' · Reijo myy romua' : ''}`,
+    layerN: layer => `Kerros ${layer}`,
+    lvl: (layer, biomeName, hasShop, hasJunk) =>
+      `${biomeName}${hasShop ? ' · Sabun kauppa on täällä' : ''}${hasJunk ? ' · Reijo myy romua' : ''}`,
     junkTitle: 'Reijon romu',
     hintJunk: 'E tai klikkaa: Reijon romu',
     hintJunkT: 'Toimi: Reijon romu',
     junkHi: 'No terve terve!',
-    usesLeft: n => `kestää ${n}`,
+    usesLeft: uses => `kestää ${uses}`,
     creaks: 'Narsk…',
-    fellApart: n => `${n} hajosi!`,
+    fellApart: weapon => `${weapon} hajosi!`,
     noBites: 'Täällä ei enää syö.',
     fishGone: 'Se oli tämän paikan viimeinen kala.',
     fxBlue: 'Mustikoita! +1',
     introSay: 'No niin. Alas mennään.',
-    eatMeal: (n, c) => `Syö: ${n} (${c})`,
+    eatMeal: (meal, count) => `Syö: ${meal} (${count})`,
     wBody: 'Hahmo',
     bodyM: 'Mies',
     bodyF: 'Nainen',
@@ -539,8 +544,8 @@ const STR = {
     hintDoorT: 'Toimi: seuraava kerros',
     hintShop: 'E tai klikkaa: Sabun kauppa',
     hintShopT: 'Toimi: Sabun kauppa',
-    hintTalk: n => `E: juttele (${n})`,
-    hintTalkT: n => `Toimi: juttele (${n})`,
+    hintTalk: name => `E: juttele (${name})`,
+    hintTalkT: name => `Toimi: juttele (${name})`,
     noFuel: 'Poran polttoaine loppu',
     noArrows: 'Ei nuolia',
     noAmmo: 'Ei patruunoita',
@@ -586,13 +591,14 @@ const STR = {
     wPants: 'Housut',
     wNeck: 'Kaulassa',
     wNeckC: 'Kaulaliinan väri',
-    wProg: (a, b) =>
-      `Vaatteita ja värejä löydetty: ${a}/${b}. Lisää löytyy arkuista, ruukuista ja syvyyksien asukkailta.`,
+    wProg: (found, total) =>
+      `Vaatteita ja värejä löydetty: ${found}/${total}. Lisää löytyy arkuista, ruukuista ja syvyyksien asukkailta.`,
     wLocked: 'Ei vielä löydetty',
     newClothes: 'Uusia vaatteita!',
     wHint: 'Kokeile sitä vaatekaapissa.',
     wDyeSuffix: 'väri',
-    recLine: (b, d, r) => `Paras\u00a0saalis\u00a0${b} · Syvin\u00a0${d} · ${r}\u00a0retkeä`,
+    recLine: (bestHaul, deepest, runs) =>
+      `Paras\u00a0saalis\u00a0${bestHaul} · Syvin\u00a0${deepest} · ${runs}\u00a0retkeä`,
     settings: 'Asetukset',
     credits: 'Tekijät',
     license: 'Lisenssi',
@@ -605,8 +611,8 @@ const STR = {
     noDrillS: 'Ei poraa',
     foundDrill: 'Löysit poran!',
     foundBow: 'Löysit jousen!',
-    hintEat: n => `E: syö ${n}`,
-    hintEatT: n => `Toimi: syö ${n}`,
+    hintEat: food => `E: syö ${food}`,
+    hintEatT: food => `Toimi: syö ${food}`,
     fxHaste: 'Kaivuuvimma!',
     fxTrip: 'Seinät hengittävät…',
     fxBitter: 'Kitkerää!',
@@ -633,18 +639,20 @@ const STR = {
     termDone: 'Tietokone hurisee tyytyväisenä.',
     termDead: 'Tietokone on kuollut.',
     termLocked: 'Arkisto on salattu. Ratkaise tehtävä purkaaksesi sen.',
-    termSolve: n => `Kirjoita vastaus ja paina Enter (${n} yritys${n === 1 ? '' : 'tä'} jäljellä):`,
+    termSolve: tries =>
+      `Kirjoita vastaus ja paina Enter (${tries} yritys${tries === 1 ? '' : 'tä'} jäljellä):`,
     hintLever: 'E tai klikkaa: käännä vipua',
     hintButton: 'E tai klikkaa: paina nappia',
     leverDone: 'Sitä on jo käytetty.',
     vaultLocked: 'Sinetöity ovi.',
     doorFar: 'Jossain raskas ovi aukeaa narisemalla…',
     doorNear: 'Ovi aukeaa!',
-    dbRecipe: n => `RESEPTI LÖYTYI: ${n}`,
+    dbRecipe: recipe => `RESEPTI LÖYTYI: ${recipe}`,
     dbMap: 'KARTOITUSDATA LADATTU. Tämän kerroksen kartta on nyt valmis.',
-    dbVault: (dx, ew, dy, ud) => `OVIOHJAUS: vipu on noin ${dx} m ${ew} ja ${dy} m ${ud}. Merkitty karttaan.`,
+    dbVault: (distanceX, eastOrWest, distanceY, upOrDown) =>
+      `OVIOHJAUS: vipu on noin ${distanceX} m ${eastOrWest} ja ${distanceY} m ${upOrDown}. Merkitty karttaan.`,
     dbVaultNone: 'OVIOHJAUS: tässä kerroksessa ei ole ovia.',
-    dbCash: v => `wallet.dat: 0,5 BTC (louhittu 2009). Vaihdettu: ${v}`,
+    dbCash: cash => `wallet.dat: 0,5 BTC (louhittu 2009). Vaihdettu: ${cash}`,
     west: 'länteen',
     east: 'itään',
     up: 'ylöspäin',
@@ -663,15 +671,16 @@ const STR = {
     cLava: 'laava',
     lmb: 'VASEN',
     rmb: 'OIKEA',
-    foundPaper: (n, t) => `Löysit paperinpalan · arkistossa ${n}/${t}`,
-    foundPhoto: (n, t) => `Löysit valokuvan · arkistossa ${n}/${t}`,
+    foundPaper: (found, total) => `Löysit paperinpalan · arkistossa ${found}/${total}`,
+    foundPhoto: (found, total) => `Löysit valokuvan · arkistossa ${found}/${total}`,
     newFind: 'uusi löytö',
   },
 };
-const t = (k, ...a) => {
-  const s = STR[LANG][k] ?? STR.en[k] ?? k;
-  return typeof s === 'function' ? s(...a) : s;
+const t = (key, ...args) => {
+  const text = STR[LANG][key] ?? STR.en[key] ?? key;
+  return typeof text === 'function' ? text(...args) : text;
 };
-const tr = v => (v && typeof v === 'object' && !Array.isArray(v) ? (v[LANG] ?? v.en) : v);
+const tr = value =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value[LANG] ?? value.en) : value;
 // For a text written inline in both languages, where a {en, fi} object would be clumsy.
 const inLanguage = (en, fi) => (LANG === 'fi' ? fi : en);

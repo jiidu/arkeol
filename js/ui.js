@@ -190,38 +190,38 @@ const ACHIEVEMENTS = [
 ];
 function unlock(id) {
   if (store.ach[id]) return;
-  const a = ACHIEVEMENTS.find(achievement => achievement.id === id);
-  if (!a) return;
+  const achievement = ACHIEVEMENTS.find(achievement => achievement.id === id);
+  if (!achievement) return;
   store.ach[id] = Date.now();
   save();
   sfx.ach();
   const element = document.createElement('div');
   element.className = 'achT';
-  element.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`;
+  element.innerHTML = `<small>${escapeHtml(t('achUnlocked'))}</small><b>${escapeHtml(tr(achievement.n))}</b>${escapeHtml(tr(achievement.d))}`;
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 4200);
 }
 function checkAch() {
-  const s = store.stats;
+  const stats = store.stats;
   if (player) {
     if (player.earned >= 5000) unlock('rich5k');
     if (player.earned >= 25000) unlock('rich25k');
   }
   if (player && (player.maxDepth || 0) >= 200) unlock('depth200');
   if (player && (player.maxDepth || 0) >= 400) unlock('depth400');
-  if (s.spiders >= 10) unlock('spider10');
-  if (s.wolves >= 5) unlock('wolf5');
-  if (s.bombs >= 20) unlock('bomb20');
-  if (s.blocks >= 500) unlock('dig500');
-  if (s.buys >= 5) unlock('buy5');
-  const papers = Object.keys(store.lore).filter(k => k[0] === 'p').length,
-    photos = Object.keys(store.lore).filter(k => k[0] === 'f').length;
-  if (s.fish >= 10) unlock('fish10');
-  if ((s.mummies || 0) >= 3) unlock('mummy3');
-  if (s.talks >= 5) unlock('talk5');
+  if (stats.spiders >= 10) unlock('spider10');
+  if (stats.wolves >= 5) unlock('wolf5');
+  if (stats.bombs >= 20) unlock('bomb20');
+  if (stats.blocks >= 500) unlock('dig500');
+  if (stats.buys >= 5) unlock('buy5');
+  const papers = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'p').length,
+    photos = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'f').length;
+  if (stats.fish >= 10) unlock('fish10');
+  if ((stats.mummies || 0) >= 3) unlock('mummy3');
+  if (stats.talks >= 5) unlock('talk5');
   if (papers >= 5) unlock('paper5');
   if (photos >= PHOTOS.length) unlock('photos');
-  if (Object.keys(store.relics).filter(k => RELICS.some(relic => relic.id === k)).length >= 3)
+  if (Object.keys(store.relics).filter(relicId => RELICS.some(relic => relic.id === relicId)).length >= 3)
     unlock('relic3');
 }
 
@@ -241,10 +241,10 @@ function closeModal() {
   releaseAll();
 }
 $('modalClose').addEventListener('click', closeModal);
-const loreCount = c => Object.keys(store.lore).filter(k => k[0] === c).length;
+const loreCount = prefix => Object.keys(store.lore).filter(loreKey => loreKey[0] === prefix).length;
 function paperHTML(i) {
-  const p = PAPERS[i];
-  return `<div class="paper${p.al ? ' alienPaper' : ''}"><div class="meta">${escapeHtml(tr(p.who))}</div>${p.al ? `<img class="alien" alt="" src="${alienImg(p.al)}">` : ''}<p dir="auto">${escapeHtml(tr(p.body))}</p>${p.red ? `<p class="red">${escapeHtml(tr(p.red))}</p>` : ''}</div>`;
+  const paper = PAPERS[i];
+  return `<div class="paper${paper.al ? ' alienPaper' : ''}"><div class="meta">${escapeHtml(tr(paper.who))}</div>${paper.al ? `<img class="alien" alt="" src="${alienImg(paper.al)}">` : ''}<p dir="auto">${escapeHtml(tr(paper.body))}</p>${paper.red ? `<p class="red">${escapeHtml(tr(paper.red))}</p>` : ''}</div>`;
 }
 function showPaper(i, found) {
   openModal(
@@ -257,26 +257,26 @@ function showPhoto(i, found) {
   );
   drawPhoto(PHOTOS[i].draw, $('phc'));
 }
-function showRelic(rel, isNew, found) {
+function showRelic(relic, isNew, found) {
   openModal(
-    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${escapeHtml(tr(ERA))}${isNew && found ? ' · ' + escapeHtml(t('newFind')) : ''}</div><h2>${escapeHtml(tr(rel.name))}</h2><div class="val">${formatMoney(rel.value)}</div><p>${escapeHtml(tr(rel.desc))}</p></div></div>`
+    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${escapeHtml(tr(ERA))}${isNew && found ? ' · ' + escapeHtml(t('newFind')) : ''}</div><h2>${escapeHtml(tr(relic.name))}</h2><div class="val">${formatMoney(relic.value)}</div><p>${escapeHtml(tr(relic.desc))}</p></div></div>`
   );
-  drawRelic(rel.id, $('rlc'));
+  drawRelic(relic.id, $('rlc'));
 }
 function openScreen(id) {
   if (openPanel) $(openPanel).hidden = true;
   openPanel = id;
-  for (const s of ['menu', 'pause', 'over'])
-    if (!$(s).hidden) {
-      $(s).dataset.was = '1';
-      $(s).hidden = true;
+  for (const screenId of ['menu', 'pause', 'over'])
+    if (!$(screenId).hidden) {
+      $(screenId).dataset.was = '1';
+      $(screenId).hidden = true;
     }
   if (id === 'wardrobe') renderWardrobe();
   if (id === 'archive') renderArchive(curTab);
   if (id === 'achv') renderAch();
   $(id).hidden = false;
-  const b = $(id).querySelector('.closeScreen');
-  if (b) setTimeout(() => b.focus(), 30);
+  const closeButton = $(id).querySelector('.closeScreen');
+  if (closeButton) setTimeout(() => closeButton.focus(), 30);
 }
 function closePanel(silent) {
   if (!openPanel) return;
@@ -286,31 +286,82 @@ function closePanel(silent) {
     state = 'play';
     releaseAll();
   }
-  for (const s of ['menu', 'pause', 'over']) {
-    if (!silent && $(s).dataset.was) $(s).hidden = false;
-    delete $(s).dataset.was;
+  for (const screenId of ['menu', 'pause', 'over']) {
+    if (!silent && $(screenId).dataset.was) $(screenId).hidden = false;
+    delete $(screenId).dataset.was;
   }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-open]');
-  if (!b) return;
+  const opener = e.target.closest('[data-open]');
+  if (!opener) return;
   ensureAudio();
-  openScreen(b.dataset.open);
+  openScreen(opener.dataset.open);
 });
-document.querySelectorAll('.closeScreen').forEach(b => b.addEventListener('click', () => closePanel()));
+document
+  .querySelectorAll('.closeScreen')
+  .forEach(button => button.addEventListener('click', () => closePanel()));
 let curTab = 'papers';
-document.querySelectorAll('.tab').forEach(b =>
-  b.addEventListener('click', () => {
-    curTab = b.dataset.tab;
+document.querySelectorAll('.tab').forEach(button =>
+  button.addEventListener('click', () => {
+    curTab = button.dataset.tab;
     renderArchive(curTab);
   })
 );
+// What each archive tab lists. Each entry is added with addArchiveItem().
+const ARCHIVE_TABS = {
+  papers: grid =>
+    PAPERS.forEach((paper, i) =>
+      addArchiveItem(grid, {
+        found: store.lore['p' + i],
+        title: tr(paper.who),
+        // the first line of the paper, cut short
+        subtitle: tr(paper.body).split('\n')[0].slice(0, 40) + '…',
+        onOpen: () => showPaper(i),
+      })
+    ),
+  photos: grid =>
+    PHOTOS.forEach((photo, i) =>
+      addArchiveItem(grid, {
+        found: store.lore['f' + i],
+        title: tr(photo.cap),
+        subtitle: t('photo'),
+        onOpen: () => showPhoto(i),
+        draw: canvas => drawPhoto(photo.draw, canvas),
+      })
+    ),
+  // items cannot be opened; found ones are framed in the colour of their rarity
+  items: grid =>
+    ITEMS.forEach(item => {
+      const count = store.items[item.id] || 0;
+      const button = addArchiveItem(grid, {
+        found: count > 0,
+        title: tr(item.n),
+        subtitle: `${tr(RARITY[item.r].n)}${count > 1 ? ' ×' + count : ''}`,
+        onOpen: () => {},
+      });
+      if (count > 0) {
+        button.style.setProperty('--rc', RARITY[item.r].c);
+        button.classList.add('rar');
+      }
+    }),
+  relics: grid =>
+    RELICS.forEach(relic =>
+      addArchiveItem(grid, {
+        found: store.relics[relic.id],
+        title: tr(relic.name),
+        subtitle: `${tr(ERA)} · ${formatMoney(relic.value)}`,
+        onOpen: () => showRelic(relic),
+        draw: canvas => drawRelic(relic.id, canvas),
+      })
+    ),
+};
+
 function renderArchive(tab) {
   document
     .querySelectorAll('.tab')
-    .forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  const element = $('archGrid');
-  element.innerHTML = '';
+    .forEach(button => button.setAttribute('aria-selected', String(button.dataset.tab === tab)));
+  const grid = $('archGrid');
+  grid.innerHTML = '';
   $('archProg').textContent = t(
     'archProg',
     loreCount('p'),
@@ -320,78 +371,56 @@ function renderArchive(tab) {
     RELICS.filter(relic => store.relics[relic.id]).length,
     RELICS.length
   );
-  const mkItem = (found, title, sub, onOpen, canvasFn) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'aitem' + (found ? '' : ' lock');
-    if (canvasFn && found) {
-      const canvas = document.createElement('canvas');
-      canvasFn(canvas);
-      button.appendChild(canvas);
-    }
-    const ti = document.createElement('b');
-    ti.textContent = found ? title : '???';
-    const s = document.createElement('span');
-    s.textContent = found ? sub : t('notFound');
-    button.append(ti, s);
-    if (found) button.addEventListener('click', onOpen);
-    else button.disabled = true;
-    element.appendChild(button);
-  };
-  if (tab === 'papers')
-    PAPERS.forEach((paper, i) =>
-      mkItem(store.lore['p' + i], tr(paper.who), tr(paper.body).split('\n')[0].slice(0, 40) + '…', () =>
-        showPaper(i)
-      )
-    );
-  if (tab === 'photos')
-    PHOTOS.forEach((photo, i) =>
-      mkItem(
-        store.lore['f' + i],
-        tr(photo.cap),
-        t('photo'),
-        () => showPhoto(i),
-        c => drawPhoto(photo.draw, c)
-      )
-    );
-  if (tab === 'items')
-    ITEMS.forEach(item => {
-      const n = store.items[item.id] || 0;
-      mkItem(n > 0, tr(item.n), `${tr(RARITY[item.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
-      const last = $('archGrid').lastChild;
-      if (n > 0) {
-        last.style.setProperty('--rc', RARITY[item.r].c);
-        last.classList.add('rar');
-      }
-    });
-  if (tab === 'relics')
-    RELICS.forEach(relic =>
-      mkItem(
-        store.relics[relic.id],
-        tr(relic.name),
-        `${tr(ERA)} · ${formatMoney(relic.value)}`,
-        () => showRelic(relic),
-        c => drawRelic(relic.id, c)
-      )
-    );
+  if (ARCHIVE_TABS[tab]) ARCHIVE_TABS[tab](grid);
+}
+// One archive entry: a found one shows its picture, title and subtitle and opens on click; a
+// missing one is a locked "???". Returns the button.
+function addArchiveItem(grid, { found, title, subtitle, onOpen, draw }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'aitem' + (found ? '' : ' lock');
+  if (draw && found) {
+    const canvas = document.createElement('canvas');
+    draw(canvas);
+    button.appendChild(canvas);
+  }
+  const titleElement = document.createElement('b');
+  titleElement.textContent = found ? title : '???';
+  const subtitleElement = document.createElement('span');
+  subtitleElement.textContent = found ? subtitle : t('notFound');
+  button.append(titleElement, subtitleElement);
+  if (found) button.addEventListener('click', onOpen);
+  else button.disabled = true;
+  grid.appendChild(button);
+  return button;
 }
 function renderAch() {
   const element = $('achGrid');
   element.innerHTML = '';
-  let n = 0;
-  const list = [...ACHIEVEMENTS].sort((a, b) => (store.ach[b.id] ? 1 : 0) - (store.ach[a.id] ? 1 : 0));
-  for (const a of list) {
-    const got = !!store.ach[a.id];
-    if (got) n++;
-    const d = document.createElement('div');
-    d.className = got ? 'got' : 'locked';
-    d.innerHTML = got
-      ? `<b>${escapeHtml(tr(a.n))}</b>${escapeHtml(tr(a.d))}`
+  let unlocked = 0;
+  const list = [...ACHIEVEMENTS].sort(
+    (first, second) => (store.ach[second.id] ? 1 : 0) - (store.ach[first.id] ? 1 : 0)
+  );
+  for (const achievement of list) {
+    const got = !!store.ach[achievement.id];
+    if (got) unlocked++;
+    const card = document.createElement('div');
+    card.className = got ? 'got' : 'locked';
+    card.innerHTML = got
+      ? `<b>${escapeHtml(tr(achievement.n))}</b>${escapeHtml(tr(achievement.d))}`
       : `<b>???</b>${escapeHtml(t('achSecret'))}`;
-    element.appendChild(d);
+    element.appendChild(card);
   }
-  const s = store.stats;
-  $('achProg').textContent = t('achProg', n, ACHIEVEMENTS.length, s.blocks, s.spiders, s.wolves, s.bombs);
+  const stats = store.stats;
+  $('achProg').textContent = t(
+    'achProg',
+    unlocked,
+    ACHIEVEMENTS.length,
+    stats.blocks,
+    stats.spiders,
+    stats.wolves,
+    stats.bombs
+  );
 }
 
 /* =========================================================== shop */
@@ -402,11 +431,8 @@ const SHOP_ITEMS = [
     d: { en: '+1 life (max 8).', fi: '+1 elämä (enintään 8).' },
     p: 900,
     ic: 'heart',
-    ok: () => player.hp < 8,
-    buy: () => {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    },
+    ok: () => player.hp < MAX_HEARTS,
+    buy: () => healPlayer(1),
   },
   {
     id: 'fuel',
@@ -681,26 +707,26 @@ function makeStock() {
 }
 const shopTalk = () => (curShop === junk ? REIJO : curShop && curShop.kind === 'bake' ? BAKER : TRADER_LINES);
 function openShop(which) {
-  const S = which || shop;
-  if (!S || state !== 'play') return;
-  curShop = S;
-  if (!S.stock)
-    S.stock =
-      S === junk
+  const chosenShop = which || shop;
+  if (!chosenShop || state !== 'play') return;
+  curShop = chosenShop;
+  if (!chosenShop.stock)
+    chosenShop.stock =
+      chosenShop === junk
         ? { ids: JUNK_ITEMS.map(item => item.id), sold: {} }
-        : S.kind === 'bake'
+        : chosenShop.kind === 'bake'
           ? { ids: BAKE_ITEMS.map(item => item.id), sold: {} }
           : makeStock();
   state = 'shop';
   releaseAll();
   shopSay(pickRandom(tr(shopTalk().hi)));
-  if (S === junk) drawReijoPortrait($('sabu'));
-  else if (S.kind === 'bake') drawBakerPortrait($('sabu'));
+  if (chosenShop === junk) drawReijoPortrait($('sabu'));
+  else if (chosenShop.kind === 'bake') drawBakerPortrait($('sabu'));
   else drawSabu($('sabu'));
   document.querySelector('#shop h2').textContent =
-    S === junk ? t('junkTitle') : S.kind === 'bake' ? t('bakeTitle') : t('shopTitle');
-  $('shop').classList.toggle('junkShop', S === junk);
-  $('shop').classList.toggle('bakeShop', S.kind === 'bake');
+    chosenShop === junk ? t('junkTitle') : chosenShop.kind === 'bake' ? t('bakeTitle') : t('shopTitle');
+  $('shop').classList.toggle('junkShop', chosenShop === junk);
+  $('shop').classList.toggle('bakeShop', chosenShop.kind === 'bake');
   renderShop();
   $('shop').hidden = false;
   setTimeout(() => $('shopClose').focus(), 30);
@@ -716,29 +742,29 @@ function renderShop() {
   const element = $('shopGrid');
   element.innerHTML = '';
   $('shopMoney').textContent = t('wallet', formatMoney(player.money));
-  const pr = it => Math.round((it.p * (1 + (level - 2) * 0.06)) / 10) * 10;
+  const priceOf = item => Math.round((item.p * (1 + (level - 2) * 0.06)) / 10) * 10;
   const LIST = curShop === junk ? JUNK_ITEMS : curShop.kind === 'bake' ? BAKE_ITEMS : SHOP_ITEMS;
   for (const id of curShop.stock.ids) {
-    const it = LIST.find(x => x.id === id);
-    if (!it) continue;
-    const sold = curShop.stock.sold[id] || (it.once && !it.ok());
-    const d = document.createElement('div');
-    d.className = 'sitem' + (sold ? ' sold' : '');
-    d.innerHTML = `<img alt="" src="${ICON[it.ic]}"><div><b>${escapeHtml(tr(it.n))}</b><span>${escapeHtml(tr(it.d))}</span></div>`;
+    const item = LIST.find(x => x.id === id);
+    if (!item) continue;
+    const sold = curShop.stock.sold[id] || (item.once && !item.ok());
+    const card = document.createElement('div');
+    card.className = 'sitem' + (sold ? ' sold' : '');
+    card.innerHTML = `<img alt="" src="${ICON[item.ic]}"><div><b>${escapeHtml(tr(item.n))}</b><span>${escapeHtml(tr(item.d))}</span></div>`;
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = sold ? t('sold') : formatMoney(pr(it));
-    button.disabled = sold || !it.ok();
+    button.textContent = sold ? t('sold') : formatMoney(priceOf(item));
+    button.disabled = sold || !item.ok();
     button.addEventListener('click', () => {
-      const price = pr(it);
+      const price = priceOf(item);
       if (player.money < price) {
         sfx.nope();
         shopSay(pickRandom(tr(shopTalk().no)));
         return;
       }
       player.money -= price;
-      it.buy();
-      if (it.once) curShop.stock.sold[id] = true;
+      item.buy();
+      if (item.once) curShop.stock.sold[id] = true;
       store.stats.buys++;
       save();
       sfx.buy();
@@ -747,7 +773,7 @@ function renderShop() {
       renderShop();
       renderHotbar();
     });
-    d.appendChild(button);
-    element.appendChild(d);
+    card.appendChild(button);
+    element.appendChild(card);
   }
 }

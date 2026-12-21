@@ -22,23 +22,24 @@ BIOME_TILE_TEXTURES.tent = biomeSet([120, 90, 56], [176, 146, 100], [150, 120, 8
 /* a slow lullaby: soft pad, music box and a little harp */
 TRACKS.tent = {
   bpm: 54,
-  step(t, b, M) {
-    const eighth = M.eighth;
-    const CH = [
+  step(time, beat, music) {
+    const eighth = music.eighth;
+    const chords = [
       [48, 55, 60, 64],
       [45, 52, 57, 60],
       [41, 48, 53, 57],
       [43, 50, 55, 59],
     ];
-    const ci = Math.floor(b / 16) % 4;
-    if (b % 16 === 0) {
-      M.pad(t, CH[ci], eighth * 16, 'sine', 0.018, 900);
-      M.bassN(t, CH[ci][0] - 12, eighth * 16, 0.035, true);
+    const chordIndex = Math.floor(beat / 16) % 4;
+    if (beat % 16 === 0) {
+      music.pad(time, chords[chordIndex], eighth * 16, 'sine', 0.018, 900);
+      music.bassN(time, chords[chordIndex][0] - 12, eighth * 16, 0.035, true);
     }
-    const mel = [0, 2, 3, 1, 2, 3, 1, 0];
-    if (b % 2 === 0 && Math.random() < 0.85) M.box(t, CH[ci][mel[((b / 2) | 0) % 8]] + 24);
-    if (b % 8 === 5 && Math.random() < 0.45) M.harp(t, CH[ci][2] + 12);
-    if (Math.random() < 0.03) M.crackle(t);
+    const melody = [0, 2, 3, 1, 2, 3, 1, 0];
+    if (beat % 2 === 0 && Math.random() < 0.85)
+      music.box(time, chords[chordIndex][melody[((beat / 2) | 0) % 8]] + 24);
+    if (beat % 8 === 5 && Math.random() < 0.45) music.harp(time, chords[chordIndex][2] + 12);
+    if (Math.random() < 0.03) music.crackle(time);
   },
   tension: false,
 };
@@ -84,59 +85,60 @@ const BIOPAL = {
     [200, 60, 80],
   ],
 };
-function drawLayerShot(c, L, info) {
-  const W = 96,
-    H = 64;
-  c.width = W;
-  c.height = H;
-  const context = c.getContext('2d'),
-    random = mulberry32((info && info.s) || L * 977),
-    pal = BIOPAL[info && info.b] || BIOPAL.normal;
-  const col = (k, v) => `rgb(${pal[k].map(q => Math.max(0, Math.min(255, q * v)) | 0).join(',')})`;
-  context.fillStyle = col(0, 1);
-  context.fillRect(0, 0, W, H);
+function drawLayerShot(canvas, layer, info) {
+  const shotWidth = 96,
+    shotHeight = 64;
+  canvas.width = shotWidth;
+  canvas.height = shotHeight;
+  const context = canvas.getContext('2d'),
+    random = mulberry32((info && info.s) || layer * 977),
+    palette = BIOPAL[info && info.b] || BIOPAL.normal;
+  const colorAt = (paletteIndex, brightness) =>
+    `rgb(${palette[paletteIndex].map(channel => Math.max(0, Math.min(255, channel * brightness)) | 0).join(',')})`;
+  context.fillStyle = colorAt(0, 1);
+  context.fillRect(0, 0, shotWidth, shotHeight);
   // a cave passage: wavy floor and ceiling
-  context.fillStyle = col(1, 1);
+  context.fillStyle = colorAt(1, 1);
   context.beginPath();
   context.moveTo(0, 0);
-  for (let x = 0; x <= W; x += 4)
+  for (let x = 0; x <= shotWidth; x += 4)
     context.lineTo(x, 10 + Math.sin(x * 0.08 + random() * 2) * 5 + random() * 3);
-  context.lineTo(W, 0);
+  context.lineTo(shotWidth, 0);
   context.fill();
   context.beginPath();
-  context.moveTo(0, H);
-  for (let x = 0; x <= W; x += 4)
+  context.moveTo(0, shotHeight);
+  for (let x = 0; x <= shotWidth; x += 4)
     context.lineTo(x, 48 + Math.sin(x * 0.06 + random() * 2) * 4 + random() * 3);
-  context.lineTo(W, H);
+  context.lineTo(shotWidth, shotHeight);
   context.fill();
   for (let i = 0; i < 30; i++) {
-    context.fillStyle = col(1, 0.7 + random() * 0.5);
-    context.fillRect(random() * W, random() < 0.5 ? random() * 14 : 46 + random() * 18, 2, 2);
+    context.fillStyle = colorAt(1, 0.7 + random() * 0.5);
+    context.fillRect(random() * shotWidth, random() < 0.5 ? random() * 14 : 46 + random() * 18, 2, 2);
   }
   // glints of something precious
   for (let i = 0; i < 4; i++) {
-    context.fillStyle = col(2, 1.1);
-    const x = random() * W,
+    context.fillStyle = colorAt(2, 1.1);
+    const x = random() * shotWidth,
       y = random() < 0.5 ? 8 + random() * 6 : 50 + random() * 6;
     context.fillRect(x, y, 2, 2);
     context.fillStyle = 'rgba(255,255,255,.7)';
     context.fillRect(x, y, 1, 1);
   }
   // the era, if the layer had slipped in time
-  const e = info && info.e;
-  context.fillStyle = col(2, 0.9);
-  if (e === 'roman') {
+  const era = info && info.e;
+  context.fillStyle = colorAt(2, 0.9);
+  if (era === 'roman') {
     for (const x of [20, 70]) {
       context.fillRect(x, 22, 5, 26);
       context.fillRect(x - 2, 20, 9, 3);
     }
-  } else if (e === 'stone') {
+  } else if (era === 'stone') {
     context.fillRect(56, 24, 10, 2);
     context.fillRect(60, 20, 2, 10);
-  } else if (e === 'medieval') {
+  } else if (era === 'medieval') {
     context.fillRect(20, 28, 8, 20);
     context.fillRect(18, 26, 12, 3);
-  } else if (e === 'future') {
+  } else if (era === 'future') {
     context.fillStyle = 'rgba(140,240,255,.7)';
     context.fillRect(64, 22, 14, 10);
   }
@@ -151,17 +153,20 @@ function drawLayerShot(c, L, info) {
   gradient.addColorStop(0, 'rgba(255,220,150,.35)');
   gradient.addColorStop(1, 'rgba(255,220,150,0)');
   context.fillStyle = gradient;
-  context.fillRect(0, 0, W, H);
+  context.fillRect(0, 0, shotWidth, shotHeight);
   // photo grain and vignette
-  const id = context.getImageData(0, 0, W, H);
-  for (let i = 0; i < id.data.length; i += 4) {
-    const n = (random() - 0.5) * 16,
-      x = (i / 4) % W,
-      y = (i / 4 / W) | 0,
-      vg = 1 - Math.pow(Math.hypot((x - W / 2) / W, (y - H / 2) / H) * 1.35, 2) * 0.5;
-    for (let k = 0; k < 3; k++) id.data[i + k] = (id.data[i + k] + n) * vg;
+  const imageData = context.getImageData(0, 0, shotWidth, shotHeight);
+  for (let i = 0; i < imageData.data.length; i += 4) {
+    const grain = (random() - 0.5) * 16,
+      x = (i / 4) % shotWidth,
+      y = (i / 4 / shotWidth) | 0,
+      vignette =
+        1 -
+        Math.pow(Math.hypot((x - shotWidth / 2) / shotWidth, (y - shotHeight / 2) / shotHeight) * 1.35, 2) *
+          0.5;
+    for (let k = 0; k < 3; k++) imageData.data[i + k] = (imageData.data[i + k] + grain) * vignette;
   }
-  context.putImageData(id, 0, 0);
+  context.putImageData(imageData, 0, 0);
 }
 function openAlbum() {
   const shots = store.shots || {},
@@ -169,23 +174,23 @@ function openAlbum() {
   let html = `<h2 style="margin:0 0 12px">${escapeHtml(inLanguage('Layer album', 'Kerrosalbumi'))}</h2><div class="album">`;
   const cleared = Object.keys(shots)
     .map(Number)
-    .filter(L => L >= 2 && L < max)
-    .sort((a, b) => a - b);
-  for (const L of cleared)
-    html += `<button type="button" class="ashot" data-l="${L}"><canvas data-shot="${L}"></canvas><b>${escapeHtml(inLanguage('Layer ', 'Kerros ') + L)}</b><span>${escapeHtml(t('b_' + (shots[L].b === 'void' ? 'normal' : shots[L].b)))}</span></button>`;
+    .filter(layer => layer >= 2 && layer < max)
+    .sort((first, second) => first - second);
+  for (const layer of cleared)
+    html += `<button type="button" class="ashot" data-l="${layer}"><canvas data-shot="${layer}"></canvas><b>${escapeHtml(inLanguage('Layer ', 'Kerros ') + layer)}</b><span>${escapeHtml(t('b_' + (shots[layer].b === 'void' ? 'normal' : shots[layer].b)))}</span></button>`;
   html += '</div>';
   openModal(html, true);
-  document.querySelectorAll('[data-shot]').forEach(c => {
-    const L = +c.dataset.shot;
-    drawLayerShot(c, L, shots[L]);
+  document.querySelectorAll('[data-shot]').forEach(canvas => {
+    const layer = +canvas.dataset.shot;
+    drawLayerShot(canvas, layer, shots[layer]);
   });
-  document.querySelectorAll('.ashot').forEach(b =>
-    b.addEventListener('click', () => {
-      const L = +b.dataset.l;
+  document.querySelectorAll('.ashot').forEach(button =>
+    button.addEventListener('click', () => {
+      const layer = +button.dataset.l;
       closeModal();
       inTent = false;
       tentSnap = null;
-      goLayer(L, null);
+      goLayer(layer, null);
     })
   );
 }
@@ -243,23 +248,23 @@ function buildTentRoom() {
   for (let y = 14; y <= TENT_FLOOR_Y; y++)
     for (let x = TENT_CENTER_X - 14; x <= TENT_CENTER_X + 14; x++) grid[tileIndex(x, y)] = STONE;
   for (let y = 16; y < TENT_FLOOR_Y; y++) {
-    const hw = Math.min(11, 1 + Math.round((y - 16) * 1.45));
-    for (let x = TENT_CENTER_X - hw; x <= TENT_CENTER_X + hw; x++) grid[tileIndex(x, y)] = AIR;
+    const halfWidth = Math.min(11, 1 + Math.round((y - 16) * 1.45));
+    for (let x = TENT_CENTER_X - halfWidth; x <= TENT_CENTER_X + halfWidth; x++) grid[tileIndex(x, y)] = AIR;
   }
   for (let x = TENT_CENTER_X - 12; x <= TENT_CENTER_X + 12; x++) grid[tileIndex(x, TENT_FLOOR_Y)] = PLANK;
   for (let y = TENT_FLOOR_Y + 1; y < TENT_FLOOR_Y + 5; y++)
     for (let x = TENT_CENTER_X - 16; x <= TENT_CENTER_X + 16; x++) grid[tileIndex(x, y)] = DIRT;
   shaft = { x: TENT_CENTER_X, y0: 16, y1: 16 };
-  const fy = TENT_FLOOR_Y - 1;
+  const floorRow = TENT_FLOOR_Y - 1;
   decos.push(
-    { tx: TENT_CENTER_X - 10, ty: fy, k: 'tflap', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X - 6, ty: fy, k: 'relicshelf', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X - 2, ty: fy, k: 'photoboard', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 2, ty: fy, k: 'albumtable', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 6, ty: fy, k: 'trunk', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 9, ty: fy, k: 'cot', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X - 10, ty: floorRow, k: 'tflap', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X - 6, ty: floorRow, k: 'relicshelf', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X - 2, ty: floorRow, k: 'photoboard', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 2, ty: floorRow, k: 'albumtable', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 6, ty: floorRow, k: 'trunk', sx: 0, sy: 1 },
+    { tx: TENT_CENTER_X + 9, ty: floorRow, k: 'cot', sx: 0, sy: 1 },
     { tx: TENT_CENTER_X, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
-    { tx: TENT_CENTER_X - 3, ty: fy, k: 'rug', sx: 0, sy: 1 }
+    { tx: TENT_CENTER_X - 3, ty: floorRow, k: 'rug', sx: 0, sy: 1 }
   );
   player.x = (TENT_CENTER_X - 9) * TILE_SIZE + 2;
   player.y = TENT_FLOOR_Y * TILE_SIZE - player.h - 0.01;
@@ -280,11 +285,11 @@ function buildTentRoom() {
 }
 
 /* ------------------------------------------------ what you can do inside */
-function tentScreen(id, tab) {
+function tentScreen(screenId, tab) {
   if (tab) curTab = tab;
   state = 'modal';
   releaseAll();
-  openScreen(id);
+  openScreen(screenId);
 }
 const TENT_ACTS = {
   tflap: { h: () => inLanguage('E: go outside', 'E: mene ulos'), go: () => leaveTent() },
@@ -314,7 +319,7 @@ const TENT_ACTS = {
     },
   },
 };
-function tentHint(p, cx) {
+function tentHint(figure, cx) {
   if (!inTent) {
     if (level === 1 && surface && !inVoid && !inDebug && nearTent()) {
       if (hit.act) enterTent();
@@ -322,16 +327,16 @@ function tentHint(p, cx) {
     }
     return '';
   }
-  const cy = p.y + p.h / 2;
+  const cy = figure.y + figure.h / 2;
   for (const deco of decos) {
-    const A = TENT_ACTS[deco.k];
-    if (!A) continue;
+    const action = TENT_ACTS[deco.k];
+    if (!action) continue;
     if (
       Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
       Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
     ) {
-      if (hit.act || (deco.k === 'tflap' && hit.up)) A.go();
-      return A.h();
+      if (hit.act || (deco.k === 'tflap' && hit.up)) action.go();
+      return action.h();
     }
   }
   return '';
@@ -357,17 +362,17 @@ function drawTentDeco(deco) {
     case 'relicshelf': {
       fillRect(x - 4, y - 14, 24, 30, '#5a3a22');
       fillRect(x - 3, y - 13, 22, 28, '#3a2416');
-      for (const yy of [-4, 6, 15]) fillRect(x - 4, y + yy, 24, 2, '#7a5230');
+      for (const shelfY of [-4, 6, 15]) fillRect(x - 4, y + shelfY, 24, 2, '#7a5230');
       const got = RELICS.filter(relic => store.relics[relic.id]);
-      got.slice(0, 9).forEach((r, i) => {
-        const sx = x - 1 + (i % 3) * 7,
-          sy = y - 10 + Math.floor(i / 3) * 10,
-          c = ['#f2c84b', '#c8d0dc', '#6aa8ff', '#d8a040', '#e2483d'][i % 5],
-          gl = 0.6 + 0.4 * Math.sin(frame * 0.05 + i);
-        fillRect(sx, sy, 4, 5, c);
-        fillRect(sx, sy, 4, 1, '#fff6c0');
-        ctx.fillStyle = `rgba(255,230,150,${0.15 * gl})`;
-        ctx.fillRect(sx - 1, sy - 1, 6, 7);
+      got.slice(0, 9).forEach((relic, i) => {
+        const slotX = x - 1 + (i % 3) * 7,
+          slotY = y - 10 + Math.floor(i / 3) * 10,
+          color = ['#f2c84b', '#c8d0dc', '#6aa8ff', '#d8a040', '#e2483d'][i % 5],
+          glow = 0.6 + 0.4 * Math.sin(frame * 0.05 + i);
+        fillRect(slotX, slotY, 4, 5, color);
+        fillRect(slotX, slotY, 4, 1, '#fff6c0');
+        ctx.fillStyle = `rgba(255,230,150,${0.15 * glow})`;
+        ctx.fillRect(slotX - 1, slotY - 1, 6, 7);
       });
       if (!got.length) {
         ctx.font = '5px "Pixelify Sans", monospace';
@@ -383,16 +388,17 @@ function drawTentDeco(deco) {
       fillRect(x - 1, y - 13, 18, 18, '#c8a878');
       fillRect(x + 3, y + 6, 2, 10, '#6a5236');
       fillRect(x + 11, y + 6, 2, 10, '#6a5236');
-      const n = Math.min(
+      const photoCount = Math.min(
         6,
-        Object.keys(store.lore).filter(k => k[0] === 'f').length + Object.keys(store.shots || {}).length
+        Object.keys(store.lore).filter(loreKey => loreKey[0] === 'f').length +
+          Object.keys(store.shots || {}).length
       );
-      for (let i = 0; i < Math.max(2, n); i++) {
-        const px = x + (i % 3) * 6,
-          py = y - 12 + Math.floor(i / 3) * 8;
-        fillRect(px, py, 5, 6, i < n ? '#f3ead8' : '#a89070');
-        if (i < n) fillRect(px + 1, py + 1, 3, 3, ['#7a6a52', '#5a7aa8', '#8a5a3a'][i % 3]);
-        fillRect(px + 2, py, 1, 1, '#c0392b');
+      for (let i = 0; i < Math.max(2, photoCount); i++) {
+        const photoX = x + (i % 3) * 6,
+          photoY = y - 12 + Math.floor(i / 3) * 8;
+        fillRect(photoX, photoY, 5, 6, i < photoCount ? '#f3ead8' : '#a89070');
+        if (i < photoCount) fillRect(photoX + 1, photoY + 1, 3, 3, ['#7a6a52', '#5a7aa8', '#8a5a3a'][i % 3]);
+        fillRect(photoX + 2, photoY, 1, 1, '#c0392b');
       }
       return true;
     }
@@ -428,10 +434,10 @@ function drawTentDeco(deco) {
       return true;
     }
     case 'tlantern': {
-      const sw = Math.sin(frame * 0.02) * 1.5;
+      const sway = Math.sin(frame * 0.02) * 1.5;
       fillRect(x + 7, y, 1, 6, '#3a3236');
       ctx.save();
-      ctx.translate(x + 8 + sw * 0.3, y + 6);
+      ctx.translate(x + 8 + sway * 0.3, y + 6);
       fillRect(-3, 0, 6, 7, '#3a3236');
       fillRect(-2, 1, 4, 5, '#ffd27a');
       fillRect(-3, 0, 6, 1, '#5a5250');
@@ -448,11 +454,11 @@ function drawTentDeco(deco) {
 }
 function tentLight(hole, glows) {
   if (!inTent) return;
-  const lx = TENT_CENTER_X * TILE_SIZE + 8,
-    ly = 16 * TILE_SIZE + 10,
-    f = 1 + Math.sin(frame * 0.07) * 0.03;
-  hole(lx, ly, 9 * TILE_SIZE * f, 0.95);
-  glows.push([lx, ly, 5 * TILE_SIZE, 'rgba(255,190,110,.28)']);
+  const lampX = TENT_CENTER_X * TILE_SIZE + 8,
+    lampY = 16 * TILE_SIZE + 10,
+    flicker = 1 + Math.sin(frame * 0.07) * 0.03;
+  hole(lampX, lampY, 9 * TILE_SIZE * flicker, 0.95);
+  glows.push([lampX, lampY, 5 * TILE_SIZE, 'rgba(255,190,110,.28)']);
   for (const deco of decos)
     if (deco.k === 'relicshelf')
       glows.push([

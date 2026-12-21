@@ -29,8 +29,8 @@ Object.assign(STR.en, {
   hintShop: "E or click: the merchant's shop",
   hintShopT: "Act: the merchant's shop",
   bakeTitle: 'The bakery',
-  lvl: (l, bn, sh, jk) =>
-    `${bn}${sh ? ' · a merchant has a shop here' : ''}${jk ? ' · a junk dealer is selling scrap' : ''}`,
+  lvl: (layer, biomeName, hasShop, hasJunk) =>
+    `${biomeName}${hasShop ? ' · a merchant has a shop here' : ''}${hasJunk ? ' · a junk dealer is selling scrap' : ''}`,
   drill3: 'Laser drill',
 });
 Object.assign(STR.fi, {
@@ -41,11 +41,12 @@ Object.assign(STR.fi, {
   hintShop: 'E tai klikkaa: kauppiaan kauppa',
   hintShopT: 'Toimi: kauppiaan kauppa',
   bakeTitle: 'Leipomo',
-  lvl: (l, bn, sh, jk) => `${bn}${sh ? ' · täällä on kauppias' : ''}${jk ? ' · romukauppias myy romua' : ''}`,
+  lvl: (layer, biomeName, hasShop, hasJunk) =>
+    `${biomeName}${hasShop ? ' · täällä on kauppias' : ''}${hasJunk ? ' · romukauppias myy romua' : ''}`,
   drill3: 'Laserpora',
 });
-TRADER_LINES.hi.en = TRADER_LINES.hi.en.map(s => s.replace('Hilda the baker', 'The baker'));
-TRADER_LINES.hi.fi = TRADER_LINES.hi.fi.map(s => s.replace('Leipuri-Hilda', 'Leipuri'));
+TRADER_LINES.hi.en = TRADER_LINES.hi.en.map(line => line.replace('Hilda the baker', 'The baker'));
+TRADER_LINES.hi.fi = TRADER_LINES.hi.fi.map(line => line.replace('Leipuri-Hilda', 'Leipuri'));
 VOICE.soldier = { p: 128, w: 'triangle' };
 VOICE.traveler = { p: 210, w: 'square' };
 VOICE.alien = { p: 620, w: 'sine' };
@@ -160,32 +161,32 @@ NPC_TYPES.traveler = {
 };
 function travelerTalk(npc) {
   npc.talks = (npc.talks || 0) + 1;
-  const pl = tr(PLACES)[npc.li++ % PLACES.en.length];
+  const place = tr(PLACES)[npc.li++ % PLACES.en.length];
   if (npc.talks === 1 || (npc.talks % 3 === 0 && (npc.given || 0) < 3)) {
     npc.given = (npc.given || 0) + 1;
     if (npc.talks === 1) {
       store.stats.talks++;
       save();
     }
-    const sv = tr(pickRandom(SOUVENIRS));
+    const souvenir = tr(pickRandom(SOUVENIRS));
     let extra;
-    const k = Math.random() < 0.5 ? randomCosmetic() : null;
-    if (k) {
-      setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 700);
+    const cosmetic = Math.random() < 0.5 ? randomCosmetic() : null;
+    if (cosmetic) {
+      setTimeout(() => gainCosmetic(cosmetic, npc.x, npc.y - 24), 700);
       extra = '';
     } else {
-      const v = 150 + ((Math.random() * 6) | 0) * 50;
-      setTimeout(() => addMoney(v, npc.x, npc.y - 24, '#ffe08a'), 600);
+      const coins = 150 + ((Math.random() * 6) | 0) * 50;
+      setTimeout(() => addMoney(coins, npc.x, npc.y - 24, '#ffe08a'), 600);
       extra = '';
     }
     return (
       (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') +
-      pl +
-      (LANG === 'fi' ? ` Tässä, ${sv} sinulle tuliaiseksi.` : ` Here, ${sv} for you.`) +
+      place +
+      (LANG === 'fi' ? ` Tässä, ${souvenir} sinulle tuliaiseksi.` : ` Here, ${souvenir} for you.`) +
       extra
     );
   }
-  return (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') + pl;
+  return (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') + place;
 }
 /* ================================================= the visitor: speaks in symbols, gives things from the future */
 NPC_TYPES.alien = {
@@ -289,99 +290,100 @@ const DOMAIN_HELLO = {
   ],
 };
 const PEOPLE_TALK = {
-  soldier: n => {
+  soldier: npc => {
     let line;
-    if (!n.gift) {
-      n.gift = true;
+    if (!npc.gift) {
+      npc.gift = true;
       line = NPC_TYPES.soldier.gift();
       store.stats.talks++;
       save();
-      n.bloom = 1;
+      npc.bloom = 1;
     } else {
-      line = extraLine(n) || tr(NPC_TYPES.soldier.lines)[n.li++ % 6];
+      line = extraLine(npc) || tr(NPC_TYPES.soldier.lines)[npc.li++ % 6];
     }
-    showTalk(npcTitle(n), line, 'soldier');
+    showTalk(npcTitle(npc), line, 'soldier');
   },
-  traveler: n => {
-    const x = n.talks >= 1 ? extraLine(n) : null;
-    showTalk(npcTitle(n), x || travelerTalk(n), 'traveler');
+  traveler: npc => {
+    const x = npc.talks >= 1 ? extraLine(npc) : null;
+    showTalk(npcTitle(npc), x || travelerTalk(npc), 'traveler');
   },
   alien: alienTalk,
 };
 
 /* ================================================= future tech from the visitor */
 Object.assign(WEAPONS, { laser: { n: { en: 'Laser pistol', fi: 'Laserase' }, ic: 'laser', cd: 12 } });
-ICON.laser = pixIcon(p => {
-  p(2, 6, 9, 4, '#c8d0dc');
-  p(2, 6, 9, 1, '#fff');
-  p(3, 9, 3, 5, '#6a7488');
-  p(11, 7, 3, 2, '#7ff0ff');
-  p(5, 7, 4, 1, '#3a8aff');
-  p(14, 7, 1, 2, '#fff');
+ICON.laser = pixIcon(paint => {
+  paint(2, 6, 9, 4, '#c8d0dc');
+  paint(2, 6, 9, 1, '#fff');
+  paint(3, 9, 3, 5, '#6a7488');
+  paint(11, 7, 3, 2, '#7ff0ff');
+  paint(5, 7, 4, 1, '#3a8aff');
+  paint(14, 7, 1, 2, '#fff');
 });
-ICON.drill3 = pixIcon(p => {
-  p(2, 6, 7, 5, '#c8d0dc');
-  p(2, 6, 7, 1, '#fff');
-  p(3, 11, 2, 3, '#6a7488');
-  p(4, 8, 2, 1, '#3a8aff');
-  p(9, 7, 6, 3, '#7ff0ff');
-  p(9, 8, 7, 1, '#fff');
+ICON.drill3 = pixIcon(paint => {
+  paint(2, 6, 7, 5, '#c8d0dc');
+  paint(2, 6, 7, 1, '#fff');
+  paint(3, 11, 2, 3, '#6a7488');
+  paint(4, 8, 2, 1, '#3a8aff');
+  paint(9, 7, 6, 3, '#7ff0ff');
+  paint(9, 8, 7, 1, '#fff');
 });
 sfx.laser = () => {
   tone(1800, 0.12, 'square', 0.02, -1400);
   tone(2600, 0.08, 'sine', 0.015, -1800);
 };
-DEMON_FIRE.laser = (a, cx) => {
-  const p = player,
-    ca = Math.cos(a.ang),
-    sa = Math.sin(a.ang);
-  p.wcd = WEAPONS.laser.cd;
+DEMON_FIRE.laser = (aim, cx) => {
+  const shooter = player,
+    aimCos = Math.cos(aim.ang),
+    aimSin = Math.sin(aim.ang);
+  shooter.wcd = WEAPONS.laser.cd;
   shots.push({
-    x: cx + ca * 9,
-    y: p.y + 6 + sa * 9,
-    vx: ca * 13,
-    vy: sa * 13,
+    x: cx + aimCos * 9,
+    y: shooter.y + 6 + aimSin * 9,
+    vx: aimCos * 13,
+    vy: aimSin * 13,
     g: 0,
     dmg: 3,
     k: 'laser',
     life: 45,
   });
   sfx.laser();
-  flashes.push({ x: cx + ca * 9, y: p.y + 6 + sa * 9, life: 4, max: 4, r: 2 * TILE_SIZE });
+  flashes.push({ x: cx + aimCos * 9, y: shooter.y + 6 + aimSin * 9, life: 4, max: 4, r: 2 * TILE_SIZE });
 };
 const _drawShot0 = drawDemonShot;
-drawDemonShot = function (s) {
-  if (s.k === 'laser') {
+drawDemonShot = function (shot) {
+  if (shot.k === 'laser') {
     ctx.strokeStyle = 'rgba(127,240,255,.9)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(s.x - s.vx * 0.9, s.y - s.vy * 0.9);
+    ctx.moveTo(shot.x, shot.y);
+    ctx.lineTo(shot.x - shot.vx * 0.9, shot.y - shot.vy * 0.9);
     ctx.stroke();
-    fillRect(s.x - 1, s.y - 1, 2, 2, '#fff');
+    fillRect(shot.x - 1, shot.y - 1, 2, 2, '#fff');
     return true;
   }
-  return _drawShot0(s);
+  return _drawShot0(shot);
 };
 
 /* ================================================= peaceful music near the soldier */
 TRACKS.peace = {
   bpm: 60,
-  step(t, b, M) {
-    const eighth = M.eighth;
-    const CH = [
+  step(time, beat, music) {
+    const eighth = music.eighth;
+    const chords = [
       [52, 59, 64, 68],
       [50, 57, 62, 66],
       [47, 54, 59, 62],
       [49, 56, 61, 64],
     ];
-    const ci = Math.floor(b / 16) % 4;
-    if (b % 16 === 0) {
-      M.pad(t, CH[ci], eighth * 16, 'sine', 0.02, 1000);
-      M.bassN(t, CH[ci][0] - 12, eighth * 16, 0.035, true);
+    const chordIndex = Math.floor(beat / 16) % 4;
+    if (beat % 16 === 0) {
+      music.pad(time, chords[chordIndex], eighth * 16, 'sine', 0.02, 1000);
+      music.bassN(time, chords[chordIndex][0] - 12, eighth * 16, 0.035, true);
     }
-    if (b % 4 === 0 && Math.random() < 0.8) M.harp(t, CH[ci][((b / 4) | 0) % 4] + 12);
-    if (b % 8 === 6 && Math.random() < 0.5) M.box(t, CH[ci][1] + 24);
+    if (beat % 4 === 0 && Math.random() < 0.8)
+      music.harp(time, chords[chordIndex][((beat / 4) | 0) % 4] + 12);
+    if (beat % 8 === 6 && Math.random() < 0.5) music.box(time, chords[chordIndex][1] + 24);
   },
   tension: false,
 };
@@ -435,22 +437,22 @@ function decorateAllNpcs() {
 function drawPeopleDeco(deco) {
   const x = deco.tx * TILE_SIZE,
     y = deco.ty * TILE_SIZE,
-    v = deco.v || 0;
+    variant = deco.v || 0;
   switch (deco.k) {
     case 'flowers': {
       const grow = deco.born !== undefined ? Math.min(1, (frame - deco.born) / 240 + 0.35) : 1,
-        sw = Math.sin(frame * 0.03 + deco.tx);
-      const C = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
+        sway = Math.sin(frame * 0.03 + deco.tx);
+      const colors = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
       for (let i = 0; i < 4; i++) {
-        const fx = x + 2 + i * 4,
-          h = Math.round((5 + ((i + v) % 3) * 2) * grow),
-          tx2 = Math.round(fx + sw * (i % 2 ? 1 : -1) * 0.6);
-        fillRect(fx, y + 16 - h, 1, h, '#4f8a3a');
-        if (i % 2) fillRect(fx + 1, y + 13, 2, 1, '#5f9a44');
-        const c = C[(i + v) % 5];
-        fillRect(tx2 - 1, y + 15 - h, 3, 2, c);
-        fillRect(tx2, y + 14 - h, 1, 1, c);
-        fillRect(tx2, y + 15 - h, 1, 1, '#fff6c0');
+        const flowerX = x + 2 + i * 4,
+          h = Math.round((5 + ((i + variant) % 3) * 2) * grow),
+          tipX = Math.round(flowerX + sway * (i % 2 ? 1 : -1) * 0.6);
+        fillRect(flowerX, y + 16 - h, 1, h, '#4f8a3a');
+        if (i % 2) fillRect(flowerX + 1, y + 13, 2, 1, '#5f9a44');
+        const color = colors[(i + variant) % 5];
+        fillRect(tipX - 1, y + 15 - h, 3, 2, color);
+        fillRect(tipX, y + 14 - h, 1, 1, color);
+        fillRect(tipX, y + 15 - h, 1, 1, '#fff6c0');
       }
       return true;
     }
@@ -463,17 +465,17 @@ function drawPeopleDeco(deco) {
       return true;
     }
     case 'reeds': {
-      const sw = Math.sin(frame * 0.025 + deco.tx) * 0.8;
+      const sway = Math.sin(frame * 0.025 + deco.tx) * 0.8;
       for (let i = 0; i < 4; i++) {
-        const rx = x + 3 + i * 3;
-        fillRect(rx, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
-        fillRect(Math.round(rx + sw), y + 4 + (i % 2), 2, 3, '#7a5a30');
+        const ribbonX = x + 3 + i * 3;
+        fillRect(ribbonX, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
+        fillRect(Math.round(ribbonX + sway), y + 4 + (i % 2), 2, 3, '#7a5a30');
       }
       return true;
     }
     case 'yarn': {
-      const C = ['#c0392b', '#3d5fb8', '#e0b040', '#7a3a8a'][v];
-      ctx.fillStyle = C;
+      const color = ['#c0392b', '#3d5fb8', '#e0b040', '#7a3a8a'][variant];
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(x + 8, y + 12, 4, 0, 7);
       ctx.fill();
@@ -482,7 +484,7 @@ function drawPeopleDeco(deco) {
       ctx.beginPath();
       ctx.arc(x + 8, y + 12, 2.6, 0.3, 2.6);
       ctx.stroke();
-      fillRect(x + 11, y + 15, 4, 1, C);
+      fillRect(x + 11, y + 15, 4, 1, color);
       return true;
     }
     case 'papers': {
@@ -493,17 +495,17 @@ function drawPeopleDeco(deco) {
     }
     case 'candle': {
       fillRect(x + 6, y + 10, 3, 6, '#efe8dc');
-      const fl = Math.sin(frame * 0.4 + deco.tx) * 0.5;
-      fillRect(x + 7, y + 8 + fl, 1, 2, '#ffcf5a');
+      const flicker = Math.sin(frame * 0.4 + deco.tx) * 0.5;
+      fillRect(x + 7, y + 8 + flicker, 1, 2, '#ffcf5a');
       return true;
     }
     case 'herb': {
-      const sw = Math.sin(frame * 0.03 + deco.tx) * 0.7;
+      const sway = Math.sin(frame * 0.03 + deco.tx) * 0.7;
       fillRect(x + 4, y + 12, 8, 4, '#8a5a3a');
       fillRect(x + 4, y + 12, 8, 1, '#a8744a');
       for (let i = 0; i < 3; i++) {
-        fillRect(Math.round(x + 5 + i * 2 + sw), y + 7 + (i % 2), 2, 5, '#5f9a44');
-        fillRect(Math.round(x + 5 + i * 2 + sw), y + 6 + (i % 2), 1, 1, '#e8f0c0');
+        fillRect(Math.round(x + 5 + i * 2 + sway), y + 7 + (i % 2), 2, 5, '#5f9a44');
+        fillRect(Math.round(x + 5 + i * 2 + sway), y + 6 + (i % 2), 1, 1, '#e8f0c0');
       }
       return true;
     }
@@ -528,8 +530,8 @@ function drawPeopleDeco(deco) {
       return true;
     }
     case 'crystal': {
-      const g = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
-      ctx.fillStyle = `rgba(127,240,255,${g})`;
+      const glow = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
+      ctx.fillStyle = `rgba(127,240,255,${glow})`;
       ctx.beginPath();
       ctx.moveTo(x + 6, y + 16);
       ctx.lineTo(x + 8, y + 5);
@@ -605,70 +607,70 @@ function updatePeople() {
 
 /* ================================================= how they look */
 Object.assign(FOLK_DRAW, {
-  soldier(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y),
-      f = n.face,
-      b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0;
+  soldier(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y),
+      face = npc.face,
+      bob = Math.sin(npc.anim * 0.03) > 0.95 ? 1 : 0;
     fillRect(x - 6, y - 6, 12, 6, '#5a4a2a');
     fillRect(x - 6, y - 6, 12, 1, '#7a6a3a');
     fillRect(x - 4, y - 4, 2, 1, '#3a2a14');
     ctx.save();
     ctx.translate(x, y - 6);
-    if (f < 0) ctx.scale(-1, 1);
+    if (face < 0) ctx.scale(-1, 1);
     fillRect(-4, -3, 8, 3, '#4a5a34');
     fillRect(3, -3, 2, 6, '#4a5a34');
     fillRect(4, 2, 4, 1, '#2a1e16');
-    fillRect(-4, -10 - b, 8, 7, '#5a6a3e');
-    fillRect(-1, -9 - b, 1, 5, '#3a4a24');
-    fillRect(-3, -7 - b, 2, 2, '#c8a030');
-    fillRect(-3, -14 - b, 6, 4, '#c99f78');
-    fillRect(1, -13 - b, 1, 1, '#1a1410');
-    fillRect(-1, -11 - b, 3, 1, '#8a6a5a');
-    fillRect(-4, -16 - b, 8, 2, '#4a5a34');
-    fillRect(-5, -15 - b, 10, 1, '#3a4a24');
+    fillRect(-4, -10 - bob, 8, 7, '#5a6a3e');
+    fillRect(-1, -9 - bob, 1, 5, '#3a4a24');
+    fillRect(-3, -7 - bob, 2, 2, '#c8a030');
+    fillRect(-3, -14 - bob, 6, 4, '#c99f78');
+    fillRect(1, -13 - bob, 1, 1, '#1a1410');
+    fillRect(-1, -11 - bob, 3, 1, '#8a6a5a');
+    fillRect(-4, -16 - bob, 8, 2, '#4a5a34');
+    fillRect(-5, -15 - bob, 10, 1, '#3a4a24');
     fillRect(3, -8, 3, 2, '#c99f78');
     fillRect(5, -9, 1, 1, '#ff7aa0');
     fillRect(5, -10, 1, 1, '#5f9a44');
     ctx.restore();
   },
-  traveler(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y),
-      f = n.face,
-      b = Math.sin(n.anim * 0.05) > 0.92 ? 1 : 0;
+  traveler(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y),
+      face = npc.face,
+      bob = Math.sin(npc.anim * 0.05) > 0.92 ? 1 : 0;
     ctx.save();
     ctx.translate(x, y - 4);
-    if (f < 0) ctx.scale(-1, 1);
+    if (face < 0) ctx.scale(-1, 1);
     fillRect(-3, -3, 3, 3, '#3a4a68');
     fillRect(1, -3, 3, 3, '#3a4a68');
     fillRect(-4, 0, 4, 1, '#2a1e16');
     fillRect(1, 0, 4, 1, '#2a1e16');
-    fillRect(-8, -13 - b, 5, 9, '#7a3a2a');
-    fillRect(-8, -12 - b, 5, 1, '#9a5a3a');
-    fillRect(-7, -10 - b, 2, 2, '#3d5fb8');
-    fillRect(-6, -7 - b, 2, 2, '#e0b040');
-    fillRect(-7, -15 - b, 3, 2, '#5a8a3a');
-    fillRect(-4, -11 - b, 8, 8, '#c9a043');
-    fillRect(-4, -11 - b, 8, 1, '#e0c060');
-    fillRect(-3, -15 - b, 6, 4, '#d8a47a');
-    fillRect(1, -14 - b, 1, 1, '#1a1410');
-    fillRect(-5, -17 - b, 10, 2, '#8a6a40');
-    fillRect(-3, -19 - b, 6, 2, '#8a6a40');
-    fillRect(-3, -17 - b, 6, 1, '#c0392b');
+    fillRect(-8, -13 - bob, 5, 9, '#7a3a2a');
+    fillRect(-8, -12 - bob, 5, 1, '#9a5a3a');
+    fillRect(-7, -10 - bob, 2, 2, '#3d5fb8');
+    fillRect(-6, -7 - bob, 2, 2, '#e0b040');
+    fillRect(-7, -15 - bob, 3, 2, '#5a8a3a');
+    fillRect(-4, -11 - bob, 8, 8, '#c9a043');
+    fillRect(-4, -11 - bob, 8, 1, '#e0c060');
+    fillRect(-3, -15 - bob, 6, 4, '#d8a47a');
+    fillRect(1, -14 - bob, 1, 1, '#1a1410');
+    fillRect(-5, -17 - bob, 10, 2, '#8a6a40');
+    fillRect(-3, -19 - bob, 6, 2, '#8a6a40');
+    fillRect(-3, -17 - bob, 6, 1, '#c0392b');
     fillRect(4, -9, 4, 5, '#efe4c8');
     fillRect(5, -8, 2, 1, '#8a7a5a');
     fillRect(5, -6, 2, 1, '#3d5fb8');
     ctx.restore();
   },
-  alien(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y) - 3 + Math.sin(frame * 0.05 + n.anim) * 1.5,
-      f = n.face,
-      blink = ((frame + n.anim * 9) | 0) % 240 < 6;
+  alien(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y) - 3 + Math.sin(frame * 0.05 + npc.anim) * 1.5,
+      face = npc.face,
+      blink = ((frame + npc.anim * 9) | 0) % 240 < 6;
     ctx.save();
     ctx.translate(x, y);
-    if (f < 0) ctx.scale(-1, 1);
+    if (face < 0) ctx.scale(-1, 1);
     ctx.fillStyle = 'rgba(140,255,200,.12)';
     ctx.beginPath();
     ctx.ellipse(0, -8, 9, 12, 0, 0, 7);
@@ -700,35 +702,35 @@ Object.assign(FOLK_DRAW, {
     fillRect(-1, -20, 3, 1, (frame >> 4) % 2 ? '#7ff0ff' : '#3a8aff');
     ctx.restore();
   },
-  hippie(n) {
-    const x = Math.round(n.x),
-      y = Math.round(n.y),
-      f = n.face,
-      b = Math.sin(n.anim * 0.03) > 0.95 ? 1 : 0;
+  hippie(npc) {
+    const x = Math.round(npc.x),
+      y = Math.round(npc.y),
+      face = npc.face,
+      bob = Math.sin(npc.anim * 0.03) > 0.95 ? 1 : 0;
     fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
     fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
     ctx.save();
     ctx.translate(x, y - 4);
-    if (f < 0) ctx.scale(-1, 1);
+    if (face < 0) ctx.scale(-1, 1);
     fillRect(-5, -3, 11, 3, '#4a6aa8');
     fillRect(4, -3, 3, 3, '#4a6aa8');
     fillRect(5, 0, 3, 1, '#6b4426');
-    const TD = ['#ff7aa0', '#ffd24a', '#7ad0ff', '#a07aff', '#7ae07a'];
-    for (let i = 0; i < 8; i++) fillRect(-4 + i, -11 - b, 1, 8, TD[(i + (frame >> 4)) % 5]);
-    fillRect(-6, -15 - b, 3, 9, '#8a5a2a');
-    fillRect(3, -15 - b, 2, 7, '#8a5a2a');
-    fillRect(-3, -16 - b, 7, 5, '#d8a47a');
-    fillRect(1, -14 - b, 1, 1, '#1a1410');
-    fillRect(-1, -12 - b, 3, 1, '#a05a4a');
-    fillRect(-4, -16 - b, 9, 1, '#c0392b');
-    fillRect(-3, -18 - b, 1, 1, '#ffd24a');
-    fillRect(0, -18 - b, 1, 1, '#ff7aa0');
-    fillRect(3, -18 - b, 1, 1, '#7ad0ff');
-    const sip = n.anim % 420 < 50,
-      cy = sip ? -13 : -7;
-    fillRect(4, cy - b, 3, 3, '#f3ead8');
-    fillRect(4, cy - b, 3, 1, '#7ae07a');
-    fillRect(3, cy + 2 - b, 2, 2, '#d8a47a');
+    const tieDyeColors = ['#ff7aa0', '#ffd24a', '#7ad0ff', '#a07aff', '#7ae07a'];
+    for (let i = 0; i < 8; i++) fillRect(-4 + i, -11 - bob, 1, 8, tieDyeColors[(i + (frame >> 4)) % 5]);
+    fillRect(-6, -15 - bob, 3, 9, '#8a5a2a');
+    fillRect(3, -15 - bob, 2, 7, '#8a5a2a');
+    fillRect(-3, -16 - bob, 7, 5, '#d8a47a');
+    fillRect(1, -14 - bob, 1, 1, '#1a1410');
+    fillRect(-1, -12 - bob, 3, 1, '#a05a4a');
+    fillRect(-4, -16 - bob, 9, 1, '#c0392b');
+    fillRect(-3, -18 - bob, 1, 1, '#ffd24a');
+    fillRect(0, -18 - bob, 1, 1, '#ff7aa0');
+    fillRect(3, -18 - bob, 1, 1, '#7ad0ff');
+    const sipping = npc.anim % 420 < 50,
+      cy = sipping ? -13 : -7;
+    fillRect(4, cy - bob, 3, 3, '#f3ead8');
+    fillRect(4, cy - bob, 3, 1, '#7ae07a');
+    fillRect(3, cy + 2 - bob, 2, 2, '#d8a47a');
     ctx.restore();
   },
 });
@@ -825,77 +827,77 @@ NPC_TYPES.coffee.lines = {
   ],
 };
 NPC_TYPES.coffee.names = ['', '', ''];
-function giveDog(n) {
-  if (n.dog || n.type !== 'coffee') return;
-  n.dog = {
-    x: n.x + (Math.random() < 0.5 ? -20 : 20),
-    y: n.y,
+function giveDog(npc) {
+  if (npc.dog || npc.type !== 'coffee') return;
+  npc.dog = {
+    x: npc.x + (Math.random() < 0.5 ? -20 : 20),
+    y: npc.y,
     vx: 0,
     face: 1,
     st: 'walk',
     t: (Math.random() * 200) | 0,
-    home: n.x,
+    home: npc.x,
   };
 }
-function updateDog(n) {
-  const d = n.dog;
-  if (!d) return;
-  d.t++;
-  if (d.st === 'sleep') {
-    d.vx = 0;
-    if (d.t > 600 + Math.random() * 400) {
-      d.st = 'walk';
-      d.t = 0;
+function updateDog(npc) {
+  const dog = npc.dog;
+  if (!dog) return;
+  dog.t++;
+  if (dog.st === 'sleep') {
+    dog.vx = 0;
+    if (dog.t > 600 + Math.random() * 400) {
+      dog.st = 'walk';
+      dog.t = 0;
     }
   } else {
-    if (d.t % 140 === 0) d.face = Math.random() < 0.5 ? -1 : 1;
-    if (Math.abs(d.x - d.home) > 4 * TILE_SIZE) d.face = Math.sign(d.home - d.x);
-    const nx = d.x + d.face * 0.45,
-      tx = Math.floor((nx + d.face * 6) / TILE_SIZE),
-      ty = Math.floor((d.y - 4) / TILE_SIZE);
-    if (isSolid(tx, ty) || !isSolid(tx, ty + 1)) d.face *= -1;
-    else d.x = nx;
-    if (d.t > 500 && Math.random() < 0.004) {
-      d.st = 'sleep';
-      d.t = 0;
+    if (dog.t % 140 === 0) dog.face = Math.random() < 0.5 ? -1 : 1;
+    if (Math.abs(dog.x - dog.home) > 4 * TILE_SIZE) dog.face = Math.sign(dog.home - dog.x);
+    const nextX = dog.x + dog.face * 0.45,
+      tx = Math.floor((nextX + dog.face * 6) / TILE_SIZE),
+      ty = Math.floor((dog.y - 4) / TILE_SIZE);
+    if (isSolid(tx, ty) || !isSolid(tx, ty + 1)) dog.face *= -1;
+    else dog.x = nextX;
+    if (dog.t > 500 && Math.random() < 0.004) {
+      dog.st = 'sleep';
+      dog.t = 0;
     }
   }
-  if (d.st === 'sleep' && frame % 70 === 0)
-    texts.push({ x: d.x + 4, y: d.y - 10, txt: 'z', col: '#c8d0dc', life: 50 });
+  if (dog.st === 'sleep' && frame % 70 === 0)
+    texts.push({ x: dog.x + 4, y: dog.y - 10, txt: 'z', col: '#c8d0dc', life: 50 });
 }
 function drawDog(dog) {
   const x = Math.round(dog.x),
     y = Math.round(dog.y),
-    O = '#e07a2a',
-    D = '#a8541a',
-    L = '#f4a860';
+    furColor = '#e07a2a',
+    furDark = '#a8541a',
+    furLight = '#f4a860';
   ctx.save();
   ctx.translate(x, y);
   if (dog.face < 0) ctx.scale(-1, 1);
   if (dog.st === 'sleep') {
-    fillRect(-7, -4, 13, 4, O);
-    fillRect(-7, -4, 13, 1, L);
-    fillRect(4, -5, 4, 4, O);
+    fillRect(-7, -4, 13, 4, furColor);
+    fillRect(-7, -4, 13, 1, furLight);
+    fillRect(4, -5, 4, 4, furColor);
     fillRect(6, -4, 1, 1, '#2a1a10');
-    fillRect(-9, -3, 3, 2, O);
-    fillRect(5, -6, 2, 1, D);
+    fillRect(-9, -3, 3, 2, furColor);
+    fillRect(5, -6, 2, 1, furDark);
     ctx.restore();
     return;
   }
   const step = (frame >> 3) % 2,
     wag = Math.sin(frame * 0.4) * 1.5;
-  fillRect(-6, -8, 11, 5, O);
-  fillRect(-6, -8, 11, 1, L);
-  fillRect(-5 + step, -3, 2, 3, D);
-  fillRect(2 - step, -3, 2, 3, D);
-  fillRect(-3 - step, -3, 2, 3, O);
-  fillRect(4 + step, -3, 2, 3, O);
-  fillRect(4, -11, 5, 5, O);
-  fillRect(8, -9, 2, 2, L);
+  fillRect(-6, -8, 11, 5, furColor);
+  fillRect(-6, -8, 11, 1, furLight);
+  fillRect(-5 + step, -3, 2, 3, furDark);
+  fillRect(2 - step, -3, 2, 3, furDark);
+  fillRect(-3 - step, -3, 2, 3, furColor);
+  fillRect(4 + step, -3, 2, 3, furColor);
+  fillRect(4, -11, 5, 5, furColor);
+  fillRect(8, -9, 2, 2, furLight);
   fillRect(9, -9, 1, 1, '#2a1a10');
   fillRect(6, -10, 1, 1, '#2a1a10');
-  fillRect(4, -12, 2, 2, D);
-  fillRect(-9, -9 + Math.round(wag), 3, 2, O);
+  fillRect(4, -12, 2, 2, furDark);
+  fillRect(-9, -9 + Math.round(wag), 3, 2, furColor);
   ctx.restore();
 }
 function drawDogs() {
@@ -937,7 +939,8 @@ function clearFriendsArea() {
     ...npcs.map(npc => [npc.x, npc.y - 8]),
     ...terms.map(terminal => [terminal.tx * TILE_SIZE + 16, terminal.ty * TILE_SIZE + 8]),
   ];
-  for (const s of [shop, junk]) if (s && s.merchant) safe.push([s.merchant.x + 7, s.merchant.y + 9]);
+  for (const stall of [shop, junk])
+    if (stall && stall.merchant) safe.push([stall.merchant.x + 7, stall.merchant.y + 9]);
   if (!safe.length) return;
   foes = foes.filter(
     foe => !safe.some(([x, y]) => Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < 7 * TILE_SIZE)

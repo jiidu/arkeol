@@ -57,21 +57,26 @@ function spawnBugs(layer, gen) {
         isWater(x, y)
       )
         return false;
-      const n = 3 + randomInt(0, 2 + Math.min(2, layer >> 2)),
+      const antCount = 3 + randomInt(0, 2 + Math.min(2, layer >> 2)),
         fire = biome === 'hot' || (layer >= 7 && random() < 0.4);
-      for (let k = 0; k < n; k++)
+      for (let k = 0; k < antCount; k++)
         foes.push(mkAnt(x * TILE_SIZE + 2 + k * 6, (y + 1) * TILE_SIZE - 4.001, fire));
       return true;
     }
   );
   // scorpions like it hot and dry
   if (layer >= 3 && biome !== 'cold' && biome !== 'moss') {
-    const nS =
+    const scorpionCount =
       (biome === 'hot' || biome === 'desert' ? 2 : random() < 0.6 ? 1 : 0) +
       (layer >= 8 && random() < 0.4 ? 1 : 0);
     placeAtRandomTiles(
       gen,
-      { count: nS, attempts: 1500, columns: [3, MAP_WIDTH - 4], rows: [shaftBottom + 3, MAP_HEIGHT - 3] },
+      {
+        count: scorpionCount,
+        attempts: 1500,
+        columns: [3, MAP_WIDTH - 4],
+        rows: [shaftBottom + 3, MAP_HEIGHT - 3],
+      },
       (x, y) => {
         if (!isAirOverFloor(x, y) || !isAirOverFloor(x + 1, y) || !farFromStart(x, y, 12) || isWater(x, y))
           return false;
@@ -82,59 +87,112 @@ function spawnBugs(layer, gen) {
   }
 }
 
+// Both kinds of bug fall the same way.
+const BUG_GRAVITY = 0.3;
+const BUG_MAX_FALL_SPEED = 6;
+
 /* ants: wander, then swarm toward you and nip; easy to squash */
-function updateAnt(foe, dx, dy, dist, sees, fcx) {
+const ANT_CHASE_RANGE = 6 * TILE_SIZE;
+// Steps an ant keeps chasing after it last saw the player.
+const ANT_MEMORY = 120;
+// The player must be this many pixels to one side before an ant turns to face them.
+const ANT_TURN_DEAD_ZONE = 3;
+const ANT_CHASE_SPEED = 1.15;
+// After a bite the ant backs off at this speed until it can bite again.
+const ANT_BACK_OFF_SPEED = 0.6;
+const ANT_WANDER_SPEED = 0.45;
+// Chance per step that a wandering ant turns round.
+const ANT_TURN_CHANCE = 0.008;
+// How far past its centre an ant looks for the edge of a ledge.
+const ANT_LEDGE_LOOK_AHEAD = 5;
+const ANT_HOP_SPEED = 3.2;
+const ANT_CLICK_INTERVAL = 40;
+const ANT_CLICK_RANGE = 5 * TILE_SIZE;
+const ANT_BITE_COOLDOWN = 70;
+const FIRE_ANT_POISON_STEPS = 200;
+// A stomp needs the player falling at least this fast, with their feet at most this deep in the ant.
+const ANT_STOMP_MIN_FALL_SPEED = 0.8;
+const ANT_STOMP_DEPTH = 6;
+const ANT_STOMP_BOUNCE = 3.6;
+const ANT_THREAT = 0.15;
+function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, BUG_GRAVITY, BUG_MAX_FALL_SPEED);
   if (foe.bite > 0) foe.bite--;
-  const chase =
-    (sees && dist < 6 * TILE_SIZE) || (foe.mt !== undefined && frame - foe.mt < 120 && (dx || dy));
+  const chase = isHuntingPlayer(foe, sees, dist, dx, dy, ANT_CHASE_RANGE, ANT_MEMORY);
   if (foe.onGround) {
     if (chase && foe.bite <= 0) {
-      if (Math.abs(dx) > 3) foe.face = Math.sign(dx);
-      foe.vx = foe.face * 1.15;
+      if (Math.abs(dx) > ANT_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx = foe.face * ANT_CHASE_SPEED;
     } else if (foe.bite > 0) {
-      foe.vx = -foe.face * 0.6;
+      foe.vx = -foe.face * ANT_BACK_OFF_SPEED;
     } else {
-      if (Math.random() < 0.008) foe.face *= -1;
-      foe.vx = foe.face * 0.45;
+      if (Math.random() < ANT_TURN_CHANCE) foe.face *= -1;
+      foe.vx = foe.face * ANT_WANDER_SPEED;
     }
     // turn round at ledges unless chasing
-    const ax = Math.floor((fcx + foe.face * 5) / TILE_SIZE),
-      ay = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
-    if (!chase && !isSolid(ax, ay)) foe.face *= -1;
+    const aheadX = Math.floor((foeCenterX + foe.face * ANT_LEDGE_LOOK_AHEAD) / TILE_SIZE),
+      aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
+    if (!chase && !isSolid(aheadX, aheadY)) foe.face *= -1;
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.onGround && chase) foe.vy = -3.2;
+    if (foe.onGround && chase) foe.vy = -ANT_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (chase && foe.t % 40 === 0 && dist < 5 * TILE_SIZE) sfx.antClick();
+  if (chase && foe.t % ANT_CLICK_INTERVAL === 0 && dist < ANT_CLICK_RANGE) sfx.antClick();
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 0.8 && player.y + player.h - foe.y < 6 && !player.climb) {
+    if (
+      player.vy > ANT_STOMP_MIN_FALL_SPEED &&
+      player.y + player.h - foe.y < ANT_STOMP_DEPTH &&
+      !player.climb
+    ) {
       killFoe(foe, 'stomp');
-      player.vy = -3.6;
-      player.peak = player.y;
+      bounceOffEnemy(ANT_STOMP_BOUNCE);
     } else if (foe.bite <= 0) {
-      if (foe.fire) poisonHit(1, 'cAnt', fcx, 200);
-      else hurt(1, 'cAnt', fcx);
-      foe.bite = 70;
+      if (foe.fire) poisonHit(1, 'cAnt', foeCenterX, FIRE_ANT_POISON_STEPS);
+      else hurt(1, 'cAnt', foeCenterX);
+      foe.bite = ANT_BITE_COOLDOWN;
     }
   }
-  return chase ? 0.15 : 0;
+  return chase ? ANT_THREAT : 0;
 }
 
 /* scorpions: creep closer, raise the tail (that is your warning), then sting */
-function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
+const SCORPION_SIGHT_RANGE = 7 * TILE_SIZE;
+// The scorpion starts its sting when the player is within this distance sideways and up or down.
+const SCORPION_STING_RANGE_X = 1.9 * TILE_SIZE;
+const SCORPION_STING_RANGE_Y = 14;
+const SCORPION_TURN_DEAD_ZONE = 4;
+const SCORPION_CREEP_SPEED = 0.7;
+const SCORPION_WANDER_SPEED = 0.3;
+const SCORPION_TURN_CHANCE = 0.006;
+const SCORPION_LEDGE_LOOK_AHEAD = 9;
+// While the tail is raised the scorpion keeps this share of its speed each step.
+const SCORPION_RAISE_SLOWDOWN = 0.6;
+// Steps with the tail raised (the warning), steps the sting lasts, then steps before the next one.
+const SCORPION_RAISE_STEPS = 30;
+const SCORPION_STRIKE_STEPS = 14;
+const SCORPION_STING_COOLDOWN = 80;
+const SCORPION_POISON_STEPS = 360;
+const SCORPION_HOP_SPEED = 3;
+const SCORPION_STOMP_DEPTH = 6;
+const SCORPION_STOMP_BOUNCE = 4.4;
+const SCORPION_THREAT = 0.45;
+// The tail reaches 16 px past the front claws and 12 px above the back.
+function scorpionStingBox(foe) {
+  return { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 12, w: 18, h: 22 };
+}
+function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, BUG_GRAVITY, BUG_MAX_FALL_SPEED);
   if (foe.cd > 0) foe.cd--;
-  const near = Math.abs(dx) < 1.9 * TILE_SIZE && Math.abs(dy) < 14;
+  const near = Math.abs(dx) < SCORPION_STING_RANGE_X && Math.abs(dy) < SCORPION_STING_RANGE_Y;
   if (foe.st === 'walk') {
-    if (sees && dist < 7 * TILE_SIZE) {
-      if (Math.abs(dx) > 4) foe.face = Math.sign(dx);
-      foe.vx = foe.face * 0.7;
+    if (sees && dist < SCORPION_SIGHT_RANGE) {
+      if (Math.abs(dx) > SCORPION_TURN_DEAD_ZONE) foe.face = Math.sign(dx);
+      foe.vx = foe.face * SCORPION_CREEP_SPEED;
       if (near && foe.cd <= 0 && foe.onGround) {
         foe.st = 'raise';
         foe.t = 0;
@@ -143,106 +201,103 @@ function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
       }
     } else {
       if (foe.onGround) {
-        if (Math.random() < 0.006) foe.face *= -1;
-        foe.vx = foe.face * 0.3;
-        const ax = Math.floor((fcx + foe.face * 9) / TILE_SIZE),
-          ay = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
-        if (!isSolid(ax, ay)) foe.face *= -1;
+        if (Math.random() < SCORPION_TURN_CHANCE) foe.face *= -1;
+        foe.vx = foe.face * SCORPION_WANDER_SPEED;
+        const aheadX = Math.floor((foeCenterX + foe.face * SCORPION_LEDGE_LOOK_AHEAD) / TILE_SIZE),
+          aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
+        if (!isSolid(aheadX, aheadY)) foe.face *= -1;
       }
     }
   } else if (foe.st === 'raise') {
-    foe.vx *= 0.6;
-    if (foe.t > 30) {
+    foe.vx *= SCORPION_RAISE_SLOWDOWN;
+    if (foe.t > SCORPION_RAISE_STEPS) {
       foe.st = 'strike';
       foe.t = 0;
       sfx.sting();
-      const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 12, w: 18, h: 22 };
-      if (state === 'play' && overlap(player, box)) poisonHit(1, 'cSting', fcx, 360);
+      if (state === 'play' && overlap(player, scorpionStingBox(foe)))
+        poisonHit(1, 'cSting', foeCenterX, SCORPION_POISON_STEPS);
     }
   } else {
-    if (foe.t > 14) {
+    if (foe.t > SCORPION_STRIKE_STEPS) {
       foe.st = 'walk';
-      foe.cd = 80;
+      foe.cd = SCORPION_STING_COOLDOWN;
     }
   }
   move(foe);
   if (foe.hitX) {
-    if (foe.st === 'walk' && foe.onGround && sees) foe.vy = -3;
+    if (foe.st === 'walk' && foe.onGround && sees) foe.vy = -SCORPION_HOP_SPEED;
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
-      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -4.4;
-      player.peak = player.y;
-    } else if (foe.st !== 'strike') hurt(1, 'cSting', fcx);
+    if (!stompEnemy(foe, SCORPION_STOMP_DEPTH, 1, SCORPION_STOMP_BOUNCE) && foe.st !== 'strike')
+      hurt(1, 'cSting', foeCenterX);
   }
-  return sees && dist < 7 * TILE_SIZE ? 0.45 : 0;
+  return sees && dist < SCORPION_SIGHT_RANGE ? SCORPION_THREAT : 0;
 }
 
 /* ------------------------------------------------ drawing */
 function drawAnt(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0,
-    c = hc ? '#fff' : foe.fire ? '#b0301c' : '#2a1a14',
-    c2 = foe.fire ? '#d8502a' : '#4a3024',
+    hurtFlash = foe.hurt > 0,
+    bodyColor = hurtFlash ? '#fff' : foe.fire ? '#b0301c' : '#2a1a14',
+    legColor = foe.fire ? '#d8502a' : '#4a3024',
     step = (foe.t >> 2) % 2;
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
   // legs
   for (let i = 0; i < 3; i++) {
-    const lx = -2 + i * 2,
-      o = (i + step) % 2;
-    fillRect(lx - 1 + o, -1, 1, 1, c);
-    fillRect(lx + o, 0, 1, 1, c);
+    const legX = -2 + i * 2,
+      legLift = (i + step) % 2;
+    fillRect(legX - 1 + legLift, -1, 1, 1, bodyColor);
+    fillRect(legX + legLift, 0, 1, 1, bodyColor);
   }
-  fillRect(-4, -3, 3, 2, c);
-  fillRect(-1, -3, 2, 2, c);
-  fillRect(1, -4, 3, 3, c);
-  fillRect(-4, -3, 1, 1, c2);
-  fillRect(2, -4, 1, 1, c2);
-  fillRect(4, -5, 1, 1, c);
-  fillRect(5, -6, 1, 1, c);
-  fillRect(3, -5, 1, 1, c);
+  fillRect(-4, -3, 3, 2, bodyColor);
+  fillRect(-1, -3, 2, 2, bodyColor);
+  fillRect(1, -4, 3, 3, bodyColor);
+  fillRect(-4, -3, 1, 1, legColor);
+  fillRect(2, -4, 1, 1, legColor);
+  fillRect(4, -5, 1, 1, bodyColor);
+  fillRect(5, -6, 1, 1, bodyColor);
+  fillRect(3, -5, 1, 1, bodyColor);
   fillRect(4, -1, 1, 1, '#e8d8b0');
   ctx.restore();
 }
 function drawScorpion(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     deep = biome === 'hot';
-  const B = hc ? '#fff' : deep ? '#2e1210' : '#a8783a',
-    D = hc ? '#ddd' : deep ? '#140604' : '#6a4a22',
-    L = deep ? '#d0602a' : '#d0a058',
+  const bodyColor = hurtFlash ? '#fff' : deep ? '#2e1210' : '#a8783a',
+    darkColor = hurtFlash ? '#ddd' : deep ? '#140604' : '#6a4a22',
+    lightColor = deep ? '#d0602a' : '#d0a058',
     step = (frame >> 3) % 2;
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
   for (let i = 0; i < 4; i++) {
-    const lx = -4 + i * 3,
-      o = (i + step) % 2;
-    fillRect(lx, -2, 1, 1, D);
-    fillRect(lx - 1 + o, -1, 1, 1, D);
-    fillRect(lx - 1 + o, 0, 1, 1, D);
+    const legX = -4 + i * 3,
+      legLift = (i + step) % 2;
+    fillRect(legX, -2, 1, 1, darkColor);
+    fillRect(legX - 1 + legLift, -1, 1, 1, darkColor);
+    fillRect(legX - 1 + legLift, 0, 1, 1, darkColor);
   }
-  fillRect(-5, -4, 10, 3, B);
-  fillRect(-5, -4, 10, 1, L);
-  fillRect(-3, -3, 1, 1, D);
-  fillRect(0, -3, 1, 1, D);
+  fillRect(-5, -4, 10, 3, bodyColor);
+  fillRect(-5, -4, 10, 1, lightColor);
+  fillRect(-3, -3, 1, 1, darkColor);
+  fillRect(0, -3, 1, 1, darkColor);
   // pincers
-  fillRect(5, -4, 3, 1, B);
-  fillRect(7, -5, 2, 1, B);
-  fillRect(7, -3, 2, 1, B);
-  fillRect(9, -5, 1, 1, D);
-  fillRect(9, -3, 1, 1, D);
+  fillRect(5, -4, 3, 1, bodyColor);
+  fillRect(7, -5, 2, 1, bodyColor);
+  fillRect(7, -3, 2, 1, bodyColor);
+  fillRect(9, -5, 1, 1, darkColor);
+  fillRect(9, -3, 1, 1, darkColor);
   fillRect(6, -4, 1, 1, '#101010');
   // tail: segments curling over the back; higher when raised, forward on strike
   const raise = foe.st === 'raise' ? Math.min(1, foe.t / 14) : 0,
-    st = foe.st === 'strike';
+    striking = foe.st === 'strike';
   // tail: rises from the rear and curls forward over the back; on a strike it whips forward
   const REST = [
       [-6, -4],
@@ -264,17 +319,17 @@ function drawScorpion(foe) {
       [4, -9],
       [6, -6],
     ];
-  const k2 = st ? 1 : raise * 0.25,
+  const reach = striking ? 1 : raise * 0.25,
     lift = raise * 2;
   let tx = 0,
     ty = 0;
-  REST.forEach((q, i) => {
-    const h = HIT[i],
-      x2 = q[0] + (h[0] - q[0]) * k2,
-      y2 = q[1] + (h[1] - q[1]) * k2 - (i > 2 ? lift : 0);
-    fillRect(Math.round(x2), Math.round(y2), i < 3 ? 3 : 2, 2, i % 2 ? D : B);
-    tx = x2;
-    ty = y2;
+  REST.forEach((rest, i) => {
+    const hitPose = HIT[i],
+      jointX = rest[0] + (hitPose[0] - rest[0]) * reach,
+      jointY = rest[1] + (hitPose[1] - rest[1]) * reach - (i > 2 ? lift : 0);
+    fillRect(Math.round(jointX), Math.round(jointY), i < 3 ? 3 : 2, 2, i % 2 ? darkColor : bodyColor);
+    tx = jointX;
+    ty = jointY;
   });
   fillRect(Math.round(tx) + 1, Math.round(ty) + 2, 1, 2, '#e8e0c0');
   fillRect(Math.round(tx) + 2, Math.round(ty) + 3, 1, 1, '#e8e0c0');
@@ -286,15 +341,24 @@ function drawScorpion(foe) {
 Object.assign(EXTRA_UPD, { ant: updateAnt, scorpion: updateScorpion });
 Object.assign(EXTRA_DRAW, { ant: drawAnt, scorpion: drawScorpion });
 Object.assign(EXTRA_KILL, {
-  ant: f => {
+  ant: foe => {
     sfx.squish();
-    particle(f.x + 3, f.y + 2, f.fire ? ['#b0301c', '#d8502a'] : ['#2a1a14', '#4a3024'], 5, 1.2, 20, 0.2, 1);
-    addMoney(8, f.x + 3, f.y - 4, '#e8d8b0');
+    particle(
+      foe.x + 3,
+      foe.y + 2,
+      foe.fire ? ['#b0301c', '#d8502a'] : ['#2a1a14', '#4a3024'],
+      5,
+      1.2,
+      20,
+      0.2,
+      1
+    );
+    addMoney(8, foe.x + 3, foe.y - 4, '#e8d8b0');
   },
-  scorpion: f => {
+  scorpion: foe => {
     sfx.squish();
-    particle(f.x + 7, f.y + 4, ['#a8783a', '#6a4a22', '#e8e0c0'], 14, 1.8, 34, 0.2, 1);
-    addMoney(90, f.x + 7, f.y - 6, '#ffe08a');
-    dropMat('bone', f.x + 7, f.y + 2, 1);
+    particle(foe.x + 7, foe.y + 4, ['#a8783a', '#6a4a22', '#e8e0c0'], 14, 1.8, 34, 0.2, 1);
+    addMoney(90, foe.x + 7, foe.y - 6, '#ffe08a');
+    dropMat('bone', foe.x + 7, foe.y + 2, 1);
   },
 });

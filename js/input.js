@@ -41,7 +41,7 @@ function release(action) {
   held[action] = false;
 }
 function releaseAll() {
-  for (const k in held) held[k] = false;
+  for (const action in held) held[action] = false;
 }
 addEventListener('keydown', e => {
   ensureAudio();
@@ -112,21 +112,22 @@ addEventListener('keydown', e => {
     return;
   }
   if (/^Digit[1-9]$/.test(e.code) && state === 'play') {
-    const s = slotAtPos(+e.code[5] - 1);
-    pickSlot(s);
+    const slot = slotAtPos(+e.code[5] - 1);
+    pickSlot(slot);
     return;
   }
-  const a = KEYMAP[e.code];
-  if (a) {
-    if (a === 'use') useSrc = 'key';
-    if (['dig', 'drill', 'weapon', 'use', 'fish', 'bomb', 'rope', 'throw'].includes(a)) inputMode = 'key';
-    press(a);
+  const action = KEYMAP[e.code];
+  if (action) {
+    if (action === 'use') useSrc = 'key';
+    if (['dig', 'drill', 'weapon', 'use', 'fish', 'bomb', 'rope', 'throw'].includes(action))
+      inputMode = 'key';
+    press(action);
     if (state === 'play') e.preventDefault();
   }
 });
 addEventListener('keyup', e => {
-  const a = KEYMAP[e.code];
-  if (a) release(a);
+  const action = KEYMAP[e.code];
+  if (action) release(action);
 });
 addEventListener('blur', releaseAll);
 gameCanvas.addEventListener('pointermove', e => {
@@ -189,28 +190,28 @@ gameCanvas.addEventListener(
   },
   { passive: false }
 );
-document.querySelectorAll('#touch button').forEach(b => {
-  const a = b.dataset.act;
-  b.addEventListener('pointerdown', e => {
+document.querySelectorAll('#touch button').forEach(button => {
+  const action = button.dataset.act;
+  button.addEventListener('pointerdown', e => {
     ensureAudio();
     e.preventDefault();
     try {
-      b.setPointerCapture(e.pointerId);
+      button.setPointerCapture(e.pointerId);
     } catch (error) {
       // the pointer can already be gone (released or cancelled); the press still counts
     }
-    if (a === 'use') useSrc = 'key';
-    press(a);
-    b.classList.add('on');
+    if (action === 'use') useSrc = 'key';
+    press(action);
+    button.classList.add('on');
   });
-  const up = () => {
-    release(a);
-    b.classList.remove('on');
+  const releaseButton = () => {
+    release(action);
+    button.classList.remove('on');
   };
-  b.addEventListener('pointerup', up);
-  b.addEventListener('pointercancel', up);
-  b.addEventListener('lostpointercapture', up);
-  b.addEventListener('contextmenu', e => e.preventDefault());
+  button.addEventListener('pointerup', releaseButton);
+  button.addEventListener('pointercancel', releaseButton);
+  button.addEventListener('lostpointercapture', releaseButton);
+  button.addEventListener('contextmenu', e => e.preventDefault());
 });
 function mouseWorld() {
   return {

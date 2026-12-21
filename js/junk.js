@@ -186,15 +186,15 @@ const REIJO = {
 function drawJunkMerchant(merchant) {
   const x = Math.round(merchant.x),
     y = Math.round(merchant.y),
-    b = Math.sin(frame * 0.04) > 0.92 ? 1 : 0;
+    bob = Math.sin(frame * 0.04) > 0.92 ? 1 : 0;
   // oil-drum fire beside him
   fillRect(x + 17, y + 8, 8, 10, '#5e3a24');
   fillRect(x + 17, y + 10, 8, 1, '#3a2618');
   fillRect(x + 17, y + 15, 8, 1, '#3a2618');
-  const f = Math.sin(frame * 0.3);
-  fillRect(x + 18, y + 5 + f * 0.5, 6, 3, '#ff8a2a');
-  fillRect(x + 19, y + 3 + f, 4, 3, '#ffcf5a');
-  fillRect(x + 20, y + 2 + f, 2, 2, '#fff1b0');
+  const flicker = Math.sin(frame * 0.3);
+  fillRect(x + 18, y + 5 + flicker * 0.5, 6, 3, '#ff8a2a');
+  fillRect(x + 19, y + 3 + flicker, 4, 3, '#ffcf5a');
+  fillRect(x + 20, y + 2 + flicker, 2, 2, '#fff1b0');
   if (frame % 7 === 0)
     parts.push({
       x: x + 21,
@@ -212,44 +212,44 @@ function drawJunkMerchant(merchant) {
   fillRect(x + 8, y + 14, 4, 4, '#2a3a5a');
   fillRect(x + 1, y + 17, 5, 1, '#1a1410');
   fillRect(x + 8, y + 17, 5, 1, '#1a1410');
-  fillRect(x + 1, y + 6 + b, 12, 9, '#3a5a8a');
-  fillRect(x + 1, y + 6 + b, 12, 1, '#4a6a9a');
-  fillRect(x + 3, y + 6 + b, 8, 3, '#a03a2a');
-  fillRect(x + 5, y + 6 + b, 1, 3, '#7a2a1e');
-  fillRect(x + 8, y + 6 + b, 1, 3, '#7a2a1e');
-  fillRect(x + 3, y - 1 + b, 8, 7, '#e0b090');
-  fillRect(x + 3, y + 3 + b, 8, 4, '#c8c4bc');
-  fillRect(x + 4, y + 2 + b, 6, 1, '#c8c4bc');
-  fillRect(x + 8, y + 1 + b, 1, 1, '#1a1410');
-  fillRect(x + 5, y + 1 + b, 1, 1, '#1a1410');
-  fillRect(x + 6, y + 4 + b, 2, 1, '#8a6a5a');
-  fillRect(x + 2, y - 3 + b, 10, 3, '#c8a030');
-  fillRect(x + 9, y - 1 + b, 5, 1, '#a08020');
-  fillRect(x + 3, y - 3 + b, 8, 1, '#e0c050');
-  fillRect(x + 13, y + 8 + b, 2, 5, '#e0b090');
-  fillRect(x + 13, y + 5 + b, 2, 4, '#8f99a3');
-  fillRect(x + 12, y + 4 + b, 4, 2, '#8f99a3');
+  fillRect(x + 1, y + 6 + bob, 12, 9, '#3a5a8a');
+  fillRect(x + 1, y + 6 + bob, 12, 1, '#4a6a9a');
+  fillRect(x + 3, y + 6 + bob, 8, 3, '#a03a2a');
+  fillRect(x + 5, y + 6 + bob, 1, 3, '#7a2a1e');
+  fillRect(x + 8, y + 6 + bob, 1, 3, '#7a2a1e');
+  fillRect(x + 3, y - 1 + bob, 8, 7, '#e0b090');
+  fillRect(x + 3, y + 3 + bob, 8, 4, '#c8c4bc');
+  fillRect(x + 4, y + 2 + bob, 6, 1, '#c8c4bc');
+  fillRect(x + 8, y + 1 + bob, 1, 1, '#1a1410');
+  fillRect(x + 5, y + 1 + bob, 1, 1, '#1a1410');
+  fillRect(x + 6, y + 4 + bob, 2, 1, '#8a6a5a');
+  fillRect(x + 2, y - 3 + bob, 10, 3, '#c8a030');
+  fillRect(x + 9, y - 1 + bob, 5, 1, '#a08020');
+  fillRect(x + 3, y - 3 + bob, 8, 1, '#e0c050');
+  fillRect(x + 13, y + 8 + bob, 2, 5, '#e0b090');
+  fillRect(x + 13, y + 5 + bob, 2, 4, '#8f99a3');
+  fillRect(x + 12, y + 4 + bob, 4, 2, '#8f99a3');
 }
-function drawReijoPortrait(c) {
-  const context = c.getContext('2d');
-  c.width = 32;
-  c.height = 32;
-  const p = (x, y, w, h, col) => {
-    context.fillStyle = col;
+function drawReijoPortrait(canvas) {
+  const context = canvas.getContext('2d');
+  canvas.width = 32;
+  canvas.height = 32;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
-  p(0, 0, 32, 32, '#2a2026');
-  p(4, 26, 24, 6, '#3a5a8a');
-  p(10, 26, 12, 4, '#a03a2a');
-  p(8, 8, 16, 16, '#e0b090');
-  p(8, 17, 16, 8, '#c8c4bc');
-  p(10, 15, 12, 3, '#c8c4bc');
-  p(11, 12, 3, 2, '#1a1410');
-  p(18, 12, 3, 2, '#1a1410');
-  p(14, 19, 4, 2, '#8a6a5a');
-  p(6, 4, 20, 6, '#c8a030');
-  p(6, 4, 20, 2, '#e0c050');
-  p(20, 8, 9, 2, '#a08020');
+  paint(0, 0, 32, 32, '#2a2026');
+  paint(4, 26, 24, 6, '#3a5a8a');
+  paint(10, 26, 12, 4, '#a03a2a');
+  paint(8, 8, 16, 16, '#e0b090');
+  paint(8, 17, 16, 8, '#c8c4bc');
+  paint(10, 15, 12, 3, '#c8c4bc');
+  paint(11, 12, 3, 2, '#1a1410');
+  paint(18, 12, 3, 2, '#1a1410');
+  paint(14, 19, 4, 2, '#8a6a5a');
+  paint(6, 4, 20, 6, '#c8a030');
+  paint(6, 4, 20, 2, '#e0c050');
+  paint(20, 8, 9, 2, '#a08020');
 }
 function nearJunk(cx, cy) {
   return (
@@ -266,9 +266,9 @@ function wearWeapon(w) {
   if (player.wdur[w] <= 2 && player.wdur[w] > 0)
     floatText(player.x + 5, player.y - 8, t('creaks'), '#c7d3d9');
   if (player.wdur[w] <= 0) {
-    const at = player.weapons.indexOf(w);
+    const position = player.weapons.indexOf(w);
     player.weapons = player.weapons.filter(x => x !== w);
-    player.wi = Math.max(0, Math.min(at, player.weapons.length - 1));
+    player.wi = Math.max(0, Math.min(position, player.weapons.length - 1));
     if (!player.weapons.length && player.slot === 1) player.slot = 5;
     tossed.push({
       x: player.x + 5,
@@ -289,7 +289,7 @@ function wearWeapon(w) {
 }
 function updateTossed() {
   for (const thrown of tossed) {
-    thrown.vy = Math.min(thrown.vy + 0.25, 6);
+    applyGravity(thrown, 0.25, 6);
     thrown.x += thrown.vx;
     thrown.y += thrown.vy;
     thrown.rot += thrown.vr;
@@ -324,15 +324,16 @@ function drawTossed() {
 /* ------------------------------------------------ fishing spots run out after a few fish */
 const spotKey = (x, y) => Math.floor(x / (4 * TILE_SIZE)) + ',' + Math.floor(y / (3 * TILE_SIZE));
 function spotLeft(x, y) {
-  const k = spotKey(x, y);
-  if (!fishSpots[k]) fishSpots[k] = { n: 0, max: 2 + Math.floor(Math.random() * 3) };
-  return fishSpots[k].max - fishSpots[k].n;
+  const key = spotKey(x, y);
+  if (!fishSpots[key]) fishSpots[key] = { n: 0, max: 2 + Math.floor(Math.random() * 3) };
+  return fishSpots[key].max - fishSpots[key].n;
 }
 function spotCaught(x, y) {
   spotLeft(x, y);
-  const s = fishSpots[spotKey(x, y)];
-  s.n++;
-  if (s.n >= s.max) setTimeout(() => floatText(player.x + 5, player.y - 10, t('fishGone'), '#c7d3d9'), 700);
+  const spot = fishSpots[spotKey(x, y)];
+  spot.n++;
+  if (spot.n >= spot.max)
+    setTimeout(() => floatText(player.x + 5, player.y - 10, t('fishGone'), '#c7d3d9'), 700);
 }
 
 /* ------------------------------------------------ opening walk: out of the tent and into the shaft */
@@ -353,8 +354,8 @@ function startAtTent() {
 function introInput() {
   if (!introT) return false;
   introT++;
-  for (const k in held) held[k] = false;
-  for (const k in hit) hit[k] = false;
+  for (const action in held) held[action] = false;
+  for (const action in hit) hit[action] = false;
   const tx = (shaft.x + 1) * TILE_SIZE;
   if (introT === 30) floatText(player.x + 5, player.y - 8, t('introSay'), '#efe4d2');
   if (introT > 70 && player.x + player.w / 2 < tx) {
@@ -376,27 +377,27 @@ function skipIntro() {
 }
 
 /* ------------------------------------------------ iris wipe (a shrinking/growing circle around the hero) */
-function screenPos(wx, wy) {
-  const r = gameCanvas.getBoundingClientRect(),
-    k = r.width / viewWidth;
-  return { x: r.left + (wx - cam.x) * k, y: r.top + (wy - cam.y) * k };
+function screenPos(worldX, worldY) {
+  const canvasBox = gameCanvas.getBoundingClientRect(),
+    scale = canvasBox.width / viewWidth;
+  return { x: canvasBox.left + (worldX - cam.x) * scale, y: canvasBox.top + (worldY - cam.y) * scale };
 }
-function irisRun(from, to, frames, wx, wy, done) {
-  iris = { from, to, frames, f: 0, wx, wy, done };
+function irisRun(from, to, frames, worldX, worldY, done) {
+  iris = { from, to, frames, f: 0, wx: worldX, wy: worldY, done };
   const element = $('fade');
   element.classList.add('iris');
   const tick = () => {
     if (!iris) return;
     iris.f++;
-    const k = Math.min(1, iris.f / iris.frames),
-      e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
-      r = iris.from + (iris.to - iris.from) * e;
-    const p = screenPos(iris.wx, iris.wy);
-    element.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
+    const progress = Math.min(1, iris.f / iris.frames),
+      eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2,
+      radius = iris.from + (iris.to - iris.from) * eased;
+    const center = screenPos(iris.wx, iris.wy);
+    element.style.background = `radial-gradient(circle at ${center.x}px ${center.y}px, transparent ${Math.max(0, radius)}px, #000 ${Math.max(0, radius) + 1.5}px)`;
     element.style.opacity = 1;
-    if (k < 1) requestAnimationFrame(tick);
+    if (progress < 1) requestAnimationFrame(tick);
     else {
-      const d = iris.done;
+      const whenDone = iris.done;
       iris = null;
       if (to > 0) {
         element.style.transition = 'none';
@@ -411,15 +412,15 @@ function irisRun(from, to, frames, wx, wy, done) {
           })
         );
       }
-      if (d) d();
+      if (whenDone) whenDone();
     }
   };
   requestAnimationFrame(tick);
 }
 const irisMax = () => Math.hypot(innerWidth, innerHeight);
-function irisClose(wx, wy, frames, done) {
-  irisRun(irisMax(), 0, frames, wx, wy, done);
+function irisClose(worldX, worldY, frames, done) {
+  irisRun(irisMax(), 0, frames, worldX, worldY, done);
 }
-function irisOpen(wx, wy, frames, done) {
-  irisRun(0, irisMax(), frames, wx, wy, done);
+function irisOpen(worldX, worldY, frames, done) {
+  irisRun(0, irisMax(), frames, worldX, worldY, done);
 }

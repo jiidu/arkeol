@@ -93,24 +93,24 @@ const GEMS = [
     k: 0.35,
   },
 ];
-const hexOf = color => '#' + color.map(v => v.toString(16).padStart(2, '0')).join('');
+const hexOf = color => '#' + color.map(variant => variant.toString(16).padStart(2, '0')).join('');
 TILE_TEXTURES[DIAMOND] = GEMS.map((gem, i) =>
   makeTexture(
-    (px, r) => {
-      stoneFill(px, r, [92, 94, 106]);
-      cluster(px, r, gem.c, 3);
+    (setPixel, random) => {
+      stoneFill(setPixel, random, [92, 94, 106]);
+      cluster(setPixel, random, gem.c, 3);
     },
     400 + i * 7
   )
 );
 function gemTypeAt(x, y) {
-  const L = Math.min(level, 12),
-    ws = GEMS.map(gem => Math.max(0.2, gem.b + gem.k * L)),
-    sum = ws.reduce((a, b) => a + b, 0);
-  let r = ((hash(x * 7 + level * 131, y * 13 + level) % 10000) / 10000) * sum;
-  for (let i = 0; i < ws.length; i++) {
-    r -= ws[i];
-    if (r <= 0) return i;
+  const depth = Math.min(level, 12),
+    weights = GEMS.map(gem => Math.max(0.2, gem.b + gem.k * depth)),
+    sum = weights.reduce((total, weight) => total + weight, 0);
+  let roll = ((hash(x * 7 + level * 131, y * 13 + level) % 10000) / 10000) * sum;
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return i;
   }
   return 0;
 }
@@ -185,8 +185,8 @@ const ITEMS = [
     n: { en: 'Golden scarab amulet', fi: 'Kultainen skarabeusamuletti' },
     v: 1500,
     fx: () => {
-      player.maxHp = Math.min(8, player.maxHp + 1);
-      player.hp = Math.min(8, player.hp + 1);
+      player.maxHp = Math.min(MAX_HEARTS, player.maxHp + 1);
+      player.hp = Math.min(MAX_HEARTS, player.hp + 1);
     },
   },
 ];
@@ -195,21 +195,24 @@ store.items = store.items || {};
   const saved = readSavedStore();
   if (saved && saved.items) store.items = saved.items;
 })();
+// Chance that breaking something also gives a keepsake, and the pause before it shows up.
+const KEEPSAKE_CHANCE = 0.4;
+const KEEPSAKE_DELAY_MS = 450;
 function rollKeepsake(x, y) {
-  if (Math.random() > 0.4) return;
-  const w = [50, 27, 14, 7, 2];
-  let r = Math.random() * 100,
-    rar = 0;
+  if (Math.random() > KEEPSAKE_CHANCE) return;
+  const rarityWeights = [50, 27, 14, 7, 2];
+  let roll = Math.random() * 100,
+    rarity = 0;
   for (let i = 0; i < 5; i++) {
-    r -= w[i];
-    if (r <= 0) {
-      rar = i;
+    roll -= rarityWeights[i];
+    if (roll <= 0) {
+      rarity = i;
       break;
     }
   }
-  const pool = ITEMS.filter(item => item.r === rar);
-  const it = pickRandom(pool);
-  setTimeout(() => giveKeepsake(it, x, y), 450);
+  const pool = ITEMS.filter(item => item.r === rarity);
+  const item = pickRandom(pool);
+  setTimeout(() => giveKeepsake(item, x, y), KEEPSAKE_DELAY_MS);
 }
 function giveKeepsake(item, x, y) {
   store.items[item.id] = (store.items[item.id] || 0) + 1;
@@ -221,54 +224,62 @@ function giveKeepsake(item, x, y) {
   if (item.r >= 2) rareFx(item);
   else sfx.pickup();
 }
+// A rare find plays one rising chime per rarity step (at these delays) and stays on screen this long.
+const RARE_CHIME_DELAYS_MS = [0, 140, 280, 420];
+const RARE_FX_SHOW_MS = 2900;
+const RARE_FX_FADE_MS = 500;
+// The rarest finds also shake the screen and flash.
+const RARE_FX_BIG_RARITY = 4;
 function rareFx(item) {
-  const R2 = RARITY[item.r],
+  const rarity = RARITY[item.r],
     element = $('rareFx');
-  element.style.setProperty('--rc', R2.c);
+  element.style.setProperty('--rc', rarity.c);
   element.className = 'rareFx r' + item.r;
-  element.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(R2.n)))}</small><b>${escapeHtml(tr(item.n))}</b>${item.v ? `<span>${formatMoney(item.v)}</span>` : ''}</div>`;
+  element.innerHTML = `<div class="rays"></div><div class="rcard"><small>${escapeHtml(t('rareFind', tr(rarity.n)))}</small><b>${escapeHtml(tr(item.n))}</b>${item.v ? `<span>${formatMoney(item.v)}</span>` : ''}</div>`;
   element.hidden = false;
   void element.offsetWidth;
   element.classList.add('on');
   sfx.relic();
-  [0, 140, 280, 420]
-    .slice(0, item.r)
-    .forEach((d, i) => setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), d));
-  if (item.r >= 4) {
+  RARE_CHIME_DELAYS_MS.slice(0, item.r).forEach((delay, i) =>
+    setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), delay)
+  );
+  if (item.r >= RARE_FX_BIG_RARITY) {
     shake = Math.max(shake, 6);
     flashes.push({ x: player.x + 5, y: player.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
     element.classList.remove('on');
-    setTimeout(() => (element.hidden = true), 500);
-  }, 2900);
+    setTimeout(() => (element.hidden = true), RARE_FX_FADE_MS);
+  }, RARE_FX_SHOW_MS);
 }
 
 /* ================================================= campfires you build, and pan coffee */
 function placeFire() {
   if (!(player.fires > 0)) return false;
   const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
-    fy = Math.floor((player.y + player.h - 1) / TILE_SIZE);
+    floorRow = Math.floor((player.y + player.h - 1) / TILE_SIZE);
   if (
     !player.onGround ||
-    IS_SOLID[tileAt(tx, fy)] ||
-    !isSolid(tx, fy + 1) ||
+    IS_SOLID[tileAt(tx, floorRow)] ||
+    !isSolid(tx, floorRow + 1) ||
     decos.some(
       deco =>
         !deco.dead &&
         deco.tx === tx &&
-        deco.ty === fy &&
+        deco.ty === floorRow &&
         (deco.k === 'campfire' || deco.k === 'torch' || deco.k === 'ftorch')
     )
   )
     return false;
-  decos.push({ tx, ty: fy, k: 'campfire', sx: 0, sy: 1, own: 1 });
+  decos.push({ tx, ty: floorRow, k: 'campfire', sx: 0, sy: 1, own: 1 });
   player.fires--;
   sfx.crate();
-  particle(tx * TILE_SIZE + 8, fy * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
+  particle(tx * TILE_SIZE + 8, floorRow * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
+// While regenerating the player gets a heart back every this many steps.
+const REGEN_STEPS_PER_HEART = 300;
 function updateRegen() {
   if (!(player.regen > 0)) return;
   player.regen--;
@@ -284,9 +295,8 @@ function updateRegen() {
       g: 0,
       sz: 1,
     });
-  if (player.regen % 300 === 0 && player.hp < 8 && !player.dead) {
-    player.hp++;
-    player.maxHp = Math.max(player.maxHp, player.hp);
+  if (player.regen % REGEN_STEPS_PER_HEART === 0 && player.hp < MAX_HEARTS && !player.dead) {
+    healPlayer(1);
     floatText(player.x + 5, player.y - 8, '+1 ♥', '#ff9a8a');
   }
 }
@@ -343,77 +353,83 @@ const SCRAWL = {
     'LASKE ASKELEET',
   ],
 };
+// Decorations that stand on the floor and need head room above them.
+const TALL_DEEP_DECOS = ['column', 'armor', 'holo'];
+
 function spawnDeep(layer, gen) {
-  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   era = null;
   if (inVoid) {
     spawnVoidDecor(gen);
     return;
   }
-  const put = (where, k, extra) => {
-    for (let attempt = 0; attempt < 600; attempt++) {
-      const x = randomInt(2, MAP_WIDTH - 3),
-        y = randomInt(shaftBottom + 1, MAP_HEIGHT - 3);
+  const forcedEra = debugOptions && debugOptions.era;
+  if (forcedEra || (layer >= 3 && gen.random() < 0.4)) placeLostEra(gen, forcedEra);
+  if (layer >= 5) placeDreadMarks(layer, gen);
+  const dragonChance = layer >= 10 ? 0.45 : 0.28;
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && gen.random() < dragonChance))
+    placeSleepingDragon(gen);
+}
+// Puts one decoration of `kind` on a free floor tile, or on a wall when `where` is 'wall'.
+function placeDeepDeco(gen, where, kind, extra) {
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 600, columns: [2, MAP_WIDTH - 3], rows: [gen.shaftBottom + 1, MAP_HEIGHT - 3] },
+    (x, y) => {
       if (
         grid[tileIndex(x, y)] !== AIR ||
         protectedTiles[tileIndex(x, y)] ||
         isWater(x, y) ||
         decos.some(deco => deco.tx === x && deco.ty === y)
       )
-        continue;
+        return false;
       if (where === 'floor') {
-        if (!isAirOverFloor(x, y)) continue;
-        if (k === 'column' || k === 'armor' || k === 'holo') {
-          if (grid[tileIndex(x, y - 1)] !== AIR) continue;
-        }
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), ...extra });
+        if (!gen.isAirOverFloor(x, y)) return false;
+        if (TALL_DEEP_DECOS.includes(kind) && grid[tileIndex(x, y - 1)] !== AIR) return false;
+        decos.push({ tx: x, ty: y, k: kind, sx: 0, sy: 1, v: gen.randomInt(0, 3), ...extra });
         return true;
       }
-      const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-      if (!s) continue;
-      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), ...extra });
+      const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+      if (!wallSide) return false;
+      decos.push({ tx: x, ty: y, k: kind, sx: wallSide, sy: 0, v: gen.randomInt(0, 3), ...extra });
       return true;
     }
-    return false;
-  };
-  // a layer that has slipped out of its own time
-  if ((debugOptions && debugOptions.era) || (layer >= 3 && random() < 0.4)) {
-    era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
-    const n = 8 + randomInt(0, 6);
-    for (let i = 0; i < n; i++) {
-      const [k, w] = pickRandom(ERADECO[era]);
-      put(w, k);
+  );
+}
+// A layer that has slipped out of its own time: things from another era, and a rift or two.
+function placeLostEra(gen, forcedEra) {
+  era = forcedEra || pickRandom(ERAS);
+  const decoCount = 8 + gen.randomInt(0, 6);
+  for (let i = 0; i < decoCount; i++) {
+    const [kind, where] = pickRandom(ERADECO[era]);
+    placeDeepDeco(gen, where, kind);
+  }
+  // one rift, sometimes two; the limit is drawn again before every rift, which keeps the
+  // generated layers the same as before
+  for (let rifts = 0; rifts < 1 + (gen.random() < 0.5 ? 1 : 0); rifts++) placeDeepDeco(gen, 'floor', 'rift');
+}
+// The deeper you go, the worse it gets: blood, hand prints and scrawls on the walls.
+function placeDreadMarks(layer, gen) {
+  const markCount = layer === 5 ? 3 : layer === 6 ? 6 : 9 + gen.randomInt(0, 4);
+  const marks =
+    layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl'];
+  for (let i = 0; i < markCount; i++)
+    placeDeepDeco(gen, 'wall', pickRandom(marks), { txt: gen.randomInt(0, 8) });
+}
+// The dragon sleeps only far below, far from the start, in a hollow five tiles wide and four high.
+function placeSleepingDragon(gen) {
+  placeAtRandomTiles(
+    gen,
+    { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [gen.shaftBottom + 4, MAP_HEIGHT - 4] },
+    (x, y) => {
+      if (!gen.farFromStart(x, y, 18)) return false;
+      for (let row = y - 3; row <= y; row++)
+        for (let column = x - 1; column <= x + 3; column++)
+          if (grid[tileIndex(column, row)] !== AIR || protectedTiles[tileIndex(column, row)]) return false;
+      for (let column = x - 1; column <= x + 3; column++) if (!isSolid(column, y + 1)) return false;
+      foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
+      return true;
     }
-    for (let i = 0; i < 1 + (random() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
-  }
-  // the deeper you go, the worse it gets
-  if (layer >= 5) {
-    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + randomInt(0, 4);
-    for (let i = 0; i < n; i++) {
-      const k = pickRandom(
-        layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
-      );
-      put('wall', k, { txt: randomInt(0, 8) });
-    }
-  }
-  // the dragon sleeps only far below
-  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && random() < (layer >= 10 ? 0.45 : 0.28))) {
-    placeAtRandomTiles(
-      gen,
-      { count: 1, attempts: 2000, columns: [4, MAP_WIDTH - 8], rows: [shaftBottom + 4, MAP_HEIGHT - 4] },
-      (x, y) => {
-        if (!farFromStart(x, y, 18)) return false;
-        let ok = true;
-        for (let yy = y - 3; yy <= y && ok; yy++)
-          for (let xx = x - 1; xx <= x + 3 && ok; xx++)
-            if (grid[tileIndex(xx, yy)] !== AIR || protectedTiles[tileIndex(xx, yy)]) ok = false;
-        for (let xx = x - 1; xx <= x + 3 && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-        if (!ok) return false;
-        foes.push(mkDragon(x * TILE_SIZE, (y + 1) * TILE_SIZE - 20.001));
-        return true;
-      }
-    );
-  }
+  );
 }
 
 /* ================================================= the dragon */
@@ -448,9 +464,9 @@ Object.assign(sfx, {
     tone(1200, 1.2, 'sine', 0.006, -700);
   },
   musicbox: () => {
-    [76, 79, 75, 72, 71].forEach((n, i) =>
+    [76, 79, 75, 72, 71].forEach((note, i) =>
       setTimeout(
-        () => tone(440 * Math.pow(2, (n - 69) / 12) * (i === 2 ? 0.97 : 1), 0.4, 'sine', 0.02, 0),
+        () => tone(440 * Math.pow(2, (note - 69) / 12) * (i === 2 ? 0.97 : 1), 0.4, 'sine', 0.02, 0),
         i * 330
       )
     );
@@ -467,30 +483,63 @@ const DRAGON_INHALE_STEPS = 48;
 const DRAGON_FIREBALL_SPEED = 4.2;
 // Angle between the fireballs of one breath, in radians.
 const DRAGON_FIRE_SPREAD = 0.16;
+const DRAGON_GRAVITY = 0.3;
+const DRAGON_MAX_FALL_SPEED = 6;
+// The mouth is this far in front of the centre and below the top.
+const DRAGON_MOUTH_AHEAD = 17;
+const DRAGON_MOUTH_DOWN = 6;
+const DRAGON_WALL_BOUNCE_KEEP = 0.5;
+const DRAGON_THREAT = 1;
+// A sleeping dragon puffs smoke every this many frames, and is a little threatening nearby.
+const DRAGON_SMOKE_INTERVAL = 70;
+const DRAGON_SLEEP_THREAT_RANGE = 10 * TILE_SIZE;
+const DRAGON_SLEEP_THREAT = 0.2;
+// Flying, it hovers this far to one side of the player and above them, bobbing up and down, and
+// changes sides every this many steps.
+const DRAGON_SIDE_SWITCH_INTERVAL = 420;
+const DRAGON_HOVER_SIDE = 70;
+const DRAGON_HOVER_ABOVE = 48;
+const DRAGON_HOVER_BOB = 14;
+// Steering: a share of the distance to the hover spot, at most this much per step.
+const DRAGON_STEER = 0.004;
+const DRAGON_MAX_STEER = 0.08;
+const DRAGON_INHALE_SLOWDOWN = 0.9;
+const DRAGON_FIREBALLS_EACH_SIDE = 2;
+const DRAGON_FIREBALL_SIZE = 6;
+const DRAGON_FIREBALL_BOUNCES = 2;
+const DRAGON_FIREBALL_LIFE = 120;
+const DRAGON_FIRE_SHAKE = 4;
+// Steps until the next breath: the first value plus up to the spread.
+const DRAGON_FIRE_COOLDOWN = 190;
+const DRAGON_FIRE_COOLDOWN_SPREAD = 60;
+const DRAGON_WAKE_UP_SPEED = 2;
+const DRAGON_WAKE_COOLDOWN = 90;
+const DRAGON_WAKE_SHAKE = 9;
 
-function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
+function updateDragon(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
+  const playerCenterX = foeCenterX + dx,
+    playerCenterY = foeCenterY + dy;
   foe.anim++;
-  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, fcx, fcy);
+  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, foeCenterX, foeCenterY);
   foe.cd--;
-  if (foe.st === 'fly') dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy);
-  else if (foe.st === 'breath') dragonBreathe(foe, dx, pcx, pcy, fcx);
+  if (foe.st === 'fly')
+    dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
+  else if (foe.st === 'breath') dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX);
   move(foe);
-  if (foe.hitX) foe.vx *= -0.5;
-  if (foe.hitY) foe.vy *= -0.5;
-  if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', fcx);
-  return 1;
+  if (foe.hitX) foe.vx *= -DRAGON_WALL_BOUNCE_KEEP;
+  if (foe.hitY) foe.vy *= -DRAGON_WALL_BOUNCE_KEEP;
+  if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', foeCenterX);
+  return DRAGON_THREAT;
 }
-function dragonSleep(foe, dist, sees, fcx, fcy) {
+function dragonSleep(foe, dist, sees, foeCenterX, foeCenterY) {
   foe.vx = 0;
-  foe.vy = Math.min(foe.vy + 0.3, 6);
+  applyGravity(foe, DRAGON_GRAVITY, DRAGON_MAX_FALL_SPEED);
   move(foe);
   if (foe.hitY) foe.vy = 0;
   // a puff of smoke from the nostrils
-  if (frame % 70 === 0)
+  if (frame % DRAGON_SMOKE_INTERVAL === 0)
     parts.push({
-      x: fcx + foe.face * 14,
+      x: foeCenterX + foe.face * 14,
       y: foe.y + 4,
       vx: 0.1,
       vy: -0.3,
@@ -500,18 +549,21 @@ function dragonSleep(foe, dist, sees, fcx, fcy) {
       g: -0.002,
       sz: 2,
     });
-  if ((sees && dist < DRAGON_WAKE_SIGHT) || heardNoise(fcx, fcy, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS))
+  if (
+    (sees && dist < DRAGON_WAKE_SIGHT) ||
+    heardNoise(foeCenterX, foeCenterY, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS)
+  )
     wakeDragon(foe);
-  return dist < 10 * TILE_SIZE ? 0.2 : 0;
+  return dist < DRAGON_SLEEP_THREAT_RANGE ? DRAGON_SLEEP_THREAT : 0;
 }
 // Hovers above and to one side of the player, switching sides now and then, and starts a breath
 // when it is ready and the player is in sight.
-function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
-  if (foe.anim % 420 === 0) foe.side *= -1;
-  const targetX = pcx + foe.side * 70,
-    targetY = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
-  foe.vx += clamp((targetX - fcx) * 0.004, -0.08, 0.08);
-  foe.vy += clamp((targetY - fcy) * 0.004, -0.08, 0.08);
+function dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
+  if (foe.anim % DRAGON_SIDE_SWITCH_INTERVAL === 0) foe.side *= -1;
+  const targetX = playerCenterX + foe.side * DRAGON_HOVER_SIDE,
+    targetY = playerCenterY - DRAGON_HOVER_ABOVE + Math.sin(foe.anim * 0.03) * DRAGON_HOVER_BOB;
+  foe.vx += clamp((targetX - foeCenterX) * DRAGON_STEER, -DRAGON_MAX_STEER, DRAGON_MAX_STEER);
+  foe.vy += clamp((targetY - foeCenterY) * DRAGON_STEER, -DRAGON_MAX_STEER, DRAGON_MAX_STEER);
   const speed = Math.hypot(foe.vx, foe.vy);
   if (speed > DRAGON_MAX_SPEED) {
     foe.vx *= DRAGON_MAX_SPEED / speed;
@@ -525,13 +577,13 @@ function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
   }
 }
 // Slows down with sparks at the mouth, then breathes five fireballs at the player.
-function dragonBreathe(foe, dx, pcx, pcy, fcx) {
-  foe.vx *= 0.9;
-  foe.vy *= 0.9;
+function dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX) {
+  foe.vx *= DRAGON_INHALE_SLOWDOWN;
+  foe.vy *= DRAGON_INHALE_SLOWDOWN;
   foe.face = Math.sign(dx) || foe.face;
   foe.t--;
-  const mouthX = fcx + foe.face * 17,
-    mouthY = foe.y + 6;
+  const mouthX = foeCenterX + foe.face * DRAGON_MOUTH_AHEAD,
+    mouthY = foe.y + DRAGON_MOUTH_DOWN;
   if (frame % 3 === 0)
     parts.push({
       x: mouthX,
@@ -545,66 +597,66 @@ function dragonBreathe(foe, dx, pcx, pcy, fcx) {
       sz: 1,
     });
   if (foe.t > 0) return;
-  const aim = Math.atan2(pcy - mouthY, pcx - mouthX);
-  for (let k = -2; k <= 2; k++) {
+  const aim = Math.atan2(playerCenterY - mouthY, playerCenterX - mouthX);
+  for (let k = -DRAGON_FIREBALLS_EACH_SIDE; k <= DRAGON_FIREBALLS_EACH_SIDE; k++) {
     const angle = aim + k * DRAGON_FIRE_SPREAD;
     fireballs.push({
-      x: mouthX - 3,
-      y: mouthY - 3,
-      w: 6,
-      h: 6,
+      x: mouthX - DRAGON_FIREBALL_SIZE / 2,
+      y: mouthY - DRAGON_FIREBALL_SIZE / 2,
+      w: DRAGON_FIREBALL_SIZE,
+      h: DRAGON_FIREBALL_SIZE,
       vx: Math.cos(angle) * DRAGON_FIREBALL_SPEED,
       vy: Math.sin(angle) * DRAGON_FIREBALL_SPEED,
-      b: 2,
-      life: 120,
+      b: DRAGON_FIREBALL_BOUNCES,
+      life: DRAGON_FIREBALL_LIFE,
     });
   }
   sfx.whoosh();
-  shake = Math.max(shake, 4);
+  shake = Math.max(shake, DRAGON_FIRE_SHAKE);
   foe.st = 'fly';
-  foe.cd = 190 + Math.random() * 60;
+  foe.cd = DRAGON_FIRE_COOLDOWN + Math.random() * DRAGON_FIRE_COOLDOWN_SPREAD;
 }
 function wakeDragon(foe) {
   if (foe.st !== 'sleep') return;
   foe.st = 'fly';
-  foe.vy = -2;
-  foe.cd = 90;
+  foe.vy = -DRAGON_WAKE_UP_SPEED;
+  foe.cd = DRAGON_WAKE_COOLDOWN;
   sfx.roar();
-  shake = Math.max(shake, 9);
-  floatText(foe.x + 17, foe.y - 8, t('dragonWakes'), '#ff8a5a');
+  shake = Math.max(shake, DRAGON_WAKE_SHAKE);
+  floatText(foe.x + foe.w / 2, foe.y - 8, t('dragonWakes'), '#ff8a5a');
 }
 function drawDragon(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    B = hc ? '#fff' : '#8a1e22',
-    D = hc ? '#ddd' : '#5a1016',
-    Bel = hc ? '#fff' : '#d8a040';
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    bodyColor = hurtFlash ? '#fff' : '#8a1e22',
+    darkColor = hurtFlash ? '#ddd' : '#5a1016',
+    bellyColor = hurtFlash ? '#fff' : '#d8a040';
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
   if (foe.st === 'sleep') {
-    ctx.fillStyle = D;
+    ctx.fillStyle = darkColor;
     ctx.beginPath();
     ctx.ellipse(-2, -6, 16, 7, 0, 0, 7);
     ctx.fill();
-    ctx.fillStyle = B;
+    ctx.fillStyle = bodyColor;
     ctx.beginPath();
     ctx.ellipse(-2, -7, 14, 6, 0, 0, 7);
     ctx.fill();
-    ctx.fillStyle = D;
+    ctx.fillStyle = darkColor;
     ctx.beginPath();
     ctx.moveTo(-6, -12);
     ctx.lineTo(4, -16);
     ctx.lineTo(8, -10);
     ctx.fill();
-    ctx.fillStyle = B;
+    ctx.fillStyle = bodyColor;
     ctx.beginPath();
     ctx.ellipse(13, -4, 6, 3.5, 0, 0, 7);
     ctx.fill();
     fillRect(16, -6, 2, 1, '#1a0808');
     fillRect(9, -8, 1, 2, '#e8d8a0');
-    ctx.strokeStyle = B;
+    ctx.strokeStyle = bodyColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(-16, -5);
@@ -613,75 +665,75 @@ function drawDragon(foe) {
     ctx.restore();
     return;
   }
-  const fl = Math.sin(frame * 0.18 + foe.anim);
+  const flicker = Math.sin(frame * 0.18 + foe.anim);
   // tail
-  ctx.strokeStyle = B;
+  ctx.strokeStyle = bodyColor;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(-10, -10);
-  ctx.quadraticCurveTo(-22, -6 + fl * 3, -30, -12 + fl * 2);
+  ctx.quadraticCurveTo(-22, -6 + flicker * 3, -30, -12 + flicker * 2);
   ctx.stroke();
-  ctx.fillStyle = D;
+  ctx.fillStyle = darkColor;
   ctx.beginPath();
-  ctx.moveTo(-30, -12 + fl * 2);
-  ctx.lineTo(-35, -15 + fl * 2);
-  ctx.lineTo(-33, -9 + fl * 2);
+  ctx.moveTo(-30, -12 + flicker * 2);
+  ctx.lineTo(-35, -15 + flicker * 2);
+  ctx.lineTo(-33, -9 + flicker * 2);
   ctx.fill();
   // far wing
-  ctx.fillStyle = D;
+  ctx.fillStyle = darkColor;
   ctx.beginPath();
   ctx.moveTo(-2, -14);
-  ctx.lineTo(-6, -30 - fl * 10);
-  ctx.lineTo(-18, -22 - fl * 6);
+  ctx.lineTo(-6, -30 - flicker * 10);
+  ctx.lineTo(-18, -22 - flicker * 6);
   ctx.lineTo(-10, -14);
   ctx.fill();
   // body, belly, legs
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.beginPath();
   ctx.ellipse(-2, -11, 13, 7, 0, 0, 7);
   ctx.fill();
-  ctx.fillStyle = Bel;
+  ctx.fillStyle = bellyColor;
   ctx.beginPath();
   ctx.ellipse(-1, -8, 10, 3.5, 0, 0, 7);
   ctx.fill();
   for (let i = -8; i < 6; i += 3) fillRect(i, -9, 1, 2, '#b88030');
-  fillRect(-8, -5, 3, 5, D);
-  fillRect(4, -5, 3, 5, D);
+  fillRect(-8, -5, 3, 5, darkColor);
+  fillRect(4, -5, 3, 5, darkColor);
   fillRect(-9, -1, 4, 1, '#e8d8a0');
   fillRect(3, -1, 4, 1, '#e8d8a0');
   // neck and head
-  ctx.strokeStyle = B;
+  ctx.strokeStyle = bodyColor;
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(8, -14);
   ctx.quadraticCurveTo(13, -22, 16, -20);
   ctx.stroke();
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.beginPath();
   ctx.ellipse(18, -20, 6, 4, 0.15, 0, 7);
   ctx.fill();
   fillRect(14, -25, 2, 3, '#e8d8a0');
   fillRect(17, -26, 2, 3, '#e8d8a0');
   const open = foe.st === 'breath' ? 2 + Math.round((48 - foe.t) / 16) : 0;
-  fillRect(19, -18, 6, 2 + open, D);
+  fillRect(19, -18, 6, 2 + open, darkColor);
   if (open) {
     fillRect(20, -17, 4, open, '#ff6a1a');
     fillRect(21, -17, 2, 1, '#fff1b0');
   }
   fillRect(24, -20, 1, 1, '#1a0808');
   // near wing
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.beginPath();
   ctx.moveTo(0, -15);
-  ctx.lineTo(2, -34 - fl * 12);
-  ctx.lineTo(-14, -26 - fl * 8);
+  ctx.lineTo(2, -34 - flicker * 12);
+  ctx.lineTo(-14, -26 - flicker * 8);
   ctx.lineTo(-4, -14);
   ctx.fill();
-  ctx.strokeStyle = D;
+  ctx.strokeStyle = darkColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, -15);
-  ctx.lineTo(-8, -27 - fl * 9);
+  ctx.lineTo(-8, -27 - flicker * 9);
   ctx.stroke();
   ctx.restore();
 }
@@ -690,19 +742,19 @@ function drawDragon(foe) {
 function drawDeepDeco(deco) {
   const x = deco.tx * TILE_SIZE,
     y = deco.ty * TILE_SIZE,
-    v = deco.v || 0;
+    variant = deco.v || 0;
   switch (deco.k) {
     case 'painting': {
-      const ox = deco.sx < 0 ? x + 1 : x + 9;
+      const wallX = deco.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      fillRect(ox, y + 5, 1, 4, '#b85a2a');
-      fillRect(ox + 1, y + 5, 1, 1, '#b85a2a');
-      fillRect(ox + 3, y + 4, 1, 5, '#b85a2a');
-      fillRect(ox + 2, y + 6, 3, 1, '#b85a2a');
-      fillRect(ox, y + 11, 6, 3, '#8a3a1a');
-      fillRect(ox + 1, y + 10, 4, 1, '#8a3a1a');
-      fillRect(ox + 5, y + 12, 1, 3, '#8a3a1a');
-      fillRect(ox, y + 14, 1, 1, '#8a3a1a');
+      fillRect(wallX, y + 5, 1, 4, '#b85a2a');
+      fillRect(wallX + 1, y + 5, 1, 1, '#b85a2a');
+      fillRect(wallX + 3, y + 4, 1, 5, '#b85a2a');
+      fillRect(wallX + 2, y + 6, 3, 1, '#b85a2a');
+      fillRect(wallX, y + 11, 6, 3, '#8a3a1a');
+      fillRect(wallX + 1, y + 10, 4, 1, '#8a3a1a');
+      fillRect(wallX + 5, y + 12, 1, 3, '#8a3a1a');
+      fillRect(wallX, y + 14, 1, 1, '#8a3a1a');
       ctx.globalAlpha = 1;
       break;
     }
@@ -750,8 +802,8 @@ function drawDeepDeco(deco) {
       break;
     }
     case 'mosaic': {
-      const C = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
-      for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, C[(i + v) % 4]);
+      const colors = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
+      for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, colors[(i + variant) % 4]);
       break;
     }
     case 'armor': {
@@ -777,23 +829,23 @@ function drawDeepDeco(deco) {
       break;
     }
     case 'shield': {
-      const ox = deco.sx < 0 ? x + 1 : x + 8;
-      fillRect(ox, y + 3, 7, 8, '#3d5fb8');
-      fillRect(ox + 1, y + 11, 5, 1, '#3d5fb8');
-      fillRect(ox + 2, y + 12, 3, 1, '#3d5fb8');
-      fillRect(ox + 3, y + 4, 1, 8, '#c8a040');
-      fillRect(ox + 1, y + 6, 5, 1, '#c8a040');
+      const wallX = deco.sx < 0 ? x + 1 : x + 8;
+      fillRect(wallX, y + 3, 7, 8, '#3d5fb8');
+      fillRect(wallX + 1, y + 11, 5, 1, '#3d5fb8');
+      fillRect(wallX + 2, y + 12, 3, 1, '#3d5fb8');
+      fillRect(wallX + 3, y + 4, 1, 8, '#c8a040');
+      fillRect(wallX + 1, y + 6, 5, 1, '#c8a040');
       break;
     }
     case 'neon': {
-      const ox = deco.sx < 0 ? x : x + 11,
-        on = (frame + deco.tx * 13) % 97 > 3;
-      fillRect(ox, y + 2, 5, 12, '#1a1a24');
-      if (on) {
-        fillRect(ox + 1, y + 3, 3, 1, v & 1 ? '#ff4ad8' : '#4af0ff');
-        fillRect(ox + 1, y + 6, 2, 1, '#4af0ff');
-        fillRect(ox + 1, y + 9, 3, 1, v & 1 ? '#4af0ff' : '#ff4ad8');
-        fillRect(ox + 2, y + 12, 1, 1, '#fff');
+      const wallX = deco.sx < 0 ? x : x + 11,
+        lit = (frame + deco.tx * 13) % 97 > 3;
+      fillRect(wallX, y + 2, 5, 12, '#1a1a24');
+      if (lit) {
+        fillRect(wallX + 1, y + 3, 3, 1, variant & 1 ? '#ff4ad8' : '#4af0ff');
+        fillRect(wallX + 1, y + 6, 2, 1, '#4af0ff');
+        fillRect(wallX + 1, y + 9, 3, 1, variant & 1 ? '#4af0ff' : '#ff4ad8');
+        fillRect(wallX + 2, y + 12, 1, 1, '#fff');
       }
       break;
     }
@@ -822,23 +874,23 @@ function drawDeepDeco(deco) {
       break;
     }
     case 'rift': {
-      const s = Math.sin(frame * 0.07 + deco.tx);
+      const pulse = Math.sin(frame * 0.07 + deco.tx);
       ctx.save();
       ctx.translate(x + 8, y + 4);
       for (let k = 3; k > 0; k--) {
         ctx.fillStyle = ['', 'rgba(255,255,255,.7)', 'rgba(200,120,255,.55)', 'rgba(110,60,220,.4)'][k];
         ctx.beginPath();
-        ctx.ellipse(0, 0, 3 + k * 2 + s, 7 + k * 3 + s, 0, 0, 7);
+        ctx.ellipse(0, 0, 3 + k * 2 + pulse, 7 + k * 3 + pulse, 0, 0, 7);
         ctx.fill();
       }
       ctx.restore();
       if (frame % 5 === 0) {
-        const a = Math.random() * 7;
+        const angle = Math.random() * 7;
         parts.push({
-          x: x + 8 + Math.cos(a) * 12,
-          y: y + 4 + Math.sin(a) * 16,
-          vx: -Math.cos(a) * 0.5,
-          vy: -Math.sin(a) * 0.6,
+          x: x + 8 + Math.cos(angle) * 12,
+          y: y + 4 + Math.sin(angle) * 16,
+          vx: -Math.cos(angle) * 0.5,
+          vy: -Math.sin(angle) * 0.6,
           life: 22,
           max: 22,
           col: '#d8a0ff',
@@ -849,47 +901,47 @@ function drawDeepDeco(deco) {
       break;
     }
     case 'blood': {
-      const ox = deco.sx < 0 ? x : x + 10;
+      const wallX = deco.sx < 0 ? x : x + 10;
       ctx.globalAlpha = 0.8;
-      fillRect(ox, y + 2, 6, 5, '#5a0a0e');
-      fillRect(ox + 1, y + 7, 2, 6, '#6a0c12');
-      fillRect(ox + 4, y + 6, 1, 8, '#5a0a0e');
-      fillRect(ox + 2, y + 3, 2, 2, '#7a1218');
+      fillRect(wallX, y + 2, 6, 5, '#5a0a0e');
+      fillRect(wallX + 1, y + 7, 2, 6, '#6a0c12');
+      fillRect(wallX + 4, y + 6, 1, 8, '#5a0a0e');
+      fillRect(wallX + 2, y + 3, 2, 2, '#7a1218');
       ctx.globalAlpha = 1;
       break;
     }
     case 'hand': {
-      const ox = deco.sx < 0 ? x + 1 : x + 9;
+      const wallX = deco.sx < 0 ? x + 1 : x + 9;
       ctx.globalAlpha = 0.85;
-      fillRect(ox, y + 6, 5, 5, '#6a0c12');
+      fillRect(wallX, y + 6, 5, 5, '#6a0c12');
       for (let i = 0; i < 4; i++)
-        fillRect(ox + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
-      fillRect(ox + 5, y + 8, 2, 1, '#6a0c12');
-      fillRect(ox + 2, y + 11, 1, 3, '#5a0a0e');
+        fillRect(wallX + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
+      fillRect(wallX + 5, y + 8, 2, 1, '#6a0c12');
+      fillRect(wallX + 2, y + 11, 1, 3, '#5a0a0e');
       ctx.globalAlpha = 1;
       break;
     }
     case 'tally': {
-      const ox = deco.sx < 0 ? x + 1 : x + 3;
+      const wallX = deco.sx < 0 ? x + 1 : x + 3;
       ctx.globalAlpha = 0.7;
-      for (let i = 0; i < 4; i++) fillRect(ox + i * 2, y + 4, 1, 7, '#8a7a6a');
+      for (let i = 0; i < 4; i++) fillRect(wallX + i * 2, y + 4, 1, 7, '#8a7a6a');
       ctx.strokeStyle = '#8a7a6a';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(ox - 1, y + 9);
-      ctx.lineTo(ox + 8, y + 5);
+      ctx.moveTo(wallX - 1, y + 9);
+      ctx.lineTo(wallX + 8, y + 5);
       ctx.stroke();
       ctx.globalAlpha = 1;
       break;
     }
     case 'scrawl': {
-      const txt = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
+      const text = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
       ctx.save();
       ctx.font = '5px Silkscreen, monospace';
       ctx.fillStyle = 'rgba(120,10,16,.9)';
       ctx.textBaseline = 'top';
-      const w = ctx.measureText(txt).width;
-      ctx.fillText(txt, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
       ctx.restore();
       break;
     }
@@ -916,43 +968,57 @@ function deepLight(hole, glows) {
   }
   for (const foe of foes)
     if (!foe.dead && foe.type === 'dragon' && foe.st === 'breath') {
-      const mx = foe.x + foe.w / 2 + foe.face * 17,
-        my = foe.y + 6;
-      hole(mx, my, 3 * TILE_SIZE, 0.85);
-      glows.push([mx, my, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
+      const mouthX = foe.x + foe.w / 2 + foe.face * DRAGON_MOUTH_AHEAD,
+        mouthY = foe.y + DRAGON_MOUTH_DOWN;
+      hole(mouthX, mouthY, 3 * TILE_SIZE, 0.85);
+      glows.push([mouthX, mouthY, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
     }
 }
 /* ambient dread in the deep */
 let nextDread = 0;
+// From this layer on, a far-off sound plays now and then: whispers, a scream or a music box.
+const DREAD_FIRST_LAYER = 6;
+const DREAD_FIRST_DELAY = 1800;
+// The pause between sounds shrinks by DREAD_PAUSE_PER_LAYER each layer, down to the minimum,
+// plus up to DREAD_PAUSE_SPREAD.
+const DREAD_PAUSE = 3600;
+const DREAD_MIN_PAUSE = 1200;
+const DREAD_PAUSE_PER_LAYER = 200;
+const DREAD_PAUSE_SPREAD = 1800;
+const DREAD_WHISPER_SHARE = 0.45;
+const DREAD_SCREAM_SHARE = 0.3;
 function updateDeep() {
   updateRegen();
-  if (level < 6 || domain || state !== 'play') return;
-  if (!nextDread) nextDread = frame + 1800;
+  if (level < DREAD_FIRST_LAYER || domain || state !== 'play') return;
+  if (!nextDread) nextDread = frame + DREAD_FIRST_DELAY;
   if (frame < nextDread) return;
-  nextDread = frame + Math.max(1200, 3600 - level * 200) + Math.random() * 1800;
-  const k = Math.random();
-  if (k < 0.45) sfx.whisper();
-  else if (k < 0.75) sfx.farScream();
+  nextDread =
+    frame +
+    Math.max(DREAD_MIN_PAUSE, DREAD_PAUSE - level * DREAD_PAUSE_PER_LAYER) +
+    Math.random() * DREAD_PAUSE_SPREAD;
+  const roll = Math.random();
+  if (roll < DREAD_WHISPER_SHARE) sfx.whisper();
+  else if (roll < DREAD_WHISPER_SHARE + DREAD_SCREAM_SHARE) sfx.farScream();
   else sfx.musicbox();
 }
 
 EXTRA_UPD.dragon = updateDragon;
 EXTRA_DRAW.dragon = drawDragon;
-EXTRA_KILL.dragon = f => {
+EXTRA_KILL.dragon = dragon => {
   sfx.roar();
   shake = Math.max(shake, 12);
-  particle(f.x + 17, f.y + 10, ['#8a1e22', '#d8a040', '#ff6a1a', '#fff1b0'], 50, 3, 60, 0.15, 2);
-  addMoney(1500, f.x + 17, f.y - 10, '#ffd27a');
+  particle(dragon.x + 17, dragon.y + 10, ['#8a1e22', '#d8a040', '#ff6a1a', '#fff1b0'], 50, 3, 60, 0.15, 2);
+  addMoney(1500, dragon.x + 17, dragon.y - 10, '#ffd27a');
   for (let k = 0; k < 3; k++) {
-    const gi = 4 + ((Math.random() * 3) | 0);
-    addPickup('gem', f.x + 10 + k * 5, f.y, {
+    const gemIndex = 4 + ((Math.random() * 3) | 0);
+    addPickup('gem', dragon.x + 10 + k * 5, dragon.y, {
       vx: rand(-1.5, 1.5),
       vy: rand(-3.5, -2),
-      gid: Math.min(6, gi),
-      value: GEMS[Math.min(6, gi)].v,
+      gid: Math.min(6, gemIndex),
+      value: GEMS[Math.min(6, gemIndex)].v,
     });
   }
-  const rel = chooseRelic();
-  addPickup('relic', f.x + 16, f.y, { vy: -3, rid: rel.id, value: rel.value });
+  const relic = chooseRelic();
+  addPickup('relic', dragon.x + 16, dragon.y, { vy: -3, rid: relic.id, value: relic.value });
   unlock('dragon1');
 };

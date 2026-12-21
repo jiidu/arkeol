@@ -17,8 +17,8 @@ function pickDomain(layer) {
   if (debugOptions && debugOptions.domain) return debugOptions.domain;
   if (debugOptions) return null;
   if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
-  const q = Math.random();
-  return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
+  const roll = Math.random();
+  return roll < 0.11 ? 'philo' : roll < 0.22 ? 'fisher' : roll < 0.29 ? 'traveler' : null;
 }
 // Domain ground: gentle hills around this row, with flat spots for the arrival and the exit door.
 const DOMAIN_GROUND_ROW = 26;
@@ -106,17 +106,17 @@ function plantDomainMeadow(kind, top, exitX, centerX, pond) {
     decos.push({ tx: x, ty: top[x] - 1, k: plantKind, sx: 0, sy: 1, v: variant });
   for (let x = 2; x < MAP_WIDTH - 2; x++) {
     if (Math.abs(x - exitX) < 3 || x < 8 || (pond && x >= pond.x0 - 2 && x <= pond.x1 + 2)) continue;
-    const h = hash(x, 91 + level);
+    const hashed = hash(x, 91 + level);
     if (kind === 'traveler') {
       // the camp in the middle stays clear
       if (Math.abs(x - centerX) < 9) continue;
-      if (h % 9 === 0) plant(x, 'cactus', (h >> 8) & 3);
-      else if (h % 5 === 0) plant(x, 'sprout', (h >> 8) & 3);
+      if (hashed % 9 === 0) plant(x, 'cactus', (hashed >> 8) & 3);
+      else if (hashed % 5 === 0) plant(x, 'sprout', (hashed >> 8) & 3);
       continue;
     }
-    if (h % 7 === 0) plant(x, 'tree', (h >> 8) & 3);
-    else if (h % 3 === 0) plant(x, 'flowers', (h >> 4) & 3);
-    else if (h % 4 === 1) plant(x, 'sprout', (h >> 8) & 3);
+    if (hashed % 7 === 0) plant(x, 'tree', (hashed >> 8) & 3);
+    else if (hashed % 3 === 0) plant(x, 'flowers', (hashed >> 4) & 3);
+    else if (hashed % 4 === 1) plant(x, 'sprout', (hashed >> 8) & 3);
   }
 }
 // The host of a domain stands facing the arrival; fields the kinds differ in come in `fields`.
@@ -227,45 +227,50 @@ function updateDomain() {
 
 /* ------------------------------------------------ the bottom of the world */
 function buildBottom() {
-  const ex = Math.round(door.x / TILE_SIZE),
-    ey = Math.round((door.y + 24) / TILE_SIZE) - 1;
+  const doorX = Math.round(door.x / TILE_SIZE),
+    doorY = Math.round((door.y + 24) / TILE_SIZE) - 1;
   door = { x: -999, y: -999, w: 0, h: 0 };
-  for (let y = ey + 1; y < MAP_HEIGHT; y++) {
-    grid[tileIndex(ex, y)] = AIR;
-    protectedTiles[tileIndex(ex, y)] = 1;
-    for (const x of [ex - 1, ex + 1]) grid[tileIndex(x, y)] = GRANITE;
+  for (let y = doorY + 1; y < MAP_HEIGHT; y++) {
+    grid[tileIndex(doorX, y)] = AIR;
+    protectedTiles[tileIndex(doorX, y)] = 1;
+    for (const x of [doorX - 1, doorX + 1]) grid[tileIndex(x, y)] = GRANITE;
   }
-  for (let x = ex - 2; x <= ex + 2; x++) {
-    if (!isSolid(x, ey + 1) && x !== ex) grid[tileIndex(x, ey + 1)] = GRANITE;
+  for (let x = doorX - 2; x <= doorX + 2; x++) {
+    if (!isSolid(x, doorY + 1) && x !== doorX) grid[tileIndex(x, doorY + 1)] = GRANITE;
   }
-  decos = decos.filter(deco => Math.abs(deco.tx - ex) > 1 || deco.ty < ey);
-  decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
-  bottom = { tx: ex, cx: ex * TILE_SIZE + 8, y0: (ey + 1) * TILE_SIZE, ybot: MAP_HEIGHT * TILE_SIZE };
+  decos = decos.filter(deco => Math.abs(deco.tx - doorX) > 1 || deco.ty < doorY);
+  decos.push({ tx: doorX - 1, ty: doorY, k: 'goldhole', sx: 0, sy: 1 });
+  bottom = {
+    tx: doorX,
+    cx: doorX * TILE_SIZE + 8,
+    y0: (doorY + 1) * TILE_SIZE,
+    ybot: MAP_HEIGHT * TILE_SIZE,
+  };
 }
 function drawGoldHole(deco) {
   if (!bottom) return true;
   const x = bottom.cx,
     y0 = bottom.y0,
     y1 = bottom.ybot,
-    p = 0.7 + 0.3 * Math.sin(frame * 0.05);
+    pulse = 0.7 + 0.3 * Math.sin(frame * 0.05);
   const gradient = ctx.createLinearGradient(0, y0, 0, y1);
   gradient.addColorStop(0, 'rgba(255,220,120,0)');
-  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * p})`);
-  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * p})`);
+  gradient.addColorStop(0.6, `rgba(255,215,110,${0.35 * pulse})`);
+  gradient.addColorStop(1, `rgba(255,245,200,${0.85 * pulse})`);
   ctx.fillStyle = gradient;
   ctx.fillRect(x - 8, y0, 16, y1 - y0);
-  const hg = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
-  hg.addColorStop(0, `rgba(255,235,160,${0.5 * p})`);
-  hg.addColorStop(1, 'rgba(255,220,120,0)');
-  ctx.fillStyle = hg;
+  const holeGlow = ctx.createRadialGradient(x, y0, 0, x, y0, 14);
+  holeGlow.addColorStop(0, `rgba(255,235,160,${0.5 * pulse})`);
+  holeGlow.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = holeGlow;
   ctx.fillRect(x - 14, y0 - 14, 28, 28);
   for (let k = 0; k < 6; k++) {
-    const sx = x + Math.sin(frame * 0.03 + k * 1.7) * 5,
-      sy = y1 - ((frame * 0.6 + k * 40) % (y1 - y0));
+    const sparkX = x + Math.sin(frame * 0.03 + k * 1.7) * 5,
+      sparkY = y1 - ((frame * 0.6 + k * 40) % (y1 - y0));
     if ((frame + k * 7) % 30 < 20) {
       ctx.fillStyle = 'rgba(255,250,220,.9)';
-      ctx.fillRect(sx, sy, 1, 1);
-      ctx.fillRect(sx - 1, sy, 3, 0.5);
+      ctx.fillRect(sparkX, sparkY, 1, 1);
+      ctx.fillRect(sparkX - 1, sparkY, 3, 0.5);
     }
   }
   return true;
@@ -273,9 +278,9 @@ function drawGoldHole(deco) {
 function bottomLight(hole, glows) {
   if (!bottom) return;
   for (let y = bottom.y0; y < bottom.ybot; y += 2 * TILE_SIZE) {
-    const k = (y - bottom.y0) / (bottom.ybot - bottom.y0);
-    hole(bottom.cx, y, (2 + k * 3) * TILE_SIZE, 0.5 + k * 0.4);
-    glows.push([bottom.cx, y, (1.5 + k * 2) * TILE_SIZE, `rgba(255,210,110,${0.1 + k * 0.2})`]);
+    const share = (y - bottom.y0) / (bottom.ybot - bottom.y0);
+    hole(bottom.cx, y, (2 + share * 3) * TILE_SIZE, 0.5 + share * 0.4);
+    glows.push([bottom.cx, y, (1.5 + share * 2) * TILE_SIZE, `rgba(255,210,110,${0.1 + share * 0.2})`]);
   }
   hole(bottom.cx, bottom.y0 - TILE_SIZE, 4 * TILE_SIZE, 0.6);
   glows.push([bottom.cx, bottom.y0, 3 * TILE_SIZE, 'rgba(255,220,130,.25)']);
@@ -284,25 +289,42 @@ function bottomLight(hole, glows) {
 /* ------------------------------------------------ the end */
 TRACKS.ending = {
   bpm: 92,
-  step(t, b, M) {
-    const eighth = M.eighth;
-    const CH = [
+  step(time, beat, music) {
+    const eighth = music.eighth;
+    const chords = [
       [60, 64, 67, 72],
       [57, 60, 64, 69],
       [53, 57, 60, 65],
       [55, 59, 62, 67],
     ];
-    const ci = Math.floor(b / 8) % 4;
-    if (b % 8 === 0) {
-      M.pad(t, CH[ci], eighth * 8, 'triangle', 0.02, 1600);
-      M.bassN(t, CH[ci][0] - 12, eighth * 8, 0.05, true);
+    const chordIndex = Math.floor(beat / 8) % 4;
+    if (beat % 8 === 0) {
+      music.pad(time, chords[chordIndex], eighth * 8, 'triangle', 0.02, 1600);
+      music.bassN(time, chords[chordIndex][0] - 12, eighth * 8, 0.05, true);
     }
-    M.box(t, CH[ci][[0, 1, 2, 3, 2, 1, 2, 3][b % 8]] + 12);
-    if (b % 4 === 2) M.harp(t, CH[ci][3] + 12);
-    if (b % 16 === 0) M.harp(t, CH[ci][0] + 24);
+    music.box(time, chords[chordIndex][[0, 1, 2, 3, 2, 1, 2, 3][beat % 8]] + 12);
+    if (beat % 4 === 2) music.harp(time, chords[chordIndex][3] + 12);
+    if (beat % 16 === 0) music.harp(time, chords[chordIndex][0] + 24);
   },
   tension: false,
 };
+// The credits fade in from black and start rolling after this many milliseconds.
+const ENDING_ROLL_DELAY_MS = 3500;
+// Everyone met on the way down, in the order the credits name them.
+const ENDING_CAST = [
+  'coffee',
+  'fisher',
+  'harmonica',
+  'knitter',
+  'reader',
+  'stoic',
+  'hippie',
+  'soldier',
+  'traveler',
+  'alien',
+  'baker',
+];
+
 function startEnding() {
   if (ending || state !== 'play') return;
   ending = { t: 0 };
@@ -314,66 +336,63 @@ function startEnding() {
   const element = $('ending');
   element.hidden = false;
   element.classList.remove('roll');
+  // reading the width restarts the CSS fade, which would not run again otherwise
   void element.offsetWidth;
   element.classList.add('black');
+  playEndingMusic();
+  $('endRoll').innerHTML = endingCreditsHtml();
+  setTimeout(() => {
+    element.classList.add('roll');
+  }, ENDING_ROLL_DELAY_MS);
+  $('endBack').addEventListener('click', () => leaveEnding(element));
+}
+function playEndingMusic() {
   try {
     Music.play('ending');
   } catch (error) {
     // the ending must roll even without sound
     console.warn('Arkeol: could not start the ending music.', error);
   }
-  const C = (a, b) => `<p class="${b || ''}">${escapeHtml(a)}</p>`;
-  $('endRoll').innerHTML = [
-    C('ARKEOL', 'eTitle'),
-    C('Arkeol by JP Hakoluoto', 'eBy'),
+}
+function endingCreditsHtml() {
+  const line = (text, className) => `<p class="${className || ''}">${escapeHtml(text)}</p>`;
+  return [
+    line('ARKEOL', 'eTitle'),
+    line('Arkeol by JP Hakoluoto', 'eBy'),
     '<br>',
-    C(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
-    C(
+    line(inLanguage('You reached the bottom of the world.', 'Pääsit maailman pohjalle.')),
+    line(
       inLanguage(
         'It was warm down there. It smelled of summer and coffee.',
         'Siellä oli lämmintä. Tuoksui kesältä ja kahvilta.'
       )
     ),
     '<br>',
-    C(inLanguage('With', 'Mukana'), 'eHead'),
-    ...[
-      'coffee',
-      'fisher',
-      'harmonica',
-      'knitter',
-      'reader',
-      'stoic',
-      'hippie',
-      'soldier',
-      'traveler',
-      'alien',
-      'baker',
-    ].map(k => C(tr(NPC_TITLE[k]))),
-    C(inLanguage('The merchant', 'Kauppias')),
-    C(inLanguage('The junk dealer', 'Romukauppias')),
+    line(inLanguage('With', 'Mukana'), 'eHead'),
+    ...ENDING_CAST.map(type => line(tr(NPC_TITLE[type]))),
+    line(inLanguage('The merchant', 'Kauppias')),
+    line(inLanguage('The junk dealer', 'Romukauppias')),
     '<br>',
-    C(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
-    C(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
-    C(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
-    C(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
+    line(inLanguage('Expedition', 'Retkikunta'), 'eHead'),
+    line(inLanguage('Money: ', 'Rahaa: ') + formatMoney(player.money)),
+    line(inLanguage('Relics found: ', 'Reliikkejä: ') + relicsRun),
+    line(inLanguage('Layers: ', 'Kerroksia: ') + LAST_LAYER),
     '<br>',
-    C(inLanguage('and you.', 'ja sinä.'), 'eYou'),
+    line(inLanguage('and you.', 'ja sinä.'), 'eYou'),
     '<br>',
     '<br>',
     `<button type="button" class="btn" id="endBack">${escapeHtml(inLanguage('Back to the surface', 'Takaisin pinnalle'))}</button>`,
   ].join('');
-  setTimeout(() => {
-    element.classList.add('roll');
-  }, 3500);
-  $('endBack').addEventListener('click', () => {
-    element.hidden = true;
-    element.classList.remove('roll', 'black');
-    ending = null;
-    bottom = null;
-    if (typeof unlock === 'function') unlock('theend');
-    recordRun();
-    toMenu();
-  });
+}
+// "Back to the surface": the run is recorded and the game returns to the menu.
+function leaveEnding(element) {
+  element.hidden = true;
+  element.classList.remove('roll', 'black');
+  ending = null;
+  bottom = null;
+  unlock('theend');
+  recordRun();
+  toMenu();
 }
 if (typeof ACHIEVEMENTS !== 'undefined')
   ACHIEVEMENTS.push({

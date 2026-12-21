@@ -215,9 +215,9 @@ Enemies are registered in three tables defined in `foes2.js`, so the core loop d
 ```js
 function mkGhost(x, y){ return {type:'ghost', x, y, w:10, h:12, vx:0, vy:0, hp:2, hurt:0, dead:false, face:1, anim:0}; }
 
-EXTRA_UPD.ghost  = (f, dx, dy, dist, sees, fcx, fcy) => { /* move, attack */ return 0.3; }; // return = music tension
-EXTRA_DRAW.ghost = f => { /* draw with fillRect() / ctx */ };
-EXTRA_KILL.ghost = f => { addMoney(50, f.x, f.y); };
+EXTRA_UPD.ghost  = (foe, dx, dy, dist, sees, foeCenterX, foeCenterY) => { /* move, attack */ return 0.3; }; // return = music tension
+EXTRA_DRAW.ghost = foe => { /* draw with fillRect() / ctx */ };
+EXTRA_KILL.ghost = foe => { addMoney(50, foe.x, foe.y); };
 ```
 
 - `sees` is already line-of-sight checked. `dx`/`dy` point to the **last known** player position (seen, heard or felt), not the live one, and are 0 if the enemy has never noticed the player. Use `rdx`-style real distances only for proximity, never for tracking.

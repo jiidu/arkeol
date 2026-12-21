@@ -6,24 +6,24 @@
 /* =========================================================== language switch */
 function applyLang() {
   document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.innerHTML = t(el.dataset.i18n);
+  document.querySelectorAll('[data-i18n]').forEach(element => {
+    element.innerHTML = t(element.dataset.i18n);
   });
-  document.querySelectorAll('[data-wave]').forEach(el => {
-    const txt = el.textContent;
-    el.setAttribute('aria-label', txt);
-    el.innerHTML = '';
-    [...txt].forEach((c, i) => {
+  document.querySelectorAll('[data-wave]').forEach(waving => {
+    const text = waving.textContent;
+    waving.setAttribute('aria-label', text);
+    waving.innerHTML = '';
+    [...text].forEach((character, i) => {
       const element = document.createElement('span');
-      element.textContent = c === ' ' ? '\u00a0' : c;
+      element.textContent = character === ' ' ? '\u00a0' : character;
       element.style.setProperty('--i', i);
       element.setAttribute('aria-hidden', 'true');
-      el.append(element);
+      waving.append(element);
     });
   });
   document
     .querySelectorAll('[data-lang]')
-    .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+    .forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === LANG)));
   updateBest();
   hudCache = '';
   hbCache = '';
@@ -41,10 +41,10 @@ function setLang(language) {
   }
   applyLang();
 }
-document.querySelectorAll('[data-lang]').forEach(b =>
-  b.addEventListener('click', () => {
+document.querySelectorAll('[data-lang]').forEach(button =>
+  button.addEventListener('click', () => {
     ensureAudio();
-    setLang(b.dataset.lang);
+    setLang(button.dataset.lang);
   })
 );
 
@@ -63,7 +63,7 @@ function step() {
     updateHorror();
     if (frame % 30 === 0) checkAch();
   } else if (state === 'dead') {
-    player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
+    applyGravity(player, GRAVITY, MAX_FALL_SPEED);
     move(player);
     if (player.hitY) player.vy = 0;
     player.vx *= 0.9;
@@ -72,7 +72,7 @@ function step() {
     updateWorld();
   }
   Music.tension += ((state === 'play' ? Music.target : 0) - Music.tension) * 0.01;
-  for (const k in hit) hit[k] = false;
+  for (const action in hit) hit[action] = false;
 }
 let lastFrameTime = performance.now(),
   stepAccumulator = 0;
@@ -152,12 +152,12 @@ function updateBest() {
     return;
   }
   element.hidden = false;
-  const it = (v, l) =>
-    `<span class="rc"><b${v.length > 7 ? ' class="long"' : ''}>${escapeHtml(v)}</b><small>${escapeHtml(t(l))}</small></span>`;
+  const record = (value, labelKey) =>
+    `<span class="rc"><b${value.length > 7 ? ' class="long"' : ''}>${escapeHtml(value)}</b><small>${escapeHtml(t(labelKey))}</small></span>`;
   element.innerHTML =
-    it(store.best > 0 ? formatMoney(store.best) : '—', 'recBest') +
-    it(store.bestDepth ? store.bestDepth + ' m' : '—', 'recDepth') +
-    it(String(store.runs), 'recRuns');
+    record(store.best > 0 ? formatMoney(store.best) : '—', 'recBest') +
+    record(store.bestDepth ? store.bestDepth + ' m' : '—', 'recDepth') +
+    record(String(store.runs), 'recRuns');
 }
 $('startBtn').addEventListener('click', newGame);
 $('againBtn').addEventListener('click', newGame);
@@ -231,14 +231,14 @@ function start(data) {
     buildLevel();
     renderHotbar();
   }
-  requestAnimationFrame(tt => {
-    lastFrameTime = tt;
-    loop(tt);
+  requestAnimationFrame(time => {
+    lastFrameTime = time;
+    loop(time);
   });
 }
 window.claude?.hot?.snapshot?.(() => {
-  const p = player ? Object.assign({}, player, { climb: null, line: null }) : null;
-  return { level, alive: state === 'play' || state === 'pause', P: p, gems: gemsTotal };
+  const snapshotPlayer = player ? Object.assign({}, player, { climb: null, line: null }) : null;
+  return { level, alive: state === 'play' || state === 'pause', P: snapshotPlayer, gems: gemsTotal };
 });
 const hot = window.claude?.hot;
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

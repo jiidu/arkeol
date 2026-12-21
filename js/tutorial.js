@@ -23,7 +23,7 @@ function setTutOn(enabled) {
 Object.assign(STR.en, { tutOpt: 'Tutorial at the start of a run', tutKick: 'Field notes', tutSkip: 'Skip' });
 Object.assign(STR.fi, { tutOpt: 'Opastus pelin alussa', tutKick: 'Kenttämuistiinpanot', tutSkip: 'Ohita' });
 
-const keyLabel = s => `<kbd>${s}</kbd>`;
+const keyLabel = key => `<kbd>${key}</kbd>`;
 /* every step: text for keyboard and for touch, and a test that says when it is done */
 const TUTORIAL_STEPS = [
   {
@@ -36,10 +36,10 @@ const TUTORIAL_STEPS = [
       isCoarsePointer
         ? 'Kävele ◀ ▶ -napeilla.'
         : `Kävele ${keyLabel('A')} ${keyLabel('D')} tai ${keyLabel('←')} ${keyLabel('→')}.`,
-    init: s => {
-      s.x0 = player.x;
+    init: progress => {
+      progress.x0 = player.x;
     },
-    done: s => Math.abs(player.x - s.x0) > 2.5 * TILE_SIZE,
+    done: progress => Math.abs(player.x - progress.x0) > 2.5 * TILE_SIZE,
   },
   {
     id: 'jump',
@@ -47,7 +47,7 @@ const TUTORIAL_STEPS = [
       isCoarsePointer ? 'Tap Jump to hop over things.' : `${keyLabel('Space')} jumps. Hop over something.`,
     fi: () =>
       isCoarsePointer ? 'Hyppää Hyppy-napilla.' : `${keyLabel('Välilyönti')} hyppää. Hyppää jonkin yli.`,
-    done: s => !player.onGround && player.vy < -2,
+    done: progress => !player.onGround && player.vy < -2,
   },
   {
     id: 'shaft',
@@ -71,19 +71,19 @@ const TUTORIAL_STEPS = [
       isCoarsePointer
         ? 'Hakku-nappi heilauttaa hakkua.'
         : `Heilauta hakkua ${keyLabel('hiiren vasemmalla')} tai ${keyLabel('X')}. Se kaivaa kohti osoitinta.`,
-    init: s => {
-      s.b0 = store.stats.blocks || 0;
+    init: progress => {
+      progress.b0 = store.stats.blocks || 0;
     },
-    done: s => (store.stats.blocks || 0) > s.b0,
+    done: progress => (store.stats.blocks || 0) > progress.b0,
   },
   {
     id: 'loot',
     en: () => 'Gold, gems and old things are worth money. Walk over them to pick them up.',
     fi: () => 'Kulta, jalokivet ja vanhat esineet ovat rahan arvoisia. Kävele niiden yli poimiaksesi ne.',
-    init: s => {
-      s.m0 = player.money;
+    init: progress => {
+      progress.m0 = player.money;
     },
-    done: s => player.money > s.m0,
+    done: progress => player.money > progress.m0,
     wait: 900,
   },
   {
@@ -167,20 +167,20 @@ function nextTutStep() {
     endTutorial();
     return;
   }
-  const st = TUTORIAL_STEPS[tutorialState.i];
+  const step = TUTORIAL_STEPS[tutorialState.i];
   tutorialState.s = {};
   tutorialState.t = 0;
   tutorialState.doneAt = 0;
-  if (st.init) st.init(tutorialState.s);
-  const el = tutEl();
-  el.classList.remove('done');
+  if (step.init) step.init(tutorialState.s);
+  const box = tutEl();
+  box.classList.remove('done');
   $('tutKick').textContent = `${t('tutKick')} · ${tutorialState.i + 1}/${TUTORIAL_STEPS.length}`;
   $('tutSkip').textContent = t('tutSkip');
-  $('tutText').innerHTML = (LANG === 'fi' ? st.fi : st.en)();
+  $('tutText').innerHTML = (LANG === 'fi' ? step.fi : step.en)();
   $('tutBar').style.width = (tutorialState.i / TUTORIAL_STEPS.length) * 100 + '%';
-  el.classList.remove('on');
-  void el.offsetWidth;
-  el.classList.add('on');
+  box.classList.remove('on');
+  void box.offsetWidth;
+  box.classList.add('on');
 }
 function endTutorial() {
   tutorialState = null;
@@ -197,11 +197,11 @@ function updateTutorial() {
   }
   const element = $('tut');
   if (element) element.classList.toggle('hide', state !== 'play' && state !== 'craft');
-  const st = TUTORIAL_STEPS[tutorialState.i];
-  if (!st) return;
+  const step = TUTORIAL_STEPS[tutorialState.i];
+  if (!step) return;
   tutorialState.t++;
   if (!tutorialState.doneAt) {
-    if (st.done(tutorialState.s) || (st.wait && tutorialState.t > st.wait)) {
+    if (step.done(tutorialState.s) || (step.wait && tutorialState.t > step.wait)) {
       tutorialState.doneAt = frame;
       element.classList.add('done');
       $('tutBar').style.width = ((tutorialState.i + 1) / TUTORIAL_STEPS.length) * 100 + '%';
@@ -225,10 +225,10 @@ function syncTutOpt() {
 })();
 let tutCrafted = false;
 {
-  const _oc = openCraft;
+  const originalOpenCraft = openCraft;
   openCraft = function () {
     tutCrafted = true;
-    return _oc.apply(this, arguments);
+    return originalOpenCraft.apply(this, arguments);
   };
 }
 TUTORIAL_STEPS.find(tutorialStep => tutorialStep.id === 'craft').init = () => {

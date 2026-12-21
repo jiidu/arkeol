@@ -45,19 +45,30 @@ Done:
 - Long functions split into named steps: `spawnSecrets()`, `buildDomain()`,
   `collectLightSources()`, `spawnExtraFoes()`, `placeDwellers()`, `updateSurface()`, the steam
   vents, the worm, bat, wisp and dragon updates, `updateTentacles()`, `updateFireballs()`,
-  `fireWeapon()`, and `makePuzzle()` and `collect()` (now tables by kind).
+  `fireWeapon()`, `clickInteract()`, `startEnding()`, `spawnDeep()`, `spawnCorruption()`, the
+  void tunnel and horror moment, `placeShop()`, `addExtraLife()`, the debug hall, `pollPad()`,
+  `hud()`, `renderHotbar()`, `renderCraft()`, and `makePuzzle()`, `collect()` and the archive
+  tabs (now tables by kind). The game logic has no long functions left.
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
+- Local variables and parameters in every file say what they hold. Short names are left only
+  where they are the usual ones: `x`/`y` and tile `tx`/`ty`, `dx`/`dy`, `vx`/`vy`, widths and
+  heights `w`/`h`, loop counters `i`/`j`/`k` and events `e`. The text templates in `i18n.js`
+  name their parameters, and abbreviations such as `fcx`/`pcx` are spelled out
+  (`foeCenterX`, `playerCenterX`).
 
 Still to do, file by file:
 
-- Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
-  1100 are left, most of them in drawing code.
-- Replace magic numbers with named constants that explain the value.
-- Split the remaining long functions: game logic such as `clickInteract()`, `startEnding()` and
-  `spawnDeep()`, the UI builders (`renderCraft()`, `hud()`,
-  `renderHotbar()`), and long lists of drawing cases (`buildIcons()`, `drawPhoto()`,
-  `drawDeepDeco()`, the decoration groups in `render.js`).
+- Replace magic numbers with named constants that explain the value. Done so far: the creatures
+  in `game.js`, `foes2.js`, `bugs.js`, `beasts.js` and `deep.js`, player movement, tools,
+  weapons, bombs, stones and hazards. Shared helpers came out of it: `applyGravity()`,
+  `stompEnemy()`, `bounceOffEnemy()`, `isHuntingPlayer()`, `patrolBackAndForth()`,
+  `hasLostPlayer()` and `healPlayer()` with `MAX_HEARTS`. Particle effects, colours and drawing
+  coordinates stay as literal data. Still left: the rest of `game.js` (crates, pots, fishing,
+  people) and the other files.
+- Split the remaining long functions, all of them drawing code: long lists of drawing cases
+  (`drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`, `drawRelic()`) and
+  single drawings such as `drawNpc()`, `drawDragon()` and `drawSky()`.
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
 variables with the same name are left alone, check that each file's global declarations and uses
