@@ -252,50 +252,63 @@ function drawReijoPortrait(canvas) {
 function nearJunk(cx, cy) {
   return (
     junk &&
-    Math.abs(junk.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
-    Math.abs(junk.merchant.y + 9 - cy) < 2 * TILE_SIZE
+    Math.abs(junk.merchant.x + 7 - cx) < MERCHANT_REACH_X &&
+    Math.abs(junk.merchant.y + 9 - cy) < MERCHANT_REACH_Y
   );
 }
 
 /* ------------------------------------------------ scrap weapons wear out and get tossed */
-function wearWeapon(w) {
-  if (!player.wdur || player.wdur[w] === undefined) return;
-  player.wdur[w]--;
-  if (player.wdur[w] <= 2 && player.wdur[w] > 0)
+// A worn junk weapon creaks during its last few uses, then falls apart and is tossed away.
+const WEAPON_CREAK_USES = 2;
+const BROKEN_WEAPON_TOSS_SPEED = 2.2;
+const BROKEN_WEAPON_TOSS_UP_SPEED = 3.2;
+const BROKEN_WEAPON_SPIN = 0.3;
+const BROKEN_WEAPON_LIFE = 120;
+const BROKEN_WEAPON_SECOND_KNOCK_MS = 200;
+function wearWeapon(weapon) {
+  if (!player.wdur || player.wdur[weapon] === undefined) return;
+  player.wdur[weapon]--;
+  if (player.wdur[weapon] <= WEAPON_CREAK_USES && player.wdur[weapon] > 0)
     floatText(player.x + 5, player.y - 8, t('creaks'), '#c7d3d9');
-  if (player.wdur[w] <= 0) {
-    const position = player.weapons.indexOf(w);
-    player.weapons = player.weapons.filter(x => x !== w);
+  if (player.wdur[weapon] <= 0) {
+    const position = player.weapons.indexOf(weapon);
+    player.weapons = player.weapons.filter(other => other !== weapon);
     player.wi = Math.max(0, Math.min(position, player.weapons.length - 1));
     if (!player.weapons.length && player.slot === 1) player.slot = 5;
     tossed.push({
       x: player.x + 5,
       y: player.y + 4,
-      vx: -player.face * 2.2,
-      vy: -3.2,
+      vx: -player.face * BROKEN_WEAPON_TOSS_SPEED,
+      vy: -BROKEN_WEAPON_TOSS_UP_SPEED,
       rot: 0,
-      vr: -player.face * 0.3,
-      life: 120,
-      k: w,
+      vr: -player.face * BROKEN_WEAPON_SPIN,
+      life: BROKEN_WEAPON_LIFE,
+      k: weapon,
     });
     sfx.knock();
-    setTimeout(() => sfx.knock(), 200);
-    floatText(player.x + 5, player.y - 12, t('fellApart', tr(WEAPONS[w].n)), '#ffb0a0');
+    setTimeout(() => sfx.knock(), BROKEN_WEAPON_SECOND_KNOCK_MS);
+    floatText(player.x + 5, player.y - 12, t('fellApart', tr(WEAPONS[weapon].n)), '#ffb0a0');
     renderHotbar();
     showSlotName();
   }
 }
+// A tossed broken weapon falls, and bounces off the floor losing speed and spin.
+const TOSSED_GRAVITY = 0.25;
+const TOSSED_MAX_FALL_SPEED = 6;
+const TOSSED_BOUNCE = 0.35;
+const TOSSED_FRICTION = 0.6;
+const TOSSED_SPIN_LOSS = 0.5;
 function updateTossed() {
   for (const thrown of tossed) {
-    applyGravity(thrown, 0.25, 6);
+    applyGravity(thrown, TOSSED_GRAVITY, TOSSED_MAX_FALL_SPEED);
     thrown.x += thrown.vx;
     thrown.y += thrown.vy;
     thrown.rot += thrown.vr;
     thrown.life--;
     if (isSolid(Math.floor(thrown.x / TILE_SIZE), Math.floor((thrown.y + 2) / TILE_SIZE))) {
-      thrown.vy *= -0.35;
-      thrown.vx *= 0.6;
-      thrown.vr *= 0.5;
+      thrown.vy *= -TOSSED_BOUNCE;
+      thrown.vx *= TOSSED_FRICTION;
+      thrown.vr *= TOSSED_SPIN_LOSS;
       thrown.y -= 2;
     }
   }

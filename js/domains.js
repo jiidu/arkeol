@@ -204,8 +204,10 @@ function domainArrive() {
   Music.play('camp');
 }
 /* the weather and the season keep turning in the fisher's domain */
+// The fisher's lake rolls a new sky every so often.
+const FISHER_SKY_CHANGE_STEPS = 2400;
 function updateDomain() {
-  if (domain && domain.kind === 'fisher' && frame - domain.lastWx > 2400) {
+  if (domain && domain.kind === 'fisher' && frame - domain.lastWx > FISHER_SKY_CHANGE_STEPS) {
     domain.lastWx = frame;
     rollSky();
   }
