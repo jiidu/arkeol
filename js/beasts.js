@@ -88,7 +88,7 @@ const mkMammoth = (x, y) =>
     anim: Math.random() * 99,
   });
 
-function placeOnFloor(gen, w, h, far, count, mk) {
+function placeOnFloor(gen, w, h, far, count, makeFoe) {
   placeAtRandomTiles(
     gen,
     {
@@ -99,47 +99,48 @@ function placeOnFloor(gen, w, h, far, count, mk) {
     },
     (x, y) => {
       if (!gen.farFromStart(x, y, far)) return false;
-      let ok = true;
-      const tw = Math.ceil(w / TILE_SIZE),
-        th = Math.ceil(h / TILE_SIZE);
-      for (let yy = y - th + 1; yy <= y && ok; yy++)
-        for (let xx = x; xx < x + tw && ok; xx++)
-          if (grid[tileIndex(xx, yy)] !== AIR || isWater(xx, yy)) ok = false;
-      for (let xx = x; xx < x + tw && ok; xx++) if (!isSolid(xx, y + 1)) ok = false;
-      if (!ok) return false;
-      foes.push(mk(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
+      let fits = true;
+      const widthTiles = Math.ceil(w / TILE_SIZE),
+        heightTiles = Math.ceil(h / TILE_SIZE);
+      for (let row = y - heightTiles + 1; row <= y && fits; row++)
+        for (let column = x; column < x + widthTiles && fits; column++)
+          if (grid[tileIndex(column, row)] !== AIR || isWater(column, row)) fits = false;
+      for (let column = x; column < x + widthTiles && fits; column++)
+        if (!isSolid(column, y + 1)) fits = false;
+      if (!fits) return false;
+      foes.push(makeFoe(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - h - 0.001));
       return true;
     }
   );
 }
 function spawnEraFoes(layer, gen) {
   if (inVoid || !era) return;
-  const r = gen.random;
+  const random = gen.random;
   if (era === 'dino') {
     placeOnFloor(gen, 12, 10, 9, 3 + Math.min(3, layer >> 2), mkRaptor);
-    placeOnFloor(gen, 28, 26, 14, layer >= 6 || r() < 0.6 ? 1 : 0, mkRex);
+    placeOnFloor(gen, 28, 26, 14, layer >= 6 || random() < 0.6 ? 1 : 0, mkRex);
   } else if (era === 'medieval') {
     placeOnFloor(gen, 10, 18, 9, 2 + (layer >= 6 ? 1 : 0), mkKnight);
     placeOnFloor(gen, 32, 24, 12, 1, mkMammoth);
-    if (!foes.some(foe => foe.type === 'dragon') && (layer >= 5 || r() < 0.5))
+    if (!foes.some(foe => foe.type === 'dragon') && (layer >= 5 || random() < 0.5))
       placeOnFloor(gen, 34, 20, 16, 1, mkDragon);
   }
 }
 
 /* ------------------------------------------------ behaviour */
-const applyGravity = (foe, g = 0.32) => {
-  foe.vy = Math.min(foe.vy + g, 7);
+const applyGravity = (foe, gravity = 0.32) => {
+  foe.vy = Math.min(foe.vy + gravity, 7);
 };
 const edgeAhead = foe => {
-  const ax = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
-    ay = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
-  return !isSolid(ax, ay);
+  const aheadX = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
+    aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
+  return !isSolid(aheadX, aheadY);
 };
-function stompable(foe, P0, fcx, h, dmg) {
-  if (P0.vy > 1 && P0.y + P0.h - foe.y < h && !P0.climb) {
-    damageFoe(foe, dmg, P0.x + P0.w / 2, 'stomp');
-    P0.vy = -4.6;
-    P0.peak = P0.y;
+function stompable(foe, stomper, fcx, h, dmg) {
+  if (stomper.vy > 1 && stomper.y + stomper.h - foe.y < h && !stomper.climb) {
+    damageFoe(foe, dmg, stomper.x + stomper.w / 2, 'stomp');
+    stomper.vy = -4.6;
+    stomper.peak = stomper.y;
     return true;
   }
   return false;
@@ -328,48 +329,48 @@ function updateMammoth(foe, dx, dy, dist, sees, fcx) {
 function drawRaptor(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    B = hc ? '#fff' : '#5a7a3a',
-    D = hc ? '#ddd' : '#3a5226',
-    L = '#9ab868',
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    bodyColor = hurtFlash ? '#fff' : '#5a7a3a',
+    darkColor = hurtFlash ? '#ddd' : '#3a5226',
+    lightColor = '#9ab868',
     run = Math.abs(foe.vx) > 0.5 ? (foe.t >> 2) % 2 : 0;
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
-  fillRect(-10, -8, 6, 2, B);
-  fillRect(-13, -9, 4, 2, B);
-  fillRect(-15, -10, 3, 1, D); // tail
-  fillRect(-5, -9, 9, 5, B);
-  fillRect(-4, -5, 7, 1, L);
-  for (let k = 0; k < 3; k++) fillRect(-4 + k * 3, -9, 1, 1, D); // body with stripes
-  fillRect(3, -12, 3, 4, B);
-  fillRect(4, -14, 6, 3, B);
-  fillRect(9, -13, 2, 1, B);
-  fillRect(5, -11, 5, 1, D);
+  fillRect(-10, -8, 6, 2, bodyColor);
+  fillRect(-13, -9, 4, 2, bodyColor);
+  fillRect(-15, -10, 3, 1, darkColor); // tail
+  fillRect(-5, -9, 9, 5, bodyColor);
+  fillRect(-4, -5, 7, 1, lightColor);
+  for (let k = 0; k < 3; k++) fillRect(-4 + k * 3, -9, 1, 1, darkColor); // body with stripes
+  fillRect(3, -12, 3, 4, bodyColor);
+  fillRect(4, -14, 6, 3, bodyColor);
+  fillRect(9, -13, 2, 1, bodyColor);
+  fillRect(5, -11, 5, 1, darkColor);
   fillRect(7, -13, 1, 1, '#ff3a1a');
   fillRect(9, -11, 1, 1, '#efe8dc'); // neck, head, eye, teeth
-  fillRect(3, -6, 2, 1, D);
+  fillRect(3, -6, 2, 1, darkColor);
   fillRect(4, -5, 1, 1, '#efe8dc'); // little arm and claw
-  fillRect(-3 + run, -4, 2, 4, D);
-  fillRect(1 - run, -4, 2, 4, D);
-  fillRect(-3 + run, 0, 3, 1, D);
-  fillRect(1 - run, 0, 3, 1, D);
+  fillRect(-3 + run, -4, 2, 4, darkColor);
+  fillRect(1 - run, -4, 2, 4, darkColor);
+  fillRect(-3 + run, 0, 3, 1, darkColor);
+  fillRect(1 - run, 0, 3, 1, darkColor);
   ctx.restore();
 }
 function drawRex(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    B = hc ? '#fff' : '#6a5a3a',
-    D = hc ? '#ddd' : '#4a3e26',
-    L = hc ? '#fff' : '#a89468',
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    bodyColor = hurtFlash ? '#fff' : '#6a5a3a',
+    darkColor = hurtFlash ? '#ddd' : '#4a3e26',
+    lightColor = hurtFlash ? '#fff' : '#a89468',
     step = Math.abs(foe.vx) > 0.3 ? (foe.t >> 3) % 2 : 0,
     open = foe.st === 'bite' ? Math.min(1, foe.t / 20) * (foe.t < 28 ? 1 : 0) : foe.st === 'roar' ? 1 : 0;
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
   // tail
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.beginPath();
   ctx.moveTo(-8, -20);
   ctx.lineTo(-26, -14 + Math.sin(frame * 0.05) * 1.5);
@@ -379,28 +380,28 @@ function drawRex(foe) {
   ctx.beginPath();
   ctx.ellipse(-2, -16, 12, 8, -0.15, 0, 7);
   ctx.fill();
-  ctx.fillStyle = L;
+  ctx.fillStyle = lightColor;
   ctx.beginPath();
   ctx.ellipse(0, -12, 8, 3, -0.1, 0, 7);
   ctx.fill();
-  for (let k = 0; k < 4; k++) fillRect(-10 + k * 5, -23 + k, 2, 2, D);
+  for (let k = 0; k < 4; k++) fillRect(-10 + k * 5, -23 + k, 2, 2, darkColor);
   // legs
-  fillRect(-6 + step * 2, -10, 5, 10, D);
-  fillRect(-7 + step * 2, -1, 7, 1, D);
-  fillRect(1 - step * 2, -10, 5, 10, B);
-  fillRect(0 - step * 2, -1, 7, 1, B);
+  fillRect(-6 + step * 2, -10, 5, 10, darkColor);
+  fillRect(-7 + step * 2, -1, 7, 1, darkColor);
+  fillRect(1 - step * 2, -10, 5, 10, bodyColor);
+  fillRect(0 - step * 2, -1, 7, 1, bodyColor);
   // tiny arms
-  fillRect(8, -14, 3, 1, D);
-  fillRect(10, -13, 1, 2, D);
+  fillRect(8, -14, 3, 1, darkColor);
+  fillRect(10, -13, 1, 2, darkColor);
   // head with jaw
-  fillRect(6, -27, 13, 7, B);
-  fillRect(16, -25, 4, 3, B);
+  fillRect(6, -27, 13, 7, bodyColor);
+  fillRect(16, -25, 4, 3, bodyColor);
   fillRect(10, -26, 2, 2, '#1a1410');
   fillRect(11, -26, 1, 1, '#ff5a1a');
   ctx.save();
   ctx.translate(8, -20);
   ctx.rotate(open * 0.5);
-  fillRect(0, 0, 12, 3, D);
+  fillRect(0, 0, 12, 3, darkColor);
   for (let k = 0; k < 5; k++) fillRect(2 + k * 2, -1, 1, 1, '#efe8dc');
   ctx.restore();
   for (let k = 0; k < 5; k++) fillRect(8 + k * 2, -20, 1, 1, '#efe8dc');
@@ -409,29 +410,29 @@ function drawRex(foe) {
 function drawKnight(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    A = hc ? '#fff' : '#9aa3ad',
-    D = hc ? '#ddd' : '#5e6670',
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    armorColor = hurtFlash ? '#fff' : '#9aa3ad',
+    darkColor = hurtFlash ? '#ddd' : '#5e6670',
     walk = Math.abs(foe.vx) > 0.2 ? (foe.t >> 3) % 2 : 0;
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
-  fillRect(-3 + walk, -6, 3, 6, D);
-  fillRect(1 - walk, -6, 3, 6, D);
-  fillRect(-4, -14, 8, 8, A);
+  fillRect(-3 + walk, -6, 3, 6, darkColor);
+  fillRect(1 - walk, -6, 3, 6, darkColor);
+  fillRect(-4, -14, 8, 8, armorColor);
   fillRect(-4, -14, 8, 1, '#c8d0d8');
   fillRect(-1, -13, 2, 6, '#a02a2a'); // tabard stripe
-  fillRect(-3, -19, 7, 5, A);
+  fillRect(-3, -19, 7, 5, armorColor);
   fillRect(-1, -17, 5, 1, '#1a1410');
   fillRect(0, -21, 2, 2, '#c03030');
   fillRect(1, -22, 3, 1, '#c03030'); // helmet, visor, plume
   fillRect(-7, -14, 4, 7, '#7a4a24');
   fillRect(-6, -13, 2, 5, '#c8a030'); // shield
   // sword: raised during the wind-up, swept down on the strike
-  const sw = foe.st === 'swing' ? (foe.t < 20 ? -1.6 : foe.t < 26 ? 0.6 : 0.2) : -0.3;
+  const swordAngle = foe.st === 'swing' ? (foe.t < 20 ? -1.6 : foe.t < 26 ? 0.6 : 0.2) : -0.3;
   ctx.save();
   ctx.translate(4, -11);
-  ctx.rotate(sw);
+  ctx.rotate(swordAngle);
   fillRect(0, -1, 2, 2, '#5a3a20');
   fillRect(2, -1, 1, 3, '#c8a030');
   fillRect(3, 0, 10, 1, '#e8eef4');
@@ -442,38 +443,38 @@ function drawKnight(foe) {
 function drawMammoth(foe) {
   const x = Math.round(foe.x + foe.w / 2),
     y = Math.round(foe.y + foe.h),
-    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    B = hc ? '#fff' : '#6a4a2e',
-    D = hc ? '#ddd' : '#4a321e',
+    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    bodyColor = hurtFlash ? '#fff' : '#6a4a2e',
+    darkColor = hurtFlash ? '#ddd' : '#4a321e',
     step = Math.abs(foe.vx) > 0.3 ? (foe.t >> 3) % 2 : 0,
-    sw = Math.sin(frame * 0.06 + foe.anim) * (foe.st === 'charge' ? 0.1 : 0.35);
+    trunkSway = Math.sin(frame * 0.06 + foe.anim) * (foe.st === 'charge' ? 0.1 : 0.35);
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.beginPath();
   ctx.ellipse(-2, -14, 15, 10, 0, 0, 7);
   ctx.fill();
   ctx.beginPath();
   ctx.ellipse(-8, -20, 8, 5, 0, 0, 7);
   ctx.fill(); // body and hump
-  for (let k = 0; k < 12; k++) fillRect(-15 + k * 2.5, -6 - (k % 3), 1, 4, D); // shaggy fur
-  fillRect(-12 + step, -6, 5, 6, D);
-  fillRect(-4 - step, -6, 5, 6, D);
-  fillRect(4 + step, -6, 5, 6, D);
+  for (let k = 0; k < 12; k++) fillRect(-15 + k * 2.5, -6 - (k % 3), 1, 4, darkColor); // shaggy fur
+  fillRect(-12 + step, -6, 5, 6, darkColor);
+  fillRect(-4 - step, -6, 5, 6, darkColor);
+  fillRect(4 + step, -6, 5, 6, darkColor);
   fillRect(-12 + step, -1, 5, 1, '#2a1e14');
   fillRect(4 + step, -1, 5, 1, '#2a1e14');
   ctx.beginPath();
-  ctx.fillStyle = B;
+  ctx.fillStyle = bodyColor;
   ctx.ellipse(11, -16, 6, 6, 0, 0, 7);
   ctx.fill();
   fillRect(13, -18, 1, 1, '#1a1410');
-  fillRect(7, -19, 4, 6, D); // head, eye, ear
+  fillRect(7, -19, 4, 6, darkColor); // head, eye, ear
   ctx.save();
   ctx.translate(15, -13);
-  ctx.rotate(sw);
-  fillRect(-1, 0, 3, 9, B);
-  fillRect(-1, 8, 3, 1, D);
+  ctx.rotate(trunkSway);
+  fillRect(-1, 0, 3, 9, bodyColor);
+  fillRect(-1, 8, 3, 1, darkColor);
   ctx.restore(); // trunk
   ctx.strokeStyle = '#efe8d8';
   ctx.lineWidth = 2;
@@ -492,23 +493,23 @@ function drawEraDeco(deco) {
     y = deco.ty * TILE_SIZE;
   if (deco.k === 'dinoegg') {
     for (let i = 0; i < 3; i++) {
-      const ex = x + 2 + i * 4,
-        ey = y + 9 + (i % 2);
+      const eggX = x + 2 + i * 4,
+        eggY = y + 9 + (i % 2);
       ctx.fillStyle = i === 1 ? '#d8d0a8' : '#c8c098';
       ctx.beginPath();
-      ctx.ellipse(ex + 1.5, ey + 3, 2.2, 3, 0, 0, 7);
+      ctx.ellipse(eggX + 1.5, eggY + 3, 2.2, 3, 0, 0, 7);
       ctx.fill();
-      fillRect(ex, ey + 2, 1, 1, '#8a8a6a');
+      fillRect(eggX, eggY + 2, 1, 1, '#8a8a6a');
     }
     fillRect(x, y + 14, 16, 2, '#6a5a3a');
     return true;
   }
   if (deco.k === 'fossil') {
-    const ox = deco.sx < 0 ? x + 1 : x + 5;
+    const wallX = deco.sx < 0 ? x + 1 : x + 5;
     ctx.globalAlpha = 0.75;
-    fillRect(ox, y + 8, 10, 1, '#d8d0c0');
-    for (let k = 0; k < 4; k++) fillRect(ox + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
-    fillRect(ox + 9, y + 6, 3, 3, '#d8d0c0');
+    fillRect(wallX, y + 8, 10, 1, '#d8d0c0');
+    for (let k = 0; k < 4; k++) fillRect(wallX + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
+    fillRect(wallX + 9, y + 6, 3, 3, '#d8d0c0');
     ctx.globalAlpha = 1;
     return true;
   }
@@ -532,29 +533,29 @@ Object.assign(EXTRA_UPD, {
 });
 Object.assign(EXTRA_DRAW, { raptor: drawRaptor, rex: drawRex, knight: drawKnight, mammoth: drawMammoth });
 Object.assign(EXTRA_KILL, {
-  raptor: f => {
+  raptor: foe => {
     sfx.squish();
-    particle(f.x + 6, f.y + 5, ['#5a7a3a', '#9ab868', '#a02b24'], 12, 1.8, 30, 0.2, 1);
-    addMoney(40, f.x + 6, f.y - 6, '#c8e8a0');
+    particle(foe.x + 6, foe.y + 5, ['#5a7a3a', '#9ab868', '#a02b24'], 12, 1.8, 30, 0.2, 1);
+    addMoney(40, foe.x + 6, foe.y - 6, '#c8e8a0');
   },
-  rex: f => {
+  rex: foe => {
     sfx.rexRoar();
     shake = Math.max(shake, 10);
-    particle(f.x + 14, f.y + 12, ['#6a5a3a', '#a89468', '#a02b24'], 40, 2.6, 50, 0.2, 2);
-    addMoney(600, f.x + 14, f.y - 8, '#ffd27a');
-    dropMat('bone', f.x + 14, f.y + 10, 3);
+    particle(foe.x + 14, foe.y + 12, ['#6a5a3a', '#a89468', '#a02b24'], 40, 2.6, 50, 0.2, 2);
+    addMoney(600, foe.x + 14, foe.y - 8, '#ffd27a');
+    dropMat('bone', foe.x + 14, foe.y + 10, 3);
   },
-  knight: f => {
+  knight: foe => {
     sfx.clang();
-    particle(f.x + 5, f.y + 9, ['#9aa3ad', '#c8d0d8', '#a02a2a'], 16, 2, 34, 0.2, 1);
-    addMoney(120, f.x + 5, f.y - 6, '#e8eef4');
-    dropMat('scrap', f.x + 5, f.y + 8, 2);
+    particle(foe.x + 5, foe.y + 9, ['#9aa3ad', '#c8d0d8', '#a02a2a'], 16, 2, 34, 0.2, 1);
+    addMoney(120, foe.x + 5, foe.y - 6, '#e8eef4');
+    dropMat('scrap', foe.x + 5, foe.y + 8, 2);
   },
-  mammoth: f => {
+  mammoth: foe => {
     sfx.trumpet();
     shake = Math.max(shake, 6);
-    particle(f.x + 16, f.y + 12, ['#6a4a2e', '#4a321e', '#efe8d8'], 30, 2.2, 44, 0.2, 2);
-    addMoney(300, f.x + 16, f.y - 8, '#ffd27a');
-    dropMat('bone', f.x + 16, f.y + 10, 2);
+    particle(foe.x + 16, foe.y + 12, ['#6a4a2e', '#4a321e', '#efe8d8'], 30, 2.2, 44, 0.2, 2);
+    addMoney(300, foe.x + 16, foe.y - 8, '#ffd27a');
+    dropMat('bone', foe.x + 16, foe.y + 10, 2);
   },
 });
