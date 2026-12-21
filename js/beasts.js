@@ -89,12 +89,12 @@ const mkMammoth = (x, y) =>
   });
 
 function placeOnFloor(gen, w, h, far, count, mk) {
-  const { ri, airFloor } = gen;
+  const { randomInt, isAirOverFloor } = gen;
   let c = 0;
   for (let attempt = 0; attempt < 2500 && c < count; attempt++) {
-    const x = ri(3, MAP_WIDTH - 5),
-      y = ri(gen.sy + 3, MAP_HEIGHT - 3);
-    if (!gen.far(x, y, far)) continue;
+    const x = randomInt(3, MAP_WIDTH - 5),
+      y = randomInt(gen.shaftBottom + 3, MAP_HEIGHT - 3);
+    if (!gen.farFromStart(x, y, far)) continue;
     let ok = true;
     const tw = Math.ceil(w / TILE_SIZE),
       th = Math.ceil(h / TILE_SIZE);
@@ -109,7 +109,7 @@ function placeOnFloor(gen, w, h, far, count, mk) {
 }
 function spawnEraFoes(layer, gen) {
   if (inVoid || !era) return;
-  const r = gen.r;
+  const r = gen.random;
   if (era === 'dino') {
     placeOnFloor(gen, 12, 10, 9, 3 + Math.min(3, layer >> 2), mkRaptor);
     placeOnFloor(gen, 28, 26, 14, layer >= 6 || r() < 0.6 ? 1 : 0, mkRex);

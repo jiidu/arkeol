@@ -108,13 +108,13 @@ function mkWisp(x, y) {
 }
 
 function spawnExtraFoes(layer, gen) {
-  const { ri, r, airFloor, far, sy } = gen;
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   // bats roost in little groups under ceilings
   const nG = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
   let g = 0;
   for (let attempt = 0; attempt < 2000 && g < nG; attempt++) {
-    const x = ri(3, MAP_WIDTH - 4),
-      y = ri(sy + 2, MAP_HEIGHT - 5);
+    const x = randomInt(3, MAP_WIDTH - 4),
+      y = randomInt(shaftBottom + 2, MAP_HEIGHT - 5);
     if (
       grid[tileIndex(x, y)] !== AIR ||
       protectedTiles[tileIndex(x, y)] ||
@@ -122,11 +122,11 @@ function spawnExtraFoes(layer, gen) {
       isSolid(x, y + 1) ||
       isSolid(x, y + 2) ||
       isWater(x, y) ||
-      !far(x, y, 10)
+      !farFromStart(x, y, 10)
     )
       continue;
     let n = 0;
-    for (let dx = -2; dx <= 2 && n < 2 + ri(0, 2); dx++) {
+    for (let dx = -2; dx <= 2 && n < 2 + randomInt(0, 2); dx++) {
       if (
         grid[tileIndex(x + dx, y)] === AIR &&
         !protectedTiles[tileIndex(x + dx, y)] &&
@@ -140,22 +140,22 @@ function spawnExtraFoes(layer, gen) {
   }
   // a mimic sits where a chest would be
   if (layer >= 3) {
-    const nM = (r() < 0.55 ? 1 : 0) + (layer >= 6 && r() < 0.35 ? 1 : 0);
+    const nM = (random() < 0.55 ? 1 : 0) + (layer >= 6 && random() < 0.35 ? 1 : 0);
     let m = 0;
     for (let attempt = 0; attempt < 1500 && m < nM; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 2, MAP_HEIGHT - 3);
-      if (!airFloor(x, y) || !far(x, y, 10) || isWater(x, y)) continue;
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
+      if (!isAirOverFloor(x, y) || !farFromStart(x, y, 10) || isWater(x, y)) continue;
       foes.push(mkMimic(x * TILE_SIZE + 2, (y + 1) * TILE_SIZE - 11.001));
       m++;
     }
   }
   // one burrowing worm in soft ground
-  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || r() < 0.55)) {
+  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || random() < 0.55)) {
     for (let attempt = 0; attempt < 1500; attempt++) {
-      const x = ri(4, MAP_WIDTH - 5),
-        y = ri(Math.max(sy + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
-      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !far(x, y, 16)) continue;
+      const x = randomInt(4, MAP_WIDTH - 5),
+        y = randomInt(Math.max(shaftBottom + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
+      if (!isSoftRock(x, y) || !isSoftRock(x, y + 1) || !farFromStart(x, y, 16)) continue;
       foes.push(mkWorm(x * TILE_SIZE + 2, y * TILE_SIZE + 2));
       break;
     }
@@ -172,21 +172,26 @@ function spawnExtraFoes(layer, gen) {
             : 0;
     let fc = 0;
     for (let attempt = 0; attempt < 1500 && fc < nF; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 2, MAP_HEIGHT - 3);
-      if (!airFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !far(x, y, 10)) continue;
-      foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && r() < 0.4));
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
+      if (!isAirOverFloor(x, y) || grid[tileIndex(x, y - 1)] !== AIR || !farFromStart(x, y, 10)) continue;
+      foes.push(mkFrog(x * TILE_SIZE + 3, (y + 1) * TILE_SIZE - 7.001, biome === 'moss' && random() < 0.4));
       fc++;
     }
   }
   // will-o'-the-wisps in the deep
   if (layer >= 4) {
-    const nW = 1 + (r() < 0.4 ? 1 : 0);
+    const nW = 1 + (random() < 0.4 ? 1 : 0);
     let w = 0;
     for (let attempt = 0; attempt < 1500 && w < nW; attempt++) {
-      const x = ri(3, MAP_WIDTH - 4),
-        y = ri(Math.max(sy + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
-      if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y) || !far(x, y, 14))
+      const x = randomInt(3, MAP_WIDTH - 4),
+        y = randomInt(Math.max(shaftBottom + 4, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
+      if (
+        grid[tileIndex(x, y)] !== AIR ||
+        protectedTiles[tileIndex(x, y)] ||
+        isWater(x, y) ||
+        !farFromStart(x, y, 14)
+      )
         continue;
       foes.push(mkWisp(x * TILE_SIZE + 4, y * TILE_SIZE + 4));
       w++;

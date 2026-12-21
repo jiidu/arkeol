@@ -344,7 +344,7 @@ const SCRAWL = {
   ],
 };
 function spawnDeep(layer, gen) {
-  const { ri, r, airFloor, far, sy } = gen;
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   era = null;
   if (inVoid) {
     spawnVoidDecor(gen);
@@ -352,8 +352,8 @@ function spawnDeep(layer, gen) {
   }
   const put = (where, k, extra) => {
     for (let attempt = 0; attempt < 600; attempt++) {
-      const x = ri(2, MAP_WIDTH - 3),
-        y = ri(sy + 1, MAP_HEIGHT - 3);
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(shaftBottom + 1, MAP_HEIGHT - 3);
       if (
         grid[tileIndex(x, y)] !== AIR ||
         protectedTiles[tileIndex(x, y)] ||
@@ -362,46 +362,46 @@ function spawnDeep(layer, gen) {
       )
         continue;
       if (where === 'floor') {
-        if (!airFloor(x, y)) continue;
+        if (!isAirOverFloor(x, y)) continue;
         if (k === 'column' || k === 'armor' || k === 'holo') {
           if (grid[tileIndex(x, y - 1)] !== AIR) continue;
         }
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: ri(0, 3), ...extra });
+        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), ...extra });
         return true;
       }
       const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
       if (!s) continue;
-      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: ri(0, 3), ...extra });
+      decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), ...extra });
       return true;
     }
     return false;
   };
   // a layer that has slipped out of its own time
-  if ((debugOptions && debugOptions.era) || (layer >= 3 && r() < 0.4)) {
+  if ((debugOptions && debugOptions.era) || (layer >= 3 && random() < 0.4)) {
     era = (debugOptions && debugOptions.era) || pickRandom(ERAS);
-    const n = 8 + ri(0, 6);
+    const n = 8 + randomInt(0, 6);
     for (let i = 0; i < n; i++) {
       const [k, w] = pickRandom(ERADECO[era]);
       put(w, k);
     }
-    for (let i = 0; i < 1 + (r() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
+    for (let i = 0; i < 1 + (random() < 0.5 ? 1 : 0); i++) put('floor', 'rift');
   }
   // the deeper you go, the worse it gets
   if (layer >= 5) {
-    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + ri(0, 4);
+    const n = layer === 5 ? 3 : layer === 6 ? 6 : 9 + randomInt(0, 4);
     for (let i = 0; i < n; i++) {
       const k = pickRandom(
         layer >= 7 ? ['blood', 'blood', 'hand', 'scrawl', 'scrawl', 'tally'] : ['blood', 'tally', 'scrawl']
       );
-      put('wall', k, { txt: ri(0, 8) });
+      put('wall', k, { txt: randomInt(0, 8) });
     }
   }
   // the dragon sleeps only far below
-  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && r() < (layer >= 10 ? 0.45 : 0.28))) {
+  if ((debugOptions && debugOptions.dragon) || (layer >= 7 && random() < (layer >= 10 ? 0.45 : 0.28))) {
     for (let attempt = 0; attempt < 2000; attempt++) {
-      const x = ri(4, MAP_WIDTH - 8),
-        y = ri(sy + 4, MAP_HEIGHT - 4);
-      if (!far(x, y, 18)) continue;
+      const x = randomInt(4, MAP_WIDTH - 8),
+        y = randomInt(shaftBottom + 4, MAP_HEIGHT - 4);
+      if (!farFromStart(x, y, 18)) continue;
       let ok = true;
       for (let yy = y - 3; yy <= y && ok; yy++)
         for (let xx = x - 1; xx <= x + 3 && ok; xx++)

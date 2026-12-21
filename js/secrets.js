@@ -124,18 +124,18 @@ function pickDb() {
 
 /* ------------------------------------------------ generation */
 function spawnSecrets(layer, gen) {
-  const { ri, r, airFloor, far, sy, freeRect, protRect } = gen;
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom, isFreeRect, protectRect } = gen;
   terms = [];
   vaults = [];
   // a sealed vault
-  if (layer >= 2 && r() < 0.5) {
+  if (layer >= 2 && random() < 0.5) {
     for (let attempt = 0; attempt < 400; attempt++) {
       const w = 9,
         h = 5,
-        x0 = ri(4, MAP_WIDTH - w - 4),
-        y0 = ri(Math.max(sy + 3, 9), MAP_HEIGHT - h - 4);
-      if (!freeRect(x0, y0, w, h)) continue;
-      const side = r() < 0.5 ? -1 : 1,
+        x0 = randomInt(4, MAP_WIDTH - w - 4),
+        y0 = randomInt(Math.max(shaftBottom + 3, 9), MAP_HEIGHT - h - 4);
+      if (!isFreeRect(x0, y0, w, h)) continue;
+      const side = random() < 0.5 ? -1 : 1,
         dx = side < 0 ? x0 : x0 + w - 1;
       for (let y = y0; y < y0 + h; y++)
         for (let x = x0; x < x0 + w; x++) {
@@ -153,7 +153,7 @@ function spawnSecrets(layer, gen) {
           if (grid[tileIndex(xx, y0 + dy)] !== BEDROCK) grid[tileIndex(xx, y0 + dy)] = AIR;
         if (!isSolid(xx, y0 + h - 1)) grid[tileIndex(xx, y0 + h - 1)] = STONE;
       }
-      protRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
+      protectRect(x0 - 1, y0 - 1, x0 + w, y0 + h);
       const v = { x0, y0, w, h, side, door, open: false, opening: 0, lever: null };
       vaults.push(v);
       // treasure inside
@@ -169,11 +169,11 @@ function spawnSecrets(layer, gen) {
           vx: 0,
           vy: 0,
           kind: 'gold',
-          value: 120 + ri(0, 6) * 20,
+          value: 120 + randomInt(0, 6) * 20,
           t: 99,
           still: true,
         });
-      if (r() < 0.6) {
+      if (random() < 0.6) {
         const rel = chooseRelic();
         pickups.push({
           x: (cx + 2) * TILE_SIZE + 4,
@@ -189,7 +189,7 @@ function spawnSecrets(layer, gen) {
           still: true,
         });
       }
-      if (r() < 0.5)
+      if (random() < 0.5)
         pickups.push({
           x: (cx - 2) * TILE_SIZE + 4,
           y: (fy + 1) * TILE_SIZE - 6.001,
@@ -221,12 +221,12 @@ function spawnSecrets(layer, gen) {
       }
       // the lever or button that opens it, somewhere else in the layer
       for (let b = 0; b < 3000 && !v.lever; b++) {
-        const x = ri(2, MAP_WIDTH - 3),
-          y = ri(sy, MAP_HEIGHT - 3);
+        const x = randomInt(2, MAP_WIDTH - 3),
+          y = randomInt(shaftBottom, MAP_HEIGHT - 3);
         const distance = Math.hypot(x - dx, y - (y0 + h - 2));
         if (distance < 3 || distance > (b < 2000 ? 8 : 12)) continue;
         if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-        if (airFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && r() < 0.6) {
+        if (isAirOverFloor(x, y) && grid[tileIndex(x, y - 1)] === AIR && random() < 0.6) {
           v.lever = { tx: x, ty: y, k: 'lever' };
           decos.push({ tx: x, ty: y, k: 'lever', sx: 0, sy: 1, on: 0 });
         } else {
@@ -252,16 +252,16 @@ function spawnSecrets(layer, gen) {
     }
   }
   // old computers
-  const nT = layer >= 2 ? (r() < 0.65 ? 1 : 0) + (layer >= 5 && r() < 0.35 ? 1 : 0) : 0;
+  const nT = layer >= 2 ? (random() < 0.65 ? 1 : 0) + (layer >= 5 && random() < 0.35 ? 1 : 0) : 0;
   for (let attempt = 0; attempt < 1500 && terms.length < nT; attempt++) {
-    const x = ri(3, MAP_WIDTH - 4),
-      y = ri(sy + 2, MAP_HEIGHT - 3);
+    const x = randomInt(3, MAP_WIDTH - 4),
+      y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
     if (
-      !airFloor(x, y) ||
-      !airFloor(x + 1, y) ||
+      !isAirOverFloor(x, y) ||
+      !isAirOverFloor(x + 1, y) ||
       grid[tileIndex(x, y - 1)] !== AIR ||
       grid[tileIndex(x + 1, y - 1)] !== AIR ||
-      !far(x, y, 8) ||
+      !farFromStart(x, y, 8) ||
       isWater(x, y)
     )
       continue;

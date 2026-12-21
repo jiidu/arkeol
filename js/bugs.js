@@ -41,18 +41,24 @@ function mkScorpion(x, y) {
 }
 
 function spawnBugs(layer, gen) {
-  const { ri, r, airFloor, far, sy } = gen;
+  const { randomInt, random, isAirOverFloor, farFromStart, shaftBottom } = gen;
   if (inVoid || layer < 2) return;
   // ants march in little columns along the floor
-  const nCol = biome === 'cold' ? 0 : biome === 'hot' ? 2 : 1 + (layer >= 5 && r() < 0.5 ? 1 : 0);
+  const nCol = biome === 'cold' ? 0 : biome === 'hot' ? 2 : 1 + (layer >= 5 && random() < 0.5 ? 1 : 0);
   let c = 0;
   for (let attempt = 0; attempt < 1500 && c < nCol; attempt++) {
-    const x = ri(4, MAP_WIDTH - 6),
-      y = ri(sy + 2, MAP_HEIGHT - 3);
-    if (!airFloor(x, y) || !airFloor(x + 1, y) || !airFloor(x + 2, y) || !far(x, y, 11) || isWater(x, y))
+    const x = randomInt(4, MAP_WIDTH - 6),
+      y = randomInt(shaftBottom + 2, MAP_HEIGHT - 3);
+    if (
+      !isAirOverFloor(x, y) ||
+      !isAirOverFloor(x + 1, y) ||
+      !isAirOverFloor(x + 2, y) ||
+      !farFromStart(x, y, 11) ||
+      isWater(x, y)
+    )
       continue;
-    const n = 3 + ri(0, 2 + Math.min(2, layer >> 2)),
-      fire = biome === 'hot' || (layer >= 7 && r() < 0.4);
+    const n = 3 + randomInt(0, 2 + Math.min(2, layer >> 2)),
+      fire = biome === 'hot' || (layer >= 7 && random() < 0.4);
     for (let k = 0; k < n; k++)
       foes.push(mkAnt(x * TILE_SIZE + 2 + k * 6, (y + 1) * TILE_SIZE - 4.001, fire));
     c++;
@@ -60,12 +66,14 @@ function spawnBugs(layer, gen) {
   // scorpions like it hot and dry
   if (layer >= 3 && biome !== 'cold' && biome !== 'moss') {
     const nS =
-      (biome === 'hot' || biome === 'desert' ? 2 : r() < 0.6 ? 1 : 0) + (layer >= 8 && r() < 0.4 ? 1 : 0);
+      (biome === 'hot' || biome === 'desert' ? 2 : random() < 0.6 ? 1 : 0) +
+      (layer >= 8 && random() < 0.4 ? 1 : 0);
     let s = 0;
     for (let attempt = 0; attempt < 1500 && s < nS; attempt++) {
-      const x = ri(3, MAP_WIDTH - 4),
-        y = ri(sy + 3, MAP_HEIGHT - 3);
-      if (!airFloor(x, y) || !airFloor(x + 1, y) || !far(x, y, 12) || isWater(x, y)) continue;
+      const x = randomInt(3, MAP_WIDTH - 4),
+        y = randomInt(shaftBottom + 3, MAP_HEIGHT - 3);
+      if (!isAirOverFloor(x, y) || !isAirOverFloor(x + 1, y) || !farFromStart(x, y, 12) || isWater(x, y))
+        continue;
       foes.push(mkScorpion(x * TILE_SIZE + 1, (y + 1) * TILE_SIZE - 8.001));
       s++;
     }

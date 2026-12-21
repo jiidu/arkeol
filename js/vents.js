@@ -34,16 +34,16 @@ function ventMouth(vent) {
 }
 
 function spawnVents(layer, gen) {
-  const { ri, r, sy } = gen;
+  const { randomInt, random, shaftBottom } = gen;
   if (layer < 2 && !inVoid) return;
-  const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
+  const n = biome === 'hot' ? 6 + randomInt(0, 2) : biome === 'cold' ? 2 : 3 + randomInt(0, 2);
   let c = 0;
   for (let attempt = 0; attempt < 2500 && c < n; attempt++) {
-    const x = ri(2, MAP_WIDTH - 3),
-      y = ri(Math.max(3, sy), MAP_HEIGHT - 3);
+    const x = randomInt(2, MAP_WIDTH - 3),
+      y = randomInt(Math.max(3, shaftBottom), MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
     // floors are the most common, then walls, then ceilings
-    const pick = r();
+    const pick = random();
     let sx = 0,
       syy = 0;
     if (pick < 0.55 && isSolid(x, y + 1)) syy = 1;
@@ -59,8 +59,8 @@ function spawnVents(layer, gen) {
     }
     if (room < 3) continue;
     if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6)) continue;
-    d.strong = r() < 0.35;
-    d.t = ri(60, 400);
+    d.strong = random() < 0.35;
+    d.t = randomInt(60, 400);
     d.st = 'rest';
     d.len = (d.strong ? 6 : 3.5) * TILE_SIZE;
     decos.push(d);

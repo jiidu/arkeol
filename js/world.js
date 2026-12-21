@@ -589,16 +589,7 @@ function placeShop(gen) {
 // Hidden interactive content (secrets.js).
 function placeSecrets(gen) {
   const { layer, random, randomInt, shaftX, shaftBottom, protectRect, isFreeRect, isAirOverFloor } = gen;
-  if (!inVoid)
-    spawnSecrets(layer, {
-      ri: randomInt,
-      r: random,
-      airFloor: isAirOverFloor,
-      far: (x, y, d) => Math.hypot(x - shaftX, y - shaftBottom) > d,
-      sy: shaftBottom,
-      freeRect: isFreeRect,
-      protRect: protectRect,
-    });
+  if (!inVoid) spawnSecrets(layer, gen);
 }
 // The second trader's scrap stall, and the bakery (folk.js).
 function placeScrapStallAndBakery(gen) {
@@ -650,7 +641,7 @@ function placeScrapStallAndBakery(gen) {
       break;
     }
   }
-  spawnBakery(layer, { ri: randomInt, r: random, freeRect: isFreeRect, protRect: protectRect });
+  spawnBakery(layer, gen);
 }
 // Sometimes a sealed brick chamber with a relic inside.
 function placeRelicChamber(gen) {
@@ -1013,25 +1004,13 @@ function placeMummies(gen) {
 // the other side seeping in.
 function spawnOtherCreatures(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  spawnExtraFoes(layer, {
-    ri: randomInt,
-    r: random,
-    airFloor: isAirOverFloor,
-    far: farFromStart,
-    sy: shaftBottom,
-  });
-  spawnBugs(layer, {
-    ri: randomInt,
-    r: random,
-    airFloor: isAirOverFloor,
-    far: farFromStart,
-    sy: shaftBottom,
-  });
+  spawnExtraFoes(layer, gen);
+  spawnBugs(layer, gen);
   spawnAmbientFish();
-  spawnVents(layer, { ri: randomInt, r: random, sy: shaftBottom });
-  spawnDesertDecor({ ri: randomInt });
+  spawnVents(layer, gen);
+  spawnDesertDecor(gen);
   decorateAllNpcs();
-  spawnCorruption(layer, { ri: randomInt });
+  spawnCorruption(layer, gen);
   drips = [];
 }
 // Ceiling drips; many in the cold biome, few in the hot one.
@@ -1498,20 +1477,8 @@ function placeRecipeNote(gen) {
 // Late-layer content (deep.js) and the creatures of an era (beasts.js).
 function spawnDeepAndEraContent(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
-  spawnDeep(layer, {
-    ri: randomInt,
-    r: random,
-    airFloor: isAirOverFloor,
-    far: farFromStart,
-    sy: shaftBottom,
-  });
-  spawnEraFoes(layer, {
-    ri: randomInt,
-    r: random,
-    airFloor: isAirOverFloor,
-    far: farFromStart,
-    sy: shaftBottom,
-  });
+  spawnDeep(layer, gen);
+  spawnEraFoes(layer, gen);
 }
 // Old ropes and ladders at natural drops, the exit door, sand that must not hang in the air, and
 // waking the liquids. Returns the start position for buildLevel().
