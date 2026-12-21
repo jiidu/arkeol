@@ -61,7 +61,7 @@ function step() {
     updHorror();
     if (frame % 30 === 0) checkAch();
   } else if (state === 'dead') {
-    player.vy = Math.min(player.vy + 0.33, 7.5);
+    player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
     move(player);
     if (player.hitY) player.vy = 0;
     player.vx *= 0.9;

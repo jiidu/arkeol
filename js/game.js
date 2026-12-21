@@ -837,516 +837,640 @@ function cycleWeapon() {
 
 /* =========================================================== update */
 let drillSoundCounter = 0;
+/* =========================================================== player update */
+// One simulation step for the player: timers, aim, movement, breathing, tools and interactions, in
+// this order. cx is the player's centre before this step's movement; the later phases keep using it.
 function updatePlayer() {
-  const p = player;
-  p.anim++;
-  if (p.scy > 0) p.scy--;
-  if (p.inv > 0) p.inv--;
-  if (p.acid > 0) p.acid--;
-  if (p.poison > 0) p.poison--;
-  if (p.haste > 0) {
-    p.haste--;
-    if (frame % 8 === 0)
-      parts.push({
-        x: p.x + rand(0, p.w),
-        y: p.y + rand(0, p.h),
-        vx: 0,
-        vy: -0.4,
-        life: 20,
-        max: 20,
-        col: '#ffd27a',
-        g: 0,
-        sz: 1,
-      });
-  }
-  if (p.trip > 0) p.trip--;
-  if (p.swing > 0) p.swing--;
-  if (p.swingCd > 0) p.swingCd--;
-  if (p.wcd > 0) p.wcd--;
-  if (p.whip > 0) p.whip--;
-  const L = held.left,
-    R = held.right,
-    U = held.up,
-    D = held.down;
-  const dir = (R ? 1 : 0) - (L ? 1 : 0);
-  if (dir) p.face = dir;
-  const cx = p.x + p.w / 2;
-  p.maxDepth = Math.max(p.maxDepth || 0, curDepth());
-  {
-    // aim: the cursor when the mouse is in use, otherwise facing (plus up/down)
-    let tgt;
-    const mouseOn =
-      inputMode === 'mouse' &&
-      mouse.seen &&
-      !isCoarsePointer &&
-      (mouse.inside || held.mdig || held.use) &&
-      performance.now() - (mouse.t || 0) < 6000;
-    if (mouseOn && !p.climb) {
-      const m = mouseWorld();
-      const dx = m.x - cx;
-      tgt = Math.atan2(m.y - (p.y + 6), dx);
-      if (Math.abs(dx) > 3) p.face = dx > 0 ? 1 : -1;
-    } else
-      tgt =
-        U && !p.climb
-          ? -Math.PI / 2
-          : D && !p.climb && !p.onGround
-            ? Math.PI / 2
-            : D && !p.climb
-              ? Math.PI / 2
-              : p.face > 0
-                ? 0.15
-                : Math.PI - 0.15;
-    let d = tgt - p.aimAng;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    p.aimAng += d * 0.3;
-  }
-  p.inWater = inWaterAt(cx, p.y + p.h * 0.6);
-  const headWet = inWaterAt(cx, p.y + 2);
-  let webbed = false;
-  {
-    const x0 = Math.floor(p.x / TILE_SIZE),
-      x1 = Math.floor((p.x + p.w) / TILE_SIZE),
-      y0 = Math.floor(p.y / TILE_SIZE),
-      y1 = Math.floor((p.y + p.h) / TILE_SIZE);
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++)
-        if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && webA[idx(x, y)]) webbed = true;
-  }
-  if (webbed && !p.wasWebbed) unlock('web');
-  p.wasWebbed = webbed;
-  if (!p.climb) {
-    const r = ropeAt();
-    if (r && (U || (D && !p.onGround))) p.climb = r;
-  }
-  if (p.climb && ropeAt() !== p.climb) p.climb = null;
-  if (p.climb) {
-    const r = p.climb;
-    p.x = r.tx * TILE_SIZE + TILE_SIZE / 2 - p.w / 2;
-    p.vx = 0;
-    p.vy = U ? -1.6 : D ? 1.9 : 0;
-    if (p.y + p.vy < r.top * TILE_SIZE - 4) p.vy = 0;
-    p.peak = p.y;
-    if (hit.jump) {
-      p.climb = null;
-      p.vy = -4.2;
-      p.vx = dir * 2;
-      sfx.jump();
-    } else {
-      move(p);
-      if (p.hitY) p.vy = 0;
-      if (p.onGround && D) p.climb = null;
-    }
-  } else {
-    const fyI = Math.floor((p.y + p.h + 1) / TILE_SIZE),
-      onIce =
-        p.onGround &&
-        (tileAt(Math.floor((p.x + 1) / TILE_SIZE), fyI) === ICE ||
-          tileAt(Math.floor((p.x + p.w - 1) / TILE_SIZE), fyI) === ICE);
-    const acc = onIce ? 0.13 : p.onGround ? 0.45 : 0.28,
-      max = p.inWater ? 1.4 : onIce ? 2.5 : 2.1;
-    if (dir) p.vx += dir * acc;
-    else p.vx *= onIce ? 0.975 : p.onGround ? 0.68 : 0.93;
-    if (p.launch > 0) {
-      p.launch--;
-      p.vx *= 0.985;
-    } else {
-      p.vx = clamp(p.vx, -max - 0.6, max + 0.6);
-      if (Math.abs(p.vx) > max) p.vx *= 0.9;
-    }
-    if (Math.abs(p.vx) < 0.05) p.vx = 0;
-    p.coy = p.onGround ? 6 : p.coy - 1;
-    p.jbuf = hit.jump ? 7 : p.jbuf - 1;
-    if (p.inWater) {
-      if (hit.jump) {
-        p.vy = headWet ? -2.7 : -p.jumpV * 0.85;
-        sfx.splash();
-        particle(cx, p.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
-      }
-      if (U) p.vy -= 0.12;
-      p.vy = Math.min(p.vy + 0.12, 1.5);
-      p.peak = p.y;
-    } else {
-      if (p.jbuf > 0 && p.coy > 0) {
-        p.vy = -p.jumpV;
-        p.jbuf = 0;
-        p.coy = 0;
-        sfx.jump();
-      }
-      if (!held.jump && p.vy < -2 && !(p.launch > 0)) p.vy *= 0.84;
-      p.vy = Math.min(p.vy + 0.33, 7.5);
-    }
-    if (webbed) {
-      p.vx *= 0.45;
-      p.vy = Math.min(p.vy * 0.5, 0.8);
-      if (p.vy < -1) p.vy = -1;
-    }
-    const wasG = p.onGround;
-    move(p);
-    if (p.hitX) p.vx = 0;
-    if (p.hitY) p.vy = 0;
-    if (!p.onGround) p.peak = Math.min(p.peak, p.y);
-    if (p.onGround && !wasG) {
-      const f = (p.y - p.peak) / TILE_SIZE;
-      particle(cx, p.y + p.h, '#6b5a4c', f > 3 ? 8 : 2, 1.2, 16, 0.05, 1);
-      const shaftLand =
-        p.safeShaft &&
-        level === 1 &&
-        shaft &&
-        Math.abs(cx / TILE_SIZE - shaft.x - 1) < 3 &&
-        p.y / TILE_SIZE > surf.ground;
-      if (shaftLand) p.safeShaft = false;
-      if (p.safeFall || shaftLand) {
-        if (!(level === 1 && p.y / TILE_SIZE <= surf.ground)) p.safeFall = false;
-        if (f > 3) {
-          sfx.land();
-          shake = Math.max(shake, 4);
-        }
-      } else if (f >= 7.5 + (p.fallPlus || 0) && !p.softBoots)
-        hurt(f >= 11 + (p.fallPlus || 0) ? 2 : 1, 'cFall');
-    }
-    if (p.onGround) p.peak = p.y;
-    if (p.onGround && Math.abs(p.vx) > 0.4 && !p.inWater) {
-      p.stepAcc = (p.stepAcc || 0) + Math.abs(p.vx);
-      if (p.stepAcc > 15) {
-        p.stepAcc = 0;
-        sfx.step(tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + p.h + 1) / TILE_SIZE)));
-      }
-    }
-  }
-  if (headWet) {
-    p.breath -= 0.28;
-    underwaterT++;
-    if (underwaterT > 300) unlock('diver');
-    if (frame % 40 === 0) sfx.bubble();
-    if (frame % 12 === 0)
-      parts.push({
-        x: cx + p.face * 3,
-        y: p.y + 2,
-        vx: rand(-0.2, 0.2),
-        vy: -0.6,
-        life: 40,
-        max: 40,
-        col: '#bfe6ff',
-        g: -0.01,
-        sz: 1,
-      });
-    if (p.breath <= 0) {
-      p.breath = 0;
-      if (frame % 50 === 0) {
-        p.inv = 0;
-        hurt(1, 'cDrown');
-      }
-    }
-  } else {
-    underwaterT = 0;
-    p.breath = Math.min(p.maxBreath, p.breath + 1.4);
-  }
-  if (
-    !p.dead &&
-    (tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + p.h - 2) / TILE_SIZE)) === LAVA ||
-      tileAt(Math.floor(cx / TILE_SIZE), Math.floor((p.y + 4) / TILE_SIZE)) === LAVA)
-  ) {
-    if (p.inv <= 0) {
-      sfx.sizzle();
-      particle(cx, p.y + p.h, ['#ffb347', '#ff6a1a', '#fff1b0'], 14, 2.4, 24, -0.02, 1.5);
-    }
-    hurt(2, 'cLava');
-    if (!p.dead) p.vy = -5.5;
-  }
-  if (biome === 'cold' && frame % 70 === 0)
-    for (let k = 0; k < 3; k++)
-      parts.push({
-        x: cx + p.face * 5,
-        y: p.y + 3,
-        vx: p.face * rand(0.2, 0.5),
-        vy: rand(-0.25, -0.05),
-        life: 40,
-        max: 40,
-        col: 'rgba(230,240,255,.55)',
-        g: -0.002,
-        sz: 2,
-      });
-  if (p.inWater && !p.wasWater) {
+  tickPlayerTimers();
+  const up = held.up,
+    down = held.down;
+  const dir = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+  if (dir) player.face = dir;
+  const cx = player.x + player.w / 2;
+  player.maxDepth = Math.max(player.maxDepth || 0, curDepth());
+  updateAim(cx, up, down);
+  player.inWater = inWaterAt(cx, player.y + player.h * 0.6);
+  const headUnderwater = inWaterAt(cx, player.y + 2);
+  const webbed = isTouchingWeb();
+  if (webbed && !player.wasWebbed) unlock('web');
+  player.wasWebbed = webbed;
+  grabOrLeaveRope(up, down);
+  if (player.climb) climbRope(dir, up, down);
+  else walkSwimAndJump(dir, up, cx, headUnderwater, webbed);
+  updateBreath(cx, headUnderwater);
+  burnInLava(cx);
+  if (biome === 'cold' && frame % COLD_BREATH_INTERVAL === 0) breatheColdAir(cx);
+  if (player.inWater && !player.wasWater) {
     sfx.splash();
-    particle(cx, p.y + p.h, '#9fd3f5', 8, 1.6, 20, 0.15, 1);
+    particle(cx, player.y + player.h, '#9fd3f5', 8, 1.6, 20, 0.15, 1);
   }
-  p.wasWater = p.inWater;
-
+  player.wasWater = player.inWater;
   // pickaxe: X on the keyboard, left mouse button, touch "Pick"
-  if ((held.dig || held.mdig) && p.swingCd <= 0) {
-    const a = aimFor(held.mdig ? 'mouse' : 'key');
-    setFaceFromAim(a);
-    p.swing = 12;
-    p.swingCd = Math.round((p.pick > 1 ? 11 : 14) * (p.haste > 0 ? 0.55 : 1) * (p.digK || 1));
-    const side = Math.abs(a.hx - cx) > 3 ? Math.sign(a.hx - cx) : p.face,
-      dm = p.pick > 1 ? 1.5 : 1;
-    if (
-      !startMelee(side, 24, dm, 'pick') &&
-      !hitStuff({ x: a.hx - 8, y: a.hy - 8, w: 16, h: 16 }, dm, cx, 'pick')
-    ) {
-      if (a.tx !== null && damageTile(a.tx, a.ty, p.pick)) {
-        sfx.dig();
-        particle(
-          a.tx * TILE_SIZE + 8,
-          a.ty * TILE_SIZE + 8,
-          TILE_BREAK_COLORS[tileAt(a.tx, a.ty)] || '#888',
-          4,
-          1.6,
-          16,
-          0.15,
-          1
-        );
-      }
-    }
-  }
+  if ((held.dig || held.mdig) && player.swingCd <= 0) swingPickaxe(cx);
   updateMelee();
-  // selected item: right mouse, V, touch "Use" — plus direct shortcuts
-  const kind = SLOTS[p.slot];
-  const viaUse = k => held.use && kind === k;
-  const srcOf = k => (viaUse(k) && !held[k] ? useSrc : 'key');
-  p.drilling = false;
-  if ((held.drill || viaUse('drill')) && !p.hasDrill) {
-    if (!p.noDrillWarn) {
-      p.noDrillWarn = true;
-      floatText(cx, p.y - 8, t('noDrill'), '#c7d3d9');
+  useSelectedItem(cx);
+  showHint(interactWithSurroundings(cx));
+  for (const crate of crates) if (!crate.open && overlap(player, crate)) openCrate(crate);
+  updatePressurePlates();
+  fallOutOfMap();
+  showerUnderSprings(cx);
+}
+
+// Player fields that count down by one every step while above zero.
+const PLAYER_COUNTDOWNS = [
+  'scy',
+  'inv',
+  'acid',
+  'poison',
+  'haste',
+  'trip',
+  'swing',
+  'swingCd',
+  'wcd',
+  'whip',
+];
+const HASTE_SPARKLE_INTERVAL = 8;
+function tickPlayerTimers() {
+  player.anim++;
+  const hasted = player.haste > 0;
+  for (const countdown of PLAYER_COUNTDOWNS) if (player[countdown] > 0) player[countdown]--;
+  if (hasted && frame % HASTE_SPARKLE_INTERVAL === 0)
+    parts.push({
+      x: player.x + rand(0, player.w),
+      y: player.y + rand(0, player.h),
+      vx: 0,
+      vy: -0.4,
+      life: 20,
+      max: 20,
+      col: '#ffd27a',
+      g: 0,
+      sz: 1,
+    });
+}
+
+/* ----------------------------------------------------------- aim */
+// The mouse counts as in use until it has been still for this long.
+const MOUSE_IDLE_MS = 6000;
+// Share of the remaining angle the aim turns each step, so it swings smoothly.
+const AIM_TURN_RATE = 0.3;
+// Aiming forward points slightly down (radians), towards the tiles in front of the feet.
+const AIM_FORWARD_TILT = 0.15;
+function updateAim(cx, up, down) {
+  const target = aimTargetAngle(cx, up, down);
+  let turn = target - player.aimAng;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  player.aimAng += turn * AIM_TURN_RATE;
+}
+// The cursor while the mouse is in use, otherwise up, down or the facing direction.
+function aimTargetAngle(cx, up, down) {
+  const mouseInUse =
+    inputMode === 'mouse' &&
+    mouse.seen &&
+    !isCoarsePointer &&
+    (mouse.inside || held.mdig || held.use) &&
+    performance.now() - (mouse.t || 0) < MOUSE_IDLE_MS;
+  if (mouseInUse && !player.climb) {
+    const cursor = mouseWorld();
+    const dx = cursor.x - cx;
+    const angle = Math.atan2(cursor.y - (player.y + 6), dx);
+    if (Math.abs(dx) > 3) player.face = dx > 0 ? 1 : -1;
+    return angle;
+  }
+  if (up && !player.climb) return -Math.PI / 2;
+  if (down && !player.climb) return Math.PI / 2;
+  return player.face > 0 ? AIM_FORWARD_TILT : Math.PI - AIM_FORWARD_TILT;
+}
+
+/* ----------------------------------------------------------- movement */
+function isTouchingWeb() {
+  const firstColumn = Math.floor(player.x / TILE_SIZE),
+    lastColumn = Math.floor((player.x + player.w) / TILE_SIZE),
+    firstRow = Math.floor(player.y / TILE_SIZE),
+    lastRow = Math.floor((player.y + player.h) / TILE_SIZE);
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++)
+      if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT && webA[idx(x, y)]) return true;
+  return false;
+}
+// Up grabs a rope; so does down while in the air. Moving off the rope lets go.
+function grabOrLeaveRope(up, down) {
+  if (!player.climb) {
+    const rope = ropeAt();
+    if (rope && (up || (down && !player.onGround))) player.climb = rope;
+  }
+  if (player.climb && ropeAt() !== player.climb) player.climb = null;
+}
+const ROPE_CLIMB_SPEED = 1.6;
+const ROPE_SLIDE_SPEED = 1.9;
+const ROPE_JUMP_SPEED = 4.2;
+const ROPE_JUMP_SIDE_SPEED = 2;
+function climbRope(dir, up, down) {
+  const rope = player.climb;
+  player.x = rope.tx * TILE_SIZE + TILE_SIZE / 2 - player.w / 2;
+  player.vx = 0;
+  player.vy = up ? -ROPE_CLIMB_SPEED : down ? ROPE_SLIDE_SPEED : 0;
+  // stop just below the top of the rope
+  if (player.y + player.vy < rope.top * TILE_SIZE - 4) player.vy = 0;
+  player.peak = player.y;
+  if (hit.jump) {
+    player.climb = null;
+    player.vy = -ROPE_JUMP_SPEED;
+    player.vx = dir * ROPE_JUMP_SIDE_SPEED;
+    sfx.jump();
+  } else {
+    move(player);
+    if (player.hitY) player.vy = 0;
+    if (player.onGround && down) player.climb = null;
+  }
+}
+// A jump still works this many steps after walking off a ledge.
+const COYOTE_STEPS = 6;
+// A jump pressed this many steps before landing still happens on landing.
+const JUMP_BUFFER_STEPS = 7;
+function walkSwimAndJump(dir, up, cx, headUnderwater, webbed) {
+  accelerateSideways(dir);
+  player.coy = player.onGround ? COYOTE_STEPS : player.coy - 1;
+  player.jbuf = hit.jump ? JUMP_BUFFER_STEPS : player.jbuf - 1;
+  if (player.inWater) swim(up, cx, headUnderwater);
+  else jumpAndFall();
+  if (webbed) {
+    player.vx *= 0.45;
+    player.vy = Math.min(player.vy * 0.5, 0.8);
+    if (player.vy < -1) player.vy = -1;
+  }
+  const wasOnGround = player.onGround;
+  move(player);
+  if (player.hitX) player.vx = 0;
+  if (player.hitY) player.vy = 0;
+  if (!player.onGround) player.peak = Math.min(player.peak, player.y);
+  if (player.onGround && !wasOnGround) land(cx);
+  if (player.onGround) player.peak = player.y;
+  playFootsteps(cx);
+}
+// Acceleration, friction and top speed differ on ice, on the ground, in the air and in water.
+function accelerateSideways(dir) {
+  const footRow = Math.floor((player.y + player.h + 1) / TILE_SIZE);
+  const onIce =
+    player.onGround &&
+    (tileAt(Math.floor((player.x + 1) / TILE_SIZE), footRow) === ICE ||
+      tileAt(Math.floor((player.x + player.w - 1) / TILE_SIZE), footRow) === ICE);
+  const acceleration = onIce ? 0.13 : player.onGround ? 0.45 : 0.28,
+    topSpeed = player.inWater ? 1.4 : onIce ? 2.5 : 2.1;
+  if (dir) player.vx += dir * acceleration;
+  else player.vx *= onIce ? 0.975 : player.onGround ? 0.68 : 0.93;
+  if (player.launch > 0) {
+    // a steam vent launch carries the player past the normal top speed
+    player.launch--;
+    player.vx *= 0.985;
+  } else {
+    player.vx = clamp(player.vx, -topSpeed - 0.6, topSpeed + 0.6);
+    if (Math.abs(player.vx) > topSpeed) player.vx *= 0.9;
+  }
+  if (Math.abs(player.vx) < 0.05) player.vx = 0;
+}
+function swim(up, cx, headUnderwater) {
+  if (hit.jump) {
+    player.vy = headUnderwater ? -2.7 : -player.jumpV * 0.85;
+    sfx.splash();
+    particle(cx, player.y, '#8fc8f0', 4, 1, 16, 0.1, 1);
+  }
+  if (up) player.vy -= 0.12;
+  player.vy = Math.min(player.vy + 0.12, 1.5);
+  player.peak = player.y;
+}
+const GRAVITY = 0.33;
+const MAX_FALL_SPEED = 7.5;
+function jumpAndFall() {
+  if (player.jbuf > 0 && player.coy > 0) {
+    player.vy = -player.jumpV;
+    player.jbuf = 0;
+    player.coy = 0;
+    sfx.jump();
+  }
+  // letting go of jump early makes a lower jump (a vent launch is not cut short)
+  if (!held.jump && player.vy < -2 && !(player.launch > 0)) player.vy *= 0.84;
+  player.vy = Math.min(player.vy + GRAVITY, MAX_FALL_SPEED);
+}
+// Fall heights in tiles, measured from the highest point of the jump or fall.
+const HARD_LANDING_TILES = 3;
+const FALL_HURT_TILES = 7.5;
+const FALL_HURT_BADLY_TILES = 11;
+function land(cx) {
+  const fallTiles = (player.y - player.peak) / TILE_SIZE;
+  particle(cx, player.y + player.h, '#6b5a4c', fallTiles > HARD_LANDING_TILES ? 8 : 2, 1.2, 16, 0.05, 1);
+  const shaftLand = landedInStartShaft(cx);
+  if (shaftLand) player.safeShaft = false;
+  if (player.safeFall || shaftLand) {
+    // a safe fall from the surface stays safe until the player is below the ground line
+    if (!(level === 1 && player.y / TILE_SIZE <= surf.ground)) player.safeFall = false;
+    if (fallTiles > HARD_LANDING_TILES) {
+      sfx.land();
+      shake = Math.max(shake, 4);
     }
-  } else if (held.drill || viaUse('drill')) {
-    if (p.fuel > 0) {
-      const a = aimFor(srcOf('drill'));
-      setFaceFromAim(a);
-      p.drilling = true;
-      p.fuel = Math.max(0, p.fuel - (p.drill > 2 ? 0.015 : p.drill > 1 ? 0.11 : 0.16));
-      if (
-        a.tx !== null &&
-        damageTile(a.tx, a.ty, (p.drill > 2 ? 0.85 : p.drill > 1 ? 0.42 : 0.24) * (p.haste > 0 ? 1.7 : 1))
-      ) {
-        if (frame % 3 === 0)
-          particle(
-            a.tx * TILE_SIZE + 8,
-            a.ty * TILE_SIZE + 8,
-            TILE_BREAK_COLORS[tileAt(a.tx, a.ty)] || '#999',
-            2,
-            2,
-            12,
-            0.1,
-            1
-          );
-        shake = Math.max(shake, 1.2);
-      }
-      if (frame % 6 === 0) hitStuff({ x: a.hx - 7, y: a.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
-      if (++drillSoundCounter % 5 === 0) sfx.drill();
-      if (frame % 20 === 0) renderHotbar();
-    } else if (!p.fuelWarn) {
-      p.fuelWarn = true;
-      floatText(cx, p.y - 8, t('noFuel'), '#c7d3d9');
+  } else if (fallTiles >= FALL_HURT_TILES + (player.fallPlus || 0) && !player.softBoots)
+    hurt(fallTiles >= FALL_HURT_BADLY_TILES + (player.fallPlus || 0) ? 2 : 1, 'cFall');
+}
+// The first drop down the starting shaft on layer 1 never hurts.
+function landedInStartShaft(cx) {
+  return (
+    player.safeShaft &&
+    level === 1 &&
+    shaft &&
+    Math.abs(cx / TILE_SIZE - shaft.x - 1) < 3 &&
+    player.y / TILE_SIZE > surf.ground
+  );
+}
+// Pixels walked between two footstep sounds.
+const FOOTSTEP_DISTANCE = 15;
+function playFootsteps(cx) {
+  if (!player.onGround || Math.abs(player.vx) <= 0.4 || player.inWater) return;
+  player.stepAcc = (player.stepAcc || 0) + Math.abs(player.vx);
+  if (player.stepAcc > FOOTSTEP_DISTANCE) {
+    player.stepAcc = 0;
+    sfx.step(tileAt(Math.floor(cx / TILE_SIZE), Math.floor((player.y + player.h + 1) / TILE_SIZE)));
+  }
+}
+
+/* ----------------------------------------------------------- breath and hazards */
+const BREATH_LOSS_UNDERWATER = 0.28;
+const BREATH_RECOVERY = 1.4;
+const DIVER_ACHIEVEMENT_STEPS = 300;
+const DROWNING_DAMAGE_INTERVAL = 50;
+function updateBreath(cx, headUnderwater) {
+  if (!headUnderwater) {
+    underwaterT = 0;
+    player.breath = Math.min(player.maxBreath, player.breath + BREATH_RECOVERY);
+    return;
+  }
+  player.breath -= BREATH_LOSS_UNDERWATER;
+  underwaterT++;
+  if (underwaterT > DIVER_ACHIEVEMENT_STEPS) unlock('diver');
+  if (frame % 40 === 0) sfx.bubble();
+  if (frame % 12 === 0)
+    parts.push({
+      x: cx + player.face * 3,
+      y: player.y + 2,
+      vx: rand(-0.2, 0.2),
+      vy: -0.6,
+      life: 40,
+      max: 40,
+      col: '#bfe6ff',
+      g: -0.01,
+      sz: 1,
+    });
+  if (player.breath <= 0) {
+    player.breath = 0;
+    if (frame % DROWNING_DAMAGE_INTERVAL === 0) {
+      // drowning hurts through the usual invulnerability after a hit
+      player.inv = 0;
+      hurt(1, 'cDrown');
     }
   }
+}
+const LAVA_DAMAGE = 2;
+const LAVA_BOUNCE_SPEED = 5.5;
+function burnInLava(cx) {
+  if (player.dead) return;
+  const column = Math.floor(cx / TILE_SIZE);
+  const feetInLava = tileAt(column, Math.floor((player.y + player.h - 2) / TILE_SIZE)) === LAVA;
+  const headInLava = tileAt(column, Math.floor((player.y + 4) / TILE_SIZE)) === LAVA;
+  if (!feetInLava && !headInLava) return;
+  if (player.inv <= 0) {
+    sfx.sizzle();
+    particle(cx, player.y + player.h, ['#ffb347', '#ff6a1a', '#fff1b0'], 14, 2.4, 24, -0.02, 1.5);
+  }
+  hurt(LAVA_DAMAGE, 'cLava');
+  if (!player.dead) player.vy = -LAVA_BOUNCE_SPEED;
+}
+// Visible breath in the cold biome, a small puff every so often.
+const COLD_BREATH_INTERVAL = 70;
+function breatheColdAir(cx) {
+  for (let k = 0; k < 3; k++)
+    parts.push({
+      x: cx + player.face * 5,
+      y: player.y + 3,
+      vx: player.face * rand(0.2, 0.5),
+      vy: rand(-0.25, -0.05),
+      life: 40,
+      max: 40,
+      col: 'rgba(230,240,255,.55)',
+      g: -0.002,
+      sz: 2,
+    });
+}
+
+/* ----------------------------------------------------------- tools */
+// Dust in the colours of the tile at (tx, ty), from its centre.
+function tileDust(tx, ty, fallbackColor, count, speed, life, gravity) {
+  const color = TILE_BREAK_COLORS[tileAt(tx, ty)] || fallbackColor;
+  particle(
+    tx * TILE_SIZE + TILE_SIZE / 2,
+    ty * TILE_SIZE + TILE_SIZE / 2,
+    color,
+    count,
+    speed,
+    life,
+    gravity,
+    1
+  );
+}
+const PICK_SWING_STEPS = 12;
+const PICK_MELEE_REACH = 24;
+function swingPickaxe(cx) {
+  const aim = aimFor(held.mdig ? 'mouse' : 'key');
+  setFaceFromAim(aim);
+  player.swing = PICK_SWING_STEPS;
+  const baseCooldown = player.pick > 1 ? 11 : 14;
+  player.swingCd = Math.round(baseCooldown * (player.haste > 0 ? 0.55 : 1) * (player.digK || 1));
+  const side = Math.abs(aim.hx - cx) > 3 ? Math.sign(aim.hx - cx) : player.face,
+    damage = player.pick > 1 ? 1.5 : 1;
+  // a swing hits creatures first, then things at the aimed spot, and only then digs
+  if (startMelee(side, PICK_MELEE_REACH, damage, 'pick')) return;
+  if (hitStuff({ x: aim.hx - 8, y: aim.hy - 8, w: 16, h: 16 }, damage, cx, 'pick')) return;
+  if (aim.tx !== null && damageTile(aim.tx, aim.ty, player.pick)) {
+    sfx.dig();
+    tileDust(aim.tx, aim.ty, '#888', 4, 1.6, 16, 0.15);
+  }
+}
+// The selected hotbar item is used with right mouse, V or touch "Use"; most items also have their own key.
+function useSelectedItem(cx) {
+  const kind = SLOTS[player.slot];
+  const holdingUseOn = item => held.use && kind === item;
+  const pressedUseOn = item => hit.use && kind === item;
+  // the Use button aims the way it was pressed (mouse or keys); an item's own key aims with the keys
+  const aimSourceFor = item => (holdingUseOn(item) && !held[item] ? useSrc : 'key');
+  player.drilling = false;
+  if (held.drill || holdingUseOn('drill')) runDrill(aimSourceFor('drill'), cx);
   if (hit.cycle) cycleWeapon();
-  if ((held.weapon || viaUse('weapon')) && p.wcd <= 0 && p.weapons.length) {
-    const a = aimFor(srcOf('weapon'));
-    setFaceFromAim(a);
-    fireWeapon(a, cx);
+  if ((held.weapon || holdingUseOn('weapon')) && player.wcd <= 0 && player.weapons.length) {
+    const aim = aimFor(aimSourceFor('weapon'));
+    setFaceFromAim(aim);
+    fireWeapon(aim, cx);
   }
-  if (hit.fish || (hit.use && kind === 'rod')) useRod(hit.fish ? 'key' : useSrc, cx);
+  if (hit.fish || pressedUseOn('rod')) useRod(hit.fish ? 'key' : useSrc, cx);
   updateLine(cx);
-  const bombPress = hit.bomb || (hit.use && kind === 'bomb');
-  if (bombPress && p.bombs > 0) {
-    p.bombs--;
-    const viaMouse = hit.use && kind === 'bomb' && useSrc === 'mouse' && !hit.bomb;
-    if (viaMouse && mouse.seen) {
-      const m = mouseWorld();
-      const dx = m.x - cx,
-        dy = m.y - (p.y + 4),
-        d = Math.hypot(dx, dy) || 1;
-      const pw = clamp(d / 22, 2, 6);
-      bombs.push({
-        x: cx - 3,
-        y: p.y + 4,
-        w: 6,
-        h: 6,
-        vx: (dx / d) * pw,
-        vy: (dy / d) * pw - 1.6,
-        fuse: 150,
-      });
-      p.face = dx > 0 ? 1 : -1;
-    } else {
-      const drop = held.down;
-      bombs.push({
-        x: cx - 3 + (drop ? 0 : p.face * 4),
-        y: p.y + 4,
-        w: 6,
-        h: 6,
-        vx: drop ? 0 : p.face * 3.6 + p.vx * 0.5,
-        vy: drop ? 0 : held.up ? -5.2 : -3.2,
-        fuse: 150,
-      });
+  if ((hit.bomb || pressedUseOn('bomb')) && player.bombs > 0)
+    throwBomb(pressedUseOn('bomb') && useSrc === 'mouse' && !hit.bomb, cx);
+  if (pressedUseOn('plank') && player.planks > 0) placePlank(useSrc, cx);
+  if (pressedUseOn('torch') && player.torches > 0) placeOrRefuse(placeTorch(), cx);
+  if (pressedUseOn('fire') && player.fires > 0) placeOrRefuse(placeFire(), cx);
+  if ((hit.throw || pressedUseOn('stone')) && player.stones > 0)
+    throwStone(pressedUseOn('stone') && !hit.throw ? useSrc : 'key', cx);
+  if ((hit.rope || pressedUseOn('rope')) && player.ropes > 0)
+    throwRopeFromPack(pressedUseOn('rope') && useSrc === 'mouse', cx);
+}
+// Fuel used and damage dealt per step for each drill level (1–3).
+const DRILL_FUEL_USE = [0.16, 0.11, 0.015];
+const DRILL_DAMAGE = [0.24, 0.42, 0.85];
+const DRILL_SOUND_INTERVAL = 5;
+function runDrill(aimSource, cx) {
+  if (!player.hasDrill) {
+    if (!player.noDrillWarn) {
+      player.noDrillWarn = true;
+      floatText(cx, player.y - 8, t('noDrill'), '#c7d3d9');
     }
+    return;
+  }
+  if (!(player.fuel > 0)) {
+    if (!player.fuelWarn) {
+      player.fuelWarn = true;
+      floatText(cx, player.y - 8, t('noFuel'), '#c7d3d9');
+    }
+    return;
+  }
+  const aim = aimFor(aimSource);
+  setFaceFromAim(aim);
+  player.drilling = true;
+  const drillLevel = player.drill > 2 ? 2 : player.drill > 1 ? 1 : 0;
+  player.fuel = Math.max(0, player.fuel - DRILL_FUEL_USE[drillLevel]);
+  const damage = DRILL_DAMAGE[drillLevel] * (player.haste > 0 ? 1.7 : 1);
+  if (aim.tx !== null && damageTile(aim.tx, aim.ty, damage)) {
+    if (frame % 3 === 0) tileDust(aim.tx, aim.ty, '#999', 2, 2, 12, 0.1);
+    shake = Math.max(shake, 1.2);
+  }
+  if (frame % 6 === 0) hitStuff({ x: aim.hx - 7, y: aim.hy - 7, w: 14, h: 14 }, 0.35, cx, 'drill');
+  if (++drillSoundCounter % DRILL_SOUND_INTERVAL === 0) sfx.drill();
+  if (frame % 20 === 0) renderHotbar();
+}
+const BOMB_FUSE_STEPS = 150;
+function throwBomb(towardsCursor, cx) {
+  player.bombs--;
+  if (towardsCursor && mouse.seen) bombs.push(bombTowardsCursor(cx));
+  else bombs.push(bombFromHand(cx));
+  renderHotbar();
+}
+// Thrown towards the cursor: the further away the cursor, the harder the throw.
+function bombTowardsCursor(cx) {
+  const cursor = mouseWorld();
+  const dx = cursor.x - cx,
+    dy = cursor.y - (player.y + 4),
+    distance = Math.hypot(dx, dy) || 1;
+  const power = clamp(distance / 22, 2, 6);
+  player.face = dx > 0 ? 1 : -1;
+  return {
+    x: cx - 3,
+    y: player.y + 4,
+    w: 6,
+    h: 6,
+    vx: (dx / distance) * power,
+    vy: (dy / distance) * power - 1.6,
+    fuse: BOMB_FUSE_STEPS,
+  };
+}
+// With the keys a bomb is tossed forward, higher when holding up, or dropped at the feet when holding down.
+function bombFromHand(cx) {
+  const drop = held.down;
+  return {
+    x: cx - 3 + (drop ? 0 : player.face * 4),
+    y: player.y + 4,
+    w: 6,
+    h: 6,
+    vx: drop ? 0 : player.face * 3.6 + player.vx * 0.5,
+    vy: drop ? 0 : held.up ? -5.2 : -3.2,
+    fuse: BOMB_FUSE_STEPS,
+  };
+}
+function placeOrRefuse(placed, cx) {
+  if (placed) renderHotbar();
+  else {
+    sfx.nope();
+    floatText(cx, player.y - 8, t('cantPlace'), '#ffb0a0');
+  }
+}
+// A rope is thrown down when holding down (or when the cursor is below the feet), otherwise up.
+function throwRopeFromPack(towardsCursor, cx) {
+  let down = held.down;
+  if (towardsCursor && mouse.seen) {
+    const cursor = mouseWorld();
+    down = cursor.y > player.y + player.h + 4;
+    if (down) player.face = cursor.x > cx ? 1 : -1;
+  }
+  if (throwRope(down)) {
+    player.ropes--;
     renderHotbar();
   }
-  if (hit.use && kind === 'plank' && p.planks > 0) placePlank(useSrc, cx);
-  if (hit.use && kind === 'torch' && p.torches > 0) {
-    if (placeTorch()) renderHotbar();
-    else {
-      sfx.nope();
-      floatText(cx, p.y - 8, t('cantPlace'), '#ffb0a0');
-    }
-  }
-  if (hit.use && kind === 'fire' && p.fires > 0) {
-    if (placeFire()) renderHotbar();
-    else {
-      sfx.nope();
-      floatText(cx, p.y - 8, t('cantPlace'), '#ffb0a0');
-    }
-  }
-  if ((hit.throw || (hit.use && kind === 'stone')) && p.stones > 0)
-    throwStone(hit.use && kind === 'stone' && !hit.throw ? useSrc : 'key', cx);
-  const ropePress = hit.rope || (hit.use && kind === 'rope');
-  if (ropePress && p.ropes > 0) {
-    let down = held.down;
-    if (hit.use && kind === 'rope' && useSrc === 'mouse' && mouse.seen) {
-      const m = mouseWorld();
-      down = m.y > p.y + p.h + 4;
-      if (down) p.face = m.x > cx ? 1 : -1;
-    }
-    if (throwRope(down)) {
-      p.ropes--;
-      renderHotbar();
-    }
-  }
-  // interactions
-  let hintTxt = '';
-  if (overlap(p, door)) {
-    hintTxt = isCoarsePointer ? t('hintDoorT') : t('hintDoor');
+}
+
+/* ----------------------------------------------------------- interactions */
+// Most hints have a touch-screen version under the same key with a T at the end.
+const hintFor = (key, ...args) => t(isCoarsePointer ? key + 'T' : key, ...args);
+const MAX_CARRIED_STONES = 8;
+// Returns the hint for what the player can do here, and does it when the action key was pressed.
+function interactWithSurroundings(cx) {
+  let hintText = interactWithDoorTradersAndPeople(cx);
+  for (const extraHint of [debugHint, tentHint, secretsHint, voidHint])
+    if (!hintText) hintText = extraHint(player, cx) || '';
+  puffNearbySporeMushrooms(cx);
+  if (!hintText) hintText = interactWithFood(cx);
+  if (!hintText && player.stones < MAX_CARRIED_STONES) hintText = interactWithRocks(cx);
+  return hintText;
+}
+// The door, the traders and the people; when several are close, the last one's hint is shown.
+function interactWithDoorTradersAndPeople(cx) {
+  let hintText = '';
+  if (overlap(player, door)) {
+    hintText = hintFor('hintDoor');
     if (hit.up || hit.act) enterDoor();
   }
   if (
     shop &&
     Math.abs(shop.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
-    Math.abs(shop.merchant.y + 9 - (p.y + p.h / 2)) < 2 * TILE_SIZE
+    Math.abs(shop.merchant.y + 9 - (player.y + player.h / 2)) < 2 * TILE_SIZE
   ) {
-    hintTxt = isCoarsePointer ? t('hintShopT') : t('hintShop');
+    hintText = hintFor('hintShop');
     if (!shop.greeted) {
       shop.greeted = true;
       floatText(shop.merchant.x + 7, shop.merchant.y - 6, t('welcome'), '#f3dfb0');
     }
     if (hit.act) openShop();
   }
-  if (nearJunk(cx, p.y + p.h / 2)) {
-    hintTxt = isCoarsePointer ? t('hintJunkT') : t('hintJunk');
+  if (nearJunk(cx, player.y + player.h / 2)) {
+    hintText = hintFor('hintJunk');
     if (!junk.greeted) {
       junk.greeted = true;
       floatText(junk.merchant.x + 7, junk.merchant.y - 6, t('junkHi'), '#f3dfb0');
     }
     if (hit.act) openShop(junk);
   }
-  for (const n of npcs) {
-    if (Math.abs(n.x - cx) < 1.8 * TILE_SIZE && Math.abs(n.y - (p.y + p.h)) < 1.2 * TILE_SIZE) {
-      hintTxt = isCoarsePointer ? t('hintTalkT', npcTitle(n)) : t('hintTalk', npcTitle(n));
-      if (hit.act) talkTo(n);
-      break;
+  const nearbyNpc = npcs.find(
+    npc => Math.abs(npc.x - cx) < 1.8 * TILE_SIZE && Math.abs(npc.y - (player.y + player.h)) < 1.2 * TILE_SIZE
+  );
+  if (nearbyNpc) {
+    hintText = hintFor('hintTalk', npcTitle(nearbyNpc));
+    if (hit.act) talkTo(nearbyNpc);
+  }
+  return hintText;
+}
+// Puffball mushrooms burst when the player comes near, then wait for their cooldown.
+function puffNearbySporeMushrooms(cx) {
+  for (const food of foods)
+    if (food.kind === 'mushP') {
+      if (food.cd > 0) food.cd--;
+      else if (
+        Math.hypot(food.x + 5 - cx, food.y + 5 - (player.y + player.h / 2)) < 1.7 * TILE_SIZE &&
+        !player.dead
+      )
+        puffSpores(food);
     }
+}
+function interactWithFood(cx) {
+  const food = foods.find(
+    f =>
+      f.kind !== 'mushP' && Math.abs(f.x + 5 - cx) < 12 && Math.abs(f.y + 5 - (player.y + player.h - 4)) < 14
+  );
+  if (!food) return '';
+  const hintText = hintFor('hintEat', tr(FOOD[food.kind]));
+  if (hit.act) {
+    eatFood(food);
+    hit.act = false;
   }
-  if (!hintTxt) {
-    const h = debugHint(p, cx);
-    if (h) hintTxt = h;
-  }
-  if (!hintTxt) {
-    const h = tentHint(p, cx);
-    if (h) hintTxt = h;
-  }
-  if (!hintTxt) {
-    const h = secretsHint(p, cx);
-    if (h) hintTxt = h;
-  }
-  if (!hintTxt) {
-    const h = voidHint(p, cx);
-    if (h) hintTxt = h;
-  }
-  for (const f of foods)
-    if (f.kind === 'mushP') {
-      if (f.cd > 0) f.cd--;
-      else if (Math.hypot(f.x + 5 - cx, f.y + 5 - (p.y + p.h / 2)) < 1.7 * TILE_SIZE && !p.dead)
-        puffSpores(f);
-    }
-  if (!hintTxt) {
-    const fd = foods.find(
-      f => f.kind !== 'mushP' && Math.abs(f.x + 5 - cx) < 12 && Math.abs(f.y + 5 - (p.y + p.h - 4)) < 14
-    );
-    if (fd) {
-      hintTxt = isCoarsePointer ? t('hintEatT', tr(FOOD[fd.kind])) : t('hintEat', tr(FOOD[fd.kind]));
-      if (hit.act) {
-        eatFood(fd);
-        hit.act = false;
-      }
-    }
-  }
-  if (!hintTxt && p.stones < 8) {
-    const nr = rocks.find(
-      r => !r.thrown && Math.abs(r.x + 3 - cx) < 12 && Math.abs(r.y - (p.y + p.h - 3)) < 14
-    );
-    if (nr) {
-      hintTxt = isCoarsePointer ? t('hintRockT') : t('hintRock');
-      if (hit.act) pickRock(nr);
-    }
-  }
+  return hintText;
+}
+function interactWithRocks(cx) {
+  const rock = rocks.find(
+    r => !r.thrown && Math.abs(r.x + 3 - cx) < 12 && Math.abs(r.y - (player.y + player.h - 3)) < 14
+  );
+  if (!rock) return '';
+  if (hit.act) pickRock(rock);
+  return hintFor('hintRock');
+}
+function showHint(text) {
   const hint = $('hint');
-  if (hintTxt) {
+  if (text) {
     hint.hidden = false;
-    if (hint.textContent !== hintTxt) hint.textContent = hintTxt;
+    if (hint.textContent !== text) hint.textContent = text;
   } else hint.hidden = true;
-  for (const c of crates) if (!c.open && overlap(p, c)) openCrate(c);
+}
+
+/* ----------------------------------------------------------- pressure plates, falling out, springs */
+// Who stands on a tile: 'p' the player, 'r' a rock the player threw, 'o' anything else.
+function tilesStoodOn() {
   const pressedAt = new Set();
-  const addFeet = (e, who) => {
-    if (!e.onGround) return;
-    const fy = Math.floor((e.y + e.h + 1.5) / TILE_SIZE);
-    for (const fx of [Math.floor((e.x + 1) / TILE_SIZE), Math.floor((e.x + e.w - 1) / TILE_SIZE)])
-      pressedAt.add(fx + ',' + fy + ',' + who);
+  const addFeet = (entity, who) => {
+    if (!entity.onGround) return;
+    const footRow = Math.floor((entity.y + entity.h + 1.5) / TILE_SIZE);
+    for (const column of [
+      Math.floor((entity.x + 1) / TILE_SIZE),
+      Math.floor((entity.x + entity.w - 1) / TILE_SIZE),
+    ])
+      pressedAt.add(column + ',' + footRow + ',' + who);
   };
-  addFeet(p, 'p');
-  for (const r of rocks) addFeet(r, r.byPlayer ? 'r' : 'o');
-  for (const f of foes) if (!f.dead && f.type !== 'spider') addFeet(f, 'o');
-  for (const l of links) {
-    const k = l.px + ',' + l.py,
-      byP = pressedAt.has(k + ',p'),
-      byR = pressedAt.has(k + ',r'),
-      on = byP || byR || pressedAt.has(k + ',o');
-    if (on && !l.pressed) {
-      l.anim = 20;
+  addFeet(player, 'p');
+  for (const rock of rocks) addFeet(rock, rock.byPlayer ? 'r' : 'o');
+  for (const foe of foes) if (!foe.dead && foe.type !== 'spider') addFeet(foe, 'o');
+  return pressedAt;
+}
+// A pressure plate fires its linked arrow trap once, whoever steps on it.
+function updatePressurePlates() {
+  const pressedAt = tilesStoodOn();
+  for (const link of links) {
+    const plate = link.px + ',' + link.py,
+      byPlayer = pressedAt.has(plate + ',p'),
+      byRock = pressedAt.has(plate + ',r'),
+      pressed = byPlayer || byRock || pressedAt.has(plate + ',o');
+    if (pressed && !link.pressed) {
+      link.anim = 20;
       sfx.click();
-      const tt = tileAt(l.tx, l.ty);
-      if ((tt === TRAP_LEFT || tt === TRAP_RIGHT) && !l.spent) {
-        l.spent = true;
-        arrows.push({
-          x: l.dir < 0 ? l.tx * TILE_SIZE - 1 : l.tx * TILE_SIZE + TILE_SIZE + 1,
-          y: l.ty * TILE_SIZE + 8,
-          vx: l.dir * 7,
-          stuck: false,
-          life: 240,
-          sx: 0,
-          sy: 0,
-          trap: byP,
-          hp0: player.hp,
-        });
-        setTimeout(sfx.arrow, 40);
-        if (byR && !byP) unlock('rockplate');
-      }
+      const trap = tileAt(link.tx, link.ty);
+      if ((trap === TRAP_LEFT || trap === TRAP_RIGHT) && !link.spent) fireTrapArrow(link, byPlayer, byRock);
     }
-    l.pressed = on;
-    if (l.anim > 0) l.anim--;
+    link.pressed = pressed;
+    if (link.anim > 0) link.anim--;
   }
-  if (p.y > MAP_HEIGHT * TILE_SIZE) {
-    if (bottom) {
-      if (p.y > MAP_HEIGHT * TILE_SIZE + 3 * TILE_SIZE) startEnding();
-    } else hurt(9, 'cFall');
-  }
-  for (const s of springs) {
-    const sx = s.tx * TILE_SIZE + 5;
-    if (cx > sx - 2 && cx < sx + 8 && p.y > s.ty * TILE_SIZE) {
-      const bot = fallBottom(s);
-      if (p.y < bot) {
+}
+const TRAP_ARROW_SPEED = 7;
+const TRAP_ARROW_LIFE = 240;
+function fireTrapArrow(link, byPlayer, byRock) {
+  link.spent = true;
+  arrows.push({
+    x: link.dir < 0 ? link.tx * TILE_SIZE - 1 : link.tx * TILE_SIZE + TILE_SIZE + 1,
+    y: link.ty * TILE_SIZE + 8,
+    vx: link.dir * TRAP_ARROW_SPEED,
+    stuck: false,
+    life: TRAP_ARROW_LIFE,
+    sx: 0,
+    sy: 0,
+    trap: byPlayer,
+    hp0: player.hp,
+  });
+  setTimeout(sfx.arrow, 40);
+  if (byRock && !byPlayer) unlock('rockplate');
+}
+// Below the map is a deadly fall, except through the golden hole on the last layer.
+function fallOutOfMap() {
+  if (player.y <= MAP_HEIGHT * TILE_SIZE) return;
+  if (bottom) {
+    if (player.y > MAP_HEIGHT * TILE_SIZE + 3 * TILE_SIZE) startEnding();
+  } else hurt(9, 'cFall');
+}
+// Standing under a spring's falling water.
+function showerUnderSprings(cx) {
+  for (const spring of springs) {
+    const springX = spring.tx * TILE_SIZE + 5;
+    if (cx > springX - 2 && cx < springX + 8 && player.y > spring.ty * TILE_SIZE) {
+      if (player.y < fallBottom(spring)) {
         unlock('shower');
-        if (frame % 30 === 0) particle(cx, p.y, '#cfeaff', 3, 1, 14, 0.1, 1);
+        if (frame % 30 === 0) particle(cx, player.y, '#cfeaff', 3, 1, 14, 0.1, 1);
       }
     }
   }
@@ -1531,7 +1655,7 @@ function clickInteract() {
   for (const r of rocks)
     if (
       !r.thrown &&
-      player.stones < 8 &&
+      player.stones < MAX_CARRIED_STONES &&
       Math.abs(m.x - (r.x + 3)) < 8 &&
       Math.abs(m.y - (r.y + 2)) < 8 &&
       Math.hypot(r.x - cx, r.y - player.y) < 3 * TILE_SIZE
