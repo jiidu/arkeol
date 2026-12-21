@@ -1183,21 +1183,38 @@ function drawVein(vein, x, y) {
 let horror = null,
   nextHorror = 0;
 const horrorOn = () => !!horror && horror.t > 0 && !horror.blank;
+// A horror moment opens this many eyes and up to half of this many tentacles.
+const HORROR_EYES = 22;
+const HORROR_TENTACLE_FACES = 14;
+
+// For a moment the rock on screen opens its eyes and reaches for the player.
 function startHorror() {
   if (!player) return;
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2,
-    eyes = [],
-    tents = [];
-  const x0 = Math.floor(cam.x / TILE_SIZE),
-    x1 = Math.floor((cam.x + viewWidth) / TILE_SIZE),
-    y0 = Math.floor(cam.y / TILE_SIZE),
-    y1 = Math.floor((cam.y + viewHeight) / TILE_SIZE);
-  const cand = [];
-  for (let y = Math.max(1, y0); y <= Math.min(MAP_HEIGHT - 2, y1); y++)
-    for (let x = Math.max(1, x0); x <= Math.min(MAP_WIDTH - 2, x1); x++) {
+  const faces = shuffledRockFacesInView();
+  const eyes = faces
+    .slice(0, HORROR_EYES)
+    .map(([x, y, side]) => ({ tx: x, ty: y, sx: side === -1 ? 1 : -1, big: Math.random() < 0.3 }));
+  const tents = tentaclesNearPlayer(faces);
+  const duration = 70 + ((Math.random() * 40) | 0);
+  horror = { t: duration, dur: duration, eyes, tents, blank: false };
+  shake = Math.max(shake, 4);
+  (sfx.farScream || (() => {}))();
+  if (sfx.whisper) setTimeout(() => sfx.whisper(), 200);
+  tone(46, 1.2, 'sawtooth', 0.06, -12);
+  noise(0.4, 0.06, 240, 'lowpass');
+}
+// Every solid tile on screen with open air beside it, as [x, y, side] in random order. The side is
+// where the air is: -1 left, 1 right, 2 below, -2 above.
+function shuffledRockFacesInView() {
+  const firstColumn = Math.max(1, Math.floor(cam.x / TILE_SIZE)),
+    lastColumn = Math.min(MAP_WIDTH - 2, Math.floor((cam.x + viewWidth) / TILE_SIZE)),
+    firstRow = Math.max(1, Math.floor(cam.y / TILE_SIZE)),
+    lastRow = Math.min(MAP_HEIGHT - 2, Math.floor((cam.y + viewHeight) / TILE_SIZE));
+  const faces = [];
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       if (!isSolid(x, y)) continue;
-      const open = !isSolid(x - 1, y)
+      const side = !isSolid(x - 1, y)
         ? -1
         : !isSolid(x + 1, y)
           ? 1
@@ -1206,48 +1223,42 @@ function startHorror() {
             : !isSolid(x, y - 1)
               ? -2
               : 0;
-      if (open) cand.push([x, y, open]);
+      if (side) faces.push([x, y, side]);
     }
-  for (let k = cand.length - 1; k > 0; k--) {
-    const j = (Math.random() * (k + 1)) | 0;
-    [cand[k], cand[j]] = [cand[j], cand[k]];
+  // Fisher–Yates shuffle
+  for (let i = faces.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [faces[i], faces[j]] = [faces[j], faces[i]];
   }
-  for (const [x, y, o] of cand.slice(0, 22))
-    eyes.push({ tx: x, ty: y, sx: o === -1 ? 1 : -1, big: Math.random() < 0.3 });
-  // tentacles reach out of the walls nearest to you
-  const near = cand
-    .map(candidate => ({
-      c: candidate,
-      d: Math.hypot(candidate[0] * TILE_SIZE + 8 - pcx, candidate[1] * TILE_SIZE + 8 - pcy),
+  return faces;
+}
+// Tentacles reach out of every other one of the rock faces nearest the player (but not right
+// next to them), from the air side of the rock.
+function tentaclesNearPlayer(faces) {
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
+  const nearest = faces
+    .map(face => ({
+      face,
+      distance: Math.hypot(face[0] * TILE_SIZE + 8 - playerCenterX, face[1] * TILE_SIZE + 8 - playerCenterY),
     }))
-    .filter(q => q.d > 1.5 * TILE_SIZE)
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 14);
-  for (const {
-    c: [x, y, o],
-  } of near.filter((_, i) => i % 2 === 0)) {
-    const ax = o === -1 ? x - 1 : o === 1 ? x + 1 : x,
-      ay = o === 2 ? y + 1 : o === -2 ? y - 1 : y;
-    tents.push({
-      tx: ax,
-      ty: ay,
+    .filter(candidate => candidate.distance > 1.5 * TILE_SIZE)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, HORROR_TENTACLE_FACES);
+  return nearest
+    .filter((_, i) => i % 2 === 0)
+    .map(({ face: [x, y, side] }) => ({
+      tx: side === -1 ? x - 1 : side === 1 ? x + 1 : x,
+      ty: side === 2 ? y + 1 : side === -2 ? y - 1 : y,
       k: 'tentacle',
-      sx: o === -1 ? 1 : o === 1 ? -1 : 0,
-      sy: o === 2 ? -1 : o === -2 ? 1 : 0,
+      sx: side === -1 ? 1 : side === 1 ? -1 : 0,
+      sy: side === 2 ? -1 : side === -2 ? 1 : 0,
       len: 18 + Math.random() * 16,
       ph: Math.random() * 99,
       reach: 0,
       cd: 0,
       grab: 0,
-    });
-  }
-  const dur = 70 + ((Math.random() * 40) | 0);
-  horror = { t: dur, dur, eyes, tents, blank: false };
-  shake = Math.max(shake, 4);
-  (sfx.farScream || (() => {}))();
-  if (sfx.whisper) setTimeout(() => sfx.whisper(), 200);
-  tone(46, 1.2, 'sawtooth', 0.06, -12);
-  noise(0.4, 0.06, 240, 'lowpass');
+    }));
 }
 function updateHorror() {
   if (inTent || domain) {
