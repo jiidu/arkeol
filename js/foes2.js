@@ -383,11 +383,7 @@ function updateMimic(foe, dx, dy, dist, sees, foeCenterX) {
     }
   } else foe.lost = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 7 && !player.climb) {
-      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
-    } else hurt(1, 'cMimic', foeCenterX);
+    if (!stompEnemy(foe, 7, 1, STOMP_BOUNCE)) hurt(1, 'cMimic', foeCenterX);
   }
   return 0.6;
 }
@@ -637,10 +633,9 @@ function updateFrog(foe, dx, dy, dist, sees, foeCenterX) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
+    if (isStomping(foe, 6)) {
       killFoe(foe, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
+      bounceOffEnemy(STOMP_BOUNCE);
     } else {
       if (foe.pz) poisonHit(1, 'cFrog', foeCenterX, 360);
       else hurt(1, 'cFrog', foeCenterX);

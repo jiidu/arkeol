@@ -1746,6 +1746,20 @@ function isHuntingPlayer(foe, sees, dist, dx, dy, sightRange, memorySteps) {
 function isStomping(foe, maxDepth) {
   return player.vy > 1 && player.y + player.h - foe.y < maxDepth && !player.climb;
 }
+// The usual upward speed the player bounces off an enemy with; big enemies throw them higher.
+const STOMP_BOUNCE = 4.6;
+function bounceOffEnemy(bounceSpeed) {
+  player.vy = -bounceSpeed;
+  player.peak = player.y;
+}
+// The player lands on the enemy: it takes `damage` and the player bounces off. Returns whether it
+// was a stomp, so the caller can hurt the player otherwise.
+function stompEnemy(foe, maxDepth, damage, bounceSpeed) {
+  if (!isStomping(foe, maxDepth)) return false;
+  damageFoe(foe, damage, player.x + player.w / 2, 'stomp');
+  bounceOffEnemy(bounceSpeed);
+  return true;
+}
 
 /* ----------------------------------------------------------- spider */
 // A spider hangs from the ceiling until the player is right below it, then drops and hops around.
@@ -1777,8 +1791,7 @@ function updateSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (state === 'play' && overlap(player, spider)) {
     if (isStomping(spider, 9)) {
       killFoe(spider, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
+      bounceOffEnemy(STOMP_BOUNCE);
     } else poisonHit(1, 'cBite', foeCenterX, 420);
   }
   return sees && dist < 7 * TILE_SIZE ? SPIDER_THREAT : 0;
@@ -1866,8 +1879,7 @@ function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCent
   if (state === 'play' && overlap(player, wolf)) {
     if (isStomping(wolf, 8)) {
       damageFoe(wolf, 1.5, playerCenterX, 'stomp');
-      player.vy = -5;
-      player.peak = player.y;
+      bounceOffEnemy(5);
     } else {
       // bite, then back off for a while
       hurt(1, 'cWolf', foeCenterX);
@@ -2015,11 +2027,7 @@ function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
-      damageFoe(foe, 2, player.x + player.w / 2, 'stomp');
-      player.vy = -4.6;
-      player.peak = player.y;
-    } else poisonHit(1, 'cSnake', foeCenterX, 540);
+    if (!stompEnemy(foe, 6, 2, STOMP_BOUNCE)) poisonHit(1, 'cSnake', foeCenterX, 540);
   }
 }
 function drawSnake(snake) {
@@ -2225,11 +2233,7 @@ function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (player.vy > 1 && player.y + player.h - foe.y < 8 && !player.climb) {
-      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -5;
-      player.peak = player.y;
-    } else hurt(1, 'cMummy', foeCenterX);
+    if (!stompEnemy(foe, 8, 1, 5)) hurt(1, 'cMummy', foeCenterX);
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */

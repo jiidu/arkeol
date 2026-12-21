@@ -132,21 +132,11 @@ function spawnEraFoes(layer, gen) {
 const LIGHT_BEAST_GRAVITY = 0.32;
 const HEAVY_BEAST_GRAVITY = 0.35;
 const BEAST_MAX_FALL_SPEED = 7;
-const BEAST_STOMP_BOUNCE = 4.6;
 const edgeAhead = foe => {
   const aheadX = Math.floor((foe.x + (foe.face > 0 ? foe.w + 2 : -2)) / TILE_SIZE),
     aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
   return !isSolid(aheadX, aheadY);
 };
-// The player lands on a beast: it takes `damage` and the player bounces off.
-function stompBeast(foe, maxDepth, damage) {
-  if (!isStomping(foe, maxDepth)) return false;
-  damageFoe(foe, damage, player.x + player.w / 2, 'stomp');
-  player.vy = -BEAST_STOMP_BOUNCE;
-  player.peak = player.y;
-  return true;
-}
-
 // Raptors run you down and leap at you from close by.
 const RAPTOR_SIGHT_RANGE = 8 * TILE_SIZE;
 const RAPTOR_MEMORY = 150;
@@ -195,7 +185,11 @@ function updateRaptor(foe, dx, dy, dist, sees, foeCenterX) {
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompBeast(foe, RAPTOR_STOMP_DEPTH, RAPTOR_STOMP_DAMAGE))
+  if (
+    state === 'play' &&
+    overlap(player, foe) &&
+    !stompEnemy(foe, RAPTOR_STOMP_DEPTH, RAPTOR_STOMP_DAMAGE, STOMP_BOUNCE)
+  )
     hurt(1, 'cRaptor', foeCenterX);
   return hunt ? RAPTOR_THREAT : 0;
 }
@@ -292,8 +286,7 @@ function updateRex(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (state === 'play' && overlap(player, foe)) {
     if (player.vy > 1 && player.y + player.h - foe.y < REX_STOMP_DEPTH) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -REX_STOMP_BOUNCE;
-      player.peak = player.y;
+      bounceOffEnemy(REX_STOMP_BOUNCE);
     } else hurt(1, 'cRex', foeCenterX);
   }
   return hunt ? REX_THREAT : 0;
@@ -358,7 +351,11 @@ function updateKnight(foe, dx, dy, dist, sees, foeCenterX) {
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompBeast(foe, KNIGHT_STOMP_DEPTH, KNIGHT_STOMP_DAMAGE))
+  if (
+    state === 'play' &&
+    overlap(player, foe) &&
+    !stompEnemy(foe, KNIGHT_STOMP_DEPTH, KNIGHT_STOMP_DAMAGE, STOMP_BOUNCE)
+  )
     hurt(1, 'cKnight', foeCenterX);
   return hunt ? KNIGHT_THREAT : 0;
 }
@@ -428,8 +425,7 @@ function updateMammoth(foe, dx, dy, dist, sees, foeCenterX) {
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
     if (player.vy > 1 && player.y + player.h - foe.y < MAMMOTH_STOMP_DEPTH) {
-      player.vy = -MAMMOTH_STOMP_BOUNCE;
-      player.peak = player.y;
+      bounceOffEnemy(MAMMOTH_STOMP_BOUNCE);
     } else {
       hurt(foe.st === 'charge' ? MAMMOTH_CHARGE_DAMAGE : 1, 'cMammoth', foeCenterX);
       if (foe.st === 'charge') {

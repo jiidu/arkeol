@@ -149,8 +149,7 @@ function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
       !player.climb
     ) {
       killFoe(foe, 'stomp');
-      player.vy = -ANT_STOMP_BOUNCE;
-      player.peak = player.y;
+      bounceOffEnemy(ANT_STOMP_BOUNCE);
     } else if (foe.bite <= 0) {
       if (foe.fire) poisonHit(1, 'cAnt', foeCenterX, FIRE_ANT_POISON_STEPS);
       else hurt(1, 'cAnt', foeCenterX);
@@ -231,11 +230,8 @@ function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   }
   if (foe.hitY) foe.vy = 0;
   if (state === 'play' && overlap(player, foe)) {
-    if (isStomping(foe, SCORPION_STOMP_DEPTH)) {
-      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
-      player.vy = -SCORPION_STOMP_BOUNCE;
-      player.peak = player.y;
-    } else if (foe.st !== 'strike') hurt(1, 'cSting', foeCenterX);
+    if (!stompEnemy(foe, SCORPION_STOMP_DEPTH, 1, SCORPION_STOMP_BOUNCE) && foe.st !== 'strike')
+      hurt(1, 'cSting', foeCenterX);
   }
   return sees && dist < SCORPION_SIGHT_RANGE ? SCORPION_THREAT : 0;
 }
