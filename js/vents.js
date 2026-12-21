@@ -209,45 +209,45 @@ function drawVent(vent) {
     [dx, dy] = ventDir(vent),
     warn = vent.st === 'warn' ? (frame >> 2) % 2 : 0;
   if (dy) {
-    const yy = dy < 0 ? y + 13 : y;
-    fillRect(x + 3, yy, 10, 3, rim);
-    fillRect(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
+    const mouthY = dy < 0 ? y + 13 : y;
+    fillRect(x + 3, mouthY, 10, 3, rim);
+    fillRect(x + 5, mouthY + (dy < 0 ? 1 : 0), 6, 2, dark);
     if (vent.strong) {
-      fillRect(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
-      fillRect(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
+      fillRect(x + 2, mouthY + (dy < 0 ? 2 : 0), 1, 1, rim);
+      fillRect(x + 13, mouthY + (dy < 0 ? 2 : 0), 1, 1, rim);
     }
-    if (warn) fillRect(x + 6, yy + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(x + 6, mouthY + (dy < 0 ? 0 : 2), 4, 1, 'rgba(255,255,255,.6)');
   } else {
-    const xx = dx > 0 ? x : x + 13;
-    fillRect(xx, y + 3, 3, 10, rim);
-    fillRect(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
+    const mouthX = dx > 0 ? x : x + 13;
+    fillRect(mouthX, y + 3, 3, 10, rim);
+    fillRect(mouthX + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
     if (vent.strong) {
-      fillRect(xx, y + 2, 1, 1, rim);
-      fillRect(xx, y + 13, 1, 1, rim);
+      fillRect(mouthX, y + 2, 1, 1, rim);
+      fillRect(mouthX, y + 13, 1, 1, rim);
     }
-    if (warn) fillRect(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
+    if (warn) fillRect(mouthX + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
   }
   if (vent.st === 'blast') {
-    const b = ventBox(vent),
+    const box = ventBox(vent),
       k = Math.min(1, vent.t / 12),
-      g = dx
-        ? ctx.createLinearGradient(dx > 0 ? b.x : b.x + b.w, 0, dx > 0 ? b.x + b.w : b.x, 0)
-        : ctx.createLinearGradient(0, dy > 0 ? b.y : b.y + b.h, 0, dy > 0 ? b.y + b.h : b.y);
-    g.addColorStop(0, `rgba(245,248,252,${0.55 * k})`);
-    g.addColorStop(1, 'rgba(245,248,252,0)');
-    ctx.fillStyle = g;
+      gradient = dx
+        ? ctx.createLinearGradient(dx > 0 ? box.x : box.x + box.w, 0, dx > 0 ? box.x + box.w : box.x, 0)
+        : ctx.createLinearGradient(0, dy > 0 ? box.y : box.y + box.h, 0, dy > 0 ? box.y + box.h : box.y);
+    gradient.addColorStop(0, `rgba(245,248,252,${0.55 * k})`);
+    gradient.addColorStop(1, 'rgba(245,248,252,0)');
+    ctx.fillStyle = gradient;
     const wob = Math.sin(frame * 0.4) * 1.5;
     ctx.beginPath();
     if (dx) {
-      ctx.moveTo(b.x + (dx > 0 ? 0 : b.w), b.y + b.h / 2 - 3);
-      ctx.lineTo(b.x + (dx > 0 ? b.w : 0), b.y - 3 + wob);
-      ctx.lineTo(b.x + (dx > 0 ? b.w : 0), b.y + b.h + 3 - wob);
-      ctx.lineTo(b.x + (dx > 0 ? 0 : b.w), b.y + b.h / 2 + 3);
+      ctx.moveTo(box.x + (dx > 0 ? 0 : box.w), box.y + box.h / 2 - 3);
+      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y - 3 + wob);
+      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y + box.h + 3 - wob);
+      ctx.lineTo(box.x + (dx > 0 ? 0 : box.w), box.y + box.h / 2 + 3);
     } else {
-      ctx.moveTo(b.x + b.w / 2 - 3, b.y + (dy > 0 ? 0 : b.h));
-      ctx.lineTo(b.x - 3 + wob, b.y + (dy > 0 ? b.h : 0));
-      ctx.lineTo(b.x + b.w + 3 - wob, b.y + (dy > 0 ? b.h : 0));
-      ctx.lineTo(b.x + b.w / 2 + 3, b.y + (dy > 0 ? 0 : b.h));
+      ctx.moveTo(box.x + box.w / 2 - 3, box.y + (dy > 0 ? 0 : box.h));
+      ctx.lineTo(box.x - 3 + wob, box.y + (dy > 0 ? box.h : 0));
+      ctx.lineTo(box.x + box.w + 3 - wob, box.y + (dy > 0 ? box.h : 0));
+      ctx.lineTo(box.x + box.w / 2 + 3, box.y + (dy > 0 ? 0 : box.h));
     }
     ctx.fill();
   }
