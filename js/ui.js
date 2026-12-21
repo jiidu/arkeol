@@ -305,12 +305,61 @@ document.querySelectorAll('.tab').forEach(b =>
     renderArchive(curTab);
   })
 );
+// What each archive tab lists. Each entry is added with addArchiveItem().
+const ARCHIVE_TABS = {
+  papers: grid =>
+    PAPERS.forEach((paper, i) =>
+      addArchiveItem(grid, {
+        found: store.lore['p' + i],
+        title: tr(paper.who),
+        // the first line of the paper, cut short
+        subtitle: tr(paper.body).split('\n')[0].slice(0, 40) + '…',
+        onOpen: () => showPaper(i),
+      })
+    ),
+  photos: grid =>
+    PHOTOS.forEach((photo, i) =>
+      addArchiveItem(grid, {
+        found: store.lore['f' + i],
+        title: tr(photo.cap),
+        subtitle: t('photo'),
+        onOpen: () => showPhoto(i),
+        draw: canvas => drawPhoto(photo.draw, canvas),
+      })
+    ),
+  // items cannot be opened; found ones are framed in the colour of their rarity
+  items: grid =>
+    ITEMS.forEach(item => {
+      const count = store.items[item.id] || 0;
+      const button = addArchiveItem(grid, {
+        found: count > 0,
+        title: tr(item.n),
+        subtitle: `${tr(RARITY[item.r].n)}${count > 1 ? ' ×' + count : ''}`,
+        onOpen: () => {},
+      });
+      if (count > 0) {
+        button.style.setProperty('--rc', RARITY[item.r].c);
+        button.classList.add('rar');
+      }
+    }),
+  relics: grid =>
+    RELICS.forEach(relic =>
+      addArchiveItem(grid, {
+        found: store.relics[relic.id],
+        title: tr(relic.name),
+        subtitle: `${tr(ERA)} · ${formatMoney(relic.value)}`,
+        onOpen: () => showRelic(relic),
+        draw: canvas => drawRelic(relic.id, canvas),
+      })
+    ),
+};
+
 function renderArchive(tab) {
   document
     .querySelectorAll('.tab')
-    .forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  const element = $('archGrid');
-  element.innerHTML = '';
+    .forEach(button => button.setAttribute('aria-selected', String(button.dataset.tab === tab)));
+  const grid = $('archGrid');
+  grid.innerHTML = '';
   $('archProg').textContent = t(
     'archProg',
     loreCount('p'),
@@ -320,60 +369,28 @@ function renderArchive(tab) {
     RELICS.filter(relic => store.relics[relic.id]).length,
     RELICS.length
   );
-  const mkItem = (found, title, sub, onOpen, canvasFn) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'aitem' + (found ? '' : ' lock');
-    if (canvasFn && found) {
-      const canvas = document.createElement('canvas');
-      canvasFn(canvas);
-      button.appendChild(canvas);
-    }
-    const ti = document.createElement('b');
-    ti.textContent = found ? title : '???';
-    const s = document.createElement('span');
-    s.textContent = found ? sub : t('notFound');
-    button.append(ti, s);
-    if (found) button.addEventListener('click', onOpen);
-    else button.disabled = true;
-    element.appendChild(button);
-  };
-  if (tab === 'papers')
-    PAPERS.forEach((paper, i) =>
-      mkItem(store.lore['p' + i], tr(paper.who), tr(paper.body).split('\n')[0].slice(0, 40) + '…', () =>
-        showPaper(i)
-      )
-    );
-  if (tab === 'photos')
-    PHOTOS.forEach((photo, i) =>
-      mkItem(
-        store.lore['f' + i],
-        tr(photo.cap),
-        t('photo'),
-        () => showPhoto(i),
-        c => drawPhoto(photo.draw, c)
-      )
-    );
-  if (tab === 'items')
-    ITEMS.forEach(item => {
-      const n = store.items[item.id] || 0;
-      mkItem(n > 0, tr(item.n), `${tr(RARITY[item.r].n)}${n > 1 ? ' ×' + n : ''}`, () => {}, null);
-      const last = $('archGrid').lastChild;
-      if (n > 0) {
-        last.style.setProperty('--rc', RARITY[item.r].c);
-        last.classList.add('rar');
-      }
-    });
-  if (tab === 'relics')
-    RELICS.forEach(relic =>
-      mkItem(
-        store.relics[relic.id],
-        tr(relic.name),
-        `${tr(ERA)} · ${formatMoney(relic.value)}`,
-        () => showRelic(relic),
-        c => drawRelic(relic.id, c)
-      )
-    );
+  if (ARCHIVE_TABS[tab]) ARCHIVE_TABS[tab](grid);
+}
+// One archive entry: a found one shows its picture, title and subtitle and opens on click; a
+// missing one is a locked "???". Returns the button.
+function addArchiveItem(grid, { found, title, subtitle, onOpen, draw }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'aitem' + (found ? '' : ' lock');
+  if (draw && found) {
+    const canvas = document.createElement('canvas');
+    draw(canvas);
+    button.appendChild(canvas);
+  }
+  const titleElement = document.createElement('b');
+  titleElement.textContent = found ? title : '???';
+  const subtitleElement = document.createElement('span');
+  subtitleElement.textContent = found ? subtitle : t('notFound');
+  button.append(titleElement, subtitleElement);
+  if (found) button.addEventListener('click', onOpen);
+  else button.disabled = true;
+  grid.appendChild(button);
+  return button;
 }
 function renderAch() {
   const element = $('achGrid');
