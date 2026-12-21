@@ -110,34 +110,8 @@ function buildDebugRoom() {
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++)
       if (x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2) grid[tileIndex(x, y)] = BEDROCK;
-  decos = [];
-  springs = [];
-  foes = [];
-  crates = [];
-  pots = [];
-  pickups = [];
-  links = [];
-  shop = null;
-  junk = null;
-  npcs = [];
-  foods = [];
-  gnats = [];
-  drips = [];
-  rocks = [];
-  terms = [];
-  vaults = [];
-  fishes = [];
-  acids = [];
-  puddles = [];
-  arrows = [];
-  bombs = [];
-  shots = [];
-  tossed = [];
-  fireballs = [];
-  flies = [];
-  parts = [];
-  texts = [];
-  flashes = [];
+  clearPlacedThings();
+  clearMovingThings();
   levelKills = 0;
   door = { x: -999, y: -999, w: 0, h: 0 };
   surface = null;

@@ -184,6 +184,55 @@ function newPlayer() {
   };
 }
 const DWELLER_TYPES = ['coffee', 'fisher', 'harmonica', 'knitter', 'reader'];
+// Empties the lists of things a layer is built with and removes the traders. Every way of building a
+// layer or a room starts with this, so nothing placed in the previous place is left behind.
+function clearPlacedThings() {
+  decos = [];
+  springs = [];
+  foes = [];
+  crates = [];
+  pots = [];
+  pickups = [];
+  links = [];
+  npcs = [];
+  foods = [];
+  gnats = [];
+  drips = [];
+  rocks = [];
+  terms = [];
+  vaults = [];
+  fishes = [];
+  shop = null;
+  junk = null;
+}
+// Empties the lists of short-lived things in motion: projectiles, particles, floating texts.
+// Separate from clearPlacedThings() because a side trip keeps them until its own scene is set up.
+function clearMovingThings() {
+  acids = [];
+  puddles = [];
+  arrows = [];
+  bombs = [];
+  shots = [];
+  tossed = [];
+  fireballs = [];
+  flies = [];
+  parts = [];
+  texts = [];
+  flashes = [];
+}
+// Fresh per-tile arrays. Rooms that are shown whole (rest layers, the tent) start fully revealed on
+// the minimap and fully protected, so no random content is placed in them.
+function createTileArrays(fillTile, revealedAndProtected) {
+  const tileCount = MAP_WIDTH * MAP_HEIGHT;
+  const startValue = revealedAndProtected ? 1 : 0;
+  grid = new Uint8Array(tileCount).fill(fillTile);
+  tileDamage = new Float32Array(tileCount);
+  tileWebs = new Uint8Array(tileCount);
+  seen = new Uint8Array(tileCount).fill(startValue);
+  protectedTiles = new Uint8Array(tileCount).fill(startValue);
+  openSkyTiles = new Uint8Array(tileCount);
+  corruptedTiles = new Uint8Array(tileCount);
+}
 // Builds a whole layer into the shared world globals, step by step. Every step that shapes the
 // layout draws from one seeded generator (random / randomInt), never from Math.random, and the steps
 // must stay in this order because each one consumes the generator and sees what earlier ones built.
@@ -203,7 +252,7 @@ function genLevel(layer) {
   fillTiles(gen);
   digDropShaft(gen);
   setUpPlacement(gen);
-  clearLevelContent(gen);
+  clearPlacedThings();
   placeSurfaceCamp(gen);
   placeShop(gen);
   placeSecrets(gen);
@@ -353,12 +402,7 @@ function carveTunnels(gen) {
 // and noise.
 function fillTiles(gen) {
   const { layer, random, rockNoise, graniteNoise, sandNoise, surfaceTop, caveMap } = gen;
-  grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
-  tileWebs = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  seen = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  protectedTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  openSkyTiles = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+  createTileArrays(AIR, false);
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = tileIndex(x, y);
@@ -443,19 +487,6 @@ function setUpPlacement(gen) {
   const isAirOverFloor = (x, y) =>
     grid[tileIndex(x, y)] === AIR && isSolid(x, y + 1) && !protectedTiles[tileIndex(x, y)];
   Object.assign(gen, { protectRect, farFromStart, isFreeRect, isAirOverFloor });
-}
-// Empties the per-layer lists before they are filled again.
-function clearLevelContent(gen) {
-  decos = [];
-  springs = [];
-  foes = [];
-  crates = [];
-  pots = [];
-  pickups = [];
-  links = [];
-  shop = null;
-  junk = null;
-  npcs = [];
 }
 // The dig camp, the derrick, trees and clouds on the surface layer.
 function placeSurfaceCamp(gen) {
@@ -1668,17 +1699,9 @@ function buildLevel() {
     if (dk) buildDomain(dk);
     else if (level === LAST_LAYER && !inVoid) buildBottom();
   }
-  acids = [];
-  puddles = [];
-  arrows = [];
-  bombs = [];
-  shots = [];
-  tossed = [];
+  clearMovingThings();
   fishSpots = {};
   ropes = pendingRopes.slice();
-  parts = [];
-  texts = [];
-  flashes = [];
   levelKills = 0;
   // drop in from above
   player.x = sx * TILE_SIZE + TILE_SIZE - player.w / 2;
@@ -1698,8 +1721,6 @@ function buildLevel() {
   const sp = foes.filter(foe => foe.type === 'spider').length,
     wo = foes.filter(foe => foe.type === 'wolf').length;
   const mu = foes.filter(foe => foe.type === 'mummy').length;
-  fireballs = [];
-  flies = [];
   levelTime = 0;
   nextAmbient = frame + 400;
   showToast(
