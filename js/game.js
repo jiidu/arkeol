@@ -41,93 +41,124 @@ const TILE_BREAK_COLORS = {
 function wakeWater() {
   waterAwake = true;
 }
-function breakTile(tx, ty, quiet, byAcid) {
-  const i = idx(tx, ty),
-    tt = tileAt(tx, ty);
-  if (!IS_SOLID[tt] || tt === BEDROCK || tt === SHOP_WALL || tt === VAULT || tt === VAULT_DOOR) return;
-  grid[i] = AIR;
-  tileDamage[i] = 0;
-  const cx = tx * TILE_SIZE + 8,
-    cy = ty * TILE_SIZE + 8;
-  lastNoise = { x: cx, y: cy, f: frame };
-  particle(cx, cy, TILE_BREAK_COLORS[tt] || '#777', 10, 2.2, 30, 0.2, 2);
-  if (tt === GOLD) {
-    const n = 2 + ((Math.random() * 2) | 0);
-    for (let k = 0; k < n; k++)
-      pickups.push({
-        x: cx - 3,
-        y: cy - 3,
-        w: 6,
-        h: 5,
-        vx: rand(-1.2, 1.2),
-        vy: rand(-2.5, -1),
-        kind: 'gold',
-        value: 50 + ((Math.random() * 7) | 0) * 10,
-        t: 0,
-      });
+// Tiles that digging, explosions and acid can never remove.
+const UNBREAKABLE_TILES = new Set([BEDROCK, SHOP_WALL, VAULT, VAULT_DOOR]);
+// Gold nuggets from a gold vein: 2–3 nuggets worth $50–$110 each, in steps of $10.
+const GOLD_VEIN_MIN_NUGGETS = 2;
+const GOLD_VEIN_EXTRA_NUGGETS = 2;
+const GOLD_NUGGET_MIN_VALUE = 50;
+const GOLD_NUGGET_VALUE_STEPS = 7;
+const GOLD_NUGGET_VALUE_STEP = 10;
+// A gem's value varies ±10 % around its type's value and is rounded to $5.
+const GEM_VALUE_SPREAD = 0.2;
+const GEM_VALUE_ROUNDING = 5;
+// Chances that breaking a tile drops something extra.
+const HOT_STONE_POWDER_CHANCE = 0.07;
+const GRANITE_POWDER_CHANCE = 0.035;
+const BRICK_COIN_CHANCE = 0.12;
+const BRICK_COIN_VALUE = 120;
+// Loose arrows lying within this distance of a broken tile start falling again.
+const LOOSE_ARROW_RANGE = 12;
+
+function spawnGoldPickup(x, y, vx, vy, value) {
+  pickups.push({ x: x - 3, y: y - 3, w: 6, h: 5, vx, vy, kind: 'gold', value, t: 0 });
+}
+function dropGoldNuggets(cx, cy) {
+  const count = GOLD_VEIN_MIN_NUGGETS + ((Math.random() * GOLD_VEIN_EXTRA_NUGGETS) | 0);
+  for (let k = 0; k < count; k++) {
+    const vx = rand(-1.2, 1.2),
+      vy = rand(-2.5, -1);
+    const value =
+      GOLD_NUGGET_MIN_VALUE + ((Math.random() * GOLD_NUGGET_VALUE_STEPS) | 0) * GOLD_NUGGET_VALUE_STEP;
+    spawnGoldPickup(cx, cy, vx, vy, value);
   }
-  if (tt === DIAMOND) {
-    const gi = gemTypeAt(tx, ty),
-      G = GEMS[gi];
-    pickups.push({
-      x: cx - 3,
-      y: cy - 3,
-      w: 7,
-      h: 6,
-      vx: rand(-1, 1),
-      vy: -2.4,
-      kind: 'gem',
-      gid: gi,
-      value: Math.round((G.v * (0.9 + Math.random() * 0.2)) / 5) * 5,
-      t: 0,
-    });
-  }
-  if ((tt === STONE && biome === 'hot' && Math.random() < 0.07) || (tt === GRANITE && Math.random() < 0.035))
+}
+function dropGem(tx, ty, cx, cy) {
+  const gemId = gemTypeAt(tx, ty),
+    gemType = GEMS[gemId];
+  const vx = rand(-1, 1);
+  const variedValue = gemType.v * (1 - GEM_VALUE_SPREAD / 2 + Math.random() * GEM_VALUE_SPREAD);
+  pickups.push({
+    x: cx - 3,
+    y: cy - 3,
+    w: 7,
+    h: 6,
+    vx,
+    vy: -2.4,
+    kind: 'gem',
+    gid: gemId,
+    value: Math.round(variedValue / GEM_VALUE_ROUNDING) * GEM_VALUE_ROUNDING,
+    t: 0,
+  });
+}
+// What a broken tile leaves behind: gold, gems, powder, coins or a plank back in the pack.
+function dropTileLoot(tile, tx, ty, cx, cy) {
+  if (tile === GOLD) dropGoldNuggets(cx, cy);
+  if (tile === DIAMOND) dropGem(tx, ty, cx, cy);
+  const hotStonePowder = tile === STONE && biome === 'hot' && Math.random() < HOT_STONE_POWDER_CHANCE;
+  if (hotStonePowder || (tile === GRANITE && Math.random() < GRANITE_POWDER_CHANCE))
     dropMat('powder', cx, cy);
-  if ((tt === BRICK || tt === GLYPH) && Math.random() < 0.12)
-    pickups.push({
-      x: cx - 3,
-      y: cy - 3,
-      w: 6,
-      h: 5,
-      vx: rand(-1, 1),
-      vy: -2,
-      kind: 'gold',
-      value: 120,
-      t: 0,
-    });
-  if (tt === PLANK) {
+  if ((tile === BRICK || tile === GLYPH) && Math.random() < BRICK_COIN_CHANCE)
+    spawnGoldPickup(cx, cy, rand(-1, 1), -2, BRICK_COIN_VALUE);
+  if (tile === PLANK) {
     player.planks = (player.planks || 0) + 1;
     renderHotbar();
   }
-  if (tt === TRAP_LEFT || tt === TRAP_RIGHT || tt === PRESSURE_PLATE)
+}
+// Things that were attached to or resting on the tile: trap links, acid puddles, stuck arrows, springs.
+function releaseAttachedToTile(tile, tx, ty, cx, cy) {
+  if (tile === TRAP_LEFT || tile === TRAP_RIGHT || tile === PRESSURE_PLATE)
     links = links.filter(l => !((l.tx === tx && l.ty === ty) || (l.px === tx && l.py === ty)));
-  for (const p of puddles)
-    if (p.tx === tx && p.ty === ty) {
-      p.life = 0;
+  for (const puddle of puddles)
+    if (puddle.tx === tx && puddle.ty === ty) {
+      puddle.life = 0;
       acids.push({ x: cx, y: ty * TILE_SIZE, vx: 0, vy: 0.5, life: 0 });
     }
-  for (const a of arrows)
-    if (a.stuck && Math.floor(a.sx / TILE_SIZE) === tx && Math.floor(a.sy / TILE_SIZE) === ty) a.life = 0;
-  for (const p of pickups)
-    if (p.still && p.kind === 'parrow' && Math.abs(p.x + 4 - cx) < 12 && Math.abs(p.y - cy) < 12)
-      p.still = false;
-  springs = springs.filter(s => !(s.tx === tx && s.ty === ty));
+  for (const arrow of arrows)
+    if (arrow.stuck && Math.floor(arrow.sx / TILE_SIZE) === tx && Math.floor(arrow.sy / TILE_SIZE) === ty)
+      arrow.life = 0;
+  for (const pickup of pickups) {
+    const nearby =
+      Math.abs(pickup.x + 4 - cx) < LOOSE_ARROW_RANGE && Math.abs(pickup.y - cy) < LOOSE_ARROW_RANGE;
+    if (pickup.still && pickup.kind === 'parrow' && nearby) pickup.still = false;
+  }
+  springs = springs.filter(spring => !(spring.tx === tx && spring.ty === ty));
+}
+function breakTile(tx, ty, quiet, byAcid) {
+  const tile = tileAt(tx, ty);
+  if (!IS_SOLID[tile] || UNBREAKABLE_TILES.has(tile)) return;
+  const index = idx(tx, ty);
+  grid[index] = AIR;
+  tileDamage[index] = 0;
+  const cx = tx * TILE_SIZE + TILE_SIZE / 2,
+    cy = ty * TILE_SIZE + TILE_SIZE / 2;
+  lastNoise = { x: cx, y: cy, f: frame };
+  particle(cx, cy, TILE_BREAK_COLORS[tile] || '#777', 10, 2.2, 30, 0.2, 2);
+  dropTileLoot(tile, tx, ty, cx, cy);
+  releaseAttachedToTile(tile, tx, ty, cx, cy);
   wakeWater();
   sandAwake = true;
   if (!byAcid) store.stats.blocks++;
   if (!quiet) sfx.brk();
 }
-function damageTile(tx, ty, amt) {
-  const tt = tileAt(tx, ty);
-  if (!IS_SOLID[tt]) return false;
-  if (tt === BEDROCK || tt === SHOP_WALL) {
-    if (Math.random() < 0.3) particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, '#888', 2, 1.5, 10, 0.1, 1);
+// Chance per hit that digging at bedrock or a shop wall throws a few sparks.
+const UNDIGGABLE_SPARK_CHANCE = 0.3;
+// Adds digging damage to a tile and breaks it when the damage reaches its hp.
+// Returns true when the tile was solid, so the caller knows the hit landed.
+function damageTile(tx, ty, amount) {
+  const tile = tileAt(tx, ty);
+  if (!IS_SOLID[tile]) return false;
+  if (tile === BEDROCK || tile === SHOP_WALL) {
+    if (Math.random() < UNDIGGABLE_SPARK_CHANCE) {
+      const cx = tx * TILE_SIZE + TILE_SIZE / 2,
+        cy = ty * TILE_SIZE + TILE_SIZE / 2;
+      particle(cx, cy, '#888', 2, 1.5, 10, 0.1, 1);
+    }
     return true;
   }
-  const i = idx(tx, ty);
-  tileDamage[i] += amt;
-  if (tileDamage[i] >= TILE_HP[tt]) breakTile(tx, ty);
+  const index = idx(tx, ty);
+  tileDamage[index] += amount;
+  if (tileDamage[index] >= TILE_HP[tile]) breakTile(tx, ty);
   return true;
 }
 function hurt(n, why, fromX) {

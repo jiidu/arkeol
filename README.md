@@ -20,14 +20,16 @@ Done:
   named constants, per-tile `TILE_PROPERTIES`, shared `readSavedStore()`.
 - The player object `P` is now `player`, and the per-tile damage array `dmgA` is `tileDamage`.
 - `game.js`: its own short globals have descriptive names (`WEAPONS`, `currentWeapon()`,
-  `NPC_TYPES`, `TILE_BREAK_COLORS`, `updateMelee()`, …).
+  `NPC_TYPES`, `TILE_BREAK_COLORS`, `updateMelee()`, …). `breakTile()` and `damageTile()` are
+  split into small named steps with named constants.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
 - Rename short global names defined in other files, e.g. `R()` → a descriptive drawing helper
   name, and short local names inside functions.
 - Replace magic numbers with named constants that explain the value.
-- Split long functions such as `breakTile()`, `genLevel()` and `render()` into smaller ones.
+- Split long functions such as `updatePlayer()`, `updateWorld()`, `genLevel()` and
+  `render()` into smaller ones.
 - Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
