@@ -35,15 +35,22 @@ Done:
 - Short global names in the other files are descriptive (`TILE_TEXTURES`, `audioContext`,
   `protectedTiles`, `tileIndex`, `hasLineOfSight`, `debugOptions`, …), every `updX` function is
   `updateX`, and loop variables and function parameters are named after what they hold.
+- `drawPlayer()` and `drawTree()` are split into small drawing steps with named tables.
+- Repeated code is shared: one `inLanguage()` helper, `clearPlacedThings()`,
+  `clearMovingThings()` and `createTileArrays()` for every kind of layer, `newFoe()` for all
+  creatures, the wardrobe row helpers, the run recap word table, and the far-hill outline. Shop
+  items that were deleted at load are gone.
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
 
-Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
+Still to do, file by file:
 
-- Rename the remaining short local variables inside functions (`const h = …`, `let k`, …).
+- Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
+  1100 are left, most of them in drawing code.
 - Replace magic numbers with named constants that explain the value.
-- Split long functions such as `drawPlayer()` and `drawTree()` into smaller ones.
-- Remove remaining duplicated code.
+- Split the remaining long functions. Most are long lists of drawing cases (`buildIcons()`,
+  `drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`), which would become one
+  small function per case.
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
 variables with the same name are left alone, check that each file's global declarations and uses
