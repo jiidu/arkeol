@@ -116,39 +116,39 @@ function restoreWorld(snapshot) {
 /* ================================================= look and sound of the other side */
 BIOME_BACKGROUNDS.void = bgSet([12, 4, 8], 3300);
 BIOME_TILE_TEXTURES.void = biomeSet([44, 14, 22], [36, 20, 30], [22, 10, 18], [120, 20, 34], 3500);
-BIOME_TILE_TEXTURES.void[SAND] = [0, 1, 2, 3].map(v =>
-  makeTexture((px, r) => {
+BIOME_TILE_TEXTURES.void[SAND] = [0, 1, 2, 3].map(variant =>
+  makeTexture((setPixel, random) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([40, 22, 26], r, 5));
+      for (let x = 0; x < TILE_SIZE; x++) setPixel(x, y, varyColor([40, 22, 26], random, 5));
     for (let k = 0; k < 20; k++)
-      px(r() * TILE_SIZE, r() * TILE_SIZE, r() < 0.5 ? [26, 12, 16] : [70, 30, 36]);
-  }, 3600 + v)
+      setPixel(random() * TILE_SIZE, random() * TILE_SIZE, random() < 0.5 ? [26, 12, 16] : [70, 30, 36]);
+  }, 3600 + variant)
 );
-BIOME_TILE_TEXTURES.void[BRICK] = [0, 1, 2, 3].map(v =>
-  makeTexture((px, r) => brickFill(px, r, [52, 24, 30], [22, 8, 12]), 3700 + v)
+BIOME_TILE_TEXTURES.void[BRICK] = [0, 1, 2, 3].map(variant =>
+  makeTexture((setPixel, random) => brickFill(setPixel, random, [52, 24, 30], [22, 8, 12]), 3700 + variant)
 );
 BIOME_TILE_TEXTURES.void[GLYPH] = BIOME_TILE_TEXTURES.void[BRICK];
-BIOME_TILE_TEXTURES.void[ICE] = [0, 1].map(v =>
-  makeTexture((px, r) => {
+BIOME_TILE_TEXTURES.void[ICE] = [0, 1].map(variant =>
+  makeTexture((setPixel, random) => {
     for (let y = 0; y < TILE_SIZE; y++)
-      for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor([46, 30, 52], r, 5));
-    for (let k = 0; k < 6; k++) px(r() * TILE_SIZE, r() * TILE_SIZE, [110, 70, 120]);
-  }, 3800 + v)
+      for (let x = 0; x < TILE_SIZE; x++) setPixel(x, y, varyColor([46, 30, 52], random, 5));
+    for (let k = 0; k < 6; k++) setPixel(random() * TILE_SIZE, random() * TILE_SIZE, [110, 70, 120]);
+  }, 3800 + variant)
 );
 TRACKSETS.void = ['void'];
 TRACKS.void = {
   bpm: 44,
-  step(t, b, M) {
-    const eighth = M.eighth;
-    if (b % 32 === 0) {
-      M.pad(t, [38, 39, 45], eighth * 32, 'sawtooth', 0.007, 320);
-      M.pad(t, [62, 63, 68], eighth * 32, 'sine', 0.008, 800);
-      M.bassN(t, 26, eighth * 32, 0.06, true);
+  step(time, beat, music) {
+    const eighth = music.eighth;
+    if (beat % 32 === 0) {
+      music.pad(time, [38, 39, 45], eighth * 32, 'sawtooth', 0.007, 320);
+      music.pad(time, [62, 63, 68], eighth * 32, 'sine', 0.008, 800);
+      music.bassN(time, 26, eighth * 32, 0.06, true);
     }
-    if (b % 8 === 0 || b % 8 === 3) M.thump(t, 0.55);
-    if (b % 16 === 10 && Math.random() < 0.6) M.bell(t, pickRandom([73, 74, 80]));
-    if (Math.random() < 0.04) M.wind(t, eighth * 8);
-    if (b % 32 === 24 && Math.random() < 0.5) M.flute(t, pickRandom([63, 66, 69]), eighth * 6);
+    if (beat % 8 === 0 || beat % 8 === 3) music.thump(time, 0.55);
+    if (beat % 16 === 10 && Math.random() < 0.6) music.bell(time, pickRandom([73, 74, 80]));
+    if (Math.random() < 0.04) music.wind(time, eighth * 8);
+    if (beat % 32 === 24 && Math.random() < 0.5) music.flute(time, pickRandom([63, 66, 69]), eighth * 6);
   },
   tension: false,
 };
@@ -181,7 +181,7 @@ Object.assign(sfx, {
 });
 
 /* ================================================= going through a rift and coming back */
-function enterVoid(d) {
+function enterVoid(returnDirection) {
   if (inVoid || state !== 'play') return;
   state = 'trans';
   player.vx = 0;
@@ -191,7 +191,7 @@ function enterVoid(d) {
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 40, () => {
     resetAtmosphere();
     voidSnap = snapWorld();
-    voidBack = { x: player.x, y: player.y, d };
+    voidBack = { x: player.x, y: player.y, d: returnDirection };
     inVoid = true;
     genLevel(level);
     const { sx, fy } = buildVoidTunnel();
@@ -247,9 +247,9 @@ function exitVoid() {
     irisOpen(player.x + 5, player.y + 8, 46);
   });
 }
-function placeDemonChest(sx) {
+function placeDemonChest(tunnelStartX) {
   let best = null,
-    bd = 0;
+    bestDistance = 0;
   for (let attempt = 0; attempt < 2500; attempt++) {
     const x = 2 + Math.floor(Math.random() * (MAP_WIDTH - 5)),
       y = 6 + Math.floor(Math.random() * (MAP_HEIGHT - 9));
@@ -262,13 +262,13 @@ function placeDemonChest(sx) {
       isWater(x, y)
     )
       continue;
-    const distance = Math.hypot(x - sx, y - 6);
-    if (distance > bd) {
-      bd = distance;
+    const distance = Math.hypot(x - tunnelStartX, y - 6);
+    if (distance > bestDistance) {
+      bestDistance = distance;
       best = { x, y };
     }
   }
-  if (!best) best = { x: sx + 3, y: 8 };
+  if (!best) best = { x: tunnelStartX + 3, y: 8 };
   demon = { tx: best.x, ty: best.y, open: false };
   decos.push({ tx: best.x, ty: best.y, k: 'demonchest', sx: 0, sy: 1 });
   protectedTiles[tileIndex(best.x, best.y)] = 1;
@@ -297,14 +297,17 @@ function openDemon() {
     rareFx({ r: 3, n: { en: 'A heap of cursed gold', fi: 'Kasa kirottua kultaa' }, v: 3000 });
   }
   // the way back opens beside the chest
-  let px = demon.tx + 3;
-  if (!(grid[tileIndex(px, demon.ty)] === AIR && isSolid(px, demon.ty + 1))) px = demon.tx - 2;
-  if (!(grid[tileIndex(px, demon.ty)] === AIR)) px = demon.tx;
-  decos.push({ tx: px, ty: demon.ty, k: 'vportal', sx: 0, sy: 0, born: frame });
-  setTimeout(() => floatText(px * TILE_SIZE + 8, demon.ty * TILE_SIZE - 14, t('voidOpen'), '#d8a0ff'), 900);
+  let portalX = demon.tx + 3;
+  if (!(grid[tileIndex(portalX, demon.ty)] === AIR && isSolid(portalX, demon.ty + 1))) portalX = demon.tx - 2;
+  if (!(grid[tileIndex(portalX, demon.ty)] === AIR)) portalX = demon.tx;
+  decos.push({ tx: portalX, ty: demon.ty, k: 'vportal', sx: 0, sy: 0, born: frame });
+  setTimeout(
+    () => floatText(portalX * TILE_SIZE + 8, demon.ty * TILE_SIZE - 14, t('voidOpen'), '#d8a0ff'),
+    900
+  );
 }
-function voidHint(p, cx) {
-  const cy = p.y + p.h / 2;
+function voidHint(figure, cx) {
+  const cy = figure.y + figure.h / 2;
   for (const deco of decos) {
     if (deco.dead) continue;
     if (
@@ -375,25 +378,25 @@ function voidOverlay() {
 /* decorations of the other side, filled in by spawnDeep when inVoid */
 function spawnVoidDecor(gen) {
   const { randomInt, isAirOverFloor } = gen;
-  const put = (k, wall, n) => {
-    let c = 0;
-    for (let attempt = 0; attempt < 900 && c < n; attempt++) {
+  const put = (kind, wall, count) => {
+    let placed = 0;
+    for (let attempt = 0; attempt < 900 && placed < count; attempt++) {
       const x = randomInt(2, MAP_WIDTH - 3),
         y = randomInt(3, MAP_HEIGHT - 3);
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
       if (wall === 'floor') {
         if (!isAirOverFloor(x, y)) continue;
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 3), txt: randomInt(0, 8) });
-        c++;
+        decos.push({ tx: x, ty: y, k: kind, sx: 0, sy: 1, v: randomInt(0, 3), txt: randomInt(0, 8) });
+        placed++;
       } else if (wall === 'ceil') {
         if (!isSolid(x, y - 1)) continue;
-        decos.push({ tx: x, ty: y, k, sx: 0, sy: -1, v: 1 + randomInt(0, 2), txt: 0 });
-        c++;
+        decos.push({ tx: x, ty: y, k: kind, sx: 0, sy: -1, v: 1 + randomInt(0, 2), txt: 0 });
+        placed++;
       } else {
-        const s = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
-        if (!s) continue;
-        decos.push({ tx: x, ty: y, k, sx: s, sy: 0, v: randomInt(0, 3), txt: randomInt(0, 8) });
-        c++;
+        const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
+        if (!wallSide) continue;
+        decos.push({ tx: x, ty: y, k: kind, sx: wallSide, sy: 0, v: randomInt(0, 3), txt: randomInt(0, 8) });
+        placed++;
       }
     }
   };
@@ -416,53 +419,63 @@ Object.assign(WEAPONS, {
   hellgun: { n: { en: 'Hellfire revolver', fi: 'Helvetinliekki' }, ic: 'hellgun', cd: 30, am: 'souls' },
   bonebow: { n: { en: 'Bone bow', fi: 'Luujousi' }, ic: 'bonebow', cd: 18, am: 'souls' },
 });
-ICON.souls = pixIcon(p => {
-  p(3, 7, 3, 6, '#8a3aff');
-  p(4, 5, 1, 2, '#c87aff');
-  p(7, 4, 3, 9, '#b05aff');
-  p(8, 2, 1, 2, '#e8b0ff');
-  p(11, 8, 2, 5, '#7a2ad8');
-  p(8, 5, 1, 3, '#fff');
-  p(3, 13, 10, 1, '#3a1a4a');
+ICON.souls = pixIcon(paint => {
+  paint(3, 7, 3, 6, '#8a3aff');
+  paint(4, 5, 1, 2, '#c87aff');
+  paint(7, 4, 3, 9, '#b05aff');
+  paint(8, 2, 1, 2, '#e8b0ff');
+  paint(11, 8, 2, 5, '#7a2ad8');
+  paint(8, 5, 1, 3, '#fff');
+  paint(3, 13, 10, 1, '#3a1a4a');
 });
 Object.assign(STR.en, { soulsW: 'soul shards', noSouls: 'No soul shards' });
 Object.assign(STR.fi, { soulsW: 'sielusirpaletta', noSouls: 'Ei sielusirpaleita' });
-ICON.scythe = pixIcon(p => {
-  p(3, 3, 2, 12, '#3a2a2a');
-  p(4, 2, 8, 2, '#c8c8d8');
-  p(10, 3, 3, 2, '#c8c8d8');
-  p(12, 5, 2, 2, '#e8e8f8');
-  p(3, 12, 2, 2, '#a02a3a');
+ICON.scythe = pixIcon(paint => {
+  paint(3, 3, 2, 12, '#3a2a2a');
+  paint(4, 2, 8, 2, '#c8c8d8');
+  paint(10, 3, 3, 2, '#c8c8d8');
+  paint(12, 5, 2, 2, '#e8e8f8');
+  paint(3, 12, 2, 2, '#a02a3a');
 });
-ICON.hellgun = pixIcon(p => {
-  p(2, 6, 10, 3, '#2a1a1a');
-  p(10, 6, 3, 2, '#5a1010');
-  p(3, 8, 3, 5, '#4a1a10');
-  p(6, 8, 3, 2, '#ff3a2a');
-  p(12, 5, 2, 1, '#ff8a3a');
+ICON.hellgun = pixIcon(paint => {
+  paint(2, 6, 10, 3, '#2a1a1a');
+  paint(10, 6, 3, 2, '#5a1010');
+  paint(3, 8, 3, 5, '#4a1a10');
+  paint(6, 8, 3, 2, '#ff3a2a');
+  paint(12, 5, 2, 1, '#ff8a3a');
 });
-ICON.bonebow = pixIcon((p, g) => {
-  g.strokeStyle = '#e8e0d0';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.arc(5, 8, 6, -1.2, 1.2);
-  g.stroke();
-  p(10, 2, 1, 12, 'rgba(200,40,60,.8)');
-  p(4, 7, 3, 2, '#a02a3a');
+ICON.bonebow = pixIcon((paint, context) => {
+  context.strokeStyle = '#e8e0d0';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(5, 8, 6, -1.2, 1.2);
+  context.stroke();
+  paint(10, 2, 1, 12, 'rgba(200,40,60,.8)');
+  paint(4, 7, 3, 2, '#a02a3a');
 });
 const DEMON_FIRE = {
-  scythe: (a, cx) => {
-    const p = player;
-    p.wcd = WEAPONS.scythe.cd;
-    p.scy = 14;
+  scythe: (aim, cx) => {
+    const wielder = player;
+    wielder.wcd = WEAPONS.scythe.cd;
+    wielder.scy = 14;
     sfx.scythe();
-    hitStuff({ x: p.face > 0 ? p.x + p.w - 4 : p.x - 38, y: p.y - 12, w: 42, h: p.h + 16 }, 6, cx, 'whip');
-    startMelee(p.face, 40, 6, 'whip');
+    hitStuff(
+      {
+        x: wielder.face > 0 ? wielder.x + wielder.w - 4 : wielder.x - 38,
+        y: wielder.y - 12,
+        w: 42,
+        h: wielder.h + 16,
+      },
+      6,
+      cx,
+      'whip'
+    );
+    startMelee(wielder.face, 40, 6, 'whip');
     for (let k = 0; k < 10; k++)
       parts.push({
-        x: cx + p.face * rand(6, 26),
-        y: p.y + rand(-8, 10),
-        vx: p.face * rand(0.5, 1.5),
+        x: cx + wielder.face * rand(6, 26),
+        y: wielder.y + rand(-8, 10),
+        vx: wielder.face * rand(0.5, 1.5),
         vy: rand(-0.5, 0.5),
         life: 16,
         max: 16,
@@ -471,16 +484,16 @@ const DEMON_FIRE = {
         sz: 1,
       });
   },
-  hellgun: (a, cx) => {
-    const p = player,
-      ca = Math.cos(a.ang),
-      sa = Math.sin(a.ang);
-    p.wcd = WEAPONS.hellgun.cd;
+  hellgun: (aim, cx) => {
+    const shooter = player,
+      aimCos = Math.cos(aim.ang),
+      aimSin = Math.sin(aim.ang);
+    shooter.wcd = WEAPONS.hellgun.cd;
     shots.push({
-      x: cx + ca * 9,
-      y: p.y + 6 + sa * 9,
-      vx: ca * 6.5,
-      vy: sa * 6.5,
+      x: cx + aimCos * 9,
+      y: shooter.y + 6 + aimSin * 9,
+      vx: aimCos * 6.5,
+      vy: aimSin * 6.5,
       g: 0,
       dmg: 6,
       k: 'hell',
@@ -488,18 +501,18 @@ const DEMON_FIRE = {
     });
     sfx.hellShot();
     shake = Math.max(shake, 3);
-    flashes.push({ x: cx + ca * 9, y: p.y + 6 + sa * 9, life: 6, max: 6, r: 3 * TILE_SIZE });
+    flashes.push({ x: cx + aimCos * 9, y: shooter.y + 6 + aimSin * 9, life: 6, max: 6, r: 3 * TILE_SIZE });
   },
-  bonebow: (a, cx) => {
-    const p = player,
-      ca = Math.cos(a.ang),
-      sa = Math.sin(a.ang);
-    p.wcd = WEAPONS.bonebow.cd;
+  bonebow: (aim, cx) => {
+    const shooter = player,
+      aimCos = Math.cos(aim.ang),
+      aimSin = Math.sin(aim.ang);
+    shooter.wcd = WEAPONS.bonebow.cd;
     shots.push({
-      x: cx + ca * 9,
-      y: p.y + 6 + sa * 9,
-      vx: ca * 11,
-      vy: sa * 11,
+      x: cx + aimCos * 9,
+      y: shooter.y + 6 + aimSin * 9,
+      vx: aimCos * 11,
+      vy: aimSin * 11,
       g: 0.01,
       dmg: 5,
       k: 'bone',
@@ -516,9 +529,9 @@ function hellBurst(x, y) {
       damageFoe(foe, 3, x, 'ranged');
 }
 const DEMON_DRAW = {
-  scythe: p => {
-    const k = p.scy > 0 ? (14 - p.scy) / 14 : 0;
-    ctx.rotate(-1.2 + k * 2.4);
+  scythe: wielder => {
+    const swingShare = wielder.scy > 0 ? (14 - wielder.scy) / 14 : 0;
+    ctx.rotate(-1.2 + swingShare * 2.4);
     fillRect(0, -1, 3, 3, '#e2b48a');
     fillRect(2, -0.5, 14, 1.6, '#3a2a2a');
     ctx.fillStyle = '#d8d8e8';
@@ -527,7 +540,7 @@ const DEMON_DRAW = {
     ctx.quadraticCurveTo(12, -10, 4, -11);
     ctx.quadraticCurveTo(10, -6, 13, 0);
     ctx.fill();
-    if (p.scy > 0) {
+    if (wielder.scy > 0) {
       ctx.strokeStyle = 'rgba(200,120,255,.6)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -535,14 +548,14 @@ const DEMON_DRAW = {
       ctx.stroke();
     }
   },
-  hellgun: p => {
+  hellgun: wielder => {
     fillRect(2, -1, 8, 2, '#2a1a1a');
     fillRect(2, 0, 2, 3, '#4a1a10');
     fillRect(9, -1, 2, 1, '#5a1010');
     fillRect(5, -1, 2, 1, '#ff3a2a');
-    if (p.wcd > 28) fillRect(11, -2, 3, 3, '#ff6a2a');
+    if (wielder.wcd > 28) fillRect(11, -2, 3, 3, '#ff6a2a');
   },
-  bonebow: p => {
+  bonebow: wielder => {
     ctx.strokeStyle = '#e8e0d0';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -552,7 +565,7 @@ const DEMON_DRAW = {
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     ctx.moveTo(4.9, -5.7);
-    ctx.lineTo(p.wcd > 14 ? 4.9 : 2, 0);
+    ctx.lineTo(wielder.wcd > 14 ? 4.9 : 2, 0);
     ctx.lineTo(4.9, 5.7);
     ctx.stroke();
   },
@@ -594,38 +607,38 @@ function drawDemonShot(shot) {
 }
 
 /* ================================================= wooden blocks */
-TILE_TEXTURES[PLANK] = [0, 1, 2, 3].map(v =>
-  makeTexture((px, r) => {
+TILE_TEXTURES[PLANK] = [0, 1, 2, 3].map(variant =>
+  makeTexture((setPixel, random) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const row = Math.floor(y / 4),
-          b = [142, 98, 56];
-        px(x, y, varyColor(b, r, 6));
-        if (y % 4 === 3) px(x, y, [84, 56, 30]);
-        if ((x + row * 5 + v * 3) % 11 === 0) px(x, y, [96, 64, 34]);
+          baseColor = [142, 98, 56];
+        setPixel(x, y, varyColor(baseColor, random, 6));
+        if (y % 4 === 3) setPixel(x, y, [84, 56, 30]);
+        if ((x + row * 5 + variant * 3) % 11 === 0) setPixel(x, y, [96, 64, 34]);
       }
-    px(2, 1, [60, 44, 30]);
-    px(13, 9, [60, 44, 30]);
-  }, 1900 + v)
+    setPixel(2, 1, [60, 44, 30]);
+    setPixel(13, 9, [60, 44, 30]);
+  }, 1900 + variant)
 );
 TILE_BREAK_COLORS[PLANK] = ['#9a6a3a', '#6b4426', '#c49a62'];
 function placePlank(src, cx) {
-  const p = player;
-  if (!(p.planks > 0)) return false;
+  const builder = player;
+  if (!(builder.planks > 0)) return false;
   let tx, ty;
   if (src === 'mouse' && mouse.seen) {
     const cursor = mouseWorld();
-    if (Math.hypot(cursor.x - cx, cursor.y - (p.y + p.h / 2)) > 4.5 * TILE_SIZE) return false;
+    if (Math.hypot(cursor.x - cx, cursor.y - (builder.y + builder.h / 2)) > 4.5 * TILE_SIZE) return false;
     tx = Math.floor(cursor.x / TILE_SIZE);
     ty = Math.floor(cursor.y / TILE_SIZE);
   } else if (held.up || held.down || (typeof gamepad !== 'undefined' && gamepad.aim !== null)) {
-    const a = keyAim();
-    tx = a.tx;
-    ty = a.ty;
+    const aim = keyAim();
+    tx = aim.tx;
+    ty = aim.ty;
   } else {
-    tx = Math.floor((cx + p.face * 12) / TILE_SIZE);
-    ty = Math.floor((p.y + p.h + 2) / TILE_SIZE);
-    if (isSolid(tx, ty)) ty = Math.floor((p.y + p.h - 3) / TILE_SIZE);
+    tx = Math.floor((cx + builder.face * 12) / TILE_SIZE);
+    ty = Math.floor((builder.y + builder.h + 2) / TILE_SIZE);
+    if (isSolid(tx, ty)) ty = Math.floor((builder.y + builder.h - 3) / TILE_SIZE);
   }
   if (
     tx < 1 ||
@@ -637,67 +650,75 @@ function placePlank(src, cx) {
   )
     return false;
   const box = { x: tx * TILE_SIZE, y: ty * TILE_SIZE, w: TILE_SIZE, h: TILE_SIZE };
-  if (overlap(box, p) || foes.some(foe => !foe.dead && overlap(box, foe))) return false;
+  if (overlap(box, builder) || foes.some(foe => !foe.dead && overlap(box, foe))) return false;
   grid[tileIndex(tx, ty)] = PLANK;
   tileDamage[tileIndex(tx, ty)] = 0;
-  p.planks--;
+  builder.planks--;
   sfx.knock();
   particle(tx * TILE_SIZE + 8, ty * TILE_SIZE + 8, ['#9a6a3a', '#c49a62'], 6, 1, 14, 0.1, 1);
   renderHotbar();
   return true;
 }
-ICON.plank = pixIcon(p => {
+ICON.plank = pixIcon(paint => {
   for (let y = 3; y < 13; y += 4) {
-    p(2, y, 12, 3, '#9a6a3a');
-    p(2, y, 12, 1, '#c49a62');
-    p(2, y + 3, 12, 1, '#5a3a20');
+    paint(2, y, 12, 3, '#9a6a3a');
+    paint(2, y, 12, 1, '#c49a62');
+    paint(2, y + 3, 12, 1, '#5a3a20');
   }
-  p(4, 4, 1, 1, '#3a2614');
-  p(11, 8, 1, 1, '#3a2614');
+  paint(4, 4, 1, 1, '#3a2614');
+  paint(11, 8, 1, 1, '#3a2614');
 });
 
 /* ================================================= the main trader's shop: candles, herbs, bones and smoke */
-TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(v =>
-  makeTexture((px, r) => {
+TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(variant =>
+  makeTexture((setPixel, random) => {
     for (let y = 0; y < TILE_SIZE; y++)
       for (let x = 0; x < TILE_SIZE; x++) {
         const log = Math.floor(y / 5),
           edge = y % 5 === 4;
-        px(x, y, edge ? [30, 20, 14] : varyColor([74 + log * 6, 50 + log * 3, 32], r, 6));
+        setPixel(x, y, edge ? [30, 20, 14] : varyColor([74 + log * 6, 50 + log * 3, 32], random, 6));
       }
-    if (v === 1) for (let k = 0; k < 5; k++) px(3 + k * 2, 7, [150, 40, 30]);
-    if (v === 2) {
-      px(6, 2, [200, 180, 140]);
-      px(7, 2, [200, 180, 140]);
-      px(6, 3, [40, 30, 20]);
+    if (variant === 1) for (let k = 0; k < 5; k++) setPixel(3 + k * 2, 7, [150, 40, 30]);
+    if (variant === 2) {
+      setPixel(6, 2, [200, 180, 140]);
+      setPixel(7, 2, [200, 180, 140]);
+      setPixel(6, 3, [40, 30, 20]);
     }
-  }, 2100 + v)
+  }, 2100 + variant)
 );
-BRICK_BACKGROUNDS[0] = makeTexture((px, r) => {
+BRICK_BACKGROUNDS[0] = makeTexture((setPixel, random) => {
   for (let y = 0; y < TILE_SIZE; y++)
-    for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [52, 36, 26], r, 5));
-  for (let k = 0; k < 3; k++) px(4 + k * 3, 5 + k, [120, 40, 30]);
+    for (let x = 0; x < TILE_SIZE; x++)
+      setPixel(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [52, 36, 26], random, 5));
+  for (let k = 0; k < 3; k++) setPixel(4 + k * 3, 5 + k, [120, 40, 30]);
 }, 2200);
-BRICK_BACKGROUNDS[1] = makeTexture((px, r) => {
+BRICK_BACKGROUNDS[1] = makeTexture((setPixel, random) => {
   for (let y = 0; y < TILE_SIZE; y++)
-    for (let x = 0; x < TILE_SIZE; x++) px(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [48, 34, 24], r, 5));
-  px(9, 9, [150, 130, 90]);
-  px(10, 9, [150, 130, 90]);
+    for (let x = 0; x < TILE_SIZE; x++)
+      setPixel(x, y, varyColor(x % 8 === 0 ? [34, 24, 18] : [48, 34, 24], random, 5));
+  setPixel(9, 9, [150, 130, 90]);
+  setPixel(10, 9, [150, 130, 90]);
 }, 2201);
 function drawShamanDeco(deco) {
   const x = deco.tx * TILE_SIZE,
     y = deco.ty * TILE_SIZE,
-    v = deco.v || 0,
-    sw = Math.sin(frame * 0.03 + deco.tx);
+    variant = deco.v || 0,
+    sway = Math.sin(frame * 0.03 + deco.tx);
   switch (deco.k) {
     case 'herbs': {
       for (let i = 0; i < 3; i++) {
-        const hx = x + 3 + i * 5,
-          len = 6 + ((i + v) % 3) * 2,
-          o = Math.round(sw * (i - 1) * 0.5);
-        fillRect(hx, y, 1, 3, '#6a5030');
-        fillRect(hx - 1 + o, y + 3, 3, len, ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + v) % 3]);
-        fillRect(hx + o, y + 3 + len, 1, 2, '#8a7a40');
+        const hookX = x + 3 + i * 5,
+          len = 6 + ((i + variant) % 3) * 2,
+          swingOffset = Math.round(sway * (i - 1) * 0.5);
+        fillRect(hookX, y, 1, 3, '#6a5030');
+        fillRect(
+          hookX - 1 + swingOffset,
+          y + 3,
+          3,
+          len,
+          ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + variant) % 3]
+        );
+        fillRect(hookX + swingOffset, y + 3 + len, 1, 2, '#8a7a40');
       }
       break;
     }
@@ -705,9 +726,9 @@ function drawShamanDeco(deco) {
       for (let i = 0; i < 4; i++) {
         const cx = x + 3 + i * 3,
           len = 5 + (i % 2) * 3,
-          o = Math.round(Math.sin(frame * 0.05 + i) * 0.8);
+          swingOffset = Math.round(Math.sin(frame * 0.05 + i) * 0.8);
         fillRect(cx, y, 1, len, '#5a4a3a');
-        fillRect(cx - 1 + o, y + len, 2, 3, '#e8e0d0');
+        fillRect(cx - 1 + swingOffset, y + len, 2, 3, '#e8e0d0');
       }
       break;
     }
@@ -726,25 +747,25 @@ function drawShamanDeco(deco) {
     case 'potions': {
       fillRect(x, y + 12, 16, 2, '#5a3a20');
       for (let i = 0; i < 4; i++) {
-        const c = ['#4ad06a', '#c84ad8', '#3a8ae8', '#e8a83a'][(i + v) % 4];
-        fillRect(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), c);
+        const color = ['#4ad06a', '#c84ad8', '#3a8ae8', '#e8a83a'][(i + variant) % 4];
+        fillRect(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), color);
         fillRect(x + 2 + i * 4, y + 5 + (i % 2), 1, 2, '#d8d0c0');
       }
       break;
     }
     case 'bigplant': {
       for (let k = 0; k < 7; k++) {
-        const a = -1.3 + k * 0.43 + sw * 0.08,
-          l = 10 + (k % 3) * 3;
+        const angle = -1.3 + k * 0.43 + sway * 0.08,
+          length = 10 + (k % 3) * 3;
         ctx.strokeStyle = k % 2 ? '#3a7a3a' : '#4a9a42';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x + 8, y + 12);
         ctx.quadraticCurveTo(
-          x + 8 + Math.sin(a) * l * 0.5,
-          y + 12 - l * 0.7,
-          x + 8 + Math.sin(a) * l,
-          y + 12 - Math.cos(a) * l
+          x + 8 + Math.sin(angle) * length * 0.5,
+          y + 12 - length * 0.7,
+          x + 8 + Math.sin(angle) * length,
+          y + 12 - Math.cos(angle) * length
         );
         ctx.stroke();
       }
@@ -758,8 +779,8 @@ function drawShamanDeco(deco) {
       fillRect(x + 9, y + 11, 2, 2, '#1a1410');
       fillRect(x + 6, y + 14, 4, 1, '#b8b0a0');
       fillRect(x + 7, y + 5, 2, 4, '#e8e0c8');
-      const f = Math.sin(frame * 0.3 + deco.tx);
-      fillRect(x + 7, y + 2 + (f > 0 ? 1 : 0), 2, 3, '#ffb347');
+      const flicker = Math.sin(frame * 0.3 + deco.tx);
+      fillRect(x + 7, y + 2 + (flicker > 0 ? 1 : 0), 2, 3, '#ffb347');
       fillRect(x + 7, y + 2, 1, 1, '#fff1b0');
       break;
     }
@@ -790,8 +811,8 @@ function drawShamanDeco(deco) {
     case 'crystals': {
       for (let i = 0; i < 3; i++) {
         const cx = x + 4 + i * 4,
-          h = 5 + ((i * 3 + v) % 4);
-        ctx.fillStyle = ['#c88aff', '#7ae8ff', '#ff8ad8'][(i + v) % 3];
+          h = 5 + ((i * 3 + variant) % 4);
+        ctx.fillStyle = ['#c88aff', '#7ae8ff', '#ff8ad8'][(i + variant) % 3];
         ctx.beginPath();
         ctx.moveTo(cx - 1.5, y + 16);
         ctx.lineTo(cx + 1.5, y + 16);
@@ -826,26 +847,32 @@ function drawVoidDeco(deco) {
       break;
     }
     case 'chain': {
-      const n = (deco.v || 1) * 4 + 2,
-        o = Math.sin(frame * 0.02 + deco.tx) * 1.5;
-      for (let k = 0; k < n; k++)
-        fillRect(Math.round(x + 7 + (o * k) / n), y + k * 4, 2, 3, k % 2 ? '#4a4a52' : '#6a6a74');
-      fillRect(Math.round(x + 6 + o), y + n * 4, 4, 3, '#5a5a64');
+      const linkCount = (deco.v || 1) * 4 + 2,
+        swayOffset = Math.sin(frame * 0.02 + deco.tx) * 1.5;
+      for (let k = 0; k < linkCount; k++)
+        fillRect(
+          Math.round(x + 7 + (swayOffset * k) / linkCount),
+          y + k * 4,
+          2,
+          3,
+          k % 2 ? '#4a4a52' : '#6a6a74'
+        );
+      fillRect(Math.round(x + 6 + swayOffset), y + linkCount * 4, 4, 3, '#5a5a64');
       break;
     }
     case 'demonchest': {
-      const op = demon && demon.open,
-        gl = 0.6 + 0.4 * Math.sin(frame * 0.08);
+      const opened = demon && demon.open,
+        glow = 0.6 + 0.4 * Math.sin(frame * 0.08);
       fillRect(x + 1, y + 5, 30, 11, '#1a0a0c');
       fillRect(x + 2, y + 6, 28, 9, '#2a1014');
       fillRect(x, y + 15, 32, 1, '#0a0406');
       for (let i = 0; i < 4; i++)
-        fillRect(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${gl.toFixed(2)})`);
+        fillRect(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${glow.toFixed(2)})`);
       fillRect(x - 2, y + 1, 4, 4, '#d8d0c0');
       fillRect(x + 30, y + 1, 4, 4, '#d8d0c0');
       fillRect(x - 3, y - 1, 2, 3, '#d8d0c0');
       fillRect(x + 33, y - 1, 2, 3, '#d8d0c0');
-      if (op) {
+      if (opened) {
         fillRect(x + 2, y - 4, 28, 4, '#2a1014');
         fillRect(x + 4, y - 2, 24, 2, '#ff3a2a');
       } else {
@@ -857,7 +884,7 @@ function drawVoidDeco(deco) {
       break;
     }
     case 'vportal': {
-      const s = Math.sin(frame * 0.09),
+      const pulse = Math.sin(frame * 0.09),
         age = Math.min(1, (frame - (deco.born || 0)) / 40);
       ctx.save();
       ctx.translate(x + 8, y + 2);
@@ -865,17 +892,17 @@ function drawVoidDeco(deco) {
       for (let k = 3; k > 0; k--) {
         ctx.fillStyle = ['', 'rgba(255,255,255,.8)', 'rgba(220,140,255,.6)', 'rgba(120,60,220,.45)'][k];
         ctx.beginPath();
-        ctx.ellipse(0, 0, 3 + k * 2.5 + s, 8 + k * 3.5 + s, 0, 0, 7);
+        ctx.ellipse(0, 0, 3 + k * 2.5 + pulse, 8 + k * 3.5 + pulse, 0, 0, 7);
         ctx.fill();
       }
       ctx.restore();
       if (frame % 4 === 0) {
-        const a = Math.random() * 7;
+        const angle = Math.random() * 7;
         parts.push({
-          x: x + 8 + Math.cos(a) * 14,
-          y: y + 2 + Math.sin(a) * 18,
-          vx: -Math.cos(a) * 0.6,
-          vy: -Math.sin(a) * 0.7,
+          x: x + 8 + Math.cos(angle) * 14,
+          y: y + 2 + Math.sin(angle) * 18,
+          vx: -Math.cos(angle) * 0.6,
+          vy: -Math.sin(angle) * 0.7,
           life: 22,
           max: 22,
           col: '#e8b0ff',
@@ -896,8 +923,8 @@ function voidLight(hole, glows) {
     const x = deco.tx * TILE_SIZE + 8,
       y = deco.ty * TILE_SIZE + 8;
     if (deco.k === 'skullcandle') {
-      const f = 1 + Math.sin(frame * 0.3 + deco.tx) * 0.08;
-      hole(x, y - 4, 2 * TILE_SIZE * f, 0.8);
+      const flicker = 1 + Math.sin(frame * 0.3 + deco.tx) * 0.08;
+      hole(x, y - 4, 2 * TILE_SIZE * flicker, 0.8);
       glows.push([x, y - 4, 1.5 * TILE_SIZE, 'rgba(255,150,60,.22)']);
     } else if (deco.k === 'incense') {
       hole(x, y - 2, 0.9 * TILE_SIZE, 0.4);
@@ -919,18 +946,18 @@ function voidLight(hole, glows) {
 }
 
 /* ================================================= the walls of the other side: staring eyes, veins and reaching tentacles */
-function spawnTentacles(ri) {
-  let n = 0;
-  for (let attempt = 0; attempt < 3000 && n < 34; attempt++) {
-    const x = ri(2, MAP_WIDTH - 3),
-      y = ri(3, MAP_HEIGHT - 3);
+function spawnTentacles(randomInt) {
+  let placed = 0;
+  for (let attempt = 0; attempt < 3000 && placed < 34; attempt++) {
+    const x = randomInt(2, MAP_WIDTH - 3),
+      y = randomInt(3, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
-    let sx = 0,
-      sy = 0;
-    if (isSolid(x - 1, y)) sx = -1;
-    else if (isSolid(x + 1, y)) sx = 1;
-    else if (isSolid(x, y - 1)) sy = -1;
-    else if (isSolid(x, y + 1)) sy = 1;
+    let wallSideX = 0,
+      wallSideY = 0;
+    if (isSolid(x - 1, y)) wallSideX = -1;
+    else if (isSolid(x + 1, y)) wallSideX = 1;
+    else if (isSolid(x, y - 1)) wallSideY = -1;
+    else if (isSolid(x, y + 1)) wallSideY = 1;
     else continue;
     if (decos.some(deco => deco.k === 'tentacle' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 3))
       continue;
@@ -938,15 +965,15 @@ function spawnTentacles(ri) {
       tx: x,
       ty: y,
       k: 'tentacle',
-      sx,
-      sy,
-      len: 16 + ri(0, 16),
+      sx: wallSideX,
+      sy: wallSideY,
+      len: 16 + randomInt(0, 16),
       ph: Math.random() * 99,
       reach: 0,
-      cd: ri(0, 200),
+      cd: randomInt(0, 200),
       grab: 0,
     });
-    n++;
+    placed++;
   }
 }
 function tentBase(tentacle) {
@@ -961,38 +988,38 @@ function tentBase(tentacle) {
         : [x + 8, y + 16, -Math.PI / 2];
 }
 function tentPts(tentacle) {
-  const [bx, by, ang] = tentBase(tentacle),
-    N = 12,
-    t = frame * 0.035 + tentacle.ph,
-    L = tentacle.len * (1 + tentacle.reach * 1.6),
-    pts = [[bx, by]];
-  let x = bx,
-    y = by,
-    a = ang;
-  const tgt = player ? Math.atan2(player.y + player.h / 2 - by, player.x + player.w / 2 - bx) : ang;
-  let da = tgt - ang;
-  while (da > Math.PI) da -= 2 * Math.PI;
-  while (da < -Math.PI) da += 2 * Math.PI;
-  for (let i = 1; i <= N; i++) {
-    const k = i / N;
-    a =
+  const [baseX, baseY, ang] = tentBase(tentacle),
+    segments = 12,
+    time = frame * 0.035 + tentacle.ph,
+    length = tentacle.len * (1 + tentacle.reach * 1.6),
+    pts = [[baseX, baseY]];
+  let x = baseX,
+    y = baseY,
+    angle = ang;
+  const tgt = player ? Math.atan2(player.y + player.h / 2 - baseY, player.x + player.w / 2 - baseX) : ang;
+  let turnToPlayer = tgt - ang;
+  while (turnToPlayer > Math.PI) turnToPlayer -= 2 * Math.PI;
+  while (turnToPlayer < -Math.PI) turnToPlayer += 2 * Math.PI;
+  for (let i = 1; i <= segments; i++) {
+    const share = i / segments;
+    angle =
       ang +
-      da * tentacle.reach * Math.min(1, k * 1.6) +
-      Math.sin(t + i * 0.55) * 0.32 * k * (1 - tentacle.reach * 0.7) +
-      Math.sin(t * 0.37 + tentacle.ph) * 0.25 * k;
-    x += (Math.cos(a) * L) / N;
-    y += (Math.sin(a) * L) / N;
+      turnToPlayer * tentacle.reach * Math.min(1, share * 1.6) +
+      Math.sin(time + i * 0.55) * 0.32 * share * (1 - tentacle.reach * 0.7) +
+      Math.sin(time * 0.37 + tentacle.ph) * 0.25 * share;
+    x += (Math.cos(angle) * length) / segments;
+    y += (Math.sin(angle) * length) / segments;
     pts.push([x, y]);
   }
   return pts;
 }
 function drawTentacle(tentacle) {
   const pts = tentPts(tentacle),
-    N = pts.length - 1;
-  tentacle.tip = pts[N];
-  for (let i = 0; i <= N; i++) {
-    const k = i / N,
-      w = Math.max(1, 4.2 * (1 - k) + 1),
+    segments = pts.length - 1;
+  tentacle.tip = pts[segments];
+  for (let i = 0; i <= segments; i++) {
+    const share = i / segments,
+      w = Math.max(1, 4.2 * (1 - share) + 1),
       [x, y] = pts[i];
     ctx.fillStyle = '#24081a';
     ctx.beginPath();
@@ -1004,12 +1031,12 @@ function drawTentacle(tentacle) {
     ctx.fill();
     ctx.fillStyle = 'rgba(170,70,120,.6)';
     ctx.fillRect(x - w * 0.5, y - w * 0.7, w * 0.9, 1);
-    if (i % 2 === 0 && i > 0 && i < N) {
+    if (i % 2 === 0 && i > 0 && i < segments) {
       ctx.fillStyle = 'rgba(240,170,190,.75)';
       ctx.fillRect(Math.round(x + w * 0.3), Math.round(y + w * 0.2), 1, 1);
     }
   }
-  const [tx, ty] = pts[N];
+  const [tx, ty] = pts[segments];
   if (tentacle.reach > 0.5) {
     ctx.fillStyle = 'rgba(255,90,90,.7)';
     ctx.fillRect(tx - 0.5, ty - 0.5, 1, 1);
@@ -1119,39 +1146,39 @@ function tentacleFlinchIfHit(deco) {
   sfx.squish();
 }
 function drawStareEye(eye, x, y, big) {
-  const s = big ? 2 : 1,
-    ox = eye.sx < 0 ? x + 3 : eye.sx > 0 ? x + 13 - 6 * s : x + 8 - 3 * s,
-    oy = eye.sy < 0 ? y + 1 : eye.sy > 0 ? y + 15 - 4 * s : y + 6,
+  const scale = big ? 2 : 1,
+    eyeX = eye.sx < 0 ? x + 3 : eye.sx > 0 ? x + 13 - 6 * scale : x + 8 - 3 * scale,
+    eyeY = eye.sy < 0 ? y + 1 : eye.sy > 0 ? y + 15 - 4 * scale : y + 6,
     blinkP = (frame + eye.tx * 53 + eye.ty * 29) % (big ? 340 : 220),
-    bl = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
-  const pcx = player ? player.x + player.w / 2 : ox,
-    pcy = player ? player.y + player.h / 2 : oy,
-    angle = Math.atan2(pcy - oy, pcx - ox),
-    near = player && Math.hypot(pcx - ox, pcy - oy) < 6 * TILE_SIZE;
-  const w = 6 * s,
-    h = 4 * s;
+    blink = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
+  const pcx = player ? player.x + player.w / 2 : eyeX,
+    pcy = player ? player.y + player.h / 2 : eyeY,
+    angle = Math.atan2(pcy - eyeY, pcx - eyeX),
+    near = player && Math.hypot(pcx - eyeX, pcy - eyeY) < 6 * TILE_SIZE;
+  const w = 6 * scale,
+    h = 4 * scale;
   ctx.fillStyle = '#1a0408';
   ctx.beginPath();
-  ctx.ellipse(ox + w / 2, oy + h / 2, w / 2 + 1, h / 2 + 1, 0, 0, 7);
+  ctx.ellipse(eyeX + w / 2, eyeY + h / 2, w / 2 + 1, h / 2 + 1, 0, 0, 7);
   ctx.fill();
-  const lid = h * bl;
+  const lid = h * blink;
   if (lid < h - 0.5) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(ox - 1, oy + lid / 2, w + 2, h - lid);
+    ctx.rect(eyeX - 1, eyeY + lid / 2, w + 2, h - lid);
     ctx.clip();
     ctx.fillStyle = '#e8d8c0';
     ctx.beginPath();
-    ctx.ellipse(ox + w / 2, oy + h / 2, w / 2, h / 2, 0, 0, 7);
+    ctx.ellipse(eyeX + w / 2, eyeY + h / 2, w / 2, h / 2, 0, 0, 7);
     ctx.fill();
-    const px = ox + w / 2 + Math.cos(angle) * w * 0.22,
-      py = oy + h / 2 + Math.sin(angle) * h * 0.18;
+    const pupilX = eyeX + w / 2 + Math.cos(angle) * w * 0.22,
+      pupilY = eyeY + h / 2 + Math.sin(angle) * h * 0.18;
     ctx.fillStyle = near ? '#c01818' : '#7a1010';
     ctx.beginPath();
-    ctx.arc(px, py, 1.3 * s, 0, 7);
+    ctx.arc(pupilX, pupilY, 1.3 * scale, 0, 7);
     ctx.fill();
     ctx.fillStyle = '#000';
-    ctx.fillRect(Math.round(px) - (big ? 1 : 0), Math.round(py) - s, s, s * 2);
+    ctx.fillRect(Math.round(pupilX) - (big ? 1 : 0), Math.round(pupilY) - scale, scale, scale * 2);
     ctx.restore();
   }
   if (big) {
@@ -1159,22 +1186,22 @@ function drawStareEye(eye, x, y, big) {
     ctx.lineWidth = 0.6;
     for (let k = 0; k < 3; k++) {
       ctx.beginPath();
-      ctx.moveTo(ox + k * 5, oy - 1);
-      ctx.lineTo(ox + k * 5 - 2, oy - 4);
+      ctx.moveTo(eyeX + k * 5, eyeY - 1);
+      ctx.lineTo(eyeX + k * 5 - 2, eyeY - 4);
       ctx.stroke();
     }
   }
 }
 function drawVein(vein, x, y) {
-  const p = 0.5 + 0.5 * Math.sin(frame * 0.06 + vein.tx),
-    bx = vein.sx < 0 ? x : x + 16,
+  const pulse = 0.5 + 0.5 * Math.sin(frame * 0.06 + vein.tx),
+    wallX = vein.sx < 0 ? x : x + 16,
     dir = vein.sx < 0 ? 1 : -1;
-  ctx.strokeStyle = `rgba(${(90 + p * 60) | 0},10,24,.8)`;
+  ctx.strokeStyle = `rgba(${(90 + pulse * 60) | 0},10,24,.8)`;
   ctx.lineWidth = 1;
   for (let k = 0; k < 3; k++) {
     ctx.beginPath();
-    ctx.moveTo(bx, y + 3 + k * 5);
-    ctx.quadraticCurveTo(bx + dir * (5 + k * 2), y + 1 + k * 6, bx + dir * (3 + k * 3), y + 8 + k * 3);
+    ctx.moveTo(wallX, y + 3 + k * 5);
+    ctx.quadraticCurveTo(wallX + dir * (5 + k * 2), y + 1 + k * 6, wallX + dir * (3 + k * 3), y + 8 + k * 3);
     ctx.stroke();
   }
 }
@@ -1243,7 +1270,7 @@ function tentaclesNearPlayer(faces) {
       distance: Math.hypot(face[0] * TILE_SIZE + 8 - playerCenterX, face[1] * TILE_SIZE + 8 - playerCenterY),
     }))
     .filter(candidate => candidate.distance > 1.5 * TILE_SIZE)
-    .sort((a, b) => a.distance - b.distance)
+    .sort((first, second) => first.distance - second.distance)
     .slice(0, HORROR_TENTACLE_FACES);
   return nearest
     .filter((_, i) => i % 2 === 0)
@@ -1270,7 +1297,8 @@ function updateHorror() {
     horror.t--;
     const age = horror.dur - horror.t;
     horror.blank = (age < 14 && (age >> 2) % 2 === 1) || (horror.t < 10 && (horror.t >> 1) % 2 === 0);
-    for (const d of horror.tents) d.reach = Math.min(1, age / 40) * (horror.t < 20 ? horror.t / 20 : 1);
+    for (const tentacle of horror.tents)
+      tentacle.reach = Math.min(1, age / 40) * (horror.t < 20 ? horror.t / 20 : 1);
     if (horror.t <= 0 || inVoid || inDebug) {
       horror = null;
       nextHorror = frame + Math.max(2400, 7200 - level * 300) + Math.random() * 6000;
@@ -1368,8 +1396,8 @@ function placeCorruptionTentacles(gen, count, layer) {
 const corruptAt = i => !!(corruptedTiles && corruptedTiles[i]);
 function drawSeep() {
   if (inVoid || inDebug || domain || level < 9 || horror) return;
-  const k = Math.min(1, (level - 8) / 5),
-    p = 0.5 + 0.5 * Math.sin(frame * 0.02);
+  const strength = Math.min(1, (level - 8) / 5),
+    pulse = 0.5 + 0.5 * Math.sin(frame * 0.02);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,
@@ -1380,16 +1408,16 @@ function drawSeep() {
     gameCanvas.width * 0.7
   );
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, `rgba(40,0,10,${(0.25 + 0.2 * p) * k})`);
+  gradient.addColorStop(1, `rgba(40,0,10,${(0.25 + 0.2 * pulse) * strength})`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
-function drawHorror(ox, oy) {
+function drawHorror(cameraX, cameraY) {
   drawSeep();
   if (!horror || horror.blank || horror.t <= 0) return;
-  const k = Math.min(1, (horror.dur - horror.t) / 10, horror.t / 10);
-  ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
-  for (const d of horror.tents) drawTentacle(d);
+  const fade = Math.min(1, (horror.dur - horror.t) / 10, horror.t / 10);
+  ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraX, -cameraY);
+  for (const tentacle of horror.tents) drawTentacle(tentacle);
   for (const e of horror.eyes) drawStareEye(e, e.tx * TILE_SIZE, e.ty * TILE_SIZE, e.big);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const gradient = ctx.createRadialGradient(
@@ -1400,9 +1428,9 @@ function drawHorror(ox, oy) {
     gameCanvas.height / 2,
     gameCanvas.width * 0.6
   );
-  gradient.addColorStop(0, `rgba(60,0,12,${0.25 * k})`);
-  gradient.addColorStop(0.6, `rgba(20,0,6,${0.65 * k})`);
-  gradient.addColorStop(1, `rgba(0,0,0,${0.92 * k})`);
+  gradient.addColorStop(0, `rgba(60,0,12,${0.25 * fade})`);
+  gradient.addColorStop(0.6, `rgba(20,0,6,${0.65 * fade})`);
+  gradient.addColorStop(1, `rgba(0,0,0,${0.92 * fade})`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
