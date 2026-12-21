@@ -701,12 +701,12 @@ function drawPhoto(kind, canvas) {
   canvas.height = photoHeight;
   const context = canvas.getContext('2d');
   const random = mulberry32(kind.length * 97 + 7);
-  const sep = tone => {
+  const sepia = tone => {
     tone = clamp(tone, 0, 1);
     return `rgb(${(43 + 193 * tone) | 0},${(32 + 188 * tone) | 0},${(22 + 160 * tone) | 0})`;
   };
   const fillSepia = (x, y, w, h, tone) => {
-    context.fillStyle = sep(tone);
+    context.fillStyle = sepia(tone);
     context.fillRect(x, y, w, h);
   };
   const sky = (topTone, bottomTone, h) => {
@@ -716,7 +716,7 @@ function drawPhoto(kind, canvas) {
     sky(0.9, 0.7, 40);
     fillSepia(0, 40, photoWidth, 24, 0.5);
     for (let y = 42; y < 64; y += 3) fillSepia((y * 11) % 50, y, 22, 1, 0.66);
-    context.fillStyle = sep(0.28);
+    context.fillStyle = sepia(0.28);
     context.beginPath();
     context.moveTo(0, 44);
     context.quadraticCurveTo(40, 14, 96, 40);
@@ -743,7 +743,7 @@ function drawPhoto(kind, canvas) {
     for (let x = 26; x < 58; x += 5) fillSepia(x, 34, 2, 2, 0.3);
     fillSepia(46, 20, 5, 13, 0.12);
     fillSepia(46, 20, 5, 2, 0.6);
-    context.fillStyle = sep(0.7);
+    context.fillStyle = sepia(0.7);
     for (let i = 0; i < 4; i++) {
       context.beginPath();
       context.arc(50 - i * 5, 14 - i * 3, 3 + i, 0, 7);
@@ -758,7 +758,7 @@ function drawPhoto(kind, canvas) {
     fillSepia(34, 10, 8, 8, 0.6);
     fillSepia(54, 10, 8, 8, 0.6);
     fillSepia(44, 0, 8, 8, 0.25);
-    context.fillStyle = sep(0.85);
+    context.fillStyle = sepia(0.85);
     context.beginPath();
     context.arc(48, 4, 3, 0, 7);
     context.fill();
@@ -777,7 +777,7 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'jh') {
     sky(0.4, 0.25, 64);
-    context.fillStyle = sep(0.75);
+    context.fillStyle = sepia(0.75);
     context.beginPath();
     context.arc(48, 30, 22, 0, 7);
     context.fill();
@@ -796,7 +796,7 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'pier') {
     sky(0.9, 0.72, 34);
-    context.fillStyle = sep(0.98);
+    context.fillStyle = sepia(0.98);
     context.beginPath();
     context.arc(70, 20, 7, 0, 7);
     context.fill();
@@ -828,7 +828,7 @@ function drawPhoto(kind, canvas) {
     sky(0.8, 0.6, 40);
     fillSepia(0, 40, photoWidth, 24, 0.35);
     for (let i = 0; i < 60; i++) fillSepia(random() * photoWidth, 40 + random() * 24, 1, 2, 0.25);
-    context.fillStyle = sep(0.15);
+    context.fillStyle = sepia(0.15);
     context.beginPath();
     context.ellipse(46, 40, 16, 9, 0, 0, 7);
     context.fill();
@@ -846,7 +846,7 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'train') {
     sky(0.88, 0.7, 38);
-    context.fillStyle = sep(0.75);
+    context.fillStyle = sepia(0.75);
     for (let i = 0; i < 5; i++) {
       context.beginPath();
       context.arc(30 - i * 6, 18 - i * 3, 4 + i * 2, 0, 7);
@@ -865,7 +865,7 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'lighthouse') {
     sky(0.6, 0.85, 44);
-    context.fillStyle = sep(0.95);
+    context.fillStyle = sepia(0.95);
     context.globalAlpha = 0.4;
     context.beginPath();
     context.moveTo(52, 14);
@@ -880,7 +880,7 @@ function drawPhoto(kind, canvas) {
     context.globalAlpha = 1;
     fillSepia(0, 44, photoWidth, 20, 0.3);
     for (let y = 46; y < 64; y += 3) fillSepia((y * 13) % 60, y, 26, 1, 0.5);
-    context.fillStyle = sep(0.12);
+    context.fillStyle = sepia(0.12);
     context.beginPath();
     context.moveTo(30, 64);
     context.lineTo(40, 46);
@@ -898,7 +898,7 @@ function drawPhoto(kind, canvas) {
     sky(0.92, 0.78, 36);
     fillSepia(0, 36, photoWidth, 28, 0.62);
     for (let i = 0; i < 40; i++) fillSepia(random() * photoWidth, 36 + random() * 28, 2, 1, 0.5);
-    context.fillStyle = sep(0.35);
+    context.fillStyle = sepia(0.35);
     context.beginPath();
     context.moveTo(4, 44);
     context.lineTo(16, 26);
@@ -909,7 +909,7 @@ function drawPhoto(kind, canvas) {
     context.lineTo(80, 28);
     context.lineTo(92, 42);
     context.fill();
-    const fig = (x, hat, tone) => {
+    const figure = (x, hat, tone) => {
       fillSepia(x, 34, 6, 16, tone);
       fillSepia(x + 1, 28, 4, 6, 0.55);
       if (hat) {
@@ -919,9 +919,9 @@ function drawPhoto(kind, canvas) {
       fillSepia(x + 1, 50, 1, 8, tone);
       fillSepia(x + 4, 50, 1, 8, tone);
     };
-    fig(30, 1, 0.15);
-    fig(40, 1, 0.2);
-    fig(50, 0, 0.18);
+    figure(30, 1, 0.15);
+    figure(40, 1, 0.2);
+    figure(50, 0, 0.18);
     fillSepia(51, 24, 4, 4, 0.2);
     fillSepia(60, 34, 7, 16, 0.85);
     fillSepia(61, 28, 5, 6, 0.4);
@@ -937,17 +937,17 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'pyramid') {
     sky(0.95, 0.7, 46);
-    context.fillStyle = sep(1);
+    context.fillStyle = sepia(1);
     context.beginPath();
     context.arc(22, 30, 6, 0, 7);
     context.fill();
-    context.fillStyle = sep(0.55);
+    context.fillStyle = sepia(0.55);
     context.beginPath();
     context.moveTo(26, 46);
     context.lineTo(58, 12);
     context.lineTo(90, 46);
     context.fill();
-    context.fillStyle = sep(0.35);
+    context.fillStyle = sepia(0.35);
     context.beginPath();
     context.moveTo(58, 12);
     context.lineTo(90, 46);
@@ -957,7 +957,7 @@ function drawPhoto(kind, canvas) {
     fillSepia(0, 46, photoWidth, 18, 0.7);
     fillSepia(8, 30, 2, 18, 0.15);
     for (let attempt = 0; attempt < 5; attempt++) {
-      context.strokeStyle = sep(0.12);
+      context.strokeStyle = sepia(0.12);
       context.lineWidth = 2;
       context.beginPath();
       context.moveTo(9, 30);
@@ -967,7 +967,7 @@ function drawPhoto(kind, canvas) {
   }
   if (kind === 'wheel') {
     sky(0.4, 0.65, 64);
-    context.strokeStyle = sep(0.12);
+    context.strokeStyle = sepia(0.12);
     context.lineWidth = 1.5;
     context.beginPath();
     context.arc(48, 28, 20, 0, 7);
@@ -989,7 +989,7 @@ function drawPhoto(kind, canvas) {
     fillSepia(0, 58, photoWidth, 6, 0.15);
     for (let x = 0; x < photoWidth; x += 5) fillSepia(x, 52 + Math.sin(x / 9) * 2, 1, 1, 0.98);
   }
-  drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, photoHeight);
+  drawPhotoDeep(kind, context, fillSepia, sky, sepia, random, photoWidth, photoHeight);
   const imageData = context.getImageData(0, 0, photoWidth, photoHeight);
   for (let i = 0; i < imageData.data.length; i += 4) {
     const grain = (random() - 0.5) * 18;
@@ -1012,8 +1012,8 @@ function drawRelic(relicId, canvas) {
   canvas.width = size;
   canvas.height = size;
   const context = canvas.getContext('2d');
-  const paint = (x, y, w, h, col) => {
-    context.fillStyle = col;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
   if (relicId === 'cassette') {
@@ -1173,8 +1173,8 @@ function drawSabu(canvas) {
   const context = canvas.getContext('2d');
   canvas.width = 32;
   canvas.height = 32;
-  const paint = (x, y, w, h, col) => {
-    context.fillStyle = col;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
   paint(6, 6, 20, 22, '#d6b04a');
@@ -1233,7 +1233,7 @@ function alienImg(text) {
   };
   const glyph = (character, x, y) => {
     let state = hashText('glyph' + character);
-    const rnd = () => {
+    const nextRandom = () => {
       state = Math.imul(state ^ (state >>> 15), 2246822507) >>> 0;
       state ^= state >>> 13;
       return (state >>> 0) / 4294967296;
@@ -1252,25 +1252,30 @@ function alienImg(text) {
     context.strokeStyle = '#8ff0c8';
     context.fillStyle = '#8ff0c8';
     context.lineWidth = 1.3;
-    const strokeCount = 2 + ((rnd() * 3) | 0);
+    const strokeCount = 2 + ((nextRandom() * 3) | 0);
     for (let k = 0; k < strokeCount; k++) {
-      const from = strokePoints[(rnd() * 9) | 0],
-        to = strokePoints[(rnd() * 9) | 0],
-        shape = rnd();
+      const from = strokePoints[(nextRandom() * 9) | 0],
+        to = strokePoints[(nextRandom() * 9) | 0],
+        shape = nextRandom();
       context.beginPath();
       if (shape < 0.45) {
         context.moveTo(from[0], from[1]);
         context.lineTo(to[0], to[1]);
       } else if (shape < 0.8) {
         context.moveTo(from[0], from[1]);
-        context.quadraticCurveTo(x + 5 + (rnd() - 0.5) * 10, y + 7 + (rnd() - 0.5) * 10, to[0], to[1]);
+        context.quadraticCurveTo(
+          x + 5 + (nextRandom() - 0.5) * 10,
+          y + 7 + (nextRandom() - 0.5) * 10,
+          to[0],
+          to[1]
+        );
       } else {
-        context.arc(from[0], from[1], 1.6 + rnd() * 2, 0, Math.PI * (1 + rnd()));
+        context.arc(from[0], from[1], 1.6 + nextRandom() * 2, 0, Math.PI * (1 + nextRandom()));
       }
       context.stroke();
     }
-    if (rnd() < 0.5) {
-      const dot = strokePoints[(rnd() * 9) | 0];
+    if (nextRandom() < 0.5) {
+      const dot = strokePoints[(nextRandom() * 9) | 0];
       context.beginPath();
       context.arc(dot[0], dot[1], 1.1, 0, 7);
       context.fill();
@@ -1289,18 +1294,18 @@ function alienImg(text) {
 }
 
 /* photographs from the deeper layers (some of them are not nice) */
-function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, photoHeight) {
+function drawPhotoDeep(kind, context, fillSepia, sky, sepia, random, photoWidth, photoHeight) {
   if (kind === 'well') {
     fillSepia(0, 0, photoWidth, photoHeight, 0.55);
     for (let k = 0; k < 9; k++) {
       const radius = 46 - k * 5;
-      context.fillStyle = sep(0.55 - k * 0.06);
+      context.fillStyle = sepia(0.55 - k * 0.06);
       context.beginPath();
       context.ellipse(48, 34, radius, radius * 0.7, 0, 0, 7);
       context.fill();
     }
     fillSepia(0, 0, photoWidth, 4, 0.75);
-    context.fillStyle = sep(0.02);
+    context.fillStyle = sepia(0.02);
     context.beginPath();
     context.ellipse(48, 36, 6, 4, 0, 0, 7);
     context.fill();
@@ -1310,13 +1315,13 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
   if (kind === 'camp5') {
     fillSepia(0, 0, photoWidth, photoHeight, 0.2);
     fillSepia(0, 46, photoWidth, 18, 0.3);
-    context.fillStyle = sep(0.95);
+    context.fillStyle = sepia(0.95);
     context.beginPath();
     context.arc(48, 48, 6, 0, 7);
     context.fill();
     for (let i = 0; i < 5; i++) {
       const x = 6 + i * 18;
-      context.fillStyle = sep(i === 4 ? 0.08 : 0.55);
+      context.fillStyle = sepia(i === 4 ? 0.08 : 0.55);
       context.beginPath();
       context.moveTo(x, 48);
       context.lineTo(x + 7, 34);
@@ -1335,7 +1340,7 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
       fillSepia(48 - w / 2, y, w, 2, 0.6 - k * 0.04);
       fillSepia(48 - w / 2, y + 2, w, 2, 0.3 - k * 0.02);
     }
-    context.fillStyle = sep(0);
+    context.fillStyle = sepia(0);
     context.beginPath();
     context.ellipse(48, 62, 10, 4, 0, 0, 7);
     context.fill();
@@ -1358,7 +1363,7 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
     sky(0.6, 0.4, 64);
     fillSepia(36, 30, 24, 34, 0.5);
     fillSepia(36, 30, 24, 2, 0.7);
-    context.fillStyle = sep(0.35);
+    context.fillStyle = sepia(0.35);
     context.beginPath();
     context.moveTo(34, 30);
     context.quadraticCurveTo(46, 18, 62, 24);
@@ -1371,7 +1376,7 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
   if (kind === 'figure') {
     fillSepia(0, 0, photoWidth, photoHeight, 0.5);
     for (let k = 0; k < 8; k++) {
-      context.fillStyle = sep(0.5 - k * 0.06);
+      context.fillStyle = sepia(0.5 - k * 0.06);
       context.beginPath();
       context.ellipse(48, 34, 44 - k * 5.5, 30 - k * 3.8, 0, 0, 7);
       context.fill();
@@ -1385,7 +1390,7 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
     fillSepia(0, 0, photoWidth, photoHeight, 0.45);
     for (let i = 0; i < 70; i++) fillSepia(random() * photoWidth, random() * photoHeight, 2, 1, 0.38);
     const hand = (x, y, scale) => {
-      context.fillStyle = sep(0.08);
+      context.fillStyle = sepia(0.08);
       context.beginPath();
       context.ellipse(x, y, 4 * scale, 5 * scale, 0, 0, 7);
       context.fill();
@@ -1402,17 +1407,17 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
   }
   if (kind === 'smile') {
     sky(0.98, 0.8, 64);
-    context.fillStyle = sep(0.62);
+    context.fillStyle = sepia(0.62);
     context.beginPath();
     context.ellipse(48, 64, 24, 18, 0, 0, 7);
     context.fill();
-    context.fillStyle = sep(0.86);
+    context.fillStyle = sepia(0.86);
     context.beginPath();
     context.ellipse(48, 26, 15, 18, 0, 0, 7);
     context.fill();
     fillSepia(40, 21, 5, 3, 0.05);
     fillSepia(52, 21, 5, 3, 0.05);
-    context.strokeStyle = sep(0.05);
+    context.strokeStyle = sepia(0.05);
     context.lineWidth = 2;
     context.beginPath();
     context.arc(48, 28, 11, 0.25, Math.PI - 0.25);
@@ -1435,7 +1440,7 @@ function drawPhotoDeep(kind, context, fillSepia, sky, sep, random, photoWidth, p
     fillSepia(0, 0, photoWidth, photoHeight, 0.12);
     fillSepia(0, 40, photoWidth, 24, 0.25);
     for (let y = 42; y < 64; y += 3) fillSepia((y * 9) % 50, y, 20, 1, 0.35);
-    context.strokeStyle = sep(0.04);
+    context.strokeStyle = sepia(0.04);
     context.lineCap = 'round';
     for (let k = 0; k < 14; k++) {
       context.lineWidth = 7 - k * 0.45;

@@ -136,7 +136,7 @@ const edgeAhead = foe => {
     aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
   return !isSolid(aheadX, aheadY);
 };
-function stompable(foe, stomper, fcx, h, dmg) {
+function stompable(foe, stomper, foeCenterX, h, dmg) {
   if (stomper.vy > 1 && stomper.y + stomper.h - foe.y < h && !stomper.climb) {
     damageFoe(foe, dmg, stomper.x + stomper.w / 2, 'stomp');
     stomper.vy = -4.6;
@@ -145,7 +145,7 @@ function stompable(foe, stomper, fcx, h, dmg) {
   }
   return false;
 }
-function updateRaptor(foe, dx, dy, dist, sees, fcx) {
+function updateRaptor(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
   applyGravity(foe);
   if (foe.cd > 0) foe.cd--;
@@ -172,10 +172,11 @@ function updateRaptor(foe, dx, dy, dist, sees, fcx) {
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 6, 2)) hurt(1, 'cRaptor', fcx);
+  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, foeCenterX, 6, 2))
+    hurt(1, 'cRaptor', foeCenterX);
   return hunt ? 0.45 : 0;
 }
-function updateRex(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateRex(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
   applyGravity(foe, 0.35);
   if (foe.cd > 0) foe.cd--;
@@ -195,7 +196,7 @@ function updateRex(foe, dx, dy, dist, sees, fcx, fcy) {
     foe.vx *= 0.7;
     if (foe.t === 26) {
       const box = { x: foe.face > 0 ? foe.x + foe.w - 4 : foe.x - 14, y: foe.y - 2, w: 18, h: 16 };
-      if (state === 'play' && overlap(player, box)) hurt(2, 'cRex', fcx);
+      if (state === 'play' && overlap(player, box)) hurt(2, 'cRex', foeCenterX);
     }
     if (foe.t > 40) {
       foe.st = 'hunt';
@@ -230,11 +231,11 @@ function updateRex(foe, dx, dy, dist, sees, fcx, fcy) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -5;
       player.peak = player.y;
-    } else hurt(1, 'cRex', fcx);
+    } else hurt(1, 'cRex', foeCenterX);
   }
   return hunt ? 1 : 0;
 }
-function updateKnight(foe, dx, dy, dist, sees, fcx) {
+function updateKnight(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
   applyGravity(foe);
   if (foe.cd > 0) foe.cd--;
@@ -244,7 +245,7 @@ function updateKnight(foe, dx, dy, dist, sees, fcx) {
     if (foe.t === 22) {
       sfx.whip();
       const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 4, w: 18, h: foe.h + 4 };
-      if (state === 'play' && overlap(player, box)) hurt(1, 'cKnight', fcx);
+      if (state === 'play' && overlap(player, box)) hurt(1, 'cKnight', foeCenterX);
     }
     if (foe.t > 36) {
       foe.st = 'guard';
@@ -270,10 +271,11 @@ function updateKnight(foe, dx, dy, dist, sees, fcx) {
     else foe.face *= -1;
   }
   if (foe.hitY) foe.vy = 0;
-  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, fcx, 7, 1)) hurt(1, 'cKnight', fcx);
+  if (state === 'play' && overlap(player, foe) && !stompable(foe, player, foeCenterX, 7, 1))
+    hurt(1, 'cKnight', foeCenterX);
   return hunt ? 0.6 : 0;
 }
-function updateMammoth(foe, dx, dy, dist, sees, fcx) {
+function updateMammoth(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
   applyGravity(foe, 0.35);
   if (foe.cd > 0) foe.cd--;
@@ -314,7 +316,7 @@ function updateMammoth(foe, dx, dy, dist, sees, fcx) {
       player.vy = -5.5;
       player.peak = player.y;
     } else {
-      hurt(foe.st === 'charge' ? 2 : 1, 'cMammoth', fcx);
+      hurt(foe.st === 'charge' ? 2 : 1, 'cMammoth', foeCenterX);
       if (foe.st === 'charge') {
         player.vx = foe.face * 5;
         player.vy = -3.5;

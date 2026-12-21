@@ -5,10 +5,10 @@
 */
 'use strict';
 const gamepad = { on: false, prev: [], held: {}, aim: null, nav: 0 };
-function padToast(txt) {
+function padToast(text) {
   const element = document.createElement('div');
   element.className = 'achT';
-  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(txt)}</b>`;
+  element.innerHTML = `<small>🎮︎</small><b>${escapeHtml(text)}</b>`;
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 2600);
 }
@@ -24,18 +24,18 @@ addEventListener('gamepaddisconnected', () => {
   padToast(t('padOff'));
 });
 function padFocusables() {
-  const scr = [...document.querySelectorAll('.screen:not([hidden])')].pop();
-  if (!scr) return [];
-  return [...scr.querySelectorAll('button,input,[tabindex]')].filter(
+  const screen = [...document.querySelectorAll('.screen:not([hidden])')].pop();
+  if (!screen) return [];
+  return [...screen.querySelectorAll('button,input,[tabindex]')].filter(
     element => !element.disabled && element.offsetParent !== null && !element.closest('[hidden]')
   );
 }
 function padNav(direction) {
-  const els = padFocusables();
-  if (!els.length) return;
-  let i = els.indexOf(document.activeElement);
-  i = i < 0 ? 0 : (i + direction + els.length) % els.length;
-  els[i].focus();
+  const focusables = padFocusables();
+  if (!focusables.length) return;
+  let i = focusables.indexOf(document.activeElement);
+  i = i < 0 ? 0 : (i + direction + focusables.length) % focusables.length;
+  focusables[i].focus();
 }
 // Button numbers in the standard gamepad mapping (Xbox names).
 const PAD = {

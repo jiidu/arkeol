@@ -239,8 +239,8 @@ function killFoe(foe, how) {
     store.stats.mummies = (store.stats.mummies || 0) + 1;
     addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
     if (Math.random() < 0.15) {
-      const rel = chooseRelic();
-      addPickup('relic', foe.x, foe.y, { vy: -2, rid: rel.id, value: rel.value });
+      const relic = chooseRelic();
+      addPickup('relic', foe.x, foe.y, { vy: -2, rid: relic.id, value: relic.value });
     }
   } else {
     sfx.growl();
@@ -255,11 +255,11 @@ function killFoe(foe, how) {
     unlock('sniper');
   save();
 }
-function addMoney(amount, x, y, col) {
+function addMoney(amount, x, y, color) {
   if (x !== undefined && amount > 0 && player.goldK) amount = Math.round(amount * player.goldK);
   player.money += amount;
   player.earned += amount;
-  if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, col || '#ffe08a');
+  if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, color || '#ffe08a');
 }
 function recordRun() {
   let newRecord = false;
@@ -464,8 +464,8 @@ function breakPot(pot) {
     const lore = chooseLore();
     if (lore) addPickup('lore', cx, cy, { vy: -2, cat: lore.cat, lid: lore.id, value: 0 });
   } else if (roll < 0.8) {
-    const rel = chooseRelic();
-    addPickup('relic', cx, cy, { vy: -2.5, rid: rel.id, value: rel.value });
+    const relic = chooseRelic();
+    addPickup('relic', cx, cy, { vy: -2.5, rid: relic.id, value: relic.value });
   }
 }
 function throwRope(down) {
@@ -567,36 +567,36 @@ function openCrate(crate) {
     return;
   }
   const roll = Math.random();
-  let txt;
+  let text;
   if (!player.hasDrill && roll < 0.3) {
     player.hasDrill = true;
     player.fuel = 60;
-    txt = t('foundDrill');
+    text = t('foundDrill');
     sfx.relic();
   } else if (!player.weapons.length && roll < 0.42) {
     giveWeapon('bow');
     player.slot = 1;
     player.arrows += 6;
-    txt = t('foundBow');
+    text = t('foundBow');
     sfx.relic();
   } else if (roll < 0.48) {
     player.bombs += 2;
-    txt = t('plus2Bombs');
+    text = t('plus2Bombs');
   } else if (roll < 0.72) {
     player.ropes += 2;
-    txt = t('plus2Ropes');
+    text = t('plus2Ropes');
   } else if (roll < 0.84 && player.hasDrill) {
     player.fuel = Math.min(100, player.fuel + 50);
-    txt = t('fuel50');
+    text = t('fuel50');
   } else if (roll < 0.92 && ammoKind()) {
     const ammoField = ammoKind();
     player[ammoField] += ammoField === 'arrows' ? 5 : 4;
-    txt = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
+    text = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
     player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
-    txt = t('plusHeart');
+    text = t('plusHeart');
   }
-  floatText(crate.x + 6, crate.y - 6, txt, '#ffe7a8');
+  floatText(crate.x + 6, crate.y - 6, text, '#ffe7a8');
   renderHotbar();
 }
 
@@ -1521,13 +1521,13 @@ function drawFood(food) {
     y = Math.round(food.y);
   if (food.kind === 'mushP') {
     const spent = food.cd > 0,
-      cap = spent ? '#6a4a8a' : '#9a5ad8',
+      capColor = spent ? '#6a4a8a' : '#9a5ad8',
       sway = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
-    fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
-    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sway * 0, 6, 1, cap);
+    fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, capColor);
+    fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sway * 0, 6, 1, capColor);
     if (!spent) {
-      fillRect(x + 3, y + 1, 4, 1, cap);
+      fillRect(x + 3, y + 1, 4, 1, capColor);
       fillRect(x + 3, y + 3, 1, 1, '#e8c8ff');
       fillRect(x + 6, y + 2, 1, 1, '#e8c8ff');
       if (((frame + food.ph * 40) | 0) % 50 === 0)
@@ -1544,11 +1544,11 @@ function drawFood(food) {
         });
     }
   } else if (food.kind === 'mushR') {
-    const cap = '#d83a2a';
+    const capColor = '#d83a2a';
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
-    fillRect(x + 1, y + 3, 8, 2, cap);
-    fillRect(x + 2, y + 2, 6, 1, cap);
-    fillRect(x + 3, y + 1, 4, 1, cap);
+    fillRect(x + 1, y + 3, 8, 2, capColor);
+    fillRect(x + 2, y + 2, 6, 1, capColor);
+    fillRect(x + 3, y + 1, 4, 1, capColor);
     fillRect(x + 3, y + 3, 1, 1, '#fff');
     fillRect(x + 6, y + 2, 1, 1, '#fff');
   } else {
@@ -1651,13 +1651,13 @@ function fallBottom(spring) {
 
 // Updates every enemy and sets the music's danger level from how threatening they are right now.
 function updateFoes() {
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2;
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
   let threat = 0;
   if (player.dark > 0) player.dark--;
   for (const foe of foes) {
     if (foe.dead) continue;
-    threat += updateFoe(foe, pcx, pcy);
+    threat += updateFoe(foe, playerCenterX, playerCenterY);
   }
   Music.target = clamp(threat, 0, 1);
 }
@@ -1674,33 +1674,34 @@ const FOE_MEMORY_STEPS = 240;
 const WORM_FEEL_RANGE = 7 * TILE_SIZE;
 
 // Updates one enemy and returns how much it adds to the music's danger level.
-// cx/cy pairs are centres: pcx/pcy the player's, fcx/fcy the enemy's at the start of the step.
-function updateFoe(foe, pcx, pcy) {
+// The centre points: playerCenterX/Y is the player's, foeCenterX/Y the enemy's at the start of the step.
+function updateFoe(foe, playerCenterX, playerCenterY) {
   foe.anim++;
   foe.cd--;
   if (foe.hurt > 0) foe.hurt--;
-  const fcx = foe.x + foe.w / 2,
-    fcy = foe.y + foe.h / 2,
-    realDx = pcx - fcx,
-    realDy = pcy - fcy,
+  const foeCenterX = foe.x + foe.w / 2,
+    foeCenterY = foe.y + foe.h / 2,
+    realDx = playerCenterX - foeCenterX,
+    realDy = playerCenterY - foeCenterY,
     dist = Math.hypot(realDx, realDy);
-  const sees = foeSeesPlayer(fcx, fcy, pcx, pcy, dist);
-  rememberPlayer(foe, sees, pcx, pcy, fcx, fcy);
-  const { dx, dy } = directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy);
+  const sees = foeSeesPlayer(foeCenterX, foeCenterY, playerCenterX, playerCenterY, dist);
+  rememberPlayer(foe, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
+  const { dx, dy } = directionToPlayer(foe, sees, realDx, realDy, dist, foeCenterX, foeCenterY);
   let threat = 0;
-  if (foe.type === 'spider') threat = updateSpider(foe, dx, dy, dist, sees, fcx, fcy);
-  else if (EXTRA_UPD[foe.type]) threat = EXTRA_UPD[foe.type](foe, dx, dy, dist, sees, fcx, fcy) || 0;
+  if (foe.type === 'spider') threat = updateSpider(foe, dx, dy, dist, sees, foeCenterX, foeCenterY);
+  else if (EXTRA_UPD[foe.type])
+    threat = EXTRA_UPD[foe.type](foe, dx, dy, dist, sees, foeCenterX, foeCenterY) || 0;
   else if (foe.type === 'snake') {
-    updateSnake(foe, dx, dy, dist, sees, fcx);
+    updateSnake(foe, dx, dy, dist, sees, foeCenterX);
     if (foe.st !== 'slither') threat = 0.4;
   } else if (foe.type === 'mummy') {
-    updateMummy(foe, dx, dy, dist, sees, fcx);
+    updateMummy(foe, dx, dy, dist, sees, foeCenterX);
     if (foe.st === 'chase') threat = 0.7;
-  } else threat = updateWolf(foe, dx, dy, dist, sees, fcx, fcy, pcx);
+  } else threat = updateWolf(foe, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX);
   if (foe.y > MAP_HEIGHT * TILE_SIZE) foe.dead = true;
   if (
     !foe.dead &&
-    tileAt(Math.floor(fcx / TILE_SIZE), Math.floor((foe.y + foe.h - 3) / TILE_SIZE)) === LAVA
+    tileAt(Math.floor(foeCenterX / TILE_SIZE), Math.floor((foe.y + foe.h - 3) / TILE_SIZE)) === LAVA
   ) {
     sfx.sizzle();
     killFoe(foe, 'lava');
@@ -1708,32 +1709,32 @@ function updateFoe(foe, pcx, pcy) {
   return threat;
 }
 // Two sight lines, slightly above and below the centres, so a thin ledge does not hide the player.
-function foeSeesPlayer(fcx, fcy, pcx, pcy, dist) {
+function foeSeesPlayer(foeCenterX, foeCenterY, playerCenterX, playerCenterY, dist) {
   return (
     !player.dead &&
     dist < FOE_SIGHT_RANGE &&
-    hasLineOfSight(fcx, fcy - 2, pcx, pcy - 2) &&
-    hasLineOfSight(fcx, fcy + 2, pcx, pcy + 2)
+    hasLineOfSight(foeCenterX, foeCenterY - 2, playerCenterX, playerCenterY - 2) &&
+    hasLineOfSight(foeCenterX, foeCenterY + 2, playerCenterX, playerCenterY + 2)
   );
 }
 // Enemies only know what they have seen or heard: a remembered position, never the live one.
-function rememberPlayer(foe, sees, pcx, pcy, fcx, fcy) {
+function rememberPlayer(foe, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
   if (sees) {
-    foe.mx = pcx;
-    foe.my = pcy;
+    foe.mx = playerCenterX;
+    foe.my = playerCenterY;
     foe.mt = frame;
-  } else if (heardNoise(fcx, fcy, FOE_HEARING_RANGE, NOISE_FRESH_STEPS)) {
+  } else if (heardNoise(foeCenterX, foeCenterY, FOE_HEARING_RANGE, NOISE_FRESH_STEPS)) {
     foe.mx = lastNoise.x;
     foe.my = lastNoise.y;
     foe.mt = frame;
   }
 }
 // The live direction when the enemy sees (or feels) the player, else towards the remembered spot, else none.
-function directionToPlayer(foe, sees, realDx, realDy, dist, fcx, fcy) {
+function directionToPlayer(foe, sees, realDx, realDy, dist, foeCenterX, foeCenterY) {
   const feels = foe.type === 'worm' && dist < WORM_FEEL_RANGE && player.onGround,
     remembers = foe.mt !== undefined && frame - foe.mt < FOE_MEMORY_STEPS;
   if (sees || feels) return { dx: realDx, dy: realDy };
-  if (remembers) return { dx: foe.mx - fcx, dy: foe.my - fcy };
+  if (remembers) return { dx: foe.mx - foeCenterX, dy: foe.my - foeCenterY };
   return { dx: 0, dy: 0 };
 }
 // The player lands on the enemy from above (falling, feet near its top) rather than walking into it.
@@ -1754,16 +1755,16 @@ const SPIDER_AWARE_BEFORE_HOP = 30;
 // Steps the player must stand below a hanging spider before it drops.
 const SPIDER_DROP_DELAY = 55;
 const SPIDER_THREAT = 0.35;
-function updateSpider(spider, dx, dy, dist, sees, fcx, fcy) {
+function updateSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (dx) spider.face = Math.sign(dx);
-  if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy);
-  else updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy);
+  if (spider.st === 'hang') updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY);
+  else updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY);
   if (spider.wind > 0) {
     spider.wind--;
     spider.vx *= 0.7;
     if (spider.wind === 0) {
       // the player got out of sight during the wind-up: try again a little later
-      if (sees && onScreen(fcx, fcy)) spit(spider);
+      if (sees && onScreen(foeCenterX, foeCenterY)) spit(spider);
       else spider.cd = SPIDER_SPIT_WINDUP;
     }
   }
@@ -1773,12 +1774,12 @@ function updateSpider(spider, dx, dy, dist, sees, fcx, fcy) {
       killFoe(spider, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
-    } else poisonHit(1, 'cBite', fcx, 420);
+    } else poisonHit(1, 'cBite', foeCenterX, 420);
   }
   return sees && dist < 7 * TILE_SIZE ? SPIDER_THREAT : 0;
 }
-function updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy) {
-  if (!isSolid(Math.floor(fcx / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
+function updateHangingSpider(spider, dx, dy, dist, sees, foeCenterX, foeCenterY) {
+  if (!isSolid(Math.floor(foeCenterX / TILE_SIZE), Math.floor((spider.y - 2) / TILE_SIZE))) {
     // the ceiling it hung from is gone
     spider.st = 'fall';
     return;
@@ -1790,17 +1791,18 @@ function updateHangingSpider(spider, dx, dy, dist, sees, fcx, fcy) {
   }
   if (spider.dropT > 0) spider.dropT--;
   watchPlayer(spider, sees);
-  if (spiderCanSpit(spider, sees, fcx, fcy) && dist < SPIDER_SPIT_RANGE) startSpiderSpit(spider);
+  if (spiderCanSpit(spider, sees, foeCenterX, foeCenterY) && dist < SPIDER_SPIT_RANGE)
+    startSpiderSpit(spider);
 }
-function updateCrawlingSpider(spider, dx, dist, sees, fcx, fcy) {
-  const wet = inWaterAt(fcx, fcy);
+function updateCrawlingSpider(spider, dx, dist, sees, foeCenterX, foeCenterY) {
+  const wet = inWaterAt(foeCenterX, foeCenterY);
   spider.vy = Math.min(spider.vy + (wet ? 0.1 : 0.3), wet ? 1.5 : 7);
   if (spider.onGround) {
     spider.vx *= 0.8;
     spider.hop--;
     watchPlayer(spider, sees);
     const inSpitRange = dist > SPIDER_MIN_SPIT_RANGE && dist < SPIDER_SPIT_RANGE;
-    if (spiderCanSpit(spider, sees, fcx, fcy) && inSpitRange) startSpiderSpit(spider);
+    if (spiderCanSpit(spider, sees, foeCenterX, foeCenterY) && inSpitRange) startSpiderSpit(spider);
     else if (!spider.wind && sees && spider.aware > SPIDER_AWARE_BEFORE_HOP && spider.hop <= 0) {
       // hop towards the player
       spider.vx = Math.sign(dx) * 1.5;
@@ -1822,13 +1824,13 @@ function watchPlayer(spider, sees) {
   if (sees) spider.aware = (spider.aware || 0) + 1;
   else spider.aware = 0;
 }
-function spiderCanSpit(spider, sees, fcx, fcy) {
+function spiderCanSpit(spider, sees, foeCenterX, foeCenterY) {
   return (
     !spider.wind &&
     sees &&
     spider.aware > SPIDER_AWARE_BEFORE_SPIT &&
     spider.cd <= 0 &&
-    onScreen(fcx, fcy) &&
+    onScreen(foeCenterX, foeCenterY) &&
     frame - lastEnemyShot > ENEMY_SHOT_GAP
   );
 }
@@ -1842,13 +1844,13 @@ function startSpiderSpit(spider) {
 // A wolf wanders ('idle'), stops to growl when it sees the player ('watch'), then hunts ('chase').
 const WOLF_GRAVITY = 0.33;
 const WOLF_MAX_FALL_SPEED = 7.5;
-function updateWolf(wolf, dx, dy, dist, sees, fcx, fcy, pcx) {
-  const wet = inWaterAt(fcx, fcy);
+function updateWolf(wolf, dx, dy, dist, sees, foeCenterX, foeCenterY, playerCenterX) {
+  const wet = inWaterAt(foeCenterX, foeCenterY);
   wolf.vy = Math.min(wolf.vy + (wet ? 0.1 : WOLF_GRAVITY), wet ? 1.6 : WOLF_MAX_FALL_SPEED);
   wolf.jcd--;
   let threat = 0;
-  if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, fcx);
-  else if (wolf.st === 'idle') wolfWander(wolf, dist, sees, fcx);
+  if (wolf.st === 'watch') wolfWatch(wolf, dx, dist, sees, foeCenterX);
+  else if (wolf.st === 'idle') wolfWander(wolf, dist, sees, foeCenterX);
   else threat = wolfChase(wolf, dx, dy, sees);
   move(wolf);
   if (wolf.hitX) {
@@ -1858,34 +1860,34 @@ function updateWolf(wolf, dx, dy, dist, sees, fcx, fcy, pcx) {
   if (wolf.hitY) wolf.vy = 0;
   if (state === 'play' && overlap(player, wolf)) {
     if (isStomping(wolf, 8)) {
-      damageFoe(wolf, 1.5, pcx, 'stomp');
+      damageFoe(wolf, 1.5, playerCenterX, 'stomp');
       player.vy = -5;
       player.peak = player.y;
     } else {
       // bite, then back off for a while
-      hurt(1, 'cWolf', fcx);
+      hurt(1, 'cWolf', foeCenterX);
       wolf.cd = Math.max(wolf.cd, 170);
       wolf.vx = -Math.sign(dx || 1) * 1.6;
     }
   }
   return threat;
 }
-function wolfGrowl(wolf, fcx) {
+function wolfGrowl(wolf, foeCenterX) {
   sfx.growl();
-  floatText(fcx, wolf.y - 6, t('growl'), '#d9dbe2');
+  floatText(foeCenterX, wolf.y - 6, t('growl'), '#d9dbe2');
 }
 const WOLF_GROWL_INTERVAL = 60;
 // Steps out of sight before a wolf gives up: while watching, and while chasing.
 const WOLF_WATCH_GIVE_UP = 120;
 const WOLF_CHASE_GIVE_UP = 180;
 // A wolf stands its ground and growls, and attacks when the player comes close or waits too long.
-function wolfWatch(wolf, dx, dist, sees, fcx) {
+function wolfWatch(wolf, dx, dist, sees, foeCenterX) {
   wolf.vx *= 0.8;
   if (Math.abs(dx) > 2) wolf.face = Math.sign(dx);
   wolf.watch--;
   if (!sees) wolf.lost++;
   else wolf.lost = 0;
-  if (wolf.watch % WOLF_GROWL_INTERVAL === 0) wolfGrowl(wolf, fcx);
+  if (wolf.watch % WOLF_GROWL_INTERVAL === 0) wolfGrowl(wolf, foeCenterX);
   if (wolf.lost > WOLF_WATCH_GIVE_UP) {
     wolf.st = 'idle';
     wolf.lost = 0;
@@ -1894,18 +1896,18 @@ function wolfWatch(wolf, dx, dist, sees, fcx) {
     if (!wolf.howled) {
       wolf.howled = true;
       sfx.howl();
-      floatText(fcx, wolf.y - 10, t('howl'), '#d9dbe2');
+      floatText(foeCenterX, wolf.y - 10, t('howl'), '#d9dbe2');
     }
   }
 }
 // Walks back and forth, turning at walls, ledges and now and then; starts watching on seeing the player.
-function wolfWander(wolf, dist, sees, fcx) {
+function wolfWander(wolf, dist, sees, foeCenterX) {
   if (sees && dist < 8 * TILE_SIZE) {
     wolf.st = 'watch';
     wolf.watch = 150 + Math.floor(Math.random() * 90);
     wolf.lost = 0;
     wolf.vx = 0;
-    wolfGrowl(wolf, fcx);
+    wolfGrowl(wolf, foeCenterX);
   } else if (wolf.onGround) {
     wolf.vx = wolf.face * 0.55;
     wolf.turn--;
@@ -1960,7 +1962,7 @@ function wolfChase(wolf, dx, dy, sees) {
   }
   return threat;
 }
-function updateSnake(foe, dx, dy, dist, sees, fcx) {
+function updateSnake(foe, dx, dy, dist, sees, foeCenterX) {
   foe.vy = Math.min(foe.vy + 0.33, 7.5);
   if (foe.cd > 0) foe.cd--;
   if (foe.st === 'slither') {
@@ -1969,7 +1971,7 @@ function updateSnake(foe, dx, dy, dist, sees, fcx) {
       dist < 4.5 * TILE_SIZE &&
       Math.abs(dy) < TILE_SIZE * 1.2 &&
       foe.cd <= 0 &&
-      onScreen(fcx, foe.y)
+      onScreen(foeCenterX, foe.y)
     ) {
       foe.st = 'coil';
       foe.t = 42;
@@ -2012,7 +2014,7 @@ function updateSnake(foe, dx, dy, dist, sees, fcx) {
       damageFoe(foe, 2, player.x + player.w / 2, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
-    } else poisonHit(1, 'cSnake', fcx, 540);
+    } else poisonHit(1, 'cSnake', foeCenterX, 540);
   }
 }
 function drawSnake(snake) {
@@ -2173,7 +2175,7 @@ function updateFireball(fireball) {
     fireball.dead = true;
   }
 }
-function updateMummy(foe, dx, dy, dist, sees, fcx) {
+function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
   foe.vy = Math.min(foe.vy + 0.33, 7.5);
   if (foe.st === 'patrol') {
     if (sees && dist < 7 * TILE_SIZE) {
@@ -2222,12 +2224,12 @@ function updateMummy(foe, dx, dy, dist, sees, fcx) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -5;
       player.peak = player.y;
-    } else hurt(1, 'cMummy', fcx);
+    } else hurt(1, 'cMummy', foeCenterX);
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
 function updateDrips() {
-  const pcx = player.x + player.w / 2;
+  const playerCenterX = player.x + player.w / 2;
   for (const drip of drips) {
     if (drip.dead) continue;
     const tx = Math.floor((drip.x + 4) / TILE_SIZE);
@@ -2236,12 +2238,12 @@ function updateDrips() {
       else if (
         state === 'play' &&
         !player.dead &&
-        pcx > drip.x - 8 &&
-        pcx < drip.x + 16 &&
+        playerCenterX > drip.x - 8 &&
+        playerCenterX < drip.x + 16 &&
         player.y > drip.y &&
         player.y - drip.y < 9 * TILE_SIZE &&
         onScreen(drip.x + 4, drip.y + 4) &&
-        hasLineOfSight(drip.x + 4, drip.y + 12, pcx, player.y + 4)
+        hasLineOfSight(drip.x + 4, drip.y + 12, playerCenterX, player.y + 4)
       ) {
         drip.st = 'shake';
         drip.t = 26;
@@ -2323,18 +2325,18 @@ function updateRocks() {
     rock.t++;
     const wet = inWaterAt(rock.x + 3, rock.y + 3);
     rock.vy = Math.min(rock.vy + (wet ? 0.12 : 0.3), wet ? 1.4 : 7);
-    const vx0 = rock.vx,
-      vy0 = rock.vy,
-      distance = Math.hypot(vx0, vy0);
+    const startVx = rock.vx,
+      startVy = rock.vy,
+      distance = Math.hypot(startVx, startVy);
     move(rock);
     if (rock.hitX) {
-      rock.vx = -vx0 * 0.4;
+      rock.vx = -startVx * 0.4;
       if (distance > 2) sfx.knock();
     }
     if (rock.hitY > 0) {
-      rock.vy = Math.abs(vy0) > 1.5 ? -vy0 * 0.3 : 0;
+      rock.vy = Math.abs(startVy) > 1.5 ? -startVy * 0.3 : 0;
       rock.vx *= 0.7;
-      if (Math.abs(vy0) > 2) sfx.knock();
+      if (Math.abs(startVy) > 2) sfx.knock();
     } else if (rock.hitY < 0) rock.vy = 0;
     if (rock.onGround) rock.vx *= 0.85;
     if (Math.abs(rock.vx) < 0.03) rock.vx = 0;
@@ -2359,16 +2361,16 @@ function updateRocks() {
   rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
 function spit(foe) {
-  const scx = foe.x + foe.w / 2,
-    scy = foe.y + (foe.st === 'hang' ? foe.h : 2);
-  const dx = player.x + player.w / 2 - scx + rand(-26, 26),
-    dy = player.y + player.h / 2 - scy + rand(-10, 8);
+  const spitX = foe.x + foe.w / 2,
+    spitY = foe.y + (foe.st === 'hang' ? foe.h : 2);
+  const dx = player.x + player.w / 2 - spitX + rand(-26, 26),
+    dy = player.y + player.h / 2 - spitY + rand(-10, 8);
   const dist = Math.hypot(dx, dy);
   const flightSteps = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
     gravity = 0.18;
   acids.push({
-    x: scx,
-    y: scy,
+    x: spitX,
+    y: spitY,
     vx: dx / flightSteps,
     vy: dy / flightSteps - 0.5 * gravity * flightSteps,
     life: 0,
@@ -2385,7 +2387,7 @@ let sandAwake = true;
 function sandStep() {
   if (!sandAwake) return;
   let moved = false;
-  const occ = new Set();
+  const occupied = new Set();
   const mark = e => {
     for (let row = Math.floor(e.y / TILE_SIZE); row <= Math.floor((e.y + e.h - 0.01) / TILE_SIZE); row++)
       for (
@@ -2393,17 +2395,17 @@ function sandStep() {
         column <= Math.floor((e.x + e.w - 0.01) / TILE_SIZE);
         column++
       )
-        occ.add(column + row * MAP_WIDTH);
+        occupied.add(column + row * MAP_WIDTH);
   };
   for (const npc of npcs) mark({ x: npc.x - 6, y: npc.y - 16, w: 12, h: 16 });
   for (const foe of foes)
     if (!foe.dead && foe.type !== 'bat' && foe.type !== 'wisp' && foe.type !== 'worm') mark(foe);
   for (const crate of crates) mark(crate);
   for (const pot of pots) if (!pot.broken) mark(pot);
-  const px0 = Math.floor(player.x / TILE_SIZE),
-    px1 = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
-    py0 = Math.floor(player.y / TILE_SIZE),
-    py1 = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
+  const playerLeft = Math.floor(player.x / TILE_SIZE),
+    playerRight = Math.floor((player.x + player.w - 0.01) / TILE_SIZE),
+    playerTop = Math.floor(player.y / TILE_SIZE),
+    playerBottom = Math.floor((player.y + player.h - 0.01) / TILE_SIZE);
   for (let y = MAP_HEIGHT - 2; y >= 1; y--)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = tileIndex(x, y);
@@ -2412,8 +2414,8 @@ function sandStep() {
         tile = grid[below];
       if (
         (tile === AIR || tile === WATER) &&
-        !(x >= px0 && x <= px1 && y + 1 >= py0 && y + 1 <= py1) &&
-        !occ.has(below)
+        !(x >= playerLeft && x <= playerRight && y + 1 >= playerTop && y + 1 <= playerBottom) &&
+        !occupied.has(below)
       ) {
         grid[below] = SAND;
         grid[i] = tile;
@@ -3377,8 +3379,8 @@ function updateLine(cx) {
 }
 function catchFish(line) {
   spotCaught(line.x, line.y);
-  const tot = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
-  let roll = Math.random() * tot,
+  const total = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
+  let roll = Math.random() * total,
     fish = FISH[0];
   for (const fishKind of FISH) {
     roll -= fishKind.w;
@@ -3390,12 +3392,12 @@ function catchFish(line) {
   const dx = player.x + player.w / 2 - line.x,
     dy = player.y - line.y;
   if (fish.n === 'relic') {
-    const rel = chooseRelic();
+    const relic = chooseRelic();
     addPickup('relic', line.x - 4, line.y - 6, {
       vx: dx / 40,
       vy: dy / 40 - 6,
-      rid: rel.id,
-      value: rel.value,
+      rid: relic.id,
+      value: relic.value,
     });
     floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else

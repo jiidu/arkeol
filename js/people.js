@@ -170,9 +170,9 @@ function travelerTalk(npc) {
     }
     const souvenir = tr(pickRandom(SOUVENIRS));
     let extra;
-    const k = Math.random() < 0.5 ? randomCosmetic() : null;
-    if (k) {
-      setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 700);
+    const cosmetic = Math.random() < 0.5 ? randomCosmetic() : null;
+    if (cosmetic) {
+      setTimeout(() => gainCosmetic(cosmetic, npc.x, npc.y - 24), 700);
       extra = '';
     } else {
       const coins = 150 + ((Math.random() * 6) | 0) * 50;
@@ -446,13 +446,13 @@ function drawPeopleDeco(deco) {
       for (let i = 0; i < 4; i++) {
         const flowerX = x + 2 + i * 4,
           h = Math.round((5 + ((i + variant) % 3) * 2) * grow),
-          tx2 = Math.round(flowerX + sway * (i % 2 ? 1 : -1) * 0.6);
+          tipX = Math.round(flowerX + sway * (i % 2 ? 1 : -1) * 0.6);
         fillRect(flowerX, y + 16 - h, 1, h, '#4f8a3a');
         if (i % 2) fillRect(flowerX + 1, y + 13, 2, 1, '#5f9a44');
         const color = colors[(i + variant) % 5];
-        fillRect(tx2 - 1, y + 15 - h, 3, 2, color);
-        fillRect(tx2, y + 14 - h, 1, 1, color);
-        fillRect(tx2, y + 15 - h, 1, 1, '#fff6c0');
+        fillRect(tipX - 1, y + 15 - h, 3, 2, color);
+        fillRect(tipX, y + 14 - h, 1, 1, color);
+        fillRect(tipX, y + 15 - h, 1, 1, '#fff6c0');
       }
       return true;
     }
@@ -726,8 +726,8 @@ Object.assign(FOLK_DRAW, {
     fillRect(-3, -18 - bob, 1, 1, '#ffd24a');
     fillRect(0, -18 - bob, 1, 1, '#ff7aa0');
     fillRect(3, -18 - bob, 1, 1, '#7ad0ff');
-    const sip = npc.anim % 420 < 50,
-      cy = sip ? -13 : -7;
+    const sipping = npc.anim % 420 < 50,
+      cy = sipping ? -13 : -7;
     fillRect(4, cy - bob, 3, 3, '#f3ead8');
     fillRect(4, cy - bob, 3, 1, '#7ae07a');
     fillRect(3, cy + 2 - bob, 2, 2, '#d8a47a');

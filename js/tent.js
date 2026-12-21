@@ -35,9 +35,9 @@ TRACKS.tent = {
       music.pad(time, chords[chordIndex], eighth * 16, 'sine', 0.018, 900);
       music.bassN(time, chords[chordIndex][0] - 12, eighth * 16, 0.035, true);
     }
-    const mel = [0, 2, 3, 1, 2, 3, 1, 0];
+    const melody = [0, 2, 3, 1, 2, 3, 1, 0];
     if (beat % 2 === 0 && Math.random() < 0.85)
-      music.box(time, chords[chordIndex][mel[((beat / 2) | 0) % 8]] + 24);
+      music.box(time, chords[chordIndex][melody[((beat / 2) | 0) % 8]] + 24);
     if (beat % 8 === 5 && Math.random() < 0.45) music.harp(time, chords[chordIndex][2] + 12);
     if (Math.random() < 0.03) music.crackle(time);
   },
@@ -92,13 +92,13 @@ function drawLayerShot(canvas, layer, info) {
   canvas.height = shotHeight;
   const context = canvas.getContext('2d'),
     random = mulberry32((info && info.s) || layer * 977),
-    pal = BIOPAL[info && info.b] || BIOPAL.normal;
-  const col = (paletteIndex, brightness) =>
-    `rgb(${pal[paletteIndex].map(channel => Math.max(0, Math.min(255, channel * brightness)) | 0).join(',')})`;
-  context.fillStyle = col(0, 1);
+    palette = BIOPAL[info && info.b] || BIOPAL.normal;
+  const colorAt = (paletteIndex, brightness) =>
+    `rgb(${palette[paletteIndex].map(channel => Math.max(0, Math.min(255, channel * brightness)) | 0).join(',')})`;
+  context.fillStyle = colorAt(0, 1);
   context.fillRect(0, 0, shotWidth, shotHeight);
   // a cave passage: wavy floor and ceiling
-  context.fillStyle = col(1, 1);
+  context.fillStyle = colorAt(1, 1);
   context.beginPath();
   context.moveTo(0, 0);
   for (let x = 0; x <= shotWidth; x += 4)
@@ -112,12 +112,12 @@ function drawLayerShot(canvas, layer, info) {
   context.lineTo(shotWidth, shotHeight);
   context.fill();
   for (let i = 0; i < 30; i++) {
-    context.fillStyle = col(1, 0.7 + random() * 0.5);
+    context.fillStyle = colorAt(1, 0.7 + random() * 0.5);
     context.fillRect(random() * shotWidth, random() < 0.5 ? random() * 14 : 46 + random() * 18, 2, 2);
   }
   // glints of something precious
   for (let i = 0; i < 4; i++) {
-    context.fillStyle = col(2, 1.1);
+    context.fillStyle = colorAt(2, 1.1);
     const x = random() * shotWidth,
       y = random() < 0.5 ? 8 + random() * 6 : 50 + random() * 6;
     context.fillRect(x, y, 2, 2);
@@ -126,7 +126,7 @@ function drawLayerShot(canvas, layer, info) {
   }
   // the era, if the layer had slipped in time
   const era = info && info.e;
-  context.fillStyle = col(2, 0.9);
+  context.fillStyle = colorAt(2, 0.9);
   if (era === 'roman') {
     for (const x of [20, 70]) {
       context.fillRect(x, 22, 5, 26);

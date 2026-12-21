@@ -229,24 +229,24 @@ function drawVent(vent) {
   }
   if (vent.st === 'blast') {
     const box = ventBox(vent),
-      k = Math.min(1, vent.t / 12),
+      strength = Math.min(1, vent.t / 12),
       gradient = dx
         ? ctx.createLinearGradient(dx > 0 ? box.x : box.x + box.w, 0, dx > 0 ? box.x + box.w : box.x, 0)
         : ctx.createLinearGradient(0, dy > 0 ? box.y : box.y + box.h, 0, dy > 0 ? box.y + box.h : box.y);
-    gradient.addColorStop(0, `rgba(245,248,252,${0.55 * k})`);
+    gradient.addColorStop(0, `rgba(245,248,252,${0.55 * strength})`);
     gradient.addColorStop(1, 'rgba(245,248,252,0)');
     ctx.fillStyle = gradient;
-    const wob = Math.sin(frame * 0.4) * 1.5;
+    const wobble = Math.sin(frame * 0.4) * 1.5;
     ctx.beginPath();
     if (dx) {
       ctx.moveTo(box.x + (dx > 0 ? 0 : box.w), box.y + box.h / 2 - 3);
-      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y - 3 + wob);
-      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y + box.h + 3 - wob);
+      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y - 3 + wobble);
+      ctx.lineTo(box.x + (dx > 0 ? box.w : 0), box.y + box.h + 3 - wobble);
       ctx.lineTo(box.x + (dx > 0 ? 0 : box.w), box.y + box.h / 2 + 3);
     } else {
       ctx.moveTo(box.x + box.w / 2 - 3, box.y + (dy > 0 ? 0 : box.h));
-      ctx.lineTo(box.x - 3 + wob, box.y + (dy > 0 ? box.h : 0));
-      ctx.lineTo(box.x + box.w + 3 - wob, box.y + (dy > 0 ? box.h : 0));
+      ctx.lineTo(box.x - 3 + wobble, box.y + (dy > 0 ? box.h : 0));
+      ctx.lineTo(box.x + box.w + 3 - wobble, box.y + (dy > 0 ? box.h : 0));
       ctx.lineTo(box.x + box.w / 2 + 3, box.y + (dy > 0 ? 0 : box.h));
     }
     ctx.fill();

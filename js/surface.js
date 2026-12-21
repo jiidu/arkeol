@@ -78,24 +78,24 @@ const SKY_KEYFRAMES = [
   [24, '#04060e', '#0c1428', '#18223c', 0.18, '#1a1e2e', '#11141f', '#3a4058'],
 ];
 const hexToRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const mixRgb = (from, to, k) => from.map((channel, i) => Math.round(channel + (to[i] - channel) * k)),
+const mixRgb = (from, to, share) => from.map((channel, i) => Math.round(channel + (to[i] - channel) * share)),
   rgbString = rgb => `rgb(${rgb.join(',')})`;
-const mixHexColors = (fromHex, toHex, k) => rgbString(mixRgb(hexToRgb(fromHex), hexToRgb(toHex), k));
+const mixHexColors = (fromHex, toHex, share) => rgbString(mixRgb(hexToRgb(fromHex), hexToRgb(toHex), share));
 function skyNow() {
   const hour = skyState.hour;
   let i = 0;
   while (i < SKY_KEYFRAMES.length - 2 && SKY_KEYFRAMES[i + 1][0] <= hour) i++;
   const before = SKY_KEYFRAMES[i],
     after = SKY_KEYFRAMES[i + 1],
-    k = (hour - before[0]) / (after[0] - before[0]);
+    share = (hour - before[0]) / (after[0] - before[0]);
   const sky = {
-    top: mixHexColors(before[1], after[1], k),
-    mid: mixHexColors(before[2], after[2], k),
-    bot: mixHexColors(before[3], after[3], k),
-    dl: before[4] + (after[4] - before[4]) * k,
-    far: mixHexColors(before[5], after[5], k),
-    near: mixHexColors(before[6], after[6], k),
-    cloudA: mixRgb(hexToRgb(before[7]), hexToRgb(after[7]), k),
+    top: mixHexColors(before[1], after[1], share),
+    mid: mixHexColors(before[2], after[2], share),
+    bot: mixHexColors(before[3], after[3], share),
+    dl: before[4] + (after[4] - before[4]) * share,
+    far: mixHexColors(before[5], after[5], share),
+    near: mixHexColors(before[6], after[6], share),
+    cloudA: mixRgb(hexToRgb(before[7]), hexToRgb(after[7]), share),
   };
   const weatherStrength = skyState.wint,
     heavy =
@@ -473,7 +473,7 @@ function playSurfaceAmbience() {
   }
 }
 function skyLabel() {
-  const tod =
+  const timeOfDay =
     skyState.hour < 5.5 || skyState.hour >= 21
       ? 'night'
       : skyState.hour < 9
@@ -482,7 +482,7 @@ function skyLabel() {
           ? 'day'
           : 'evening';
   const seasonName = t('sky_' + skyState.season),
-    timeName = t('tod_' + tod),
+    timeName = t('tod_' + timeOfDay),
     name =
       LANG === 'fi'
         ? seasonName + (seasonName.slice(-1) === timeName[0] ? '-' : '') + timeName

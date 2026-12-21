@@ -78,12 +78,13 @@ store.wardrobe = store.wardrobe || { own: {}, look: {} };
   const wardrobe = store.wardrobe;
   wardrobe.own = wardrobe.own || {};
   wardrobe.look = Object.assign({}, DEFAULT_LOOK, wardrobe.look || {});
-  for (const k in WCATS) for (const item of WCATS[k]) if (item.start) wardrobe.own[k + ':' + item.id] = 1;
+  for (const category in WCATS)
+    for (const item of WCATS[category]) if (item.start) wardrobe.own[category + ':' + item.id] = 1;
 })();
 const ownsWardrobeItem = key => !!store.wardrobe.own[key];
 const wItem = key => {
-  const [k, id] = key.split(':');
-  return WCATS[k].find(x => x.id === id);
+  const [category, id] = key.split(':');
+  return WCATS[category].find(x => x.id === id);
 };
 const dyeColor = id => (DYES.find(dye => dye.id === id) || DYES[0]).c;
 function shade(hex, amount) {
@@ -134,10 +135,10 @@ function currentLook() {
 /* pick something not yet found; dyes are the most common find */
 function randomCosmetic(only) {
   const pool = WARDROBE_ITEM_KEYS.filter(
-    k => !ownsWardrobeItem(k) && !wItem(k).shop && (!only || only.includes(k[0]))
+    itemKey => !ownsWardrobeItem(itemKey) && !wItem(itemKey).shop && (!only || only.includes(itemKey[0]))
   );
   if (!pool.length) return null;
-  const weights = pool.map(k => (k[0] === 'd' ? 3 : 1)),
+  const weights = pool.map(itemKey => (itemKey[0] === 'd' ? 3 : 1)),
     sum = weights.reduce((total, weight) => total + weight, 0);
   let roll = Math.random() * sum;
   for (let i = 0; i < pool.length; i++) {
@@ -329,11 +330,11 @@ function drawNeck(outfit, moving) {
 
 /* ------------------------------------------------ wardrobe screen */
 function wardrobePreview() {
-  const cvs = $('wPrev');
-  if (!cvs) return;
-  const context = cvs.getContext('2d');
+  const canvas = $('wPrev');
+  if (!canvas) return;
+  const context = canvas.getContext('2d');
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.clearRect(0, 0, cvs.width, cvs.height);
+  context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = false;
   context.setTransform(4, 0, 0, 4, 0, 0);
   context.fillStyle = 'rgba(0,0,0,.25)';

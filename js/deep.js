@@ -199,15 +199,15 @@ function rollKeepsake(x, y) {
   if (Math.random() > 0.4) return;
   const rarityWeights = [50, 27, 14, 7, 2];
   let roll = Math.random() * 100,
-    rar = 0;
+    rarity = 0;
   for (let i = 0; i < 5; i++) {
     roll -= rarityWeights[i];
     if (roll <= 0) {
-      rar = i;
+      rarity = i;
       break;
     }
   }
-  const pool = ITEMS.filter(item => item.r === rar);
+  const pool = ITEMS.filter(item => item.r === rarity);
   const item = pickRandom(pool);
   setTimeout(() => giveKeepsake(item, x, y), 450);
 }
@@ -474,21 +474,22 @@ const DRAGON_FIREBALL_SPEED = 4.2;
 // Angle between the fireballs of one breath, in radians.
 const DRAGON_FIRE_SPREAD = 0.16;
 
-function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
+function updateDragon(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
+  const playerCenterX = foeCenterX + dx,
+    playerCenterY = foeCenterY + dy;
   foe.anim++;
-  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, fcx, fcy);
+  if (foe.st === 'sleep') return dragonSleep(foe, dist, sees, foeCenterX, foeCenterY);
   foe.cd--;
-  if (foe.st === 'fly') dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy);
-  else if (foe.st === 'breath') dragonBreathe(foe, dx, pcx, pcy, fcx);
+  if (foe.st === 'fly')
+    dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
+  else if (foe.st === 'breath') dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX);
   move(foe);
   if (foe.hitX) foe.vx *= -0.5;
   if (foe.hitY) foe.vy *= -0.5;
-  if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', fcx);
+  if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', foeCenterX);
   return 1;
 }
-function dragonSleep(foe, dist, sees, fcx, fcy) {
+function dragonSleep(foe, dist, sees, foeCenterX, foeCenterY) {
   foe.vx = 0;
   foe.vy = Math.min(foe.vy + 0.3, 6);
   move(foe);
@@ -496,7 +497,7 @@ function dragonSleep(foe, dist, sees, fcx, fcy) {
   // a puff of smoke from the nostrils
   if (frame % 70 === 0)
     parts.push({
-      x: fcx + foe.face * 14,
+      x: foeCenterX + foe.face * 14,
       y: foe.y + 4,
       vx: 0.1,
       vy: -0.3,
@@ -506,18 +507,21 @@ function dragonSleep(foe, dist, sees, fcx, fcy) {
       g: -0.002,
       sz: 2,
     });
-  if ((sees && dist < DRAGON_WAKE_SIGHT) || heardNoise(fcx, fcy, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS))
+  if (
+    (sees && dist < DRAGON_WAKE_SIGHT) ||
+    heardNoise(foeCenterX, foeCenterY, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS)
+  )
     wakeDragon(foe);
   return dist < 10 * TILE_SIZE ? 0.2 : 0;
 }
 // Hovers above and to one side of the player, switching sides now and then, and starts a breath
 // when it is ready and the player is in sight.
-function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
+function dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
   if (foe.anim % 420 === 0) foe.side *= -1;
-  const targetX = pcx + foe.side * 70,
-    targetY = pcy - 48 + Math.sin(foe.anim * 0.03) * 14;
-  foe.vx += clamp((targetX - fcx) * 0.004, -0.08, 0.08);
-  foe.vy += clamp((targetY - fcy) * 0.004, -0.08, 0.08);
+  const targetX = playerCenterX + foe.side * 70,
+    targetY = playerCenterY - 48 + Math.sin(foe.anim * 0.03) * 14;
+  foe.vx += clamp((targetX - foeCenterX) * 0.004, -0.08, 0.08);
+  foe.vy += clamp((targetY - foeCenterY) * 0.004, -0.08, 0.08);
   const speed = Math.hypot(foe.vx, foe.vy);
   if (speed > DRAGON_MAX_SPEED) {
     foe.vx *= DRAGON_MAX_SPEED / speed;
@@ -531,12 +535,12 @@ function dragonCircle(foe, dx, dist, sees, pcx, pcy, fcx, fcy) {
   }
 }
 // Slows down with sparks at the mouth, then breathes five fireballs at the player.
-function dragonBreathe(foe, dx, pcx, pcy, fcx) {
+function dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX) {
   foe.vx *= 0.9;
   foe.vy *= 0.9;
   foe.face = Math.sign(dx) || foe.face;
   foe.t--;
-  const mouthX = fcx + foe.face * 17,
+  const mouthX = foeCenterX + foe.face * 17,
     mouthY = foe.y + 6;
   if (frame % 3 === 0)
     parts.push({
@@ -551,7 +555,7 @@ function dragonBreathe(foe, dx, pcx, pcy, fcx) {
       sz: 1,
     });
   if (foe.t > 0) return;
-  const aim = Math.atan2(pcy - mouthY, pcx - mouthX);
+  const aim = Math.atan2(playerCenterY - mouthY, playerCenterX - mouthX);
   for (let k = -2; k <= 2; k++) {
     const angle = aim + k * DRAGON_FIRE_SPREAD;
     fireballs.push({
@@ -585,7 +589,7 @@ function drawDragon(foe) {
     hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     bodyColor = hurtFlash ? '#fff' : '#8a1e22',
     darkColor = hurtFlash ? '#ddd' : '#5a1016',
-    Bel = hurtFlash ? '#fff' : '#d8a040';
+    bellyColor = hurtFlash ? '#fff' : '#d8a040';
   ctx.save();
   ctx.translate(x, y);
   if (foe.face < 0) ctx.scale(-1, 1);
@@ -646,7 +650,7 @@ function drawDragon(foe) {
   ctx.beginPath();
   ctx.ellipse(-2, -11, 13, 7, 0, 0, 7);
   ctx.fill();
-  ctx.fillStyle = Bel;
+  ctx.fillStyle = bellyColor;
   ctx.beginPath();
   ctx.ellipse(-1, -8, 10, 3.5, 0, 0, 7);
   ctx.fill();
@@ -889,13 +893,13 @@ function drawDeepDeco(deco) {
       break;
     }
     case 'scrawl': {
-      const txt = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
+      const text = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
       ctx.save();
       ctx.font = '5px Silkscreen, monospace';
       ctx.fillStyle = 'rgba(120,10,16,.9)';
       ctx.textBaseline = 'top';
-      const w = ctx.measureText(txt).width;
-      ctx.fillText(txt, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
       ctx.restore();
       break;
     }
@@ -936,9 +940,9 @@ function updateDeep() {
   if (!nextDread) nextDread = frame + 1800;
   if (frame < nextDread) return;
   nextDread = frame + Math.max(1200, 3600 - level * 200) + Math.random() * 1800;
-  const k = Math.random();
-  if (k < 0.45) sfx.whisper();
-  else if (k < 0.75) sfx.farScream();
+  const roll = Math.random();
+  if (roll < 0.45) sfx.whisper();
+  else if (roll < 0.75) sfx.farScream();
   else sfx.musicbox();
 }
 
@@ -958,7 +962,7 @@ EXTRA_KILL.dragon = dragon => {
       value: GEMS[Math.min(6, gemIndex)].v,
     });
   }
-  const rel = chooseRelic();
-  addPickup('relic', dragon.x + 16, dragon.y, { vy: -3, rid: rel.id, value: rel.value });
+  const relic = chooseRelic();
+  addPickup('relic', dragon.x + 16, dragon.y, { vy: -3, rid: relic.id, value: relic.value });
   unlock('dragon1');
 };

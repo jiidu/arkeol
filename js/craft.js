@@ -391,26 +391,33 @@ function placeLadder() {
   if (!(player.ladders > 0)) return false;
   const tx = Math.floor((player.x + player.w / 2) / TILE_SIZE),
     floorRow = Math.floor((player.y + player.h - 1) / TILE_SIZE);
-  let lad = null;
+  let ladder = null;
   if (player.onGround) {
     const frontX = tx + player.face;
     if (!isSolid(frontX, floorRow) && !isSolid(frontX, floorRow + 1)) {
       let len = 0;
       while (len < 12 && !isSolid(frontX, floorRow + len)) len++;
-      if (len >= 2) lad = { tx: frontX, top: floorRow, len };
+      if (len >= 2) ladder = { tx: frontX, top: floorRow, len };
     }
   }
-  if (!lad) {
+  if (!ladder) {
     let top = floorRow;
     for (let k = 0; k < 9; k++) {
       if (isSolid(tx, top - 1)) break;
       top--;
     }
     const len = floorRow - top + 1;
-    if (len >= 2) lad = { tx, top, len };
+    if (len >= 2) ladder = { tx, top, len };
   }
-  if (!lad) return false;
-  ropes.push({ tx: lad.tx, top: lad.top, len: lad.len, cur: lad.len, head: lad.top * TILE_SIZE, lad: true });
+  if (!ladder) return false;
+  ropes.push({
+    tx: ladder.tx,
+    top: ladder.top,
+    len: ladder.len,
+    cur: ladder.len,
+    head: ladder.top * TILE_SIZE,
+    lad: true,
+  });
   player.ladders--;
   sfx.knock();
   return true;

@@ -51,11 +51,14 @@ Done:
   tabs (now tables by kind). The game logic has no long functions left.
 - No error is swallowed silently: storage problems log a warning, and the few errors that are
   safe to ignore say why in a comment.
+- Local variables and parameters in every file say what they hold. Short names are left only
+  where they are the usual ones: `x`/`y` and tile `tx`/`ty`, `dx`/`dy`, `vx`/`vy`, widths and
+  heights `w`/`h`, loop counters `i`/`j`/`k` and events `e`. The text templates in `i18n.js`
+  name their parameters, and abbreviations such as `fcx`/`pcx` are spelled out
+  (`foeCenterX`, `playerCenterX`).
 
 Still to do, file by file:
 
-- Rename the remaining short local variables inside functions (`const h = …`, `let k`, …); about
-  1100 are left, most of them in drawing code.
 - Replace magic numbers with named constants that explain the value.
 - Split the remaining long functions, all of them drawing code: long lists of drawing cases
   (`drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`, `drawRelic()`) and

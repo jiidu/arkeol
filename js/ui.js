@@ -214,14 +214,14 @@ function checkAch() {
   if (stats.bombs >= 20) unlock('bomb20');
   if (stats.blocks >= 500) unlock('dig500');
   if (stats.buys >= 5) unlock('buy5');
-  const papers = Object.keys(store.lore).filter(k => k[0] === 'p').length,
-    photos = Object.keys(store.lore).filter(k => k[0] === 'f').length;
+  const papers = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'p').length,
+    photos = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'f').length;
   if (stats.fish >= 10) unlock('fish10');
   if ((stats.mummies || 0) >= 3) unlock('mummy3');
   if (stats.talks >= 5) unlock('talk5');
   if (papers >= 5) unlock('paper5');
   if (photos >= PHOTOS.length) unlock('photos');
-  if (Object.keys(store.relics).filter(k => RELICS.some(relic => relic.id === k)).length >= 3)
+  if (Object.keys(store.relics).filter(relicId => RELICS.some(relic => relic.id === relicId)).length >= 3)
     unlock('relic3');
 }
 
@@ -241,7 +241,7 @@ function closeModal() {
   releaseAll();
 }
 $('modalClose').addEventListener('click', closeModal);
-const loreCount = prefix => Object.keys(store.lore).filter(k => k[0] === prefix).length;
+const loreCount = prefix => Object.keys(store.lore).filter(loreKey => loreKey[0] === prefix).length;
 function paperHTML(i) {
   const paper = PAPERS[i];
   return `<div class="paper${paper.al ? ' alienPaper' : ''}"><div class="meta">${escapeHtml(tr(paper.who))}</div>${paper.al ? `<img class="alien" alt="" src="${alienImg(paper.al)}">` : ''}<p dir="auto">${escapeHtml(tr(paper.body))}</p>${paper.red ? `<p class="red">${escapeHtml(tr(paper.red))}</p>` : ''}</div>`;
@@ -257,11 +257,11 @@ function showPhoto(i, found) {
   );
   drawPhoto(PHOTOS[i].draw, $('phc'));
 }
-function showRelic(rel, isNew, found) {
+function showRelic(relic, isNew, found) {
   openModal(
-    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${escapeHtml(tr(ERA))}${isNew && found ? ' · ' + escapeHtml(t('newFind')) : ''}</div><h2>${escapeHtml(tr(rel.name))}</h2><div class="val">${formatMoney(rel.value)}</div><p>${escapeHtml(tr(rel.desc))}</p></div></div>`
+    `<div class="relicView"><canvas id="rlc"></canvas><div><div class="era">${escapeHtml(tr(ERA))}${isNew && found ? ' · ' + escapeHtml(t('newFind')) : ''}</div><h2>${escapeHtml(tr(relic.name))}</h2><div class="val">${formatMoney(relic.value)}</div><p>${escapeHtml(tr(relic.desc))}</p></div></div>`
   );
-  drawRelic(rel.id, $('rlc'));
+  drawRelic(relic.id, $('rlc'));
 }
 function openScreen(id) {
   if (openPanel) $(openPanel).hidden = true;

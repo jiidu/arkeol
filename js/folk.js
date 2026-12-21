@@ -62,8 +62,8 @@ function showTalk(name, text, voiceKey) {
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
-function shopSay(txt) {
-  typeInto($('sabuSay'), txt, shopKind());
+function shopSay(text) {
+  typeInto($('sabuSay'), text, shopKind());
 }
 
 /* ================================================= more to say for everybody */
@@ -569,8 +569,8 @@ function drawBakerPortrait(canvas) {
   const context = canvas.getContext('2d');
   canvas.width = 32;
   canvas.height = 32;
-  const paint = (x, y, w, h, col) => {
-    context.fillStyle = col;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
   paint(0, 0, 32, 32, '#3a2418');
@@ -651,7 +651,7 @@ const FOLK_DRAW = {
       y = Math.round(npc.y),
       face = npc.face,
       bob = Math.sin(npc.anim * 0.03) > 0.95 ? 1 : 0,
-      sip = npc.anim % 420 < 50;
+      sipping = npc.anim % 420 < 50;
     // a flat stone seat and the teapot beside it
     fillRect(x - 7, y - 4, 14, 4, '#6a6c77');
     fillRect(x - 7, y - 4, 14, 1, '#8a8c96');
@@ -685,7 +685,7 @@ const FOLK_DRAW = {
     fillRect(0, -8 - bob, 4, 2, '#c8c4bc');
     fillRect(1, -6 - bob, 2, 1, '#c8c4bc');
     // the cup: lifted to the lips now and then
-    const cy = sip ? -13 : -7;
+    const cy = sipping ? -13 : -7;
     fillRect(4, cy - bob, 3, 3, '#f3ead8');
     fillRect(4, cy - bob, 3, 1, '#c08a4a');
     fillRect(7, cy + 1 - bob, 1, 1, '#f3ead8');
@@ -885,8 +885,8 @@ function spawnAmbientFish() {
 }
 function updateFish() {
   if (!fishes.length) return;
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2;
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
   for (const fish of fishes) {
     fish.t++;
     const tx = Math.floor(fish.x / TILE_SIZE),
@@ -900,10 +900,10 @@ function updateFish() {
       particle(fish.x, fish.y, fish.c, 4, 1.2, 18, 0.2, 1);
       continue;
     }
-    const distance = Math.hypot(pcx - fish.x, pcy - fish.y),
+    const distance = Math.hypot(playerCenterX - fish.x, playerCenterY - fish.y),
       scared = distance < 2.6 * TILE_SIZE && player.inWater;
     if (scared) {
-      fish.dir = fish.x < pcx ? -1 : 1;
+      fish.dir = fish.x < playerCenterX ? -1 : 1;
       fish.fast = 30;
     }
     const speed = fish.sp * (fish.fast > 0 ? 3 : 1);
@@ -968,10 +968,10 @@ function updateFolk() {
     if (npc.type !== 'stoic' || Math.abs(npc.x - player.x) > viewWidth) continue;
     if (frame % 11 === 0) {
       const face = npc.face,
-        sip = npc.anim % 420 < 50;
+        sipping = npc.anim % 420 < 50;
       parts.push({
-        x: npc.x + face * (sip ? 6 : 6),
-        y: npc.y - (sip ? 18 : 12),
+        x: npc.x + face * (sipping ? 6 : 6),
+        y: npc.y - (sipping ? 18 : 12),
         vx: rand(-0.1, 0.1),
         vy: -0.3,
         life: 45,

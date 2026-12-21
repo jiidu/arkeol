@@ -41,7 +41,7 @@ function release(action) {
   held[action] = false;
 }
 function releaseAll() {
-  for (const k in held) held[k] = false;
+  for (const action in held) held[action] = false;
 }
 addEventListener('keydown', e => {
   ensureAudio();

@@ -453,9 +453,9 @@ function showAnswer(terminal) {
     button.addEventListener('click', () => answerTerm(choice));
     element.append(button);
   });
-  const inp = $('termInput');
-  inp.disabled = false;
-  setTimeout(() => inp.focus(), 20);
+  const input = $('termInput');
+  input.disabled = false;
+  setTimeout(() => input.focus(), 20);
 }
 function answerTerm(answer) {
   const terminal = curTerm;
@@ -577,17 +577,17 @@ function termPrint(lines, done) {
   $('termInput').disabled = true;
   const out = $('termOut'),
     base = out.textContent.replace(/█$/, ''),
-    txt = lines.join('\n') + '\n';
+    text = lines.join('\n') + '\n';
   let i = 0;
   const step = () => {
     if (state !== 'term') {
       termBusy = false;
       return;
     }
-    i = Math.min(txt.length, i + 3);
-    out.textContent = base + txt.slice(0, i) + (i < txt.length ? '█' : '');
+    i = Math.min(text.length, i + 3);
+    out.textContent = base + text.slice(0, i) + (i < text.length ? '█' : '');
     out.scrollTop = out.scrollHeight;
-    if (i < txt.length) setTimeout(step, 14);
+    if (i < text.length) setTimeout(step, 14);
     else {
       termBusy = false;
       done && done();

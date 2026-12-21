@@ -173,8 +173,8 @@ function drawAtmos(x0, x1, y0, y1) {
   if (key !== fogSeedLv) seedAtmos();
   const fogColor = FOG_COLORS[biome] || FOG_COLORS.normal,
     deep = Math.min(1, level / 10),
-    pcx = player ? player.x + player.w / 2 : 0,
-    pcy = player ? player.y + player.h / 2 : 0;
+    playerCenterX = player ? player.x + player.w / 2 : 0,
+    playerCenterY = player ? player.y + player.h / 2 : 0;
   // drifting fog banks
   for (const fog of fogs) {
     fog.x += fog.vx;
@@ -221,7 +221,7 @@ function drawAtmos(x0, x1, y0, y1) {
           viewWidth),
       moteY =
         cam.y + ((((mote.y * viewHeight + frame * 0.05 * mote.z) % viewHeight) + viewHeight) % viewHeight);
-    const distance = Math.hypot(moteX - pcx, moteY - pcy),
+    const distance = Math.hypot(moteX - playerCenterX, moteY - playerCenterY),
       lit = Math.max(0, 1 - distance / ((player ? player.lampR : 6) * TILE_SIZE * 0.9));
     if (lit <= 0.02 && !surface) continue;
     const alpha = (0.15 + 0.6 * lit) * (0.6 + 0.4 * Math.sin(frame * 0.05 + mote.ph));
@@ -230,8 +230,8 @@ function drawAtmos(x0, x1, y0, y1) {
   }
   // now and then a little dust trickles from the ceiling
   if (!surface && !inTent && frame % 40 === 0 && player) {
-    const tx = Math.floor((pcx + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
-      ty = Math.floor((pcy - rand(20, viewHeight / 2)) / TILE_SIZE);
+    const tx = Math.floor((playerCenterX + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
+      ty = Math.floor((playerCenterY - rand(20, viewHeight / 2)) / TILE_SIZE);
     if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
       for (let k = 0; k < 5; k++)
         parts.push({
@@ -373,7 +373,7 @@ const SAY = {
     ],
   },
 };
-for (const k in SAY) if (NPC_TYPES[k]) NPC_TYPES[k].lines = SAY[k];
+for (const npcType in SAY) if (NPC_TYPES[npcType]) NPC_TYPES[npcType].lines = SAY[npcType];
 REIJO.no = {
   en: [
     'Money first, friend. Even down here.',

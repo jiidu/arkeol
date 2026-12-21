@@ -234,8 +234,8 @@ function drawReijoPortrait(canvas) {
   const context = canvas.getContext('2d');
   canvas.width = 32;
   canvas.height = 32;
-  const paint = (x, y, w, h, col) => {
-    context.fillStyle = col;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
   paint(0, 0, 32, 32, '#2a2026');
@@ -324,9 +324,9 @@ function drawTossed() {
 /* ------------------------------------------------ fishing spots run out after a few fish */
 const spotKey = (x, y) => Math.floor(x / (4 * TILE_SIZE)) + ',' + Math.floor(y / (3 * TILE_SIZE));
 function spotLeft(x, y) {
-  const k = spotKey(x, y);
-  if (!fishSpots[k]) fishSpots[k] = { n: 0, max: 2 + Math.floor(Math.random() * 3) };
-  return fishSpots[k].max - fishSpots[k].n;
+  const key = spotKey(x, y);
+  if (!fishSpots[key]) fishSpots[key] = { n: 0, max: 2 + Math.floor(Math.random() * 3) };
+  return fishSpots[key].max - fishSpots[key].n;
 }
 function spotCaught(x, y) {
   spotLeft(x, y);
@@ -354,8 +354,8 @@ function startAtTent() {
 function introInput() {
   if (!introT) return false;
   introT++;
-  for (const k in held) held[k] = false;
-  for (const k in hit) hit[k] = false;
+  for (const action in held) held[action] = false;
+  for (const action in hit) hit[action] = false;
   const tx = (shaft.x + 1) * TILE_SIZE;
   if (introT === 30) floatText(player.x + 5, player.y - 8, t('introSay'), '#efe4d2');
   if (introT > 70 && player.x + player.w / 2 < tx) {
@@ -379,8 +379,8 @@ function skipIntro() {
 /* ------------------------------------------------ iris wipe (a shrinking/growing circle around the hero) */
 function screenPos(worldX, worldY) {
   const canvasBox = gameCanvas.getBoundingClientRect(),
-    k = canvasBox.width / viewWidth;
-  return { x: canvasBox.left + (worldX - cam.x) * k, y: canvasBox.top + (worldY - cam.y) * k };
+    scale = canvasBox.width / viewWidth;
+  return { x: canvasBox.left + (worldX - cam.x) * scale, y: canvasBox.top + (worldY - cam.y) * scale };
 }
 function irisRun(from, to, frames, worldX, worldY, done) {
   iris = { from, to, frames, f: 0, wx: worldX, wy: worldY, done };
@@ -389,13 +389,13 @@ function irisRun(from, to, frames, worldX, worldY, done) {
   const tick = () => {
     if (!iris) return;
     iris.f++;
-    const k = Math.min(1, iris.f / iris.frames),
-      eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
+    const progress = Math.min(1, iris.f / iris.frames),
+      eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2,
       radius = iris.from + (iris.to - iris.from) * eased;
     const center = screenPos(iris.wx, iris.wy);
     element.style.background = `radial-gradient(circle at ${center.x}px ${center.y}px, transparent ${Math.max(0, radius)}px, #000 ${Math.max(0, radius) + 1.5}px)`;
     element.style.opacity = 1;
-    if (k < 1) requestAnimationFrame(tick);
+    if (progress < 1) requestAnimationFrame(tick);
     else {
       const whenDone = iris.done;
       iris = null;

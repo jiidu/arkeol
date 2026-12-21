@@ -262,15 +262,18 @@ const BAT_GIVE_UP_STEPS = 300;
 const BAT_MAX_SPEED = 1.35;
 const BAT_FLEE_MAX_SPEED = 1.3;
 
-function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateBat(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   if (foe.st === 'sleep') {
     foe.vx = foe.vy = 0;
-    if ((sees && dist < BAT_WAKE_SIGHT) || heardNoise(fcx, fcy, BAT_WAKE_HEARING, SLEEPER_NOISE_STEPS))
+    if (
+      (sees && dist < BAT_WAKE_SIGHT) ||
+      heardNoise(foeCenterX, foeCenterY, BAT_WAKE_HEARING, SLEEPER_NOISE_STEPS)
+    )
       wakeBat(foe);
     return 0;
   }
   foe.t++;
-  if (foe.st === 'fly') batCirclePlayer(foe, fcx + dx, fcy + dy, sees, fcx, fcy);
+  if (foe.st === 'fly') batCirclePlayer(foe, foeCenterX + dx, foeCenterY + dy, sees, foeCenterX, foeCenterY);
   else if (foe.st === 'flee') {
     foe.vx += -Math.sign(dx) * 0.06;
     foe.vy -= 0.05;
@@ -278,7 +281,7 @@ function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
       foe.st = 'fly';
       foe.t = 0;
     }
-  } else if (batFlyHome(foe, sees, dist, fcx, fcy)) return 0;
+  } else if (batFlyHome(foe, sees, dist, foeCenterX, foeCenterY)) return 0;
   limitBatSpeed(foe);
   if (shop) keepBatOutOfShop(foe);
   move(foe);
@@ -286,31 +289,31 @@ function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
   if (foe.hitY) foe.vy *= -0.6;
   if (Math.abs(foe.vx) > 0.1) foe.face = Math.sign(foe.vx);
   if (foe.st === 'fly' && state === 'play' && overlap(player, foe)) {
-    hurt(1, 'cBat', fcx);
+    hurt(1, 'cBat', foeCenterX);
     foe.st = 'flee';
     foe.t = 0;
   }
   return foe.st === 'fly' ? 0.3 : 0;
 }
 // Swoops around a point above the player, pausing now and then; goes home after losing the player.
-function batCirclePlayer(foe, pcx, pcy, sees, fcx, fcy) {
-  const targetX = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
-    targetY = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
+function batCirclePlayer(foe, playerCenterX, playerCenterY, sees, foeCenterX, foeCenterY) {
+  const targetX = playerCenterX + Math.sin(foe.t * 0.045 + foe.anim) * 26,
+    targetY = playerCenterY - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
   if (foe.t % 150 > 100) {
     foe.vx *= 0.86;
     foe.vy *= 0.86;
   } else {
-    foe.vx += (targetX - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
-    foe.vy += (targetY - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
+    foe.vx += (targetX - foeCenterX) * 0.0035 + (Math.random() - 0.5) * 0.06;
+    foe.vy += (targetY - foeCenterY) * 0.0035 + (Math.random() - 0.5) * 0.06;
   }
   if (!sees) {
     if (++foe.lost > BAT_GIVE_UP_STEPS) foe.st = 'home';
   } else foe.lost = 0;
 }
 // Flies back to its roost and falls asleep there (returns true then), unless it sees the player again.
-function batFlyHome(foe, sees, dist, fcx, fcy) {
-  const toHomeX = foe.hx - fcx,
-    toHomeY = foe.hy - fcy,
+function batFlyHome(foe, sees, dist, foeCenterX, foeCenterY) {
+  const toHomeX = foe.hx - foeCenterX,
+    toHomeY = foe.hy - foeCenterY,
     distance = Math.hypot(toHomeX, toHomeY);
   foe.vx += (toHomeX / (distance || 1)) * 0.08;
   foe.vy += (toHomeY / (distance || 1)) * 0.08;
@@ -344,7 +347,7 @@ function keepBatOutOfShop(foe) {
     foe.t = 0;
   }
 }
-function updateMimic(foe, dx, dy, dist, sees, fcx) {
+function updateMimic(foe, dx, dy, dist, sees, foeCenterX) {
   foe.vy = Math.min(foe.vy + 0.3, 7);
   if (foe.st === 'disguise') {
     foe.vx = 0;
@@ -355,7 +358,7 @@ function updateMimic(foe, dx, dy, dist, sees, fcx) {
       foe.vy = -3.2;
       foe.hop = 30;
       sfx.chomp();
-      floatText(fcx, foe.y - 6, '!', '#ff8a6a');
+      floatText(foeCenterX, foe.y - 6, '!', '#ff8a6a');
       shake = Math.max(shake, 4);
     }
     return 0;
@@ -384,7 +387,7 @@ function updateMimic(foe, dx, dy, dist, sees, fcx) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
-    } else hurt(1, 'cMimic', fcx);
+    } else hurt(1, 'cMimic', foeCenterX);
   }
   return 0.6;
 }
@@ -399,12 +402,12 @@ const WORM_LUNGE_SPEED = 3.7;
 const WORM_LUNGE_GRAVITY = 0.11;
 const WORM_TRAIL_LENGTH = 44;
 
-function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
+function updateWorm(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
+  const playerCenterX = foeCenterX + dx,
+    playerCenterY = foeCenterY + dy;
   foe.anim++;
-  if (foe.st === 'lurk') wormLurk(foe, dx, dy, dist, pcx, pcy);
-  else if (foe.st === 'rumble') wormRumble(foe, pcx, pcy);
+  if (foe.st === 'lurk') wormLurk(foe, dx, dy, dist, playerCenterX, playerCenterY);
+  else if (foe.st === 'rumble') wormRumble(foe, playerCenterX, playerCenterY);
   else wormLunge(foe);
   foe.trail.unshift([foe.hx, foe.hy]);
   if (foe.trail.length > WORM_TRAIL_LENGTH) foe.trail.length = WORM_TRAIL_LENGTH;
@@ -414,14 +417,14 @@ function updateWorm(foe, dx, dy, dist, sees, fcx, fcy) {
   if (foe.st === 'lunge' && state === 'play') wormBitesPlayer(foe);
   return foe.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
 }
-function wormLurk(foe, dx, dy, dist, pcx, pcy) {
+function wormLurk(foe, dx, dy, dist, playerCenterX, playerCenterY) {
   foe.cd--;
-  if (dist < WORM_HUNT_RANGE && (dx || dy)) tunnelTowards(foe, pcx, pcy + WORM_AIM_BELOW);
+  if (dist < WORM_HUNT_RANGE && (dx || dy)) tunnelTowards(foe, playerCenterX, playerCenterY + WORM_AIM_BELOW);
   if (
     foe.cd <= 0 &&
-    Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
-    foe.hy > pcy &&
-    foe.hy - pcy < 7 * TILE_SIZE &&
+    Math.abs(foe.hx - playerCenterX) < 2.6 * TILE_SIZE &&
+    foe.hy > playerCenterY &&
+    foe.hy - playerCenterY < 7 * TILE_SIZE &&
     player.onGround &&
     !player.dead &&
     cellSolid(foe.hx, foe.hy)
@@ -451,7 +454,7 @@ function tunnelTowards(foe, targetX, targetY) {
   }
 }
 // The ground shakes and dust rises from the surface above; then the worm lunges at the player.
-function wormRumble(foe, pcx, pcy) {
+function wormRumble(foe, playerCenterX, playerCenterY) {
   shake = Math.max(shake, 2.2);
   if (foe.t % 6 === 0) {
     const tx = Math.floor(foe.hx / TILE_SIZE);
@@ -460,7 +463,7 @@ function wormRumble(foe, pcx, pcy) {
     particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
   }
   if (--foe.t <= 0) {
-    const angle = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
+    const angle = Math.atan2(playerCenterY - 10 - foe.hy, playerCenterX - foe.hx);
     foe.vx = Math.cos(angle) * WORM_LUNGE_SPEED;
     foe.vy = Math.sin(angle) * WORM_LUNGE_SPEED;
     foe.st = 'lunge';
@@ -518,17 +521,17 @@ const WISP_FADE_OUT_STEPS = 110;
 const WISP_RESPAWN_DISTANCE = 14 * TILE_SIZE;
 const WISP_TRAIL_LENGTH = 7;
 
-function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateWisp(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
+  const playerCenterX = foeCenterX + dx,
+    playerCenterY = foeCenterY + dy;
   foe.vx = foe.vx || 0;
   foe.vy = foe.vy || 0;
   if (foe.fade < 1) foe.fade = Math.min(1, foe.fade + 0.02);
   if (sees && dist < WISP_NOTICE_RANGE && !player.dead) foe.chase = WISP_CHASE_STEPS;
   else if (foe.chase > 0) foe.chase--;
-  if (foe.st === 'drift') wispDrift(foe, pcx, pcy, fcx, fcy);
-  else wispFlee(foe, dx, pcx, pcy);
+  if (foe.st === 'drift') wispDrift(foe, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
+  else wispFlee(foe, dx, playerCenterX, playerCenterY);
   foe.trail = foe.trail || [];
   if (foe.t % 3 === 0) {
     foe.trail.unshift([foe.x + 4, foe.y + 4]);
@@ -548,16 +551,16 @@ function updateWisp(foe, dx, dy, dist, sees, fcx, fcy) {
     });
   return 0;
 }
-function wispDrift(foe, pcx, pcy, fcx, fcy) {
+function wispDrift(foe, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
   let targetX = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
     targetY = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
   if (foe.chase > 0) {
-    targetX = pcx;
-    targetY = pcy - 4;
+    targetX = playerCenterX;
+    targetY = playerCenterY - 4;
   }
   // smooth steering: ease toward a desired velocity instead of stepping straight at the target
-  const toTargetX = targetX - fcx,
-    toTargetY = targetY - fcy,
+  const toTargetX = targetX - foeCenterX,
+    toTargetY = targetY - foeCenterY,
     distance = Math.hypot(toTargetX, toTargetY) || 1,
     topSpeed = foe.chase > 0 ? 0.5 : 0.28,
     speed = topSpeed * Math.min(1, distance / 18);
@@ -568,14 +571,14 @@ function wispDrift(foe, pcx, pcy, fcx, fcy) {
   if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
     player.dark = WISP_DARKNESS_STEPS;
     sfx.wispSteal();
-    floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
+    floatText(foeCenterX, foe.y - 8, t('lightStolen'), '#9fe8ff');
     foe.st = 'flee';
     foe.t = 0;
-    particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
+    particle(foeCenterX, foeCenterY, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
   }
 }
 // Rises away from the player while fading, then starts drifting again far away.
-function wispFlee(foe, dx, pcx, pcy) {
+function wispFlee(foe, dx, playerCenterX, playerCenterY) {
   foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
   foe.vy += (-0.45 - foe.vy) * 0.05;
   foe.x += foe.vx;
@@ -587,7 +590,7 @@ function wispFlee(foe, dx, pcx, pcy) {
       y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
     if (
       grid[tileIndex(x, y)] === AIR &&
-      Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > WISP_RESPAWN_DISTANCE
+      Math.hypot(x * TILE_SIZE - playerCenterX, y * TILE_SIZE - playerCenterY) > WISP_RESPAWN_DISTANCE
     ) {
       foe.x = foe.hx = x * TILE_SIZE + 4;
       foe.y = foe.hy = y * TILE_SIZE + 4;
@@ -602,8 +605,8 @@ function wispFlee(foe, dx, pcx, pcy) {
   foe.trail = [];
 }
 
-function updateFrog(foe, dx, dy, dist, sees, fcx) {
-  const wet = inWaterAt(fcx, foe.y + foe.h / 2);
+function updateFrog(foe, dx, dy, dist, sees, foeCenterX) {
+  const wet = inWaterAt(foeCenterX, foe.y + foe.h / 2);
   foe.vy = Math.min(foe.vy + (wet ? 0.12 : 0.28), wet ? 1.6 : 7);
   if (foe.croak > 0) foe.croak--;
   else if (Math.random() < 0.004 && dist < 12 * TILE_SIZE) {
@@ -639,8 +642,8 @@ function updateFrog(foe, dx, dy, dist, sees, fcx) {
       player.vy = -4.6;
       player.peak = player.y;
     } else {
-      if (foe.pz) poisonHit(1, 'cFrog', fcx, 360);
-      else hurt(1, 'cFrog', fcx);
+      if (foe.pz) poisonHit(1, 'cFrog', foeCenterX, 360);
+      else hurt(1, 'cFrog', foeCenterX);
       foe.vx = -Math.sign(dx || 1) * 2;
       foe.vy = -3;
       foe.hop = 80;
@@ -872,23 +875,23 @@ function drawWisp(foe) {
     bob = Math.sin(frame * 0.035 + foe.anim) * 1.2,
     x = foe.x + 4,
     y = foe.y + 4 + bob,
-    pul = 0.9 + Math.sin(frame * 0.05 + foe.anim) * 0.1;
+    pulse = 0.9 + Math.sin(frame * 0.05 + foe.anim) * 0.1;
   // a soft trail of fading light
   (foe.trail || []).forEach((point, i) => {
-    const k = 1 - i / 7;
-    ctx.fillStyle = `rgba(140,225,255,${(0.16 * k * alpha).toFixed(3)})`;
+    const fade = 1 - i / 7;
+    ctx.fillStyle = `rgba(140,225,255,${(0.16 * fade * alpha).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(point[0], point[1] + bob, 2.6 * k + 0.6, 0, 7);
+    ctx.arc(point[0], point[1] + bob, 2.6 * fade + 0.6, 0, 7);
     ctx.fill();
   });
   // halo
-  const gradient = ctx.createRadialGradient(x, y, 0, x, y, 11 * pul);
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, 11 * pulse);
   gradient.addColorStop(0, `rgba(190,245,255,${0.45 * alpha})`);
   gradient.addColorStop(0.45, `rgba(110,210,255,${0.16 * alpha})`);
   gradient.addColorStop(1, 'rgba(80,180,255,0)');
   ctx.fillStyle = gradient;
   ctx.beginPath();
-  ctx.arc(x, y, 11 * pul, 0, 7);
+  ctx.arc(x, y, 11 * pulse, 0, 7);
   ctx.fill();
   // flame-like body: a teardrop that leans against its motion
   const lean = clamp(-foe.vx * 2.5, -2.5, 2.5);

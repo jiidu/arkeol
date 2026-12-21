@@ -225,10 +225,10 @@ function syncTutOpt() {
 })();
 let tutCrafted = false;
 {
-  const _oc = openCraft;
+  const originalOpenCraft = openCraft;
   openCraft = function () {
     tutCrafted = true;
-    return _oc.apply(this, arguments);
+    return originalOpenCraft.apply(this, arguments);
   };
 }
 TUTORIAL_STEPS.find(tutorialStep => tutorialStep.id === 'craft').init = () => {

@@ -36,14 +36,14 @@ const Echo = {
     if (this.in || !audioContext) return;
     this.in = audioContext.createGain();
     this.in.gain.value = 0.4;
-    const addEchoTap = (delaySeconds, feedback, cut) => {
+    const addEchoTap = (delaySeconds, feedback, cutoff) => {
       const delay = audioContext.createDelay(1);
       delay.delayTime.value = delaySeconds;
       const gain = audioContext.createGain();
       gain.gain.value = feedback;
       const filter = audioContext.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = cut;
+      filter.frequency.value = cutoff;
       delay.connect(filter).connect(gain).connect(delay);
       this.in.connect(delay);
       const output = audioContext.createGain();
@@ -73,7 +73,7 @@ function ensureAudio() {
     Echo.init();
   }
 }
-function tone(frequency, duration, type, vol, slide) {
+function tone(frequency, duration, type, volume, slide) {
   if (!audioContext || muted) return;
   const now = audioContext.currentTime,
     oscillator = audioContext.createOscillator(),
@@ -81,7 +81,7 @@ function tone(frequency, duration, type, vol, slide) {
   oscillator.type = type || 'square';
   oscillator.frequency.setValueAtTime(frequency, now);
   if (slide) oscillator.frequency.linearRampToValueAtTime(Math.max(30, frequency + slide), now + duration);
-  gain.gain.setValueAtTime(Math.max(0.0001, (vol || 0.05) * sfxVol), now);
+  gain.gain.setValueAtTime(Math.max(0.0001, (volume || 0.05) * sfxVol), now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   oscillator.connect(gain).connect(audioContext.destination);
   oscillator.start(now);
@@ -96,7 +96,7 @@ function noiseBuf() {
   }
   return cachedNoiseBuffer;
 }
-function noise(duration, vol, freq, type) {
+function noise(duration, volume, freq, type) {
   if (!audioContext || muted) return;
   const now = audioContext.currentTime,
     source = audioContext.createBufferSource(),
@@ -105,7 +105,7 @@ function noise(duration, vol, freq, type) {
   source.buffer = noiseBuf();
   filter.type = type || 'lowpass';
   filter.frequency.value = freq || 1200;
-  gain.gain.setValueAtTime(Math.max(0.0001, vol * sfxVol), now);
+  gain.gain.setValueAtTime(Math.max(0.0001, volume * sfxVol), now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   source.connect(filter).connect(gain).connect(audioContext.destination);
   if (Echo.in) gain.connect(Echo.in);
@@ -503,9 +503,9 @@ const TRACKS = {
       if (beat % 64 === 56)
         for (let roll = 0; roll < 8; roll++) music.timp(time + (roll * eighth) / 2, 38, 0.02 + roll * 0.012);
       if (pos === 0 && chordIndex === 0) music.timp(time, 38, 0.14);
-      const arp = [0, 1, 2, 3, 2, 3, 1, 2];
+      const arpeggio = [0, 1, 2, 3, 2, 3, 1, 2];
       if (Math.random() < 0.55)
-        music.harp(time, chords[chordIndex][arp[beat % 8]] + 12 + (beat % 16 >= 8 ? 12 : 0));
+        music.harp(time, chords[chordIndex][arpeggio[beat % 8]] + 12 + (beat % 16 >= 8 ? 12 : 0));
       if (beat % 32 === 0) music.wind(time, eighth * 30);
       // the ocarina melody plays every other pass, leaving room for the harp to breathe
       const melody = [
@@ -528,11 +528,11 @@ const TRACKS = {
         [62, 8],
       ];
       if (Math.floor(beat / 64) % 2 === 0) {
-        let acc = 0;
+        let beatOffset = 0;
         for (const [note, length] of melody) {
-          if (beat % 64 === acc && note)
+          if (beat % 64 === beatOffset && note)
             music.flute(time, note + (Math.floor(beat / 128) % 2 ? 0 : 12), eighth * length * 0.96);
-          acc += length;
+          beatOffset += length;
         }
       }
       if (Math.random() < 0.015) music.bell(time, pickRandom([86, 89, 93]));
@@ -743,7 +743,7 @@ const TRACKS = {
       if (eighthInBar === 2 || eighthInBar === 5) music.tek(time, 0.012);
       const loop = Math.floor(beat / loopLength);
       if (!music.campMel) {
-        let acc = 0;
+        let beatOffset = 0;
         music.campMel = [
           [71, 3],
           [74, 3],
@@ -781,8 +781,8 @@ const TRACKS = {
           [78, 1],
           [74, 6],
         ].map(([note, length]) => {
-          const melodyNote = { n: note, d: length, at: acc };
-          acc += length;
+          const melodyNote = { n: note, d: length, at: beatOffset };
+          beatOffset += length;
           return melodyNote;
         });
       }
@@ -914,8 +914,8 @@ const TRACKS = {
         music.pad(time, chords[chordIndex].slice(1), eighth * 32, 'triangle', 0.015, 1200);
         music.bassN(time, chords[chordIndex][0], eighth * 32, 0.05, true);
       }
-      const arp = [1, 2, 3, 4, 3, 2];
-      if (Math.random() < 0.7) music.harp(time, chords[chordIndex][arp[beat % 6]] + 12);
+      const arpeggio = [1, 2, 3, 4, 3, 2];
+      if (Math.random() < 0.7) music.harp(time, chords[chordIndex][arpeggio[beat % 6]] + 12);
       music.fmel(time, beat, [67, 69, 71, 72, 74, 76, 77, 79], 0.4 + music.tension * 0.3);
     },
     tension: true,
@@ -975,9 +975,12 @@ const TRACKS = {
         music.pad(time, chords[chordIndex], eighth * 16, 'sine', 0.02, 1200);
         music.bassN(time, chords[chordIndex][0] - 12, eighth * 16, 0.05, true);
       }
-      const arp = [0, 1, 2, 3, 2, 1, 3, 2];
+      const arpeggio = [0, 1, 2, 3, 2, 1, 3, 2];
       if (Math.random() < 0.78)
-        music.box(time, chords[chordIndex][arp[beat % 8]] + 12 + (beat % 16 >= 8 && beat % 8 === 3 ? 12 : 0));
+        music.box(
+          time,
+          chords[chordIndex][arpeggio[beat % 8]] + 12 + (beat % 16 >= 8 && beat % 8 === 3 ? 12 : 0)
+        );
       if (Math.random() < 0.05) music.crackle(time);
     },
     tension: true,
@@ -1092,13 +1095,13 @@ const Music = {
     if (!audioContext || !this.started) return;
     {
       const now = audioContext.currentTime,
-        lvl = TRACKS[this.track] && TRACKS[this.track].tension && state === 'play';
+        tense = TRACKS[this.track] && TRACKS[this.track].tension && state === 'play';
       if (!this.restAt) this.restAt = now + 80 + Math.random() * 70;
-      if (!this.resting && lvl && now > this.restAt && this.tension < 0.3) {
+      if (!this.resting && tense && now > this.restAt && this.tension < 0.3) {
         this.resting = true;
         this.restUntil = now + 18 + Math.random() * 24;
         if (this.bus) this.bus.gain.setTargetAtTime(0, now, 2.2);
-      } else if (this.resting && (now > this.restUntil || !lvl || this.tension > 0.5)) {
+      } else if (this.resting && (now > this.restUntil || !tense || this.tension > 0.5)) {
         this.resting = false;
         this.restAt = now + 90 + Math.random() * 80;
         if (this.bus) this.bus.gain.setTargetAtTime(1, now, 2.5);
@@ -1128,19 +1131,19 @@ const Music = {
       this.beat++;
     }
   },
-  env(time, peak, att, dur, rel) {
+  env(time, peak, attack, dur, relic) {
     const gain = audioContext.createGain();
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(peak, time + att);
-    gain.gain.setValueAtTime(peak, time + Math.max(att, dur - 0.05));
-    gain.gain.linearRampToValueAtTime(0.0001, time + dur + rel);
+    gain.gain.linearRampToValueAtTime(peak, time + attack);
+    gain.gain.setValueAtTime(peak, time + Math.max(attack, dur - 0.05));
+    gain.gain.linearRampToValueAtTime(0.0001, time + dur + relic);
     return gain;
   },
-  pad(time, notes, dur, type, vol, cut) {
+  pad(time, notes, dur, type, volume, cutoff) {
     const filter = audioContext.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = cut;
-    const envelope = this.env(time, vol, Math.min(2.4, dur * 0.3), dur, 2.5);
+    filter.frequency.value = cutoff;
+    const envelope = this.env(time, volume, Math.min(2.4, dur * 0.3), dur, 2.5);
     filter.connect(envelope);
     envelope.connect(this.bus);
     envelope.connect(this.rev);
@@ -1155,30 +1158,30 @@ const Music = {
         oscillator.stop(time + dur + 2.7);
       }
   },
-  bassN(time, note, dur, vol, slow) {
+  bassN(time, note, dur, volume, slow) {
     const oscillator = audioContext.createOscillator(),
-      envelope = this.env(time, vol, slow ? 1.2 : 0.02, dur, slow ? 1 : 0.15);
+      envelope = this.env(time, volume, slow ? 1.2 : 0.02, dur, slow ? 1 : 0.15);
     oscillator.type = 'sine';
     oscillator.frequency.value = midiToFrequency(note);
     oscillator.connect(envelope).connect(this.bus);
     oscillator.start(time);
     oscillator.stop(time + dur + 1.2);
   },
-  pluck(time, scale, type, vol, dec) {
+  pluck(time, scale, type, volume, decay) {
     this.last = clamp(this.last + Math.floor(Math.random() * 5) - 2, 0, scale.length - 1);
     const oscillator = audioContext.createOscillator(),
       gain = audioContext.createGain();
     oscillator.type = type;
     oscillator.frequency.value = midiToFrequency(scale[this.last]);
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(vol, time + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + dec);
+    gain.gain.linearRampToValueAtTime(volume, time + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
     oscillator.connect(gain);
     gain.connect(this.bus);
     gain.connect(this.delay);
     gain.connect(this.rev);
     oscillator.start(time);
-    oscillator.stop(time + dec + 0.1);
+    oscillator.stop(time + decay + 0.1);
   },
   bell(time, note) {
     const frequency = midiToFrequency(note);
@@ -1216,25 +1219,25 @@ const Music = {
       oscillator.type = 'sawtooth';
       oscillator.frequency.value = midiToFrequency(note);
       oscillator.detune.value = detune;
-      const vib = audioContext.createOscillator(),
+      const vibrato = audioContext.createOscillator(),
         gain = audioContext.createGain();
-      vib.frequency.value = 5.5;
+      vibrato.frequency.value = 5.5;
       gain.gain.value = dur > 0.6 ? 4 : 0;
-      vib.connect(gain).connect(oscillator.detune);
+      vibrato.connect(gain).connect(oscillator.detune);
       oscillator.connect(filter);
       oscillator.start(time);
-      vib.start(time);
+      vibrato.start(time);
       oscillator.stop(time + dur + 0.25);
-      vib.stop(time + dur + 0.25);
+      vibrato.stop(time + dur + 0.25);
     }
   },
-  timp(time, note, vol) {
+  timp(time, note, volume) {
     const oscillator = audioContext.createOscillator(),
       gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(midiToFrequency(note) * 1.05, time);
     oscillator.frequency.exponentialRampToValueAtTime(midiToFrequency(note), time + 0.1);
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.2);
     oscillator.connect(gain);
     gain.connect(this.bus);
@@ -1242,7 +1245,7 @@ const Music = {
     oscillator.start(time);
     oscillator.stop(time + 1.25);
   },
-  snare(time, vol) {
+  snare(time, volume) {
     const source = audioContext.createBufferSource(),
       filter = audioContext.createBiquadFilter(),
       gain = audioContext.createGain();
@@ -1250,7 +1253,7 @@ const Music = {
     filter.type = 'bandpass';
     filter.frequency.value = 2200;
     filter.Q.value = 0.8;
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
     source.connect(filter).connect(gain);
     gain.connect(this.bus);
@@ -1258,20 +1261,20 @@ const Music = {
     source.start(time, Math.random());
     source.stop(time + 0.14);
   },
-  doum(time, vol) {
+  doum(time, volume) {
     const oscillator = audioContext.createOscillator(),
       gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(110, time);
     oscillator.frequency.exponentialRampToValueAtTime(52, time + 0.25);
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.4);
     oscillator.connect(gain);
     gain.connect(this.bus);
     oscillator.start(time);
     oscillator.stop(time + 0.45);
   },
-  tek(time, vol) {
+  tek(time, volume) {
     const source = audioContext.createBufferSource(),
       filter = audioContext.createBiquadFilter(),
       gain = audioContext.createGain();
@@ -1279,7 +1282,7 @@ const Music = {
     filter.type = 'bandpass';
     filter.frequency.value = 3200;
     filter.Q.value = 3;
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
     source.connect(filter).connect(gain);
     gain.connect(this.bus);
@@ -1318,7 +1321,7 @@ const Music = {
     envelope.connect(this.delay);
     const oscillator = audioContext.createOscillator(),
       overtone = audioContext.createOscillator(),
-      vib = audioContext.createOscillator(),
+      vibrato = audioContext.createOscillator(),
       gain = audioContext.createGain(),
       overtoneGain = audioContext.createGain();
     oscillator.type = 'sine';
@@ -1326,20 +1329,20 @@ const Music = {
     oscillator.frequency.value = frequency;
     overtone.frequency.value = frequency * 2;
     overtoneGain.gain.value = 0.18;
-    vib.frequency.value = 5.2;
+    vibrato.frequency.value = 5.2;
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(dur > 0.6 ? 9 : 2, time + Math.min(0.5, dur * 0.6));
-    vib.connect(gain);
+    vibrato.connect(gain);
     gain.connect(oscillator.detune);
     gain.connect(overtone.detune);
     oscillator.connect(envelope);
     overtone.connect(overtoneGain).connect(envelope);
     oscillator.start(time);
     overtone.start(time);
-    vib.start(time);
+    vibrato.start(time);
     oscillator.stop(time + dur + 0.4);
     overtone.stop(time + dur + 0.4);
-    vib.stop(time + dur + 0.4);
+    vibrato.stop(time + dur + 0.4);
     const source = audioContext.createBufferSource(),
       filter = audioContext.createBiquadFilter(),
       breathGain = audioContext.createGain();
@@ -1423,13 +1426,13 @@ const Music = {
       source.stop(snapTime + 0.03);
     }
   },
-  tom(time, startFrequency, vol) {
+  tom(time, startFrequency, volume) {
     const oscillator = audioContext.createOscillator(),
       gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(startFrequency * 1.7, time);
     oscillator.frequency.exponentialRampToValueAtTime(startFrequency, time + 0.09);
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.55);
     oscillator.connect(gain);
     gain.connect(this.bus);
@@ -1442,20 +1445,20 @@ const Music = {
     source.buffer = noiseBuf();
     filter.type = 'lowpass';
     filter.frequency.value = 900;
-    noiseGain.gain.setValueAtTime(vol * 0.35, time);
+    noiseGain.gain.setValueAtTime(volume * 0.35, time);
     noiseGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.08);
     source.connect(filter).connect(noiseGain).connect(this.bus);
     source.start(time, Math.random());
     source.stop(time + 0.1);
   },
-  guitar(time, note, vol) {
+  guitar(time, note, volume) {
     const filter = audioContext.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(3400, time);
     filter.frequency.exponentialRampToValueAtTime(700, time + 0.5);
     const gain = audioContext.createGain();
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(vol, time + 0.004);
+    gain.gain.linearRampToValueAtTime(volume, time + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.9);
     filter.connect(gain);
     gain.connect(this.bus);
@@ -1493,14 +1496,14 @@ const Music = {
       oscillator.stop(chirpTime + 0.04);
     }
   },
-  cymbal(time, vol) {
+  cymbal(time, volume) {
     const source = audioContext.createBufferSource(),
       filter = audioContext.createBiquadFilter(),
       gain = audioContext.createGain();
     source.buffer = noiseBuf();
     filter.type = 'highpass';
     filter.frequency.value = 5000;
-    gain.gain.setValueAtTime(vol, time);
+    gain.gain.setValueAtTime(volume, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.6);
     source.connect(filter).connect(gain);
     gain.connect(this.bus);
@@ -1519,26 +1522,26 @@ const Music = {
     this.flute(time, scale[this.fi], this.eighth * length * 0.95);
     this.fRest = beat + length + (Math.random() < 0.3 ? 4 : 0);
   },
-  thump(time, ten) {
+  thump(time, tension) {
     const oscillator = audioContext.createOscillator(),
       gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(95, time);
     oscillator.frequency.exponentialRampToValueAtTime(42, time + 0.3);
-    gain.gain.setValueAtTime(0.2 * ten, time);
+    gain.gain.setValueAtTime(0.2 * tension, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.35);
     oscillator.connect(gain).connect(this.tb);
     oscillator.start(time);
     oscillator.stop(time + 0.4);
   },
-  hat(time, ten) {
+  hat(time, tension) {
     const source = audioContext.createBufferSource(),
       filter = audioContext.createBiquadFilter(),
       gain = audioContext.createGain();
     source.buffer = noiseBuf();
     filter.type = 'highpass';
     filter.frequency.value = 7000;
-    gain.gain.setValueAtTime(0.025 * ten, time);
+    gain.gain.setValueAtTime(0.025 * tension, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
     source.connect(filter).connect(gain).connect(this.tb);
     source.start(time, Math.random());

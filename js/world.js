@@ -365,12 +365,13 @@ function carveTunnels(gen) {
   // solid crust right under the surface
   for (let x = 0; x < MAP_WIDTH; x++)
     for (let y = surfaceTop[x]; y < surfaceTop[x] + 3 && y < MAP_HEIGHT; y++) caveMap[tileIndex(x, y)] = 1;
-  const carve = (x, y, rad) => {
-    for (let j = -rad; j <= rad; j++)
-      for (let i = -rad; i <= rad; i++) {
+  const carve = (x, y, radius) => {
+    for (let j = -radius; j <= radius; j++)
+      for (let i = -radius; i <= radius; i++) {
         const column = x + i,
           row = y + j;
-        if (!isMapEdge(column, row) && Math.abs(i) + Math.abs(j) <= rad) caveMap[tileIndex(column, row)] = 0;
+        if (!isMapEdge(column, row) && Math.abs(i) + Math.abs(j) <= radius)
+          caveMap[tileIndex(column, row)] = 0;
       }
   };
   let exitX;
@@ -736,10 +737,10 @@ function placeRelicChamber(gen) {
         { tx: x0 + 1, ty: y0 + 2, k: 'torch', sx: -1, sy: 0 },
         { tx: x0 + w - 2, ty: y0 + 2, k: 'torch', sx: 1, sy: 0 }
       );
-      const rel = chooseRelic(random);
+      const relic = chooseRelic(random);
       addPickup('relic', cx * TILE_SIZE + 4, floorRow * TILE_SIZE + 2, {
-        rid: rel.id,
-        value: rel.value,
+        rid: relic.id,
+        value: relic.value,
         t: 99,
         still: true,
       });
@@ -823,10 +824,11 @@ function placeWaterBasins(gen) {
     for (let row = y; row > y - 4; row--) {
       let leftEdge = x,
         rightEdge = x;
-      const sup = column => isSolid(column, row + 1) || IS_LIQUID[tileAt(column, row + 1)];
+      const isSupported = column => isSolid(column, row + 1) || IS_LIQUID[tileAt(column, row + 1)];
       if (grid[tileIndex(x, row)] !== AIR) break;
-      while (grid[tileIndex(leftEdge - 1, row)] === AIR && sup(leftEdge - 1) && x - leftEdge < 14) leftEdge--;
-      while (grid[tileIndex(rightEdge + 1, row)] === AIR && sup(rightEdge + 1) && rightEdge - x < 14)
+      while (grid[tileIndex(leftEdge - 1, row)] === AIR && isSupported(leftEdge - 1) && x - leftEdge < 14)
+        leftEdge--;
+      while (grid[tileIndex(rightEdge + 1, row)] === AIR && isSupported(rightEdge + 1) && rightEdge - x < 14)
         rightEdge++;
       if (!isSolid(leftEdge - 1, row) || !isSolid(rightEdge + 1, row) || rightEdge - leftEdge > 13) break;
       let bad = false;
@@ -987,8 +989,8 @@ function placeArrowTraps(gen) {
 // Spiders, hanging from ceilings or on the floor.
 function placeSpiders(gen) {
   const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
-  const nSp = Math.min(4 + layer * 2, 20);
-  for (let attempt = 0; attempt < 1500 && foes.length < nSp; attempt++) {
+  const spiderCount = Math.min(4 + layer * 2, 20);
+  for (let attempt = 0; attempt < 1500 && foes.length < spiderCount; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
     if (
@@ -1634,8 +1636,8 @@ function finishLevel(gen) {
     if (natRopes.some(rope => Math.abs(rope.tx - x) < 7 && Math.abs(rope.top - y) < 10)) continue;
     let wall = 0;
     for (let k = 1; k < len; k++) if (isSolid(x - side, y + k) || isSolid(x + side, y + k)) wall++;
-    const lad = wall >= len * 0.7 && random() < 0.75;
-    natRopes.push({ tx: x, top: y, len, cur: len, head: y * TILE_SIZE, nat: !lad, lad, side });
+    const isLadder = wall >= len * 0.7 && random() < 0.75;
+    natRopes.push({ tx: x, top: y, len, cur: len, head: y * TILE_SIZE, nat: !isLadder, lad: isLadder, side });
   }
   door = { x: exitX * TILE_SIZE, y: (exitY + 1) * TILE_SIZE - 24, w: 16, h: 24 };
   if (layer === 1) {

@@ -9,14 +9,14 @@ function makeTexture(paint, seed) {
     context = canvas.getContext('2d'),
     imageData = context.createImageData(TILE_SIZE, TILE_SIZE),
     random = mulberry32(seed);
-  const setPixel = (x, y, col) => {
+  const setPixel = (x, y, color) => {
     x |= 0;
     y |= 0;
     if (x < 0 || y < 0 || x >= TILE_SIZE || y >= TILE_SIZE) return;
     const i = (y * TILE_SIZE + x) * 4;
-    imageData.data[i] = col[0];
-    imageData.data[i + 1] = col[1];
-    imageData.data[i + 2] = col[2];
+    imageData.data[i] = color[0];
+    imageData.data[i + 1] = color[1];
+    imageData.data[i + 2] = color[2];
     imageData.data[i + 3] = 255;
   };
   paint(setPixel, random);
@@ -66,8 +66,8 @@ function brickFill(setPixel, random, base, mortar) {
   for (let y = 0; y < TILE_SIZE; y++)
     for (let x = 0; x < TILE_SIZE; x++) {
       const row = y >> 2,
-        off = (row % 2) * 4;
-      const isMortar = y % 4 === 3 || (x + off) % 8 === 7;
+        offset = (row % 2) * 4;
+      const isMortar = y % 4 === 3 || (x + offset) % 8 === 7;
       setPixel(x, y, isMortar ? varyColor(mortar, random, 4) : varyColor(base, random, 7));
     }
 }
@@ -580,8 +580,8 @@ const WEB_TEXTURES = [null, 1, 2, 3].map(variant => {
 function pixIcon(draw, size = 16) {
   const canvas = makeCanvas(size, size),
     context = canvas.getContext('2d');
-  const paint = (x, y, w, h, col) => {
-    context.fillStyle = col;
+  const paint = (x, y, w, h, color) => {
+    context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
   draw(paint, context);

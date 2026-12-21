@@ -996,8 +996,10 @@ function tentPts(tentacle) {
   let x = baseX,
     y = baseY,
     angle = ang;
-  const tgt = player ? Math.atan2(player.y + player.h / 2 - baseY, player.x + player.w / 2 - baseX) : ang;
-  let turnToPlayer = tgt - ang;
+  const targetAngle = player
+    ? Math.atan2(player.y + player.h / 2 - baseY, player.x + player.w / 2 - baseX)
+    : ang;
+  let turnToPlayer = targetAngle - ang;
   while (turnToPlayer > Math.PI) turnToPlayer -= 2 * Math.PI;
   while (turnToPlayer < -Math.PI) turnToPlayer += 2 * Math.PI;
   for (let i = 1; i <= segments; i++) {
@@ -1151,21 +1153,21 @@ function drawStareEye(eye, x, y, big) {
     eyeY = eye.sy < 0 ? y + 1 : eye.sy > 0 ? y + 15 - 4 * scale : y + 6,
     blinkP = (frame + eye.tx * 53 + eye.ty * 29) % (big ? 340 : 220),
     blink = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
-  const pcx = player ? player.x + player.w / 2 : eyeX,
-    pcy = player ? player.y + player.h / 2 : eyeY,
-    angle = Math.atan2(pcy - eyeY, pcx - eyeX),
-    near = player && Math.hypot(pcx - eyeX, pcy - eyeY) < 6 * TILE_SIZE;
+  const playerCenterX = player ? player.x + player.w / 2 : eyeX,
+    playerCenterY = player ? player.y + player.h / 2 : eyeY,
+    angle = Math.atan2(playerCenterY - eyeY, playerCenterX - eyeX),
+    near = player && Math.hypot(playerCenterX - eyeX, playerCenterY - eyeY) < 6 * TILE_SIZE;
   const w = 6 * scale,
     h = 4 * scale;
   ctx.fillStyle = '#1a0408';
   ctx.beginPath();
   ctx.ellipse(eyeX + w / 2, eyeY + h / 2, w / 2 + 1, h / 2 + 1, 0, 0, 7);
   ctx.fill();
-  const lid = h * blink;
-  if (lid < h - 0.5) {
+  const lidHeight = h * blink;
+  if (lidHeight < h - 0.5) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(eyeX - 1, eyeY + lid / 2, w + 2, h - lid);
+    ctx.rect(eyeX - 1, eyeY + lidHeight / 2, w + 2, h - lidHeight);
     ctx.clip();
     ctx.fillStyle = '#e8d8c0';
     ctx.beginPath();

@@ -10,10 +10,10 @@ function applyLang() {
     element.innerHTML = t(element.dataset.i18n);
   });
   document.querySelectorAll('[data-wave]').forEach(waving => {
-    const txt = waving.textContent;
-    waving.setAttribute('aria-label', txt);
+    const text = waving.textContent;
+    waving.setAttribute('aria-label', text);
     waving.innerHTML = '';
-    [...txt].forEach((character, i) => {
+    [...text].forEach((character, i) => {
       const element = document.createElement('span');
       element.textContent = character === ' ' ? '\u00a0' : character;
       element.style.setProperty('--i', i);
@@ -72,7 +72,7 @@ function step() {
     updateWorld();
   }
   Music.tension += ((state === 'play' ? Music.target : 0) - Music.tension) * 0.01;
-  for (const k in hit) hit[k] = false;
+  for (const action in hit) hit[action] = false;
 }
 let lastFrameTime = performance.now(),
   stepAccumulator = 0;

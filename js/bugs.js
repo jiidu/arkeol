@@ -88,7 +88,7 @@ function spawnBugs(layer, gen) {
 }
 
 /* ants: wander, then swarm toward you and nip; easy to squash */
-function updateAnt(foe, dx, dy, dist, sees, fcx) {
+function updateAnt(foe, dx, dy, dist, sees, foeCenterX) {
   foe.t++;
   foe.vy = Math.min(foe.vy + 0.3, 6);
   if (foe.bite > 0) foe.bite--;
@@ -105,7 +105,7 @@ function updateAnt(foe, dx, dy, dist, sees, fcx) {
       foe.vx = foe.face * 0.45;
     }
     // turn round at ledges unless chasing
-    const aheadX = Math.floor((fcx + foe.face * 5) / TILE_SIZE),
+    const aheadX = Math.floor((foeCenterX + foe.face * 5) / TILE_SIZE),
       aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
     if (!chase && !isSolid(aheadX, aheadY)) foe.face *= -1;
   }
@@ -122,8 +122,8 @@ function updateAnt(foe, dx, dy, dist, sees, fcx) {
       player.vy = -3.6;
       player.peak = player.y;
     } else if (foe.bite <= 0) {
-      if (foe.fire) poisonHit(1, 'cAnt', fcx, 200);
-      else hurt(1, 'cAnt', fcx);
+      if (foe.fire) poisonHit(1, 'cAnt', foeCenterX, 200);
+      else hurt(1, 'cAnt', foeCenterX);
       foe.bite = 70;
     }
   }
@@ -131,7 +131,7 @@ function updateAnt(foe, dx, dy, dist, sees, fcx) {
 }
 
 /* scorpions: creep closer, raise the tail (that is your warning), then sting */
-function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
+function updateScorpion(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   foe.t++;
   foe.vy = Math.min(foe.vy + 0.3, 6);
   if (foe.cd > 0) foe.cd--;
@@ -150,7 +150,7 @@ function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
       if (foe.onGround) {
         if (Math.random() < 0.006) foe.face *= -1;
         foe.vx = foe.face * 0.3;
-        const aheadX = Math.floor((fcx + foe.face * 9) / TILE_SIZE),
+        const aheadX = Math.floor((foeCenterX + foe.face * 9) / TILE_SIZE),
           aheadY = Math.floor((foe.y + foe.h + 2) / TILE_SIZE);
         if (!isSolid(aheadX, aheadY)) foe.face *= -1;
       }
@@ -162,7 +162,7 @@ function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
       foe.t = 0;
       sfx.sting();
       const box = { x: foe.face > 0 ? foe.x + foe.w - 2 : foe.x - 16, y: foe.y - 12, w: 18, h: 22 };
-      if (state === 'play' && overlap(player, box)) poisonHit(1, 'cSting', fcx, 360);
+      if (state === 'play' && overlap(player, box)) poisonHit(1, 'cSting', foeCenterX, 360);
     }
   } else {
     if (foe.t > 14) {
@@ -181,7 +181,7 @@ function updateScorpion(foe, dx, dy, dist, sees, fcx, fcy) {
       damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -4.4;
       player.peak = player.y;
-    } else if (foe.st !== 'strike') hurt(1, 'cSting', fcx);
+    } else if (foe.st !== 'strike') hurt(1, 'cSting', foeCenterX);
   }
   return sees && dist < 7 * TILE_SIZE ? 0.45 : 0;
 }

@@ -278,9 +278,9 @@ function drawGoldHole(deco) {
 function bottomLight(hole, glows) {
   if (!bottom) return;
   for (let y = bottom.y0; y < bottom.ybot; y += 2 * TILE_SIZE) {
-    const k = (y - bottom.y0) / (bottom.ybot - bottom.y0);
-    hole(bottom.cx, y, (2 + k * 3) * TILE_SIZE, 0.5 + k * 0.4);
-    glows.push([bottom.cx, y, (1.5 + k * 2) * TILE_SIZE, `rgba(255,210,110,${0.1 + k * 0.2})`]);
+    const share = (y - bottom.y0) / (bottom.ybot - bottom.y0);
+    hole(bottom.cx, y, (2 + share * 3) * TILE_SIZE, 0.5 + share * 0.4);
+    glows.push([bottom.cx, y, (1.5 + share * 2) * TILE_SIZE, `rgba(255,210,110,${0.1 + share * 0.2})`]);
   }
   hole(bottom.cx, bottom.y0 - TILE_SIZE, 4 * TILE_SIZE, 0.6);
   glows.push([bottom.cx, bottom.y0, 3 * TILE_SIZE, 'rgba(255,220,130,.25)']);

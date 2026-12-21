@@ -297,15 +297,15 @@ function drawBreathBubbles(figure) {
 }
 /* spider: eight jointed legs around a small head and a big striped abdomen */
 function drawSpider(spider) {
-  const jit = spider.st === 'hang' && spider.dropT > 8 ? (Math.random() - 0.5) * 1.4 : 0;
+  const jitter = spider.st === 'hang' && spider.dropT > 8 ? (Math.random() - 0.5) * 1.4 : 0;
   ctx.save();
-  ctx.translate(Math.round(spider.x + spider.w / 2) + jit, Math.round(spider.y + spider.h / 2) + 1);
+  ctx.translate(Math.round(spider.x + spider.w / 2) + jitter, Math.round(spider.y + spider.h / 2) + 1);
   if (spider.st === 'hang') ctx.scale(1, -1);
   if (spider.face < 0) ctx.scale(-1, 1);
   const moving = Math.abs(spider.vx) > 0.2 || (!spider.onGround && spider.st !== 'hang');
   const gaitPhase = spider.anim * (moving ? 0.5 : 0.12);
-  const leg = (hipX, kneeX, kneeY, footX, footY, col, w) => {
-    ctx.strokeStyle = col;
+  const leg = (hipX, kneeX, kneeY, footX, footY, color, w) => {
+    ctx.strokeStyle = color;
     ctx.lineWidth = w;
     ctx.beginPath();
     ctx.moveTo(hipX, -1);
@@ -321,7 +321,7 @@ function drawSpider(spider) {
   ];
   for (let side = 0; side < 2; side++) {
     const far = side === 0;
-    const col = far ? '#14120c' : '#262116',
+    const color = far ? '#14120c' : '#262116',
       w = far ? 0.8 : 1.1,
       dx = far ? 1 : 0;
     legSpans.forEach(([hipX, kneeX, kneeY, footX, footY], i) => {
@@ -332,7 +332,7 @@ function drawSpider(spider) {
         kneeY - Math.abs(legSwing) * 0.6 + (far ? 1 : 0),
         footX + dx + legSwing,
         footY + (far ? -0.5 : 0),
-        col,
+        color,
         w
       );
     });
@@ -868,10 +868,10 @@ function drawCampfire(x, y, tx) {
     fillRect(centerX - 3 + i * 2 + (hashed & 1), base - 3, 1, 1, hashed & 2 ? '#ff7a1a' : '#ffcf5a');
   }
   // flames: three flickering tongues
-  const tongue = (offsetX, flameHeight, w, col) => {
+  const tongue = (offsetX, flameHeight, w, color) => {
     const flicker = Math.sin(time * 0.3 + offsetX * 2) * 1.2 + Math.sin(time * 0.53 + offsetX) * 0.8,
       height = flameHeight + flicker * 1.5;
-    ctx.fillStyle = col;
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(centerX + offsetX - w, base - 4);
     ctx.quadraticCurveTo(
@@ -1079,16 +1079,16 @@ function drawPlantDeco(deco, x, y, variant) {
       break;
     }
     case 'bigmush': {
-      const cap = ['#5ae0d0', '#b07aff', '#ff7ab8'][variant],
+      const capColor = ['#5ae0d0', '#b07aff', '#ff7ab8'][variant],
         stemBase = y + 16,
         stemHeight = 26;
       fillRect(x + 6, stemBase - stemHeight + 6, 4, stemHeight - 6, '#e8e0d0');
       fillRect(x + 7, stemBase - stemHeight + 6, 1, stemHeight - 6, '#fff');
-      ctx.fillStyle = cap;
+      ctx.fillStyle = capColor;
       ctx.beginPath();
       ctx.ellipse(x + 8, stemBase - stemHeight + 5, 11, 6, 0, Math.PI, 0);
       ctx.fill();
-      fillRect(x - 3, stemBase - stemHeight + 5, 22, 2, cap);
+      fillRect(x - 3, stemBase - stemHeight + 5, 22, 2, capColor);
       ctx.fillStyle = 'rgba(255,255,255,.75)';
       ctx.fillRect(x + 2, stemBase - stemHeight + 1, 2, 2);
       ctx.fillRect(x + 10, stemBase - stemHeight - 1, 2, 2);
@@ -1142,10 +1142,10 @@ function drawPlantDeco(deco, x, y, variant) {
       for (let i = 0; i < 3; i++) {
         const stemX = x + 3 + i * 5,
           h = 6 + ((i * 7 + variant) % 4) * 2,
-          tx2 = Math.round(stemX + sway * (i - 1));
+          tipX = Math.round(stemX + sway * (i - 1));
         fillRect(stemX, y + 16 - h + 2, 1, h - 2, '#3f6a3a');
-        fillRect(tx2 - 1, y + 16 - h, 3, 2, color);
-        fillRect(tx2, y + 16 - h + 2, 1, 1, color);
+        fillRect(tipX - 1, y + 16 - h, 3, 2, color);
+        fillRect(tipX, y + 16 - h + 2, 1, 1, color);
         fillRect(stemX + 1, y + 12, 2, 1, '#4f7a40');
       }
       if ((frame + deco.tx * 17) % 140 === 0)
@@ -1164,13 +1164,13 @@ function drawPlantDeco(deco, x, y, variant) {
     }
     case 'hangvine': {
       const segments = variant,
-        sw0 = frame * 0.02 + deco.tx * 0.9;
+        swayBase = frame * 0.02 + deco.tx * 0.9;
       ctx.strokeStyle = '#3a6224';
       ctx.lineWidth = 1;
       let pointX = x + 8,
         pointY = y;
       for (let k = 0; k < segments * 4; k++) {
-        const nextX = x + 8 + Math.sin(sw0 + k * 0.35) * (k * 0.25),
+        const nextX = x + 8 + Math.sin(swayBase + k * 0.35) * (k * 0.25),
           nextY = y + k * 4 + 4;
         ctx.beginPath();
         ctx.moveTo(pointX, pointY);
@@ -1809,28 +1809,28 @@ const PLAY_CAMERA_EASE = 0.12;
 const MOUSE_LOOK_SHARE = 0.15;
 const MOUSE_LOOK_MAX = 30;
 // The title screen looks at the top of the shaft; play keeps the player centred.
-function followCamera(pcx, pcy) {
+function followCamera(playerCenterX, playerCenterY) {
   let lookX = 0;
   if (mouse.seen && mouse.inside && state === 'play' && !isCoarsePointer) {
     const cursor = mouseWorld();
-    lookX = clamp((cursor.x - pcx) * MOUSE_LOOK_SHARE, -MOUSE_LOOK_MAX, MOUSE_LOOK_MAX);
+    lookX = clamp((cursor.x - playerCenterX) * MOUSE_LOOK_SHARE, -MOUSE_LOOK_MAX, MOUSE_LOOK_MAX);
   }
   if (state === 'menu') {
     const targetY = (surface ? surface.ground * TILE_SIZE : shaft.y1 * TILE_SIZE) - viewHeight * 0.45;
     cam.x += (shaft.x * TILE_SIZE - viewWidth / 2 - cam.x) * MENU_CAMERA_EASE;
     cam.y += (targetY - cam.y) * MENU_CAMERA_EASE;
   } else if (state !== 'trans') {
-    cam.x += (pcx + lookX - viewWidth / 2 - cam.x) * PLAY_CAMERA_EASE;
-    cam.y += (pcy - viewHeight / 2 - cam.y) * PLAY_CAMERA_EASE;
+    cam.x += (playerCenterX + lookX - viewWidth / 2 - cam.x) * PLAY_CAMERA_EASE;
+    cam.y += (playerCenterY - viewHeight / 2 - cam.y) * PLAY_CAMERA_EASE;
   }
   clampCam();
 }
 // Draws one frame: the world in layers from back to front, then the lighting, then screen effects.
-// pcx/pcy are the player's centre; the visible tile range and inView() let each step skip what is off screen.
+// playerCenterX/Y are the player's centre; the visible tile range and inView() let each step skip what is off screen.
 function render() {
-  const pcx = player.x + player.w / 2,
-    pcy = player.y + player.h / 2;
-  followCamera(pcx, pcy);
+  const playerCenterX = player.x + player.w / 2,
+    playerCenterY = player.y + player.h / 2;
+  followCamera(playerCenterX, playerCenterY);
   const shakeX = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0,
     shakeY = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0;
   shake *= 0.86;
@@ -1852,7 +1852,17 @@ function render() {
     x < cam.x + viewWidth + margin &&
     y > cam.y - margin &&
     y < cam.y + viewHeight + margin;
-  const view = { pcx, pcy, cameraPixelX, cameraPixelY, firstColumn, lastColumn, firstRow, lastRow, inView };
+  const view = {
+    playerCenterX,
+    playerCenterY,
+    cameraPixelX,
+    cameraPixelY,
+    firstColumn,
+    lastColumn,
+    firstRow,
+    lastRow,
+    inView,
+  };
   drawBackground(view);
   drawShopShade(view);
   drawDecorations(view);
@@ -2042,11 +2052,11 @@ function drawTiles(view) {
       const i = tileIndex(x, y),
         tile = grid[i];
       if (!IS_SOLID[tile]) continue;
-      const arr =
+      const textures =
           BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tile] || TILE_TEXTURES[tile],
         tileHash = hash(x, y);
       ctx.drawImage(
-        tile === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : arr[tileHash % arr.length],
+        tile === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : textures[tileHash % textures.length],
         x * TILE_SIZE,
         y * TILE_SIZE
       );
@@ -2455,17 +2465,17 @@ function drawSpringsAndParticles(view) {
   for (const spring of springs) {
     if (spring.tx < firstColumn - 1 || spring.tx > lastColumn + 1) continue;
     const top = (spring.ty + 1) * TILE_SIZE,
-      bot = fallBottom(spring),
+      bottom = fallBottom(spring),
       x = spring.tx * TILE_SIZE + 4;
     ctx.fillStyle = 'rgba(120,185,240,.55)';
-    ctx.fillRect(x, top, 8, bot - top);
+    ctx.fillRect(x, top, 8, bottom - top);
     ctx.fillStyle = 'rgba(225,245,255,.6)';
-    for (let streakY = top - 12 + ((frame * 2) % 12); streakY < bot; streakY += 12) {
+    for (let streakY = top - 12 + ((frame * 2) % 12); streakY < bottom; streakY += 12) {
       ctx.fillRect(x + 1, streakY, 1, 6);
       ctx.fillRect(x + 5, streakY + 5, 1, 5);
     }
     ctx.fillStyle = 'rgba(210,235,255,.4)';
-    ctx.fillRect(x - 2, bot - 3, 12, 3);
+    ctx.fillRect(x - 2, bottom - 3, 12, 3);
     fillRect(x - 1, top, 10, 2, '#5a6070');
   }
   for (const particle of parts) {
@@ -2532,18 +2542,18 @@ function lightFromSurface(view) {
     lightCtx.fillRect(0, 0, MAP_WIDTH * TILE_SIZE, groundY);
   }
   if (!inVoid) {
-    const y0s = shaft.y0 * TILE_SIZE,
-      y1s = (shaft.y1 + 4) * TILE_SIZE;
-    const gradient = lightCtx.createLinearGradient(0, y0s, 0, y1s);
+    const shaftTopY = shaft.y0 * TILE_SIZE,
+      shaftBottomY = (shaft.y1 + 4) * TILE_SIZE;
+    const gradient = lightCtx.createLinearGradient(0, shaftTopY, 0, shaftBottomY);
     const topAlpha = surface ? skyDL() : 0.75;
     gradient.addColorStop(0, `rgba(0,0,0,${topAlpha})`);
     gradient.addColorStop(1, 'rgba(0,0,0,0)');
     lightCtx.fillStyle = gradient;
     lightCtx.beginPath();
-    lightCtx.moveTo(shaftLeft, y0s);
-    lightCtx.lineTo(shaftRight, y0s);
-    lightCtx.lineTo(shaftRight + 1.2 * TILE_SIZE, y1s);
-    lightCtx.lineTo(shaftLeft - 1.2 * TILE_SIZE, y1s);
+    lightCtx.moveTo(shaftLeft, shaftTopY);
+    lightCtx.lineTo(shaftRight, shaftTopY);
+    lightCtx.lineTo(shaftRight + 1.2 * TILE_SIZE, shaftBottomY);
+    lightCtx.lineTo(shaftLeft - 1.2 * TILE_SIZE, shaftBottomY);
     lightCtx.fill();
     hole((shaftLeft + shaftRight) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surface ? 0.8 : 0.55);
   }
@@ -2551,7 +2561,7 @@ function lightFromSurface(view) {
 }
 // The player's lamp (dimmer when poisoned or deep down) and the light at the exit door.
 function lightAroundPlayer(view) {
-  const { pcx, pcy, hole } = view;
+  const { playerCenterX, playerCenterY, hole } = view;
   const poisonLevel = clamp((player.poison || 0) / 120, 0, 1);
   if (state !== 'menu') {
     const flick =
@@ -2560,13 +2570,13 @@ function lightAroundPlayer(view) {
       Math.sin(frame * 0.37) * 0.01 +
       (poisonLevel ? Math.sin(frame * 0.07) * 0.06 * poisonLevel : 0);
     hole(
-      pcx + player.face * 3,
-      pcy - 4,
+      playerCenterX + player.face * 3,
+      playerCenterY - 4,
       player.lampR *
         TILE_SIZE *
         flick *
         (1 - 0.45 * poisonLevel) *
-        (isInShopArea(pcx, pcy) ? 0.55 : 1) *
+        (isInShopArea(playerCenterX, playerCenterY) ? 0.55 : 1) *
         (player.dark > 0 ? (player.dark < 60 ? 0.42 + 0.58 * (1 - player.dark / 60) : 0.42) : 1) *
         (level >= 8 ? 0.9 : 1) *
         (inVoid ? 0.62 : 1),
@@ -2742,7 +2752,7 @@ function compositeLighting(view) {
 }
 // Additive coloured glows, then fireflies.
 function drawGlows(view) {
-  const { pcx, pcy, inView, shaftLeft, shaftRight, glows } = view;
+  const { playerCenterX, playerCenterY, inView, shaftLeft, shaftRight, glows } = view;
   const glow = (x, y, radius, color) => {
     if (!inView(x, y, radius)) return;
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -2753,21 +2763,22 @@ function drawGlows(view) {
   };
   // warm light spilling down the shaft
   if (!inVoid) {
-    const y0s = shaft.y0 * TILE_SIZE,
-      y1s = (shaft.y1 + 3) * TILE_SIZE;
-    const gradient = ctx.createLinearGradient(0, y0s, 0, y1s);
+    const shaftTopY = shaft.y0 * TILE_SIZE,
+      shaftBottomY = (shaft.y1 + 3) * TILE_SIZE;
+    const gradient = ctx.createLinearGradient(0, shaftTopY, 0, shaftBottomY);
     gradient.addColorStop(0, surface ? 'rgba(255,214,150,.22)' : 'rgba(255,200,130,.16)');
     gradient.addColorStop(1, 'rgba(255,190,120,0)');
     ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.moveTo(shaftLeft, y0s);
-    ctx.lineTo(shaftRight, y0s);
-    ctx.lineTo(shaftRight + 1 * TILE_SIZE, y1s);
-    ctx.lineTo(shaftLeft - 1 * TILE_SIZE, y1s);
+    ctx.moveTo(shaftLeft, shaftTopY);
+    ctx.lineTo(shaftRight, shaftTopY);
+    ctx.lineTo(shaftRight + 1 * TILE_SIZE, shaftBottomY);
+    ctx.lineTo(shaftLeft - 1 * TILE_SIZE, shaftBottomY);
     ctx.fill();
-    if (!surface) glow((shaftLeft + shaftRight) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
+    if (!surface) glow((shaftLeft + shaftRight) / 2, shaftTopY + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
   }
-  if (state !== 'menu') glow(pcx + player.face * 3, pcy - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
+  if (state !== 'menu')
+    glow(playerCenterX + player.face * 3, playerCenterY - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
   glow(door.x + 8, door.y + 12, 2.5 * TILE_SIZE, 'rgba(255,150,60,.16)');
   for (const glowSpot of glows) glow(glowSpot[0], glowSpot[1], glowSpot[2], glowSpot[3]);
   for (const acidDrop of acids) glow(acidDrop.x, acidDrop.y, 10, 'rgba(150,255,60,.35)');
@@ -2876,7 +2887,7 @@ function drawGlints(view) {
 }
 // The aim marker: the tile under the cursor or the tile the keys aim at.
 function drawAimMarker(view) {
-  const { pcx, pcy } = view;
+  const { playerCenterX, playerCenterY } = view;
   if (state === 'play' && !player.dead) {
     if (mouse.seen && mouse.inside && !isCoarsePointer) {
       const aim = mouseAim();
@@ -2893,13 +2904,13 @@ function drawAimMarker(view) {
       ctx.fillRect(cursor.x, cursor.y + 2, 1, 2);
     }
     if (player.compass) {
-      const dx = door.x + 8 - pcx,
-        dy = door.y + 12 - pcy,
+      const dx = door.x + 8 - playerCenterX,
+        dy = door.y + 12 - playerCenterY,
         distance = Math.hypot(dx, dy);
       if (distance > 5 * TILE_SIZE) {
         const angle = Math.atan2(dy, dx);
         ctx.save();
-        ctx.translate(pcx + Math.cos(angle) * 22, pcy + Math.sin(angle) * 22);
+        ctx.translate(playerCenterX + Math.cos(angle) * 22, playerCenterY + Math.sin(angle) * 22);
         ctx.rotate(angle);
         ctx.fillStyle = 'rgba(242,200,75,.85)';
         ctx.beginPath();
@@ -2932,8 +2943,8 @@ function drawScreenTints(view) {
     context.drawImage(gameCanvas, 0, 0);
     const band = Math.max(3, Math.round(5 * pixelRatio));
     for (let row = 0; row < gameCanvas.height; row += band) {
-      const off = Math.sin(frame * 0.05 + (row * 0.012) / pixelRatio) * pixelScale * 2.2 * trip;
-      ctx.drawImage(shimC, 0, row, gameCanvas.width, band, off, row, gameCanvas.width, band);
+      const offset = Math.sin(frame * 0.05 + (row * 0.012) / pixelRatio) * pixelScale * 2.2 * trip;
+      ctx.drawImage(shimC, 0, row, gameCanvas.width, band, offset, row, gameCanvas.width, band);
     }
     ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   }
@@ -2946,8 +2957,8 @@ function drawScreenTints(view) {
     context.drawImage(gameCanvas, 0, 0);
     const band = Math.max(2, Math.round(3 * pixelRatio));
     for (let row = 0; row < gameCanvas.height; row += band) {
-      const off = Math.sin(frame * 0.09 + (row * 0.045) / pixelRatio) * Math.max(1, pixelScale * 0.45);
-      ctx.drawImage(shimC, 0, row, gameCanvas.width, band, off, row, gameCanvas.width, band);
+      const offset = Math.sin(frame * 0.09 + (row * 0.045) / pixelRatio) * Math.max(1, pixelScale * 0.45);
+      ctx.drawImage(shimC, 0, row, gameCanvas.width, band, offset, row, gameCanvas.width, band);
     }
     ctx.fillStyle = 'rgba(255,110,40,.07)';
     ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
