@@ -518,10 +518,11 @@ function placeSurfaceCamp(gen) {
     decos.push({ tx: shaftX, ty: groundLevel - 1, k: 'derrick', sx: 0, sy: 0 });
     for (let x = 2; x < MAP_WIDTH - 2; x++) {
       if (Math.abs(x - shaftX) < 5 || (x >= shaftX - 9 && x <= shaftX)) continue;
-      const h = hash(x, 77);
-      if (h % 9 === 0) decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'tree', sx: 0, sy: 1, v: (h >> 8) & 3 });
-      else if (h % 3 === 0)
-        decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (h >> 8) & 3 });
+      const hashed = hash(x, 77);
+      if (hashed % 9 === 0)
+        decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'tree', sx: 0, sy: 1, v: (hashed >> 8) & 3 });
+      else if (hashed % 3 === 0)
+        decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (hashed >> 8) & 3 });
     }
     clouds = makeClouds(7, random);
   }
@@ -1272,20 +1273,20 @@ function decorateCaveSurfaces(gen) {
       if (grid[i] !== AIR || protectedTiles[i]) continue;
       const tile = tileAt(x, y - 1),
         below = tileAt(x, y + 1);
-      const h = hash(x + layer * 131, y);
-      const chance = (h % 1000) / 1000;
+      const hashed = hash(x + layer * 131, y);
+      const chance = (hashed % 1000) / 1000;
       if ((tile === STONE || tile === GRANITE) && !isSolid(x, y + 1) && chance < 0.1)
-        decos.push({ tx: x, ty: y, k: 'stal', sx: 0, sy: -1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'stal', sx: 0, sy: -1, v: (hashed >> 12) & 3 });
       else if (tile === DIRT && chance < 0.16)
-        decos.push({ tx: x, ty: y, k: 'roots', sx: 0, sy: -1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'roots', sx: 0, sy: -1, v: (hashed >> 12) & 3 });
       else if ((below === DIRT || below === STONE) && chance < 0.03)
-        decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
       else if (below === DIRT && chance < 0.09)
-        decos.push({ tx: x, ty: y, k: 'sprout', sx: 0, sy: 1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'sprout', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
       else if (IS_SOLID[below] && chance < 0.105)
-        decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'bones', sx: 0, sy: 1, v: (hashed >> 12) & 3 });
       else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[below] || IS_SOLID[tile]) && chance < 0.125)
-        decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[below] ? 1 : -1, v: (h >> 12) & 3 });
+        decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[below] ? 1 : -1, v: (hashed >> 12) & 3 });
     }
 }
 // Hanging vines in moss caves, large and small mushrooms in mushroom caves.
@@ -1296,10 +1297,10 @@ function decorateBiomePlants(gen) {
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
         const i = tileIndex(x, y);
         if (grid[i] !== AIR || protectedTiles[i]) continue;
-        const h = hash(x * 7 + layer, y * 3),
-          chance = (h % 1000) / 1000;
+        const hashed = hash(x * 7 + layer, y * 3),
+          chance = (hashed % 1000) / 1000;
         if (biome === 'moss' && isSolid(x, y - 1) && !isSolid(x, y + 1) && chance < 0.2)
-          decos.push({ tx: x, ty: y, k: 'vine', sx: 0, sy: -1, v: 1 + ((h >>> 9) % 3) });
+          decos.push({ tx: x, ty: y, k: 'vine', sx: 0, sy: -1, v: 1 + ((hashed >>> 9) % 3) });
         if (
           biome === 'shroom' &&
           isSolid(x, y + 1) &&
@@ -1307,9 +1308,9 @@ function decorateBiomePlants(gen) {
           !isSolid(x, y - 2) &&
           chance < 0.06
         )
-          decos.push({ tx: x, ty: y, k: 'bigmush', sx: 0, sy: 1, v: (h >>> 9) % 3 });
+          decos.push({ tx: x, ty: y, k: 'bigmush', sx: 0, sy: 1, v: (hashed >>> 9) % 3 });
         else if (biome === 'shroom' && isSolid(x, y + 1) && chance < 0.16)
-          decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (h >>> 9) & 3 });
+          decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (hashed >>> 9) & 3 });
       }
 }
 // Ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss.

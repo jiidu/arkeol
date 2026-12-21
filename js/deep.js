@@ -197,11 +197,11 @@ store.items = store.items || {};
 })();
 function rollKeepsake(x, y) {
   if (Math.random() > 0.4) return;
-  const w = [50, 27, 14, 7, 2];
+  const rarityWeights = [50, 27, 14, 7, 2];
   let roll = Math.random() * 100,
     rar = 0;
   for (let i = 0; i < 5; i++) {
-    roll -= w[i];
+    roll -= rarityWeights[i];
     if (roll <= 0) {
       rar = i;
       break;

@@ -125,20 +125,20 @@ function drawLayerShot(canvas, layer, info) {
     context.fillRect(x, y, 1, 1);
   }
   // the era, if the layer had slipped in time
-  const e = info && info.e;
+  const era = info && info.e;
   context.fillStyle = col(2, 0.9);
-  if (e === 'roman') {
+  if (era === 'roman') {
     for (const x of [20, 70]) {
       context.fillRect(x, 22, 5, 26);
       context.fillRect(x - 2, 20, 9, 3);
     }
-  } else if (e === 'stone') {
+  } else if (era === 'stone') {
     context.fillRect(56, 24, 10, 2);
     context.fillRect(60, 20, 2, 10);
-  } else if (e === 'medieval') {
+  } else if (era === 'medieval') {
     context.fillRect(20, 28, 8, 20);
     context.fillRect(18, 26, 12, 3);
-  } else if (e === 'future') {
+  } else if (era === 'future') {
     context.fillStyle = 'rgba(140,240,255,.7)';
     context.fillRect(64, 22, 14, 10);
   }

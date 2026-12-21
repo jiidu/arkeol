@@ -930,7 +930,7 @@ function drawFish() {
       continue;
     const x = Math.round(fish.x),
       y = Math.round(fish.y),
-      w = Math.sin(fish.t * (fish.fast > 0 ? 0.6 : 0.25)),
+      wiggle = Math.sin(fish.t * (fish.fast > 0 ? 0.6 : 0.25)),
       length = fish.len;
     ctx.save();
     ctx.translate(x, y);
@@ -942,8 +942,8 @@ function drawFish() {
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(-length * 0.5, 0);
-    ctx.lineTo(-length * 0.5 - 3, -1.6 + w);
-    ctx.lineTo(-length * 0.5 - 3, 1.6 + w);
+    ctx.lineTo(-length * 0.5 - 3, -1.6 + wiggle);
+    ctx.lineTo(-length * 0.5 - 3, 1.6 + wiggle);
     ctx.fill();
     if (fish.kind === 'perch') {
       ctx.fillStyle = '#4a6a3a';

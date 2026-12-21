@@ -283,15 +283,15 @@ function openDemon() {
     y = demon.ty * TILE_SIZE + 8;
   particle(x, y, ['#ff2a3a', '#2a0008', '#ff8a3a', '#fff1b0'], 50, 3, 60, -0.02, 2);
   flashes.push({ x, y, life: 30, max: 30, r: 8 * TILE_SIZE });
-  const left = ['scythe', 'hellgun', 'bonebow'].filter(w => !player.weapons.includes(w));
+  const left = ['scythe', 'hellgun', 'bonebow'].filter(weapon => !player.weapons.includes(weapon));
   if (left.length) {
-    const w = pickRandom(left);
-    giveWeapon(w);
-    if (player.wdur) delete player.wdur[w];
+    const weapon = pickRandom(left);
+    giveWeapon(weapon);
+    if (player.wdur) delete player.wdur[weapon];
     player.souls = (player.souls || 0) + 12;
     renderHotbar();
     showSlotName();
-    rareFx({ r: 4, n: WEAPONS[w].n, v: 0 });
+    rareFx({ r: 4, n: WEAPONS[weapon].n, v: 0 });
   } else {
     addMoney(3000, x, y - 10, '#ff8a8a');
     rareFx({ r: 3, n: { en: 'A heap of cursed gold', fi: 'Kasa kirottua kultaa' }, v: 3000 });
@@ -1418,7 +1418,7 @@ function drawHorror(cameraX, cameraY) {
   const fade = Math.min(1, (horror.dur - horror.t) / 10, horror.t / 10);
   ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraX, -cameraY);
   for (const tentacle of horror.tents) drawTentacle(tentacle);
-  for (const e of horror.eyes) drawStareEye(e, e.tx * TILE_SIZE, e.ty * TILE_SIZE, e.big);
+  for (const eye of horror.eyes) drawStareEye(eye, eye.tx * TILE_SIZE, eye.ty * TILE_SIZE, eye.big);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const gradient = ctx.createRadialGradient(
     gameCanvas.width / 2,

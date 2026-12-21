@@ -305,8 +305,8 @@ function harvestBox(box) {
     y1 = Math.floor((box.y + box.h) / TILE_SIZE);
   for (const deco of decos) {
     if (deco.dead || deco.tx < x0 || deco.tx > x1 || deco.ty < y0 || deco.ty > y1) continue;
-    const h = HARVEST[deco.k];
-    if (!h) continue;
+    const harvest = HARVEST[deco.k];
+    if (!harvest) continue;
     if (deco.k === 'barrel' && shop && deco.tx >= shop.x0 && deco.tx < shop.x0 + shop.w) continue;
     deco.dead = true;
     any = true;
@@ -314,14 +314,15 @@ function harvestBox(box) {
     particle(
       deco.tx * TILE_SIZE + 8,
       deco.ty * TILE_SIZE + 10,
-      [MATS[h[0]].c, '#4a6a30'],
+      [MATS[harvest[0]].c, '#4a6a30'],
       7,
       1.2,
       22,
       0.1,
       1
     );
-    if (Math.random() < h[2]) dropMat(h[0], deco.tx * TILE_SIZE + 8, deco.ty * TILE_SIZE + 8, h[1]);
+    if (Math.random() < harvest[2])
+      dropMat(harvest[0], deco.tx * TILE_SIZE + 8, deco.ty * TILE_SIZE + 8, harvest[1]);
   }
   for (const f of foods.slice()) {
     if (f.x + 10 < box.x || f.x > box.x + box.w || f.y + 10 < box.y || f.y > box.y + box.h) continue;

@@ -106,17 +106,17 @@ function plantDomainMeadow(kind, top, exitX, centerX, pond) {
     decos.push({ tx: x, ty: top[x] - 1, k: plantKind, sx: 0, sy: 1, v: variant });
   for (let x = 2; x < MAP_WIDTH - 2; x++) {
     if (Math.abs(x - exitX) < 3 || x < 8 || (pond && x >= pond.x0 - 2 && x <= pond.x1 + 2)) continue;
-    const h = hash(x, 91 + level);
+    const hashed = hash(x, 91 + level);
     if (kind === 'traveler') {
       // the camp in the middle stays clear
       if (Math.abs(x - centerX) < 9) continue;
-      if (h % 9 === 0) plant(x, 'cactus', (h >> 8) & 3);
-      else if (h % 5 === 0) plant(x, 'sprout', (h >> 8) & 3);
+      if (hashed % 9 === 0) plant(x, 'cactus', (hashed >> 8) & 3);
+      else if (hashed % 5 === 0) plant(x, 'sprout', (hashed >> 8) & 3);
       continue;
     }
-    if (h % 7 === 0) plant(x, 'tree', (h >> 8) & 3);
-    else if (h % 3 === 0) plant(x, 'flowers', (h >> 4) & 3);
-    else if (h % 4 === 1) plant(x, 'sprout', (h >> 8) & 3);
+    if (hashed % 7 === 0) plant(x, 'tree', (hashed >> 8) & 3);
+    else if (hashed % 3 === 0) plant(x, 'flowers', (hashed >> 4) & 3);
+    else if (hashed % 4 === 1) plant(x, 'sprout', (hashed >> 8) & 3);
   }
 }
 // The host of a domain stands facing the arrival; fields the kinds differ in come in `fields`.

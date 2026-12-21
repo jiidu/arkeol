@@ -822,8 +822,8 @@ const TRACKS = {
           900 + music.tension * 1200
         );
       if (beat % 4 === 0) {
-        const w = [0, 2, 3, 5, 7, 5, 3, 2][(beat / 4) % 8];
-        music.bassN(time, chords[chordIndex][0] - 12 + w, eighth * 3.6, 0.055, false);
+        const interval = [0, 2, 3, 5, 7, 5, 3, 2][(beat / 4) % 8];
+        music.bassN(time, chords[chordIndex][0] - 12 + interval, eighth * 3.6, 0.055, false);
       }
       if (beat % 2 === 0 && Math.random() < 0.45 + music.tension * 0.3) {
         const scale = [64, 66, 67, 69, 71, 74, 76];

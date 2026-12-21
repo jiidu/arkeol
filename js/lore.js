@@ -1209,14 +1209,14 @@ function alienImg(text) {
     lineHeight = 18,
     maxW = 24,
     lines = [[]];
-  let w = 0;
+  let lineLength = 0;
   for (const word of words) {
-    if (w + word.length > maxW && w > 0) {
+    if (lineLength + word.length > maxW && lineLength > 0) {
       lines.push([]);
-      w = 0;
+      lineLength = 0;
     }
     lines[lines.length - 1].push(word);
-    w += word.length + 1;
+    lineLength += word.length + 1;
   }
   const textWidth = (Math.max(...lines.map(line => line.join(' ').length)) + 1) * glyphWidth,
     canvas = document.createElement('canvas');
@@ -1232,11 +1232,11 @@ function alienImg(text) {
     return h >>> 0;
   };
   const glyph = (character, x, y) => {
-    let h = hashText('glyph' + character);
+    let state = hashText('glyph' + character);
     const rnd = () => {
-      h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
-      h ^= h >>> 13;
-      return (h >>> 0) / 4294967296;
+      state = Math.imul(state ^ (state >>> 15), 2246822507) >>> 0;
+      state ^= state >>> 13;
+      return (state >>> 0) / 4294967296;
     };
     const strokePoints = [
       [1, 1],

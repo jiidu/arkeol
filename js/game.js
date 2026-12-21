@@ -621,15 +621,15 @@ function giveWeapon(w) {
   player.slot = 1;
 }
 function slotNames() {
-  const w = currentWeapon();
+  const weapon = currentWeapon();
   return [
     player.hasDrill ? t(player.drill > 2 ? 'drill3' : player.drill > 1 ? 'drill2' : 'drill') : t('noDrillS'),
-    w
-      ? tr(WEAPONS[w].n) +
-        (WEAPONS[w].am
-          ? ` · ${player[WEAPONS[w].am]} ${t(WEAPONS[w].am === 'arrows' ? 'arrowsW' : WEAPONS[w].am === 'souls' ? 'soulsW' : 'ammoW')}`
+    weapon
+      ? tr(WEAPONS[weapon].n) +
+        (WEAPONS[weapon].am
+          ? ` · ${player[WEAPONS[weapon].am]} ${t(WEAPONS[weapon].am === 'arrows' ? 'arrowsW' : WEAPONS[weapon].am === 'souls' ? 'soulsW' : 'ammoW')}`
           : '') +
-        (player.wdur && player.wdur[w] !== undefined ? ` · ${t('usesLeft', player.wdur[w])}` : '')
+        (player.wdur && player.wdur[weapon] !== undefined ? ` · ${t('usesLeft', player.wdur[weapon])}` : '')
       : t('noWeapon'),
     player.rod ? t('rod') : t('noRodS'),
     t('bomb'),
@@ -641,7 +641,7 @@ function slotNames() {
   ];
 }
 function slotIcon(slot) {
-  const w = currentWeapon();
+  const weapon = currentWeapon();
   return [
     !player.hasDrill
       ? ICON.none
@@ -650,7 +650,7 @@ function slotIcon(slot) {
         : player.drill > 1
           ? ICON.drill2
           : ICON.drill,
-    w ? ICON[WEAPONS[w].ic] : ICON.none,
+    weapon ? ICON[WEAPONS[weapon].ic] : ICON.none,
     player.rod ? ICON.rod : ICON.none,
     ICON.bomb,
     ICON.rope,
@@ -2025,9 +2025,9 @@ function drawSnake(snake) {
     raise = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
   for (let i = 0; i < 7; i++) {
     const x = -8 + i * 2,
-      w = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
-    fillRect(x, -3 + w, 2, 3, i % 2 ? scaleLight : scaleDark);
-    if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, bellyColor);
+      wiggle = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
+    fillRect(x, -3 + wiggle, 2, 3, i % 2 ? scaleLight : scaleDark);
+    if (i % 3 === 1) fillRect(x, -3 + wiggle, 1, 1, bellyColor);
   }
   fillRect(5, -4 - raise, 4, 3, scaleLight);
   fillRect(6, -4 - raise, 3, 1, scaleDark);
@@ -2464,10 +2464,10 @@ function waterStep() {
         }
       }
       if (flowSide) {
-        const j = tileIndex(x + flowSide, y);
-        grid[j] = tile;
+        const target = tileIndex(x + flowSide, y);
+        grid[target] = tile;
         grid[i] = AIR;
-        stamp[j] = 1;
+        stamp[target] = 1;
         moved = true;
       }
     }

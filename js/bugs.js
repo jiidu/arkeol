@@ -274,9 +274,9 @@ function drawScorpion(foe) {
   let tx = 0,
     ty = 0;
   REST.forEach((rest, i) => {
-    const h = HIT[i],
-      jointX = rest[0] + (h[0] - rest[0]) * reach,
-      jointY = rest[1] + (h[1] - rest[1]) * reach - (i > 2 ? lift : 0);
+    const hitPose = HIT[i],
+      jointX = rest[0] + (hitPose[0] - rest[0]) * reach,
+      jointY = rest[1] + (hitPose[1] - rest[1]) * reach - (i > 2 ? lift : 0);
     fillRect(Math.round(jointX), Math.round(jointY), i < 3 ? 3 : 2, 2, i % 2 ? darkColor : bodyColor);
     tx = jointX;
     ty = jointY;

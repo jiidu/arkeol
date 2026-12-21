@@ -389,8 +389,8 @@ function irisRun(from, to, frames, wx, wy, done) {
     if (!iris) return;
     iris.f++;
     const k = Math.min(1, iris.f / iris.frames),
-      e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
-      r = iris.from + (iris.to - iris.from) * e;
+      eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2,
+      r = iris.from + (iris.to - iris.from) * eased;
     const p = screenPos(iris.wx, iris.wy);
     element.style.background = `radial-gradient(circle at ${p.x}px ${p.y}px, transparent ${Math.max(0, r)}px, #000 ${Math.max(0, r) + 1.5}px)`;
     element.style.opacity = 1;

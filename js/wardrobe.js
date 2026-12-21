@@ -75,10 +75,10 @@ store.wardrobe = store.wardrobe || { own: {}, look: {} };
 (function () {
   const saved = readSavedStore();
   if (saved && saved.wardrobe) store.wardrobe = saved.wardrobe;
-  const w = store.wardrobe;
-  w.own = w.own || {};
-  w.look = Object.assign({}, DEFAULT_LOOK, w.look || {});
-  for (const k in WCATS) for (const item of WCATS[k]) if (item.start) w.own[k + ':' + item.id] = 1;
+  const wardrobe = store.wardrobe;
+  wardrobe.own = wardrobe.own || {};
+  wardrobe.look = Object.assign({}, DEFAULT_LOOK, wardrobe.look || {});
+  for (const k in WCATS) for (const item of WCATS[k]) if (item.start) wardrobe.own[k + ':' + item.id] = 1;
 })();
 const ownsWardrobeItem = key => !!store.wardrobe.own[key];
 const wItem = key => {
@@ -137,11 +137,11 @@ function randomCosmetic(only) {
     k => !ownsWardrobeItem(k) && !wItem(k).shop && (!only || only.includes(k[0]))
   );
   if (!pool.length) return null;
-  const w = pool.map(k => (k[0] === 'd' ? 3 : 1)),
-    sum = w.reduce((total, weight) => total + weight, 0);
+  const weights = pool.map(k => (k[0] === 'd' ? 3 : 1)),
+    sum = weights.reduce((total, weight) => total + weight, 0);
   let roll = Math.random() * sum;
   for (let i = 0; i < pool.length; i++) {
-    roll -= w[i];
+    roll -= weights[i];
     if (roll <= 0) return pool[i];
   }
   return pool[0];
@@ -169,13 +169,13 @@ function drawHat(outfit) {
     light = shade(color, 0.22);
   switch (outfit.hat) {
     case 'none': {
-      const h = outfit.hc2;
-      fillRect(-4, -16, 8, 2, h);
-      fillRect(-4, -14, 2, 2, h);
-      fillRect(-3, -17, 5, 1, shade(h, 0.15));
+      const hair = outfit.hc2;
+      fillRect(-4, -16, 8, 2, hair);
+      fillRect(-4, -14, 2, 2, hair);
+      fillRect(-3, -17, 5, 1, shade(hair, 0.15));
       if (outfit.body === 'f') {
-        fillRect(-5, -16, 2, 5, h);
-        fillRect(2, -16, 2, 1, h);
+        fillRect(-5, -16, 2, 5, hair);
+        fillRect(2, -16, 2, 1, hair);
       }
       break;
     }
@@ -244,14 +244,14 @@ function drawHat(outfit) {
   }
 }
 function drawHairBack(outfit) {
-  const h = outfit.hc2;
+  const hair = outfit.hc2;
   if (outfit.body === 'f') {
     const sway = Math.round(Math.sin(frame * 0.12) * 0.6);
-    fillRect(-6, -15, 2, 3, h);
-    fillRect(-7 + sway, -12, 2, 4, h);
-    fillRect(-7 + sway, -9, 2, 1, shade(h, -0.2));
+    fillRect(-6, -15, 2, 3, hair);
+    fillRect(-7 + sway, -12, 2, 4, hair);
+    fillRect(-7 + sway, -9, 2, 1, shade(hair, -0.2));
     fillRect(-6, -13, 1, 1, '#b84a32');
-  } else fillRect(-5, -15, 1, 3, h);
+  } else fillRect(-5, -15, 1, 3, hair);
 }
 function drawTop(outfit, moving) {
   const color = outfit.tc,

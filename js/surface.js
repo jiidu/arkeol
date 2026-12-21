@@ -82,12 +82,12 @@ const mixRgb = (from, to, k) => from.map((channel, i) => Math.round(channel + (t
   rgbString = rgb => `rgb(${rgb.join(',')})`;
 const mixHexColors = (fromHex, toHex, k) => rgbString(mixRgb(hexToRgb(fromHex), hexToRgb(toHex), k));
 function skyNow() {
-  const h = skyState.hour;
+  const hour = skyState.hour;
   let i = 0;
-  while (i < SKY_KEYFRAMES.length - 2 && SKY_KEYFRAMES[i + 1][0] <= h) i++;
+  while (i < SKY_KEYFRAMES.length - 2 && SKY_KEYFRAMES[i + 1][0] <= hour) i++;
   const before = SKY_KEYFRAMES[i],
     after = SKY_KEYFRAMES[i + 1],
-    k = (h - before[0]) / (after[0] - before[0]);
+    k = (hour - before[0]) / (after[0] - before[0]);
   const sky = {
     top: mixHexColors(before[1], after[1], k),
     mid: mixHexColors(before[2], after[2], k),
@@ -97,7 +97,7 @@ function skyNow() {
     near: mixHexColors(before[6], after[6], k),
     cloudA: mixRgb(hexToRgb(before[7]), hexToRgb(after[7]), k),
   };
-  const w = skyState.wint,
+  const weatherStrength = skyState.wint,
     heavy =
       skyState.weather === 'storm'
         ? 1
@@ -108,7 +108,7 @@ function skyNow() {
             : skyState.weather === 'cloudy'
               ? 0.45
               : 0;
-  sky.gray = w * heavy;
+  sky.gray = weatherStrength * heavy;
   sky.dl = Math.min(1, sky.dl * (1 - 0.28 * sky.gray) + (skyState.flash > 0 ? 0.7 : 0));
   return sky;
 }
@@ -120,7 +120,7 @@ function drawSky() {
   const skyHeight = (surface.ground + 1) * TILE_SIZE,
     skyWidth = MAP_WIDTH * TILE_SIZE,
     sky = skyNow(),
-    h = skyState.hour;
+    hour = skyState.hour;
   const gradient = ctx.createLinearGradient(0, 0, 0, skyHeight);
   gradient.addColorStop(0, sky.top);
   gradient.addColorStop(0.55, sky.mid);
@@ -141,8 +141,8 @@ function drawSky() {
       );
     }
   // sun or moon on an arc
-  if (h > 5.6 && h < 19.4) {
-    const arc = (h - 5.6) / 13.8,
+  if (hour > 5.6 && hour < 19.4) {
+    const arc = (hour - 5.6) / 13.8,
       x = skyWidth * (0.08 + 0.84 * arc),
       y = skyHeight - 26 - Math.sin(Math.PI * arc) * (skyHeight - 60),
       low = 1 - Math.sin(Math.PI * arc);
@@ -159,7 +159,7 @@ function drawSky() {
     ctx.fillStyle = sunGlow;
     ctx.fillRect(x - 90, y - 90, 180, 180);
   } else {
-    const nightHour = h < 12 ? h + 24 : h,
+    const nightHour = hour < 12 ? hour + 24 : hour,
       arc = (nightHour - 19.4) / 10.2,
       x = skyWidth * (0.12 + 0.76 * arc),
       y = skyHeight - 30 - Math.sin(Math.PI * arc) * (skyHeight - 70);
@@ -300,9 +300,9 @@ function setWeatherAudio() {
   if (!audioContext) return;
   weatherAudio();
   const audible = onSurface() && !muted ? 1 : 0,
-    w = skyState.wint * audible * sfxVol;
+    weatherVolume = skyState.wint * audible * sfxVol;
   rainG.gain.setTargetAtTime(
-    (skyState.weather === 'rain' ? 0.05 : skyState.weather === 'storm' ? 0.08 : 0) * w,
+    (skyState.weather === 'rain' ? 0.05 : skyState.weather === 'storm' ? 0.08 : 0) * weatherVolume,
     audioContext.currentTime,
     0.6
   );

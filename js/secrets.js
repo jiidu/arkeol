@@ -115,14 +115,14 @@ const DISCS = {
 };
 function pickDb() {
   const lockedVault = vaults.find(vault => !vault.open),
-    w = [];
-  if (lockedRecipes().length) w.push(['recipe', 3]);
-  if (lockedVault) w.push(['vault', 2]);
-  w.push(['map', 1], ['cash', 3]);
-  if (randomCosmetic()) w.push(['unlock', 1.5]);
-  let roll = Math.random() * w.reduce((sum, entry) => sum + entry[1], 0),
+    weights = [];
+  if (lockedRecipes().length) weights.push(['recipe', 3]);
+  if (lockedVault) weights.push(['vault', 2]);
+  weights.push(['map', 1], ['cash', 3]);
+  if (randomCosmetic()) weights.push(['unlock', 1.5]);
+  let roll = Math.random() * weights.reduce((sum, entry) => sum + entry[1], 0),
     kind = 'cash';
-  for (const [entryKind, weight] of w) {
+  for (const [entryKind, weight] of weights) {
     roll -= weight;
     if (roll <= 0) {
       kind = entryKind;

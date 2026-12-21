@@ -779,14 +779,14 @@ function drawLeafyCrown(tree) {
     }
   }
   for (let i = 0; i < 14; i++) {
-    const h = hash(tx * 31 + i, variant + 5) >>> 0,
-      speckleX = (h % 22) - 11,
-      speckleY = ((h >>> 5) % 20) - 12,
+    const hashed = hash(tx * 31 + i, variant + 5) >>> 0,
+      speckleX = (hashed % 22) - 11,
+      speckleY = ((hashed >>> 5) % 20) - 12,
       sway = bend * (1 - speckleY / 40) + Math.sin(frame * 0.07 + i) * 0.7;
     fillRect(
       Math.round(centerX + speckleX + sway),
       Math.round(crownY + speckleY),
-      ((h >> 9) & 1) + 1,
+      ((hashed >> 9) & 1) + 1,
       1,
       palette[3]
     );
@@ -825,8 +825,8 @@ function drawLeaves() {
     leaf.t++;
     if (!leaf.rest) {
       leaf.vy = Math.min(leaf.vy + 0.004, 0.32);
-      const w = windAt(leaf.tx);
-      leaf.x += w * 0.35 + Math.sin(leaf.t * 0.07 + leaf.ph) * 0.38;
+      const wind = windAt(leaf.tx);
+      leaf.x += wind * 0.35 + Math.sin(leaf.t * 0.07 + leaf.ph) * 0.38;
       leaf.y += leaf.vy + Math.cos(leaf.t * 0.07 + leaf.ph) * 0.08;
       if (isSolid(Math.floor(leaf.x / TILE_SIZE), Math.floor((leaf.y + 1) / TILE_SIZE))) {
         leaf.rest = 1;
@@ -864,8 +864,8 @@ function drawCampfire(x, y, tx) {
   fillRect(-5, 0, 10, 2, '#5e3a1e');
   ctx.restore();
   for (let i = 0; i < 3; i++) {
-    const h = hash(i, time >> 3);
-    fillRect(centerX - 3 + i * 2 + (h & 1), base - 3, 1, 1, h & 2 ? '#ff7a1a' : '#ffcf5a');
+    const hashed = hash(i, time >> 3);
+    fillRect(centerX - 3 + i * 2 + (hashed & 1), base - 3, 1, 1, hashed & 2 ? '#ff7a1a' : '#ffcf5a');
   }
   // flames: three flickering tongues
   const tongue = (offsetX, flameHeight, w, col) => {
@@ -1097,13 +1097,13 @@ function drawPlantDeco(deco, x, y, variant) {
     }
     case 'glowworm': {
       for (let i = 0; i < 3; i++) {
-        const h = hash(deco.tx * 3 + i, deco.ty),
-          cx = x + 3 + i * 5 + (h & 1),
-          len = 4 + ((h >>> 3) % 9),
+        const hashed = hash(deco.tx * 3 + i, deco.ty),
+          cx = x + 3 + i * 5 + (hashed & 1),
+          len = 4 + ((hashed >>> 3) % 9),
           sway = Math.sin(frame * 0.025 + i + deco.tx) * 0.6;
         ctx.fillStyle = 'rgba(200,240,255,.35)';
         ctx.fillRect(Math.round(cx + sway * 0.5), y, 1, len);
-        const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + h);
+        const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + hashed);
         ctx.fillStyle = `rgba(120,230,255,${pulse.toFixed(2)})`;
         ctx.fillRect(Math.round(cx + sway), y + len, 1, 2);
       }
@@ -1191,10 +1191,10 @@ function drawPlantDeco(deco, x, y, variant) {
         bottom = y + 16;
       fillRect(x, bottom - 2, 16, 2, greens[0]);
       for (let i = 0; i < 16; i += 2) {
-        const h = hash(deco.tx * 16 + i, deco.ty) >>> 0;
-        const shade = h % 3;
+        const hashed = hash(deco.tx * 16 + i, deco.ty) >>> 0;
+        const shade = hashed % 3;
         fillRect(x + i, bottom - 2 - shade, 2, shade, greens[1]);
-        if (h % 5 === 0) fillRect(x + i, bottom - 3 - shade, 1, 1, greens[2]);
+        if (hashed % 5 === 0) fillRect(x + i, bottom - 3 - shade, 1, 1, greens[2]);
       }
       if (deco.v === 3 && biome === 'moss' && (frame + deco.tx * 7) % 120 < 60)
         fillRect(x + 7, bottom - 4, 1, 1, '#e0ff9a');
@@ -1204,8 +1204,8 @@ function drawPlantDeco(deco, x, y, variant) {
       const greens = biome === 'shroom' ? ['#3f6a6a', '#5a8a86'] : ['#3f6a2a', '#5a8a36'];
       fillRect(x, y, 16, 2, greens[0]);
       for (let i = 0; i < 16; i += 2) {
-        const h = hash(deco.tx * 16 + i, deco.ty * 3) >>> 0,
-          shade = h % 4;
+        const hashed = hash(deco.tx * 16 + i, deco.ty * 3) >>> 0,
+          shade = hashed % 4;
         fillRect(x + i, y + 2, 2, shade >> 1, greens[1]);
         if (shade === 3) fillRect(x + i, y + 2, 1, 3 + (deco.v & 1), greens[0]);
       }
@@ -1229,13 +1229,13 @@ function drawPlantDeco(deco, x, y, variant) {
     case 'wallmoss': {
       const side = deco.sx > 0 ? 14 : 0;
       for (let i = 0; i < 6; i++) {
-        const h = hash(deco.tx + i, deco.ty * 5);
+        const hashed = hash(deco.tx + i, deco.ty * 5);
         fillRect(
-          x + side + (deco.sx > 0 ? -((h >>> 4) % 3) : (h >>> 4) % 3),
+          x + side + (deco.sx > 0 ? -((hashed >>> 4) % 3) : (hashed >>> 4) % 3),
           y + 2 + i * 2,
           2,
           2,
-          h & 3 ? '#4e7a32' : '#6a9a3e'
+          hashed & 3 ? '#4e7a32' : '#6a9a3e'
         );
       }
       if (biome === 'moss' && (frame + deco.ty * 31) % 90 < 45)
@@ -1587,13 +1587,13 @@ function drawRoomDeco(deco, x, y, variant) {
     case 'junkpile': {
       const colors = ['#5e6670', '#8f99a3', '#a0522d', '#6b4426', '#3a5a8a'];
       for (let i = 0; i < 7; i++) {
-        const h = hash(deco.tx * 7 + i, variant);
+        const hashed = hash(deco.tx * 7 + i, variant);
         fillRect(
-          x + 1 + (h % 11),
-          y + 8 + ((h >> 3) % 6),
-          3 + ((h >> 6) % 4),
-          2 + ((h >> 9) % 3),
-          colors[(h >> 12) % 5]
+          x + 1 + (hashed % 11),
+          y + 8 + ((hashed >> 3) % 6),
+          3 + ((hashed >> 6) % 4),
+          2 + ((hashed >> 9) % 3),
+          colors[(hashed >> 12) % 5]
         );
       }
       if (variant === 1) {
@@ -2109,8 +2109,8 @@ function drawWebsAndProps(view) {
   const { firstColumn, lastColumn, firstRow, lastRow, inView } = view;
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
-      const w = tileWebs[tileIndex(x, y)];
-      if (w) ctx.drawImage(WEB_TEXTURES[w], x * TILE_SIZE, y * TILE_SIZE);
+      const web = tileWebs[tileIndex(x, y)];
+      if (web) ctx.drawImage(WEB_TEXTURES[web], x * TILE_SIZE, y * TILE_SIZE);
     }
   for (const puddle of puddles) {
     const alpha = Math.min(1, puddle.life / 60);
@@ -2282,23 +2282,23 @@ function drawSmallLife(view) {
   }
   for (const drip of drips) {
     if (!inView(drip.x, drip.y, 30)) continue;
-    const j = drip.st === 'shake' ? (Math.random() - 0.5) * 1.6 : 0;
+    const jitter = drip.st === 'shake' ? (Math.random() - 0.5) * 1.6 : 0;
     const dripLight = drip.ice ? '#cfeeff' : '#7a7c87',
       dripDark = drip.ice ? '#8cc4ea' : '#5a5c66',
       dripShine = drip.ice ? '#ffffff' : '#9a9ca6';
     ctx.fillStyle = dripLight;
     ctx.beginPath();
-    ctx.moveTo(drip.x + j, drip.y);
-    ctx.lineTo(drip.x + 8 + j, drip.y);
-    ctx.lineTo(drip.x + 4 + j, drip.y + 12);
+    ctx.moveTo(drip.x + jitter, drip.y);
+    ctx.lineTo(drip.x + 8 + jitter, drip.y);
+    ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
     ctx.fill();
     ctx.fillStyle = dripDark;
     ctx.beginPath();
-    ctx.moveTo(drip.x + 5 + j, drip.y);
-    ctx.lineTo(drip.x + 8 + j, drip.y);
-    ctx.lineTo(drip.x + 4 + j, drip.y + 12);
+    ctx.moveTo(drip.x + 5 + jitter, drip.y);
+    ctx.lineTo(drip.x + 8 + jitter, drip.y);
+    ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
     ctx.fill();
-    fillRect(drip.x + 2 + j, drip.y, 1, 6, dripShine);
+    fillRect(drip.x + 2 + jitter, drip.y, 1, 6, dripShine);
     if (drip.st === 'shake' && frame % 4 === 0)
       parts.push({
         x: drip.x + 4,
@@ -2425,8 +2425,8 @@ function drawLiquids(view) {
       fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 3 : 0), TILE_SIZE, TILE_SIZE - (top ? 3 : 0), '#c8401a');
       fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 6 : 3), TILE_SIZE, 3, '#e2601e');
       if (top) {
-        const w = Math.sin(frame * 0.04 + x * 1.1);
-        fillRect(x * TILE_SIZE, y * TILE_SIZE + 3 + (w > 0 ? 0 : 1), TILE_SIZE, 2, '#ffb347');
+        const wave = Math.sin(frame * 0.04 + x * 1.1);
+        fillRect(x * TILE_SIZE, y * TILE_SIZE + 3 + (wave > 0 ? 0 : 1), TILE_SIZE, 2, '#ffb347');
         fillRect(x * TILE_SIZE + (((frame >> 3) + x * 5) % 14), y * TILE_SIZE + 3, 2, 1, '#fff1b0');
       }
       if (((frame >> 4) + x * 3 + y * 7) % 11 === 0)
@@ -2439,9 +2439,9 @@ function drawLiquids(view) {
       ctx.fillStyle = 'rgba(38,104,180,.58)';
       ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 3 : 0), TILE_SIZE, TILE_SIZE - (top ? 3 : 0));
       if (top) {
-        const w = Math.sin(frame * 0.05 + x * 1.3) * 0.5;
+        const wave = Math.sin(frame * 0.05 + x * 1.3) * 0.5;
         ctx.fillStyle = 'rgba(150,210,255,.5)';
-        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 3 + (w > 0 ? 0 : 1), TILE_SIZE, 1);
+        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 3 + (wave > 0 ? 0 : 1), TILE_SIZE, 1);
       }
       if (((frame >> 3) + x * 7 + y * 3) % 29 === 0) {
         ctx.fillStyle = 'rgba(190,230,255,.3)';
@@ -2793,12 +2793,12 @@ function drawGemSparkles(view) {
   for (let y = firstRow; y <= lastRow; y++)
     for (let x = firstColumn; x <= lastColumn; x++) {
       if (grid[tileIndex(x, y)] !== DIAMOND) continue;
-      const h = hash(x, y),
-        phase = (frame + h) % 110;
+      const hashed = hash(x, y),
+        phase = (frame + hashed) % 110;
       if (phase < 10) {
         const alpha = 1 - Math.abs(phase - 5) / 5,
-          sparkleX = x * TILE_SIZE + 3 + ((h >> 4) % 10),
-          sparkleY = y * TILE_SIZE + 3 + ((h >> 8) % 10);
+          sparkleX = x * TILE_SIZE + 3 + ((hashed >> 4) % 10),
+          sparkleY = y * TILE_SIZE + 3 + ((hashed >> 8) % 10);
         ctx.fillStyle = `rgba(220,255,255,${alpha})`;
         ctx.fillRect(sparkleX, sparkleY, 1, 1);
         ctx.fillStyle = `rgba(140,240,255,${alpha * 0.7})`;
