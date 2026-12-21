@@ -195,8 +195,11 @@ store.items = store.items || {};
   const saved = readSavedStore();
   if (saved && saved.items) store.items = saved.items;
 })();
+// Chance that breaking something also gives a keepsake, and the pause before it shows up.
+const KEEPSAKE_CHANCE = 0.4;
+const KEEPSAKE_DELAY_MS = 450;
 function rollKeepsake(x, y) {
-  if (Math.random() > 0.4) return;
+  if (Math.random() > KEEPSAKE_CHANCE) return;
   const rarityWeights = [50, 27, 14, 7, 2];
   let roll = Math.random() * 100,
     rarity = 0;
@@ -209,7 +212,7 @@ function rollKeepsake(x, y) {
   }
   const pool = ITEMS.filter(item => item.r === rarity);
   const item = pickRandom(pool);
-  setTimeout(() => giveKeepsake(item, x, y), 450);
+  setTimeout(() => giveKeepsake(item, x, y), KEEPSAKE_DELAY_MS);
 }
 function giveKeepsake(item, x, y) {
   store.items[item.id] = (store.items[item.id] || 0) + 1;
@@ -221,6 +224,12 @@ function giveKeepsake(item, x, y) {
   if (item.r >= 2) rareFx(item);
   else sfx.pickup();
 }
+// A rare find plays one rising chime per rarity step (at these delays) and stays on screen this long.
+const RARE_CHIME_DELAYS_MS = [0, 140, 280, 420];
+const RARE_FX_SHOW_MS = 2900;
+const RARE_FX_FADE_MS = 500;
+// The rarest finds also shake the screen and flash.
+const RARE_FX_BIG_RARITY = 4;
 function rareFx(item) {
   const rarity = RARITY[item.r],
     element = $('rareFx');
@@ -231,18 +240,18 @@ function rareFx(item) {
   void element.offsetWidth;
   element.classList.add('on');
   sfx.relic();
-  [0, 140, 280, 420]
-    .slice(0, item.r)
-    .forEach((delay, i) => setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), delay));
-  if (item.r >= 4) {
+  RARE_CHIME_DELAYS_MS.slice(0, item.r).forEach((delay, i) =>
+    setTimeout(() => tone(660 + i * 220, 0.25, 'triangle', 0.04, 120), delay)
+  );
+  if (item.r >= RARE_FX_BIG_RARITY) {
     shake = Math.max(shake, 6);
     flashes.push({ x: player.x + 5, y: player.y + 5, life: 30, max: 30, r: 10 * TILE_SIZE });
   }
   clearTimeout(rareFx.t);
   rareFx.t = setTimeout(() => {
     element.classList.remove('on');
-    setTimeout(() => (element.hidden = true), 500);
-  }, 2900);
+    setTimeout(() => (element.hidden = true), RARE_FX_FADE_MS);
+  }, RARE_FX_SHOW_MS);
 }
 
 /* ================================================= campfires you build, and pan coffee */
@@ -269,6 +278,8 @@ function placeFire() {
   particle(tx * TILE_SIZE + 8, floorRow * TILE_SIZE + 12, ['#ffcf7a', '#ff8a2a'], 12, 1.2, 24, -0.02, 1);
   return true;
 }
+// While regenerating the player gets a heart back every this many steps.
+const REGEN_STEPS_PER_HEART = 300;
 function updateRegen() {
   if (!(player.regen > 0)) return;
   player.regen--;
@@ -284,7 +295,7 @@ function updateRegen() {
       g: 0,
       sz: 1,
     });
-  if (player.regen % 300 === 0 && player.hp < MAX_HEARTS && !player.dead) {
+  if (player.regen % REGEN_STEPS_PER_HEART === 0 && player.hp < MAX_HEARTS && !player.dead) {
     healPlayer(1);
     floatText(player.x + 5, player.y - 8, '+1 ♥', '#ff9a8a');
   }
@@ -472,6 +483,38 @@ const DRAGON_INHALE_STEPS = 48;
 const DRAGON_FIREBALL_SPEED = 4.2;
 // Angle between the fireballs of one breath, in radians.
 const DRAGON_FIRE_SPREAD = 0.16;
+const DRAGON_GRAVITY = 0.3;
+const DRAGON_MAX_FALL_SPEED = 6;
+// The mouth is this far in front of the centre and below the top.
+const DRAGON_MOUTH_AHEAD = 17;
+const DRAGON_MOUTH_DOWN = 6;
+const DRAGON_WALL_BOUNCE_KEEP = 0.5;
+const DRAGON_THREAT = 1;
+// A sleeping dragon puffs smoke every this many frames, and is a little threatening nearby.
+const DRAGON_SMOKE_INTERVAL = 70;
+const DRAGON_SLEEP_THREAT_RANGE = 10 * TILE_SIZE;
+const DRAGON_SLEEP_THREAT = 0.2;
+// Flying, it hovers this far to one side of the player and above them, bobbing up and down, and
+// changes sides every this many steps.
+const DRAGON_SIDE_SWITCH_INTERVAL = 420;
+const DRAGON_HOVER_SIDE = 70;
+const DRAGON_HOVER_ABOVE = 48;
+const DRAGON_HOVER_BOB = 14;
+// Steering: a share of the distance to the hover spot, at most this much per step.
+const DRAGON_STEER = 0.004;
+const DRAGON_MAX_STEER = 0.08;
+const DRAGON_INHALE_SLOWDOWN = 0.9;
+const DRAGON_FIREBALLS_EACH_SIDE = 2;
+const DRAGON_FIREBALL_SIZE = 6;
+const DRAGON_FIREBALL_BOUNCES = 2;
+const DRAGON_FIREBALL_LIFE = 120;
+const DRAGON_FIRE_SHAKE = 4;
+// Steps until the next breath: the first value plus up to the spread.
+const DRAGON_FIRE_COOLDOWN = 190;
+const DRAGON_FIRE_COOLDOWN_SPREAD = 60;
+const DRAGON_WAKE_UP_SPEED = 2;
+const DRAGON_WAKE_COOLDOWN = 90;
+const DRAGON_WAKE_SHAKE = 9;
 
 function updateDragon(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
   const playerCenterX = foeCenterX + dx,
@@ -483,18 +526,18 @@ function updateDragon(foe, dx, dy, dist, sees, foeCenterX, foeCenterY) {
     dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY);
   else if (foe.st === 'breath') dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX);
   move(foe);
-  if (foe.hitX) foe.vx *= -0.5;
-  if (foe.hitY) foe.vy *= -0.5;
+  if (foe.hitX) foe.vx *= -DRAGON_WALL_BOUNCE_KEEP;
+  if (foe.hitY) foe.vy *= -DRAGON_WALL_BOUNCE_KEEP;
   if (state === 'play' && overlap(player, foe)) hurt(1, 'cDragon', foeCenterX);
-  return 1;
+  return DRAGON_THREAT;
 }
 function dragonSleep(foe, dist, sees, foeCenterX, foeCenterY) {
   foe.vx = 0;
-  applyGravity(foe, 0.3, 6);
+  applyGravity(foe, DRAGON_GRAVITY, DRAGON_MAX_FALL_SPEED);
   move(foe);
   if (foe.hitY) foe.vy = 0;
   // a puff of smoke from the nostrils
-  if (frame % 70 === 0)
+  if (frame % DRAGON_SMOKE_INTERVAL === 0)
     parts.push({
       x: foeCenterX + foe.face * 14,
       y: foe.y + 4,
@@ -511,16 +554,16 @@ function dragonSleep(foe, dist, sees, foeCenterX, foeCenterY) {
     heardNoise(foeCenterX, foeCenterY, DRAGON_WAKE_HEARING, SLEEPER_NOISE_STEPS)
   )
     wakeDragon(foe);
-  return dist < 10 * TILE_SIZE ? 0.2 : 0;
+  return dist < DRAGON_SLEEP_THREAT_RANGE ? DRAGON_SLEEP_THREAT : 0;
 }
 // Hovers above and to one side of the player, switching sides now and then, and starts a breath
 // when it is ready and the player is in sight.
 function dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCenterX, foeCenterY) {
-  if (foe.anim % 420 === 0) foe.side *= -1;
-  const targetX = playerCenterX + foe.side * 70,
-    targetY = playerCenterY - 48 + Math.sin(foe.anim * 0.03) * 14;
-  foe.vx += clamp((targetX - foeCenterX) * 0.004, -0.08, 0.08);
-  foe.vy += clamp((targetY - foeCenterY) * 0.004, -0.08, 0.08);
+  if (foe.anim % DRAGON_SIDE_SWITCH_INTERVAL === 0) foe.side *= -1;
+  const targetX = playerCenterX + foe.side * DRAGON_HOVER_SIDE,
+    targetY = playerCenterY - DRAGON_HOVER_ABOVE + Math.sin(foe.anim * 0.03) * DRAGON_HOVER_BOB;
+  foe.vx += clamp((targetX - foeCenterX) * DRAGON_STEER, -DRAGON_MAX_STEER, DRAGON_MAX_STEER);
+  foe.vy += clamp((targetY - foeCenterY) * DRAGON_STEER, -DRAGON_MAX_STEER, DRAGON_MAX_STEER);
   const speed = Math.hypot(foe.vx, foe.vy);
   if (speed > DRAGON_MAX_SPEED) {
     foe.vx *= DRAGON_MAX_SPEED / speed;
@@ -535,12 +578,12 @@ function dragonCircle(foe, dx, dist, sees, playerCenterX, playerCenterY, foeCent
 }
 // Slows down with sparks at the mouth, then breathes five fireballs at the player.
 function dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX) {
-  foe.vx *= 0.9;
-  foe.vy *= 0.9;
+  foe.vx *= DRAGON_INHALE_SLOWDOWN;
+  foe.vy *= DRAGON_INHALE_SLOWDOWN;
   foe.face = Math.sign(dx) || foe.face;
   foe.t--;
-  const mouthX = foeCenterX + foe.face * 17,
-    mouthY = foe.y + 6;
+  const mouthX = foeCenterX + foe.face * DRAGON_MOUTH_AHEAD,
+    mouthY = foe.y + DRAGON_MOUTH_DOWN;
   if (frame % 3 === 0)
     parts.push({
       x: mouthX,
@@ -555,32 +598,32 @@ function dragonBreathe(foe, dx, playerCenterX, playerCenterY, foeCenterX) {
     });
   if (foe.t > 0) return;
   const aim = Math.atan2(playerCenterY - mouthY, playerCenterX - mouthX);
-  for (let k = -2; k <= 2; k++) {
+  for (let k = -DRAGON_FIREBALLS_EACH_SIDE; k <= DRAGON_FIREBALLS_EACH_SIDE; k++) {
     const angle = aim + k * DRAGON_FIRE_SPREAD;
     fireballs.push({
-      x: mouthX - 3,
-      y: mouthY - 3,
-      w: 6,
-      h: 6,
+      x: mouthX - DRAGON_FIREBALL_SIZE / 2,
+      y: mouthY - DRAGON_FIREBALL_SIZE / 2,
+      w: DRAGON_FIREBALL_SIZE,
+      h: DRAGON_FIREBALL_SIZE,
       vx: Math.cos(angle) * DRAGON_FIREBALL_SPEED,
       vy: Math.sin(angle) * DRAGON_FIREBALL_SPEED,
-      b: 2,
-      life: 120,
+      b: DRAGON_FIREBALL_BOUNCES,
+      life: DRAGON_FIREBALL_LIFE,
     });
   }
   sfx.whoosh();
-  shake = Math.max(shake, 4);
+  shake = Math.max(shake, DRAGON_FIRE_SHAKE);
   foe.st = 'fly';
-  foe.cd = 190 + Math.random() * 60;
+  foe.cd = DRAGON_FIRE_COOLDOWN + Math.random() * DRAGON_FIRE_COOLDOWN_SPREAD;
 }
 function wakeDragon(foe) {
   if (foe.st !== 'sleep') return;
   foe.st = 'fly';
-  foe.vy = -2;
-  foe.cd = 90;
+  foe.vy = -DRAGON_WAKE_UP_SPEED;
+  foe.cd = DRAGON_WAKE_COOLDOWN;
   sfx.roar();
-  shake = Math.max(shake, 9);
-  floatText(foe.x + 17, foe.y - 8, t('dragonWakes'), '#ff8a5a');
+  shake = Math.max(shake, DRAGON_WAKE_SHAKE);
+  floatText(foe.x + foe.w / 2, foe.y - 8, t('dragonWakes'), '#ff8a5a');
 }
 function drawDragon(foe) {
   const x = Math.round(foe.x + foe.w / 2),
@@ -925,23 +968,37 @@ function deepLight(hole, glows) {
   }
   for (const foe of foes)
     if (!foe.dead && foe.type === 'dragon' && foe.st === 'breath') {
-      const mouthX = foe.x + foe.w / 2 + foe.face * 17,
-        mouthY = foe.y + 6;
+      const mouthX = foe.x + foe.w / 2 + foe.face * DRAGON_MOUTH_AHEAD,
+        mouthY = foe.y + DRAGON_MOUTH_DOWN;
       hole(mouthX, mouthY, 3 * TILE_SIZE, 0.85);
       glows.push([mouthX, mouthY, 2.4 * TILE_SIZE, 'rgba(255,120,40,.3)']);
     }
 }
 /* ambient dread in the deep */
 let nextDread = 0;
+// From this layer on, a far-off sound plays now and then: whispers, a scream or a music box.
+const DREAD_FIRST_LAYER = 6;
+const DREAD_FIRST_DELAY = 1800;
+// The pause between sounds shrinks by DREAD_PAUSE_PER_LAYER each layer, down to the minimum,
+// plus up to DREAD_PAUSE_SPREAD.
+const DREAD_PAUSE = 3600;
+const DREAD_MIN_PAUSE = 1200;
+const DREAD_PAUSE_PER_LAYER = 200;
+const DREAD_PAUSE_SPREAD = 1800;
+const DREAD_WHISPER_SHARE = 0.45;
+const DREAD_SCREAM_SHARE = 0.3;
 function updateDeep() {
   updateRegen();
-  if (level < 6 || domain || state !== 'play') return;
-  if (!nextDread) nextDread = frame + 1800;
+  if (level < DREAD_FIRST_LAYER || domain || state !== 'play') return;
+  if (!nextDread) nextDread = frame + DREAD_FIRST_DELAY;
   if (frame < nextDread) return;
-  nextDread = frame + Math.max(1200, 3600 - level * 200) + Math.random() * 1800;
+  nextDread =
+    frame +
+    Math.max(DREAD_MIN_PAUSE, DREAD_PAUSE - level * DREAD_PAUSE_PER_LAYER) +
+    Math.random() * DREAD_PAUSE_SPREAD;
   const roll = Math.random();
-  if (roll < 0.45) sfx.whisper();
-  else if (roll < 0.75) sfx.farScream();
+  if (roll < DREAD_WHISPER_SHARE) sfx.whisper();
+  else if (roll < DREAD_WHISPER_SHARE + DREAD_SCREAM_SHARE) sfx.farScream();
   else sfx.musicbox();
 }
 
