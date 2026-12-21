@@ -2304,6 +2304,22 @@ const LAVA_CALM_STEPS = 480;
 // A fireball dies after this many bounces or steps.
 const FIREBALL_MAX_BOUNCES = 4;
 const FIREBALL_MAX_LIFE = 420;
+// Lava is looked for this many times at random spots within the reach (in tiles; the lower reach is one
+// more because the random pick is rounded down), but not closer than the minimum to the side.
+const LAVA_SPIT_TRIES = 30;
+const LAVA_SPIT_REACH_X = 14;
+const LAVA_SPIT_REACH_UP = 8;
+const LAVA_SPIT_REACH_DOWN = 9;
+const LAVA_SPIT_MIN_DISTANCE = 4;
+const FIREBALL_MAX_SIDE_SPEED = 1.5;
+const FIREBALL_MIN_UP_SPEED = 5.5;
+const FIREBALL_MAX_UP_SPEED = 7.5;
+const FIREBALL_GRAVITY = 0.22;
+const FIREBALL_MAX_FALL_SPEED = 7;
+// Share of the falling speed kept on bouncing off a floor.
+const FIREBALL_BOUNCE = 0.72;
+// A fireball just spat from the lava does not die in it straight away.
+const FIREBALL_LAVA_GRACE_STEPS = 10;
 
 function updateFireballs() {
   if (
@@ -2321,11 +2337,11 @@ function updateFireballs() {
 function spitFireballFromLava() {
   const playerTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE),
     playerTileY = Math.floor(player.y / TILE_SIZE);
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const x = playerTileX + Math.floor(rand(-14, 14)),
-      y = playerTileY + Math.floor(rand(-8, 9));
+  for (let attempt = 0; attempt < LAVA_SPIT_TRIES; attempt++) {
+    const x = playerTileX + Math.floor(rand(-LAVA_SPIT_REACH_X, LAVA_SPIT_REACH_X)),
+      y = playerTileY + Math.floor(rand(-LAVA_SPIT_REACH_UP, LAVA_SPIT_REACH_DOWN));
     if (
-      Math.abs(x - playerTileX) >= 4 &&
+      Math.abs(x - playerTileX) >= LAVA_SPIT_MIN_DISTANCE &&
       tileAt(x, y) === LAVA &&
       !IS_LIQUID[tileAt(x, y - 1)] &&
       !isSolid(x, y - 1)
@@ -2335,8 +2351,8 @@ function spitFireballFromLava() {
         y: y * TILE_SIZE - 6,
         w: 6,
         h: 6,
-        vx: rand(-1.5, 1.5),
-        vy: -rand(5.5, 7.5),
+        vx: rand(-FIREBALL_MAX_SIDE_SPEED, FIREBALL_MAX_SIDE_SPEED),
+        vy: -rand(FIREBALL_MIN_UP_SPEED, FIREBALL_MAX_UP_SPEED),
         b: 0,
         life: 0,
       });
@@ -2349,12 +2365,12 @@ function spitFireballFromLava() {
 // too many bounces, or when it hits the player.
 function updateFireball(fireball) {
   fireball.life++;
-  applyGravity(fireball, 0.22, 7);
+  applyGravity(fireball, FIREBALL_GRAVITY, FIREBALL_MAX_FALL_SPEED);
   const speedYBeforeMove = fireball.vy,
     speedXBeforeMove = fireball.vx;
   move(fireball);
   if (fireball.hitY > 0) {
-    fireball.vy = -Math.abs(speedYBeforeMove) * 0.72;
+    fireball.vy = -Math.abs(speedYBeforeMove) * FIREBALL_BOUNCE;
     fireball.b++;
     particle(fireball.x + 3, fireball.y + 6, ['#ffb347', '#ff6a1a'], 4, 1.2, 14, 0.1, 1);
   } else if (fireball.hitY < 0) fireball.vy = 0;
@@ -2374,7 +2390,7 @@ function updateFireball(fireball) {
   const fallingIntoLava =
     tileAt(Math.floor((fireball.x + 3) / TILE_SIZE), Math.floor((fireball.y + 3) / TILE_SIZE)) === LAVA &&
     fireball.vy > 0 &&
-    fireball.life > 10;
+    fireball.life > FIREBALL_LAVA_GRACE_STEPS;
   if (fallingIntoLava || fireball.b > FIREBALL_MAX_BOUNCES || fireball.life > FIREBALL_MAX_LIFE)
     fireball.dead = true;
   if (state === 'play' && !player.dead && overlap(player, fireball)) {
@@ -2445,6 +2461,17 @@ function updateMummy(foe, dx, dy, dist, sees, foeCenterX) {
   }
 }
 /* stalactites and icicles: they shiver when you walk underneath, then drop */
+// A drip notices a player below it within this many pixels to the left and right of its own left
+// edge, and at most this deep.
+const DRIP_TRIGGER_LEFT = 8;
+const DRIP_TRIGGER_RIGHT = 16;
+const DRIP_TRIGGER_DEPTH = 9 * TILE_SIZE;
+const DRIP_SHAKE_STEPS = 26;
+const DRIP_START_SPEED = 1;
+const DRIP_GRAVITY = 0.42;
+const DRIP_MAX_FALL_SPEED = 9;
+const DRIP_PLAYER_DAMAGE = 2;
+const DRIP_FOE_DAMAGE = 3;
 function updateDrips() {
   const playerCenterX = player.x + player.w / 2;
   for (const drip of drips) {
@@ -2455,34 +2482,34 @@ function updateDrips() {
       else if (
         state === 'play' &&
         !player.dead &&
-        playerCenterX > drip.x - 8 &&
-        playerCenterX < drip.x + 16 &&
+        playerCenterX > drip.x - DRIP_TRIGGER_LEFT &&
+        playerCenterX < drip.x + DRIP_TRIGGER_RIGHT &&
         player.y > drip.y &&
-        player.y - drip.y < 9 * TILE_SIZE &&
+        player.y - drip.y < DRIP_TRIGGER_DEPTH &&
         onScreen(drip.x + 4, drip.y + 4) &&
         hasLineOfSight(drip.x + 4, drip.y + 12, playerCenterX, player.y + 4)
       ) {
         drip.st = 'shake';
-        drip.t = 26;
+        drip.t = DRIP_SHAKE_STEPS;
         sfx.creak();
       }
     } else if (drip.st === 'shake') {
       if (--drip.t <= 0) {
         drip.st = 'fall';
-        drip.vy = 1;
+        drip.vy = DRIP_START_SPEED;
       }
     } else {
-      applyGravity(drip, 0.42, 9);
+      applyGravity(drip, DRIP_GRAVITY, DRIP_MAX_FALL_SPEED);
       drip.y += drip.vy;
       const box = { x: drip.x + 1, y: drip.y, w: 6, h: 12 };
       if (state === 'play' && !player.dead && overlap(player, box)) {
-        hurt(2, 'cStal', drip.x + 4);
+        hurt(DRIP_PLAYER_DAMAGE, 'cStal', drip.x + 4);
         shatter(drip);
         continue;
       }
       for (const foe of foes)
         if (!foe.dead && overlap(foe, box)) {
-          damageFoe(foe, 3, drip.x + 4, 'drip');
+          damageFoe(foe, DRIP_FOE_DAMAGE, drip.x + 4, 'drip');
           shatter(drip);
           break;
         }
@@ -2780,6 +2807,7 @@ const ACID_GRAVITY = 0.18;
 // An acid drop is removed by setting its life past this limit.
 const ACID_DROP_DONE = 999;
 const ACID_DROP_MAX_LIFE = 300;
+const ACID_POISON_STEPS = 480;
 function updateAcidDrops() {
   for (const drop of acids) {
     drop.life++;
@@ -2795,7 +2823,7 @@ function updateAcidDrops() {
       continue;
     }
     if (acidDropHitsPlayer(drop)) {
-      poisonHit(1, 'cAcid', drop.x, 480);
+      poisonHit(1, 'cAcid', drop.x, ACID_POISON_STEPS);
       drop.life = ACID_DROP_DONE;
       particle(drop.x, drop.y, ['#a6f03a', '#d8ff8a'], 10, 2, 24, 0.15, 1);
       sfx.hiss();
