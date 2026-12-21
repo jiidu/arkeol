@@ -229,6 +229,15 @@ function damageFoe(foe, dmg, fromX, how) {
   if (foe.hp <= 0) killFoe(foe, how);
   else sfx.squish();
 }
+// Money for killing the game.js creatures; wolves and mummies may also drop something.
+const SPIDER_REWARD = 25;
+const MUMMY_REWARD = 200;
+const MUMMY_RELIC_CHANCE = 0.15;
+const WOLF_REWARD = 60;
+const WOLF_FANG_CHANCE = 0.5;
+const WOLF_FANG_VALUE = 150;
+// A ranged kill from farther than this counts for the sniper achievement.
+const SNIPER_DISTANCE = 6 * TILE_SIZE;
 function killFoe(foe, how) {
   if (foe.dead) return;
   foe.dead = true;
@@ -239,13 +248,13 @@ function killFoe(foe, how) {
     sfx.squish();
     particle(foe.x + 6, foe.y + 5, ['#a6f03a', '#2b3320', '#6fb42a'], 16, 2.4, 40, 0.2, 1.5);
     store.stats.spiders++;
-    addMoney(25, foe.x + 6, foe.y - 4, '#c9f58a');
+    addMoney(SPIDER_REWARD, foe.x + 6, foe.y - 4, '#c9f58a');
   } else if (foe.type === 'mummy') {
     sfx.groan(0.5);
     particle(foe.x + 5, foe.y + 8, ['#d8cca8', '#a89878', '#6a5a48'], 22, 2.4, 50, 0.15, 1.5);
     store.stats.mummies = (store.stats.mummies || 0) + 1;
-    addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
-    if (Math.random() < 0.15) {
+    addMoney(MUMMY_REWARD, foe.x + 5, foe.y - 4, '#efe4c0');
+    if (Math.random() < MUMMY_RELIC_CHANCE) {
       const relic = chooseRelic();
       addPickup('relic', foe.x, foe.y, { vy: -2, rid: relic.id, value: relic.value });
     }
@@ -253,12 +262,12 @@ function killFoe(foe, how) {
     sfx.growl();
     particle(foe.x + 7, foe.y + 5, ['#7d7f88', '#4a4b52', '#a02b24'], 18, 2.4, 40, 0.2, 1.5);
     store.stats.wolves++;
-    addMoney(60, foe.x + 7, foe.y - 4, '#d9dbe2');
-    if (Math.random() < 0.5)
-      addPickup('gold', foe.x + 4, foe.y, { vx: rand(-1, 1), vy: -2, value: 150, fang: true });
+    addMoney(WOLF_REWARD, foe.x + 7, foe.y - 4, '#d9dbe2');
+    if (Math.random() < WOLF_FANG_CHANCE)
+      addPickup('gold', foe.x + 4, foe.y, { vx: rand(-1, 1), vy: -2, value: WOLF_FANG_VALUE, fang: true });
   }
   if (how === 'stomp') unlock('stomp');
-  if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > 6 * TILE_SIZE)
+  if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > SNIPER_DISTANCE)
     unlock('sniper');
   save();
 }
@@ -447,32 +456,47 @@ function hitStuff(box, dmg, fromX, how) {
     }
   return any;
 }
+// What a broken pot gives. Rarely a cosmetic; otherwise one roll picks the first entry whose
+// share it is below: gold shards (two kinds of value), a coin, a bomb, a lore page or a relic.
+// The rest of the time the pot is empty.
+const POT_COSMETIC_CHANCE = 0.04;
+const POT_SHARDS_BELOW = 0.4;
+const POT_COIN_BELOW = 0.62;
+const POT_BOMB_BELOW = 0.73;
+const POT_LORE_BELOW = 0.77;
+const POT_RELIC_BELOW = 0.8;
+// One or two shards worth 40 to 80 in steps of 10; a coin is worth 30.
+const POT_MAX_SHARDS = 2;
+const POT_SHARD_VALUE = 40;
+const POT_SHARD_VALUE_STEP = 10;
+const POT_SHARD_VALUE_STEPS = 5;
+const POT_COIN_VALUE = 30;
 function breakPot(pot) {
   if (pot.broken) return;
   pot.broken = true;
   sfx.pot();
   particle(pot.x + 5, pot.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
-  if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
+  if (Math.random() < POT_COSMETIC_CHANCE && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
   const roll = Math.random(),
     cx = pot.x + 2,
     cy = pot.y;
-  if (roll < 0.4) {
-    const shardCount = 1 + ((Math.random() * 2) | 0);
+  if (roll < POT_SHARDS_BELOW) {
+    const shardCount = 1 + ((Math.random() * POT_MAX_SHARDS) | 0);
     for (let k = 0; k < shardCount; k++)
       addPickup('gold', cx, cy, {
         vx: rand(-1.2, 1.2),
         vy: rand(-2.5, -1),
-        value: 40 + ((Math.random() * 5) | 0) * 10,
+        value: POT_SHARD_VALUE + ((Math.random() * POT_SHARD_VALUE_STEPS) | 0) * POT_SHARD_VALUE_STEP,
       });
-  } else if (roll < 0.62) {
-    addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: 30 });
-  } else if (roll < 0.73) {
+  } else if (roll < POT_COIN_BELOW) {
+    addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: POT_COIN_VALUE });
+  } else if (roll < POT_BOMB_BELOW) {
     player.bombs++;
     floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
-  } else if (roll < 0.77) {
+  } else if (roll < POT_LORE_BELOW) {
     const lore = chooseLore();
     if (lore) addPickup('lore', cx, cy, { vy: -2, cat: lore.cat, lid: lore.id, value: 0 });
-  } else if (roll < 0.8) {
+  } else if (roll < POT_RELIC_BELOW) {
     const relic = chooseRelic();
     addPickup('relic', cx, cy, { vy: -2.5, rid: relic.id, value: relic.value });
   }
@@ -574,52 +598,81 @@ function explode(x, y) {
   for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < radius) breakPot(pot);
   save();
 }
+// The drill tank holds this much fuel; the gauge shows it as a percentage.
+const FULL_TANK = 100;
+function addFuel(amount) {
+  player.fuel = Math.min(FULL_TANK, player.fuel + amount);
+}
+// What a crate gives: always some wood, maybe beans, scrap, a recipe or a cosmetic. Otherwise one
+// roll picks the first entry whose share it is below: the drill (if the player has none), the bow
+// (if they have no weapon), bombs, ropes, fuel, ammunition; else a heart. The amounts match the
+// texts shown ('plus2Bombs', 'fuel50', ...).
+const CRATE_EXTRA_WOOD_CHANCE = 0.5;
+const CRATE_BEANS_CHANCE = 0.18;
+const CRATE_SCRAP_CHANCE = 0.25;
+const CRATE_RECIPE_CHANCE = 0.12;
+const CRATE_COSMETIC_CHANCE = 0.16;
+const CRATE_DRILL_BELOW = 0.3;
+const CRATE_BOW_BELOW = 0.42;
+const CRATE_BOMBS_BELOW = 0.48;
+const CRATE_ROPES_BELOW = 0.72;
+const CRATE_FUEL_BELOW = 0.84;
+const CRATE_AMMO_BELOW = 0.92;
+const CRATE_DRILL_FUEL = 60;
+const CRATE_BOW_ARROWS = 6;
+const CRATE_BOMBS = 2;
+const CRATE_ROPES = 2;
+const CRATE_FUEL = 50;
+const CRATE_ARROWS = 5;
+const CRATE_AMMO = 4;
+// The heart can fill up to the best health of the run, and always to at least this.
+const CRATE_HEART_LIMIT = 4;
 function openCrate(crate) {
   crate.open = true;
   sfx.crate();
   particle(crate.x + 6, crate.y + 5, ['#a8743c', '#7a5228'], 10, 2, 30, 0.2, 2);
-  dropMat('wood', crate.x + 6, crate.y + 4, 1 + (Math.random() < 0.5 ? 1 : 0));
-  if (Math.random() < 0.18) dropMat('beans', crate.x + 6, crate.y + 4);
-  if (Math.random() < 0.25) dropMat('scrap', crate.x + 6, crate.y + 4);
-  if (Math.random() < 0.12) {
+  dropMat('wood', crate.x + 6, crate.y + 4, 1 + (Math.random() < CRATE_EXTRA_WOOD_CHANCE ? 1 : 0));
+  if (Math.random() < CRATE_BEANS_CHANCE) dropMat('beans', crate.x + 6, crate.y + 4);
+  if (Math.random() < CRATE_SCRAP_CHANCE) dropMat('scrap', crate.x + 6, crate.y + 4);
+  if (Math.random() < CRATE_RECIPE_CHANCE) {
     const locked = lockedRecipes();
     if (locked.length) {
       addPickup('recipe', crate.x + 2, crate.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
       return;
     }
   }
-  if (Math.random() < 0.16 && gainCosmetic(randomCosmetic(), crate.x + 6, crate.y - 6)) {
+  if (Math.random() < CRATE_COSMETIC_CHANCE && gainCosmetic(randomCosmetic(), crate.x + 6, crate.y - 6)) {
     renderHotbar();
     return;
   }
   const roll = Math.random();
   let text;
-  if (!player.hasDrill && roll < 0.3) {
+  if (!player.hasDrill && roll < CRATE_DRILL_BELOW) {
     player.hasDrill = true;
-    player.fuel = 60;
+    player.fuel = CRATE_DRILL_FUEL;
     text = t('foundDrill');
     sfx.relic();
-  } else if (!player.weapons.length && roll < 0.42) {
+  } else if (!player.weapons.length && roll < CRATE_BOW_BELOW) {
     giveWeapon('bow');
     player.slot = 1;
-    player.arrows += 6;
+    player.arrows += CRATE_BOW_ARROWS;
     text = t('foundBow');
     sfx.relic();
-  } else if (roll < 0.48) {
-    player.bombs += 2;
+  } else if (roll < CRATE_BOMBS_BELOW) {
+    player.bombs += CRATE_BOMBS;
     text = t('plus2Bombs');
-  } else if (roll < 0.72) {
-    player.ropes += 2;
+  } else if (roll < CRATE_ROPES_BELOW) {
+    player.ropes += CRATE_ROPES;
     text = t('plus2Ropes');
-  } else if (roll < 0.84 && player.hasDrill) {
-    player.fuel = Math.min(100, player.fuel + 50);
+  } else if (roll < CRATE_FUEL_BELOW && player.hasDrill) {
+    addFuel(CRATE_FUEL);
     text = t('fuel50');
-  } else if (roll < 0.92 && ammoKind()) {
+  } else if (roll < CRATE_AMMO_BELOW && ammoKind()) {
     const ammoField = ammoKind();
-    player[ammoField] += ammoField === 'arrows' ? 5 : 4;
+    player[ammoField] += ammoField === 'arrows' ? CRATE_ARROWS : CRATE_AMMO;
     text = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
-    player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
+    player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, CRATE_HEART_LIMIT));
     text = t('plusHeart');
   }
   floatText(crate.x + 6, crate.y - 6, text, '#ffe7a8');
@@ -1539,6 +1592,8 @@ function showerUnderSprings(cx) {
     }
   }
 }
+// Each new layer tops up the drill tank a little.
+const FUEL_PER_LAYER = 25;
 function enterDoor() {
   if (state !== 'play') return;
   state = 'trans';
@@ -1551,7 +1606,7 @@ function enterDoor() {
   recordLayerShot();
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 34, () => {
     level++;
-    player.fuel = Math.min(100, player.fuel + 25);
+    addFuel(FUEL_PER_LAYER);
     player.fuelWarn = false;
     buildLevel();
     state = 'play';

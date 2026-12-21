@@ -140,7 +140,7 @@ function newPlayer() {
     maxHp: 4,
     bombs: 0,
     ropes: 0,
-    fuel: 100,
+    fuel: FULL_TANK,
     money: 0,
     earned: 0,
     inv: 0,

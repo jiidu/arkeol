@@ -214,13 +214,13 @@ function alienTalk(npc) {
     if (!(player.drill > 2)) {
       player.hasDrill = true;
       player.drill = 3;
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       gift = inLanguage('Laser drill', 'Laserpora');
     } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
       gift = inLanguage('Laser pistol', 'Laserase');
     } else {
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
       gift = inLanguage('A map of this layer', 'Tämän kerroksen kartta');

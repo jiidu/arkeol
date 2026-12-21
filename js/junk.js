@@ -78,10 +78,8 @@ const JUNK_ITEMS = [
     },
     p: 180,
     ic: 'fuel',
-    ok: () => player.hasDrill && player.fuel < 100,
-    buy: () => {
-      player.fuel = Math.min(100, player.fuel + 50);
-    },
+    ok: () => player.hasDrill && player.fuel < FULL_TANK,
+    buy: () => addFuel(FULL_TANK / 2),
   },
   {
     id: 'jdrill',
@@ -96,7 +94,7 @@ const JUNK_ITEMS = [
     ok: () => !player.hasDrill,
     buy: () => {
       player.hasDrill = true;
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       renderHotbar();
     },
   },

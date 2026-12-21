@@ -440,9 +440,9 @@ const SHOP_ITEMS = [
     d: { en: 'Fills the drill tank.', fi: 'Täyttää poran tankin.' },
     p: 350,
     ic: 'fuel',
-    ok: () => player.hasDrill && player.fuel < 100,
+    ok: () => player.hasDrill && player.fuel < FULL_TANK,
     buy: () => {
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       player.fuelWarn = false;
     },
   },
