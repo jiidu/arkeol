@@ -59,7 +59,13 @@ Done:
 
 Still to do, file by file:
 
-- Replace magic numbers with named constants that explain the value.
+- Replace magic numbers with named constants that explain the value. Done so far: the creatures
+  in `game.js`, `foes2.js`, `bugs.js`, `beasts.js` and `deep.js`, player movement, tools,
+  weapons, bombs, stones and hazards. Shared helpers came out of it: `applyGravity()`,
+  `stompEnemy()`, `bounceOffEnemy()`, `isHuntingPlayer()`, `patrolBackAndForth()`,
+  `hasLostPlayer()` and `healPlayer()` with `MAX_HEARTS`. Particle effects, colours and drawing
+  coordinates stay as literal data. Still left: the rest of `game.js` (crates, pots, fishing,
+  people) and the other files.
 - Split the remaining long functions, all of them drawing code: long lists of drawing cases
   (`drawPhoto()`, `drawDeepDeco()`, the decoration groups in `render.js`, `drawRelic()`) and
   single drawings such as `drawNpc()`, `drawDragon()` and `drawSky()`.
