@@ -51,10 +51,9 @@ const RECIPES = [
     need: { fiber: 2, spores: 1 },
     ic: 'bandage',
     start: 1,
-    ok: () => player.hp < 8 || player.poison > 0,
+    ok: () => player.hp < MAX_HEARTS || player.poison > 0,
     make: () => {
-      player.hp = Math.min(8, player.hp + 1);
-      player.maxHp = Math.max(player.maxHp, player.hp);
+      healPlayer(1);
       player.poison = 0;
     },
   },
@@ -179,8 +178,7 @@ const RECIPES = [
     ic: 'stew',
     station: 1,
     make: () => {
-      player.hp = Math.min(8, player.hp + 2);
-      player.maxHp = Math.max(player.maxHp, player.hp);
+      healPlayer(2);
     },
   },
   {
@@ -243,8 +241,7 @@ function eatMeal(id) {
   if (!(player.meals[id] > 0)) return;
   player.meals[id]--;
   sfx.eat();
-  player.hp = Math.min(8, player.hp + meal.hp);
-  player.maxHp = Math.max(player.maxHp, player.hp);
+  healPlayer(meal.hp);
   if (meal.cure) player.poison = 0;
   if (meal.haste) player.haste = 1200;
   const recipe = RECIPES.find(candidate => candidate.id === id);

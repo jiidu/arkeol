@@ -431,11 +431,8 @@ const SHOP_ITEMS = [
     d: { en: '+1 life (max 8).', fi: '+1 elämä (enintään 8).' },
     p: 900,
     ic: 'heart',
-    ok: () => player.hp < 8,
-    buy: () => {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    },
+    ok: () => player.hp < MAX_HEARTS,
+    buy: () => healPlayer(1),
   },
   {
     id: 'fuel',

@@ -173,6 +173,13 @@ function damageTile(tx, ty, amount) {
   if (tileDamage[index] >= TILE_HP[tile]) breakTile(tx, ty);
   return true;
 }
+// The player can never have more hearts than this.
+const MAX_HEARTS = 8;
+// Gives back hearts, up to MAX_HEARTS; the best health reached is remembered for the run recap.
+function healPlayer(hearts) {
+  player.hp = Math.min(MAX_HEARTS, player.hp + hearts);
+  player.maxHp = Math.max(player.maxHp, player.hp);
+}
 function hurt(damage, why, fromX) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
   player.hp -= damage;
@@ -1502,16 +1509,10 @@ function eatFood(food) {
     floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
     particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
   } else if (food.kind === 'berryR') {
-    if (player.hp < 8) {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    }
+    if (player.hp < MAX_HEARTS) healPlayer(1);
     floatText(cx, player.y - 10, t('plusHeart'), '#ff8a7a');
   } else {
-    if (player.hp < 8) {
-      player.hp++;
-      player.maxHp = Math.max(player.maxHp, player.hp);
-    }
+    if (player.hp < MAX_HEARTS) healPlayer(1);
     player.poison = Math.max(0, (player.poison || 0) - 200);
     floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
@@ -3444,10 +3445,7 @@ const NPC_TYPES = {
     },
     gift() {
       player.poison = 0;
-      if (player.hp < 8) {
-        player.hp++;
-        player.maxHp = Math.max(player.maxHp, player.hp);
-      }
+      if (player.hp < MAX_HEARTS) healPlayer(1);
       unlock('coffee');
       return LANG === 'fi'
         ? 'Pannukahvi on just kiehahtanut. Ota kuppi, se lämmittää. (+1 sydän)'

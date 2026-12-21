@@ -185,8 +185,8 @@ const ITEMS = [
     n: { en: 'Golden scarab amulet', fi: 'Kultainen skarabeusamuletti' },
     v: 1500,
     fx: () => {
-      player.maxHp = Math.min(8, player.maxHp + 1);
-      player.hp = Math.min(8, player.hp + 1);
+      player.maxHp = Math.min(MAX_HEARTS, player.maxHp + 1);
+      player.hp = Math.min(MAX_HEARTS, player.hp + 1);
     },
   },
 ];
@@ -284,9 +284,8 @@ function updateRegen() {
       g: 0,
       sz: 1,
     });
-  if (player.regen % 300 === 0 && player.hp < 8 && !player.dead) {
-    player.hp++;
-    player.maxHp = Math.max(player.maxHp, player.hp);
+  if (player.regen % 300 === 0 && player.hp < MAX_HEARTS && !player.dead) {
+    healPlayer(1);
     floatText(player.x + 5, player.y - 8, '+1 ♥', '#ff9a8a');
   }
 }
