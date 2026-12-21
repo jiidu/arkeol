@@ -32,6 +32,8 @@ Done:
 - `render.js`: the 959-line `render()` is a list of drawing steps from back to front, then the
   lighting and the screen effects; the camera follow is `followCamera()`. `drawDeco()` hands each
   decoration to one of six themed groups (`DECO_GROUPS`).
+- No error is swallowed silently: storage problems log a warning, and the few errors that are
+  safe to ignore say why in a comment.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
@@ -39,7 +41,7 @@ Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
   functions.
 - Replace magic numbers with named constants that explain the value.
 - Split long functions such as `drawPlayer()` and `drawTree()` into smaller ones.
-- Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).
+- Remove remaining duplicated code.
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
 variables with the same name are left alone, check that each file's global declarations and uses

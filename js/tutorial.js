@@ -16,7 +16,9 @@ const tutOn = () => {
 function setTutOn(v) {
   try {
     localStorage.setItem('arkeol-tutorial', v ? 'on' : 'off');
-  } catch (e) {}
+  } catch (error) {
+    console.warn('Arkeol: could not save the tutorial setting.', error);
+  }
 }
 Object.assign(STR.en, { tutOpt: 'Tutorial at the start of a run', tutKick: 'Field notes', tutSkip: 'Skip' });
 Object.assign(STR.fi, { tutOpt: 'Opastus pelin alussa', tutKick: 'Kenttämuistiinpanot', tutSkip: 'Ohita' });

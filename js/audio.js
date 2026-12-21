@@ -16,11 +16,18 @@ try {
     sfxVol = st.sfx ?? 1;
     shakeOn = st.shake ?? true;
   }
-} catch (e) {}
+} catch (error) {
+  console.warn('Arkeol: could not read settings, using the defaults.', error);
+}
+// The volume sliders save on every move, so a blocked storage is reported only once.
+let settingsWarningShown = false;
 function saveSettings() {
   try {
     localStorage.setItem('arkeol-settings', JSON.stringify({ music: musicVol, sfx: sfxVol, shake: shakeOn }));
-  } catch (e) {}
+  } catch (error) {
+    if (!settingsWarningShown) console.warn('Arkeol: could not save settings.', error);
+    settingsWarningShown = true;
+  }
 }
 /* a tunnel echo every sound effect passes through */
 const Echo = {
@@ -1011,7 +1018,9 @@ const Music = {
       setTimeout(() => {
         try {
           old.disconnect();
-        } catch (e) {}
+        } catch (error) {
+          // already disconnected (the audio context was closed or reset): nothing left to clean up
+        }
       }, 5000);
     }
     const bus = AC.createGain();

@@ -36,7 +36,9 @@ function setLang(l) {
   LANG = l;
   try {
     localStorage.setItem('arkeol-lang', l);
-  } catch (e) {}
+  } catch (error) {
+    console.warn('Arkeol: could not save the language choice.', error);
+  }
   applyLang();
 }
 document.querySelectorAll('[data-lang]').forEach(b =>
@@ -99,7 +101,9 @@ function loop(now) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-    } catch (e) {}
+    } catch (resetError) {
+      // the canvas context itself may be what failed; the next frame tries again
+    }
   }
   requestAnimationFrame(loop);
 }

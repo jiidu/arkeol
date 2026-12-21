@@ -328,7 +328,10 @@ function startEnding() {
   el.classList.add('black');
   try {
     Music.play('ending');
-  } catch (e) {}
+  } catch (error) {
+    // the ending must roll even without sound
+    console.warn('Arkeol: could not start the ending music.', error);
+  }
   const C = (a, b) => `<p class="${b || ''}">${escapeHtml(a)}</p>`;
   $('endRoll').innerHTML = [
     C('ARKEOL', 'eTitle'),

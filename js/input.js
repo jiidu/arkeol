@@ -196,7 +196,9 @@ document.querySelectorAll('#touch button').forEach(b => {
     e.preventDefault();
     try {
       b.setPointerCapture(e.pointerId);
-    } catch (_) {}
+    } catch (error) {
+      // the pointer can already be gone (released or cancelled); the press still counts
+    }
     if (a === 'use') useSrc = 'key';
     press(a);
     b.classList.add('on');

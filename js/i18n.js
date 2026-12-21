@@ -9,7 +9,9 @@ let LANG = 'en';
 try {
   const l = localStorage.getItem('arkeol-lang');
   if (l === 'fi' || l === 'en') LANG = l;
-} catch (e) {}
+} catch (error) {
+  console.warn('Arkeol: could not read the saved language, using English.', error);
+}
 const STR = {
   en: {
     kicker: 'An archaeological expedition',
