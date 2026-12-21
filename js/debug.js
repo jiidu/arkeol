@@ -169,13 +169,13 @@ function buildDebugRoom() {
   );
   Music.play(levelTrack());
 }
-function goLayer(n, opts) {
+function goLayer(layer, opts) {
   state = 'trans';
   sfx.door();
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 30, () => {
     inDebug = false;
     DBG = opts;
-    level = n;
+    level = layer;
     buildLevel();
     DBG = null;
     state = 'play';
@@ -211,20 +211,20 @@ function debugHint(p, cx) {
   }
   return '';
 }
-function drawDebugDoor(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE - 8;
+function drawDebugDoor(doorway) {
+  const x = doorway.tx * TILE_SIZE,
+    y = doorway.ty * TILE_SIZE - 8;
   fillRect(x - 3, y - 3, 22, 27, '#3a3f52');
   fillRect(x - 3, y - 3, 22, 1, '#5a6078');
   fillRect(x, y, 16, 24, '#120e1a');
-  const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + d.tx);
+  const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + doorway.tx);
   ctx.fillStyle = `rgba(120,200,255,${0.35 * pulse})`;
   ctx.fillRect(x + 2, y + 2, 12, 22);
   ctx.fillStyle = `rgba(220,240,255,${0.35 * pulse})`;
   ctx.fillRect(x + 5, y + 7, 6, 17);
   ctx.font = '6px "Pixelify Sans", monospace';
   ctx.textAlign = 'center';
-  const lb = d.dd.tag || d.dd.label();
+  const lb = doorway.dd.tag || doorway.dd.label();
   ctx.fillStyle = '#000';
   ctx.fillText(lb, x + 8.5, y - 6.5);
   ctx.fillStyle = '#cfe8ff';

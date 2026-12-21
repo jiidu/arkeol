@@ -16,9 +16,9 @@ store.dbs = store.dbs || {};
 })();
 
 /* ------------------------------------------------ puzzles: always an integer answer */
-function makePuzzle(lv) {
+function makePuzzle(layer) {
   const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
-    d = Math.min(lv, 9);
+    d = Math.min(layer, 9);
   const kinds = ['arith', 'seq', 'bin', 'eq'];
   if (d >= 4) kinds.push('mod', 'seq');
   if (d >= 5) kinds.push('hex', 'fib');
@@ -123,12 +123,12 @@ function pickDb() {
 }
 
 /* ------------------------------------------------ generation */
-function spawnSecrets(lv, H) {
-  const { ri, r, airFloor, far, sy, freeRect, protRect } = H;
+function spawnSecrets(layer, gen) {
+  const { ri, r, airFloor, far, sy, freeRect, protRect } = gen;
   terms = [];
   vaults = [];
   // a sealed vault
-  if (lv >= 2 && r() < 0.5) {
+  if (layer >= 2 && r() < 0.5) {
     for (let a = 0; a < 400; a++) {
       const w = 9,
         h = 5,
@@ -251,7 +251,7 @@ function spawnSecrets(lv, H) {
     }
   }
   // old computers
-  const nT = lv >= 2 ? (r() < 0.65 ? 1 : 0) + (lv >= 5 && r() < 0.35 ? 1 : 0) : 0;
+  const nT = layer >= 2 ? (r() < 0.65 ? 1 : 0) + (layer >= 5 && r() < 0.35 ? 1 : 0) : 0;
   for (let a = 0; a < 1500 && terms.length < nT; a++) {
     const x = ri(3, MAP_WIDTH - 4),
       y = ri(sy + 2, MAP_HEIGHT - 3);
@@ -381,16 +381,16 @@ function updSecrets() {
 }
 
 /* ------------------------------------------------ the console */
-function openTerm(tm) {
+function openTerm(terminal) {
   if (state !== 'play') return;
-  curTerm = tm;
+  curTerm = terminal;
   state = 'term';
   releaseAll();
   $('term').hidden = false;
   $('termOut').textContent = '';
   $('termOpts').innerHTML = '';
   $('termInput').value = '';
-  if (tm.locked) {
+  if (terminal.locked) {
     termPrint(
       [
         `arkeol-os login: guest`,
@@ -400,7 +400,7 @@ function openTerm(tm) {
       ],
       () => {}
     );
-  } else if (tm.solved) {
+  } else if (terminal.solved) {
     termPrint(
       [
         `arkeol-os login: guest`,
@@ -410,7 +410,7 @@ function openTerm(tm) {
       () => {}
     );
   } else {
-    if (!tm.puz) tm.puz = makePuzzle(level);
+    if (!terminal.puz) terminal.puz = makePuzzle(level);
     termPrint(
       [
         `ARKEOL-OS 2.6.18 (tty1)`,
@@ -420,19 +420,19 @@ function openTerm(tm) {
         `$ ./decrypt /var/archive/*.db`,
         ``,
         t('termLocked'),
-        t('termSolve', tm.tries),
+        t('termSolve', terminal.tries),
         ``,
-        `    ${tm.puz.q}`,
+        `    ${terminal.puz.q}`,
         ``,
       ],
-      () => showAnswer(tm)
+      () => showAnswer(terminal)
     );
   }
 }
-function showAnswer(tm) {
+function showAnswer(terminal) {
   const o = $('termOpts');
   o.innerHTML = '';
-  tm.puz.opts.forEach((v, i) => {
+  terminal.puz.opts.forEach((v, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'termBtn';
@@ -594,10 +594,10 @@ $('termInput').addEventListener('keydown', e => {
 });
 
 /* ------------------------------------------------ drawing */
-function drawTerminal(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    tm = terms.find(terminal => terminal.tx === d.tx && terminal.ty === d.ty);
+function drawTerminal(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    tm = terms.find(terminal => terminal.tx === deco.tx && terminal.ty === deco.ty);
   fillRect(x, y + 9, 30, 2, '#6b4426');
   fillRect(x + 1, y + 11, 2, 5, '#4b2e18');
   fillRect(x + 27, y + 11, 2, 5, '#4b2e18');
@@ -623,25 +623,25 @@ function drawTerminal(d) {
   fillRect(x + 23, y + 5, 6, 1, '#efe8d0');
   fillRect(x + 5, y + 8, 14, 1, '#a89c80');
 }
-function drawLever(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
+function drawLever(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
   fillRect(x + 4, y + 13, 8, 3, '#5e6670');
   fillRect(x + 4, y + 13, 8, 1, '#8f99a3');
   ctx.save();
   ctx.translate(x + 8, y + 14);
-  ctx.rotate(d.on ? 0.7 : -0.7);
+  ctx.rotate(deco.on ? 0.7 : -0.7);
   fillRect(-1, -10, 2, 10, '#3a3236');
   fillRect(-2, -12, 4, 3, '#c0392b');
   fillRect(-1, -12, 1, 1, '#ff8a7a');
   ctx.restore();
 }
-function drawWButton(d) {
-  const x = d.tx * TILE_SIZE + (d.sx < 0 ? 0 : 12),
-    y = d.ty * TILE_SIZE + 5;
+function drawWButton(deco) {
+  const x = deco.tx * TILE_SIZE + (deco.sx < 0 ? 0 : 12),
+    y = deco.ty * TILE_SIZE + 5;
   fillRect(x, y, 4, 7, '#5e6670');
-  fillRect(x + (d.sx < 0 ? 1 : 0), y + 2, 3, 3, d.on ? '#5a8a3a' : '#c0392b');
-  if (!d.on && (frame >> 5) % 2) fillRect(x + (d.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
+  fillRect(x + (deco.sx < 0 ? 1 : 0), y + 2, 3, 3, deco.on ? '#5a8a3a' : '#c0392b');
+  if (!deco.on && (frame >> 5) % 2) fillRect(x + (deco.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
 }
 function secretsLight(hole, glows) {
   for (const terminal of terms) {

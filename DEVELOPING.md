@@ -219,7 +219,7 @@ EXTRA_KILL.ghost = f => { addMoney(50, f.x, f.y); };
 ```
 
 - `sees` is already line-of-sight checked. `dx`/`dy` point to the **last known** player position (seen, heard or felt), not the live one, and are 0 if the enemy has never noticed the player. Use `rdx`-style real distances only for proximity, never for tracking.
-- Use `hurt(n, causeKey, fromX)` or `poisonHit(...)` to damage the player.
+- Use `hurt(damage, causeKey, fromX)` or `poisonHit(...)` to damage the player.
 - Spawn from `spawnExtraFoes()` (or a function like `spawnBugs()` called right after it) with the generation helpers.
 - Add a kill counter to `runKills` (both places), a recap phrase in `STR.*.recap` and a cause-of-death string.
 

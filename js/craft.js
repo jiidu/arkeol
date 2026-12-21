@@ -267,8 +267,8 @@ function learnRecipe(id, x, y) {
 }
 
 /* ------------------------------------------------ materials */
-function dropMat(mat, x, y, n = 1) {
-  for (let k = 0; k < n; k++)
+function dropMat(mat, x, y, count = 1) {
+  for (let k = 0; k < count; k++)
     pickups.push({
       x: x - 3,
       y: y - 3,
@@ -281,10 +281,10 @@ function dropMat(mat, x, y, n = 1) {
       t: 0,
     });
 }
-function gainMat(mat, n, x, y) {
-  player.mats[mat] = (player.mats[mat] || 0) + n;
+function gainMat(mat, count, x, y) {
+  player.mats[mat] = (player.mats[mat] || 0) + count;
   sfx.pickup();
-  if (x !== undefined) floatText(x, y, `+${n} ${tr(MATS[mat].n)}`, MATS[mat].c);
+  if (x !== undefined) floatText(x, y, `+${count} ${tr(MATS[mat].n)}`, MATS[mat].c);
 }
 const HARVEST = {
   hangvine: ['fiber', 1, 1],

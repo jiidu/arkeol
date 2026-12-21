@@ -362,10 +362,10 @@ function tentHint(p, cx) {
 }
 
 /* ------------------------------------------------ drawing */
-function drawTentDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  switch (d.k) {
+function drawTentDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  switch (deco.k) {
     case 'tflap': {
       fillRect(x + 2, y - 12, 12, 28, '#6a5236');
       fillRect(x + 4, y - 10, 8, 26, '#2a1e14');

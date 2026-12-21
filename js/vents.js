@@ -20,16 +20,22 @@ Object.assign(sfx, {
 });
 
 /* direction the steam blows: away from the surface the vent sits in */
-const ventDir = d => (d.sx < 0 ? [1, 0] : d.sx > 0 ? [-1, 0] : d.sy < 0 ? [0, 1] : [0, -1]);
-function ventMouth(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  return d.sx < 0 ? [x, y + 8] : d.sx > 0 ? [x + 16, y + 8] : d.sy < 0 ? [x + 8, y] : [x + 8, y + 16];
+const ventDir = vent => (vent.sx < 0 ? [1, 0] : vent.sx > 0 ? [-1, 0] : vent.sy < 0 ? [0, 1] : [0, -1]);
+function ventMouth(vent) {
+  const x = vent.tx * TILE_SIZE,
+    y = vent.ty * TILE_SIZE;
+  return vent.sx < 0
+    ? [x, y + 8]
+    : vent.sx > 0
+      ? [x + 16, y + 8]
+      : vent.sy < 0
+        ? [x + 8, y]
+        : [x + 8, y + 16];
 }
 
-function spawnVents(lv, H) {
-  const { ri, r, sy } = H;
-  if (lv < 2 && !inVoid) return;
+function spawnVents(layer, gen) {
+  const { ri, r, sy } = gen;
+  if (layer < 2 && !inVoid) return;
   const n = biome === 'hot' ? 6 + ri(0, 2) : biome === 'cold' ? 2 : 3 + ri(0, 2);
   let c = 0;
   for (let a = 0; a < 2500 && c < n; a++) {
@@ -62,10 +68,10 @@ function spawnVents(lv, H) {
   }
 }
 
-function ventBox(d) {
-  const [mx, my] = ventMouth(d),
-    [dx, dy] = ventDir(d),
-    L = d.len,
+function ventBox(vent) {
+  const [mx, my] = ventMouth(vent),
+    [dx, dy] = ventDir(vent),
+    L = vent.len,
     W = 12;
   return dx
     ? { x: dx > 0 ? mx : mx - L, y: my - W / 2, w: L, h: W }
@@ -159,19 +165,19 @@ function updVents() {
   }
 }
 
-function drawVent(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
+function drawVent(vent) {
+  const x = vent.tx * TILE_SIZE,
+    y = vent.ty * TILE_SIZE,
     hot = biome === 'hot',
     rim = hot ? '#c8a83a' : '#8a8c96',
     dark = '#120c0e',
-    [dx, dy] = ventDir(d),
-    warn = d.st === 'warn' ? (frame >> 2) % 2 : 0;
+    [dx, dy] = ventDir(vent),
+    warn = vent.st === 'warn' ? (frame >> 2) % 2 : 0;
   if (dy) {
     const yy = dy < 0 ? y + 13 : y;
     fillRect(x + 3, yy, 10, 3, rim);
     fillRect(x + 5, yy + (dy < 0 ? 1 : 0), 6, 2, dark);
-    if (d.strong) {
+    if (vent.strong) {
       fillRect(x + 2, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
       fillRect(x + 13, yy + (dy < 0 ? 2 : 0), 1, 1, rim);
     }
@@ -180,15 +186,15 @@ function drawVent(d) {
     const xx = dx > 0 ? x : x + 13;
     fillRect(xx, y + 3, 3, 10, rim);
     fillRect(xx + (dx > 0 ? 0 : 1), y + 5, 2, 6, dark);
-    if (d.strong) {
+    if (vent.strong) {
       fillRect(xx, y + 2, 1, 1, rim);
       fillRect(xx, y + 13, 1, 1, rim);
     }
     if (warn) fillRect(xx + (dx > 0 ? 2 : 0), y + 6, 1, 4, 'rgba(255,255,255,.6)');
   }
-  if (d.st === 'blast') {
-    const b = ventBox(d),
-      k = Math.min(1, d.t / 12),
+  if (vent.st === 'blast') {
+    const b = ventBox(vent),
+      k = Math.min(1, vent.t / 12),
       g = dx
         ? ctx.createLinearGradient(dx > 0 ? b.x : b.x + b.w, 0, dx > 0 ? b.x + b.w : b.x, 0)
         : ctx.createLinearGradient(0, dy > 0 ? b.y : b.y + b.h, 0, dy > 0 ? b.y + b.h : b.y);

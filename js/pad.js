@@ -30,11 +30,11 @@ function padFocusables() {
     el => !el.disabled && el.offsetParent !== null && !el.closest('[hidden]')
   );
 }
-function padNav(d) {
+function padNav(direction) {
   const els = padFocusables();
   if (!els.length) return;
   let i = els.indexOf(document.activeElement);
-  i = i < 0 ? 0 : (i + d + els.length) % els.length;
+  i = i < 0 ? 0 : (i + direction + els.length) % els.length;
   els[i].focus();
 }
 function pollPad() {

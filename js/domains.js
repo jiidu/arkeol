@@ -12,11 +12,11 @@ let domain = null,
   ending = null;
 
 /* ------------------------------------------------ which layers open up to the sky */
-function pickDomain(lv) {
+function pickDomain(layer) {
   if (inVoid) return null;
   if (DBG && DBG.domain) return DBG.domain;
   if (DBG) return null;
-  if (lv < 2 || lv >= LAST_LAYER || lv - lastDomainLv < 2) return null;
+  if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
   const q = Math.random();
   return q < 0.11 ? 'philo' : q < 0.22 ? 'fisher' : q < 0.29 ? 'traveler' : null;
 }
@@ -252,7 +252,7 @@ function buildBottom() {
   decos.push({ tx: ex - 1, ty: ey, k: 'goldhole', sx: 0, sy: 1 });
   bottom = { tx: ex, cx: ex * TILE_SIZE + 8, y0: (ey + 1) * TILE_SIZE, ybot: MAP_HEIGHT * TILE_SIZE };
 }
-function drawGoldHole(d) {
+function drawGoldHole(deco) {
   if (!bottom) return true;
   const x = bottom.cx,
     y0 = bottom.y0,

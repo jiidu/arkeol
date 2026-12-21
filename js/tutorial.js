@@ -13,9 +13,9 @@ const tutOn = () => {
     return true;
   }
 };
-function setTutOn(v) {
+function setTutOn(enabled) {
   try {
-    localStorage.setItem('arkeol-tutorial', v ? 'on' : 'off');
+    localStorage.setItem('arkeol-tutorial', enabled ? 'on' : 'off');
   } catch (error) {
     console.warn('Arkeol: could not save the tutorial setting.', error);
   }

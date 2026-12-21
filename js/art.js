@@ -23,9 +23,9 @@ function tex(fn, seed) {
   g.putImageData(id, 0, 0);
   return c;
 }
-const vary = (c, r, a) => {
+const vary = (color, r, a) => {
   const d = (r() - 0.5) * 2 * a;
-  return [c[0] + d, c[1] + d, c[2] + d];
+  return [color[0] + d, color[1] + d, color[2] + d];
 };
 const add = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
 function stoneFill(px, r, base) {
@@ -45,8 +45,8 @@ function stoneFill(px, r, base) {
     cy += r() < 0.5 ? 1 : 0;
   }
 }
-function cluster(px, r, cols, n) {
-  for (let k = 0; k < n; k++) {
+function cluster(px, r, cols, count) {
+  for (let k = 0; k < count; k++) {
     const cx = (2 + r() * 11) | 0,
       cy = (2 + r() * 11) | 0;
     px(cx, cy, cols[0]);

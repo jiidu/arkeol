@@ -61,51 +61,51 @@ function snapWorld() {
     sandAwake,
   };
 }
-function restoreWorld(s) {
-  grid = s.grid;
-  tileDamage = s.dmgA;
-  webA = s.webA;
-  seen = s.seen;
-  prot = s.prot;
-  skyA = s.skyA;
-  decos = s.decos;
-  springs = s.springs;
-  foes = s.foes;
-  crates = s.crates;
-  pots = s.pots;
-  pickups = s.pickups;
-  links = s.links;
-  shop = s.shop;
-  junk = s.junk;
-  npcs = s.npcs;
-  foods = s.foods;
-  gnats = s.gnats;
-  drips = s.drips;
-  rocks = s.rocks;
-  motes = s.motes;
-  surf = s.surf;
-  shaft = s.shaft;
-  door = s.door;
-  biome = s.biome;
-  lastBiome = s.lastBiome;
-  era = s.era;
-  terms = s.terms;
-  vaults = s.vaults;
-  ropes = s.ropes;
-  acids = s.acids;
-  puddles = s.puddles;
-  arrows = s.arrows;
-  bombs = s.bombs;
-  shots = s.shots;
-  fireballs = s.fireballs;
-  flies = s.flies;
-  tossed = s.tossed;
-  fishSpots = s.fishSpots;
-  fishes = s.fishes || [];
-  corA = s.corA || null;
-  levelTime = s.levelTime;
-  clouds = s.clouds;
-  levelKills = s.levelKills;
+function restoreWorld(snapshot) {
+  grid = snapshot.grid;
+  tileDamage = snapshot.dmgA;
+  webA = snapshot.webA;
+  seen = snapshot.seen;
+  prot = snapshot.prot;
+  skyA = snapshot.skyA;
+  decos = snapshot.decos;
+  springs = snapshot.springs;
+  foes = snapshot.foes;
+  crates = snapshot.crates;
+  pots = snapshot.pots;
+  pickups = snapshot.pickups;
+  links = snapshot.links;
+  shop = snapshot.shop;
+  junk = snapshot.junk;
+  npcs = snapshot.npcs;
+  foods = snapshot.foods;
+  gnats = snapshot.gnats;
+  drips = snapshot.drips;
+  rocks = snapshot.rocks;
+  motes = snapshot.motes;
+  surf = snapshot.surf;
+  shaft = snapshot.shaft;
+  door = snapshot.door;
+  biome = snapshot.biome;
+  lastBiome = snapshot.lastBiome;
+  era = snapshot.era;
+  terms = snapshot.terms;
+  vaults = snapshot.vaults;
+  ropes = snapshot.ropes;
+  acids = snapshot.acids;
+  puddles = snapshot.puddles;
+  arrows = snapshot.arrows;
+  bombs = snapshot.bombs;
+  shots = snapshot.shots;
+  fireballs = snapshot.fireballs;
+  flies = snapshot.flies;
+  tossed = snapshot.tossed;
+  fishSpots = snapshot.fishSpots;
+  fishes = snapshot.fishes || [];
+  corA = snapshot.corA || null;
+  levelTime = snapshot.levelTime;
+  clouds = snapshot.clouds;
+  levelKills = snapshot.levelKills;
   waterAwake = true;
   sandAwake = true;
   parts = [];
@@ -383,8 +383,8 @@ function voidOverlay() {
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
 }
 /* decorations of the other side, filled in by spawnDeep when inVoid */
-function spawnVoidDecor(H) {
-  const { ri, airFloor } = H;
+function spawnVoidDecor(gen) {
+  const { ri, airFloor } = gen;
   const put = (k, wall, n) => {
     let c = 0;
     for (let a = 0; a < 900 && c < n; a++) {
@@ -568,17 +568,17 @@ const DEMON_DRAW = {
     ctx.stroke();
   },
 };
-function drawDemonShot(s) {
-  if (s.k === 'hell') {
+function drawDemonShot(shot) {
+  if (shot.k === 'hell') {
     ctx.fillStyle = '#ff3a2a';
     ctx.beginPath();
-    ctx.arc(s.x, s.y, 2.5, 0, 7);
+    ctx.arc(shot.x, shot.y, 2.5, 0, 7);
     ctx.fill();
-    fillRect(s.x - 1, s.y - 1, 2, 2, '#fff1b0');
+    fillRect(shot.x - 1, shot.y - 1, 2, 2, '#fff1b0');
     if (frame % 2 === 0)
       parts.push({
-        x: s.x,
-        y: s.y,
+        x: shot.x,
+        y: shot.y,
         vx: rand(-0.2, 0.2),
         vy: -0.2,
         life: 12,
@@ -589,10 +589,10 @@ function drawDemonShot(s) {
       });
     return true;
   }
-  if (s.k === 'bone') {
-    const a = Math.atan2(s.vy, s.vx);
+  if (shot.k === 'bone') {
+    const a = Math.atan2(shot.vy, shot.vx);
     ctx.save();
-    ctx.translate(s.x, s.y);
+    ctx.translate(shot.x, shot.y);
     ctx.rotate(a);
     fillRect(-9, -0.5, 9, 1, '#e8e0d0');
     fillRect(0, -1, 2, 2, '#c8c0b0');
@@ -695,12 +695,12 @@ BGB[1] = tex((px, r) => {
   px(9, 9, [150, 130, 90]);
   px(10, 9, [150, 130, 90]);
 }, 2201);
-function drawShamanDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0,
-    sw = Math.sin(frame * 0.03 + d.tx);
-  switch (d.k) {
+function drawShamanDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0,
+    sw = Math.sin(frame * 0.03 + deco.tx);
+  switch (deco.k) {
     case 'herbs': {
       for (let i = 0; i < 3; i++) {
         const hx = x + 3 + i * 5,
@@ -769,7 +769,7 @@ function drawShamanDeco(d) {
       fillRect(x + 9, y + 11, 2, 2, '#1a1410');
       fillRect(x + 6, y + 14, 4, 1, '#b8b0a0');
       fillRect(x + 7, y + 5, 2, 4, '#e8e0c8');
-      const f = Math.sin(frame * 0.3 + d.tx);
+      const f = Math.sin(frame * 0.3 + deco.tx);
       fillRect(x + 7, y + 2 + (f > 0 ? 1 : 0), 2, 3, '#ffb347');
       fillRect(x + 7, y + 2, 1, 1, '#fff1b0');
       break;
@@ -816,29 +816,29 @@ function drawShamanDeco(d) {
   }
   return true;
 }
-function drawVoidDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  switch (d.k) {
+function drawVoidDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  switch (deco.k) {
     case 'eyes': {
-      drawStareEye(d, x, y, false);
+      drawStareEye(deco, x, y, false);
       break;
     }
     case 'bigeye': {
-      drawStareEye(d, x, y, true);
+      drawStareEye(deco, x, y, true);
       break;
     }
     case 'vein': {
-      drawVein(d, x, y);
+      drawVein(deco, x, y);
       break;
     }
     case 'tentacle': {
-      drawTentacle(d);
+      drawTentacle(deco);
       break;
     }
     case 'chain': {
-      const n = (d.v || 1) * 4 + 2,
-        o = Math.sin(frame * 0.02 + d.tx) * 1.5;
+      const n = (deco.v || 1) * 4 + 2,
+        o = Math.sin(frame * 0.02 + deco.tx) * 1.5;
       for (let k = 0; k < n; k++)
         fillRect(Math.round(x + 7 + (o * k) / n), y + k * 4, 2, 3, k % 2 ? '#4a4a52' : '#6a6a74');
       fillRect(Math.round(x + 6 + o), y + n * 4, 4, 3, '#5a5a64');
@@ -869,7 +869,7 @@ function drawVoidDeco(d) {
     }
     case 'vportal': {
       const s = Math.sin(frame * 0.09),
-        age = Math.min(1, (frame - (d.born || 0)) / 40);
+        age = Math.min(1, (frame - (deco.born || 0)) / 40);
       ctx.save();
       ctx.translate(x + 8, y + 2);
       ctx.scale(age, age);
@@ -964,22 +964,22 @@ function spawnTentacles(ri) {
     n++;
   }
 }
-function tentBase(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  return d.sx < 0
+function tentBase(tentacle) {
+  const x = tentacle.tx * TILE_SIZE,
+    y = tentacle.ty * TILE_SIZE;
+  return tentacle.sx < 0
     ? [x, y + 8, 0]
-    : d.sx > 0
+    : tentacle.sx > 0
       ? [x + 16, y + 8, Math.PI]
-      : d.sy < 0
+      : tentacle.sy < 0
         ? [x + 8, y, Math.PI / 2]
         : [x + 8, y + 16, -Math.PI / 2];
 }
-function tentPts(d) {
-  const [bx, by, ang] = tentBase(d),
+function tentPts(tentacle) {
+  const [bx, by, ang] = tentBase(tentacle),
     N = 12,
-    t = frame * 0.035 + d.ph,
-    L = d.len * (1 + d.reach * 1.6),
+    t = frame * 0.035 + tentacle.ph,
+    L = tentacle.len * (1 + tentacle.reach * 1.6),
     pts = [[bx, by]];
   let x = bx,
     y = by,
@@ -992,19 +992,19 @@ function tentPts(d) {
     const k = i / N;
     a =
       ang +
-      da * d.reach * Math.min(1, k * 1.6) +
-      Math.sin(t + i * 0.55) * 0.32 * k * (1 - d.reach * 0.7) +
-      Math.sin(t * 0.37 + d.ph) * 0.25 * k;
+      da * tentacle.reach * Math.min(1, k * 1.6) +
+      Math.sin(t + i * 0.55) * 0.32 * k * (1 - tentacle.reach * 0.7) +
+      Math.sin(t * 0.37 + tentacle.ph) * 0.25 * k;
     x += (Math.cos(a) * L) / N;
     y += (Math.sin(a) * L) / N;
     pts.push([x, y]);
   }
   return pts;
 }
-function drawTentacle(d) {
-  const pts = tentPts(d),
+function drawTentacle(tentacle) {
+  const pts = tentPts(tentacle),
     N = pts.length - 1;
-  d.tip = pts[N];
+  tentacle.tip = pts[N];
   for (let i = 0; i <= N; i++) {
     const k = i / N,
       w = Math.max(1, 4.2 * (1 - k) + 1),
@@ -1013,7 +1013,7 @@ function drawTentacle(d) {
     ctx.beginPath();
     ctx.arc(x, y, w + 0.6, 0, 7);
     ctx.fill();
-    ctx.fillStyle = d.grab > 0 ? '#7a1a3a' : '#5a1a3e';
+    ctx.fillStyle = tentacle.grab > 0 ? '#7a1a3a' : '#5a1a3e';
     ctx.beginPath();
     ctx.arc(x, y, w, 0, 7);
     ctx.fill();
@@ -1025,7 +1025,7 @@ function drawTentacle(d) {
     }
   }
   const [tx, ty] = pts[N];
-  if (d.reach > 0.5) {
+  if (tentacle.reach > 0.5) {
     ctx.fillStyle = 'rgba(255,90,90,.7)';
     ctx.fillRect(tx - 0.5, ty - 0.5, 1, 1);
   }
@@ -1104,11 +1104,11 @@ function updTentacles() {
     }
   }
 }
-function drawStareEye(d, x, y, big) {
+function drawStareEye(eye, x, y, big) {
   const s = big ? 2 : 1,
-    ox = d.sx < 0 ? x + 3 : d.sx > 0 ? x + 13 - 6 * s : x + 8 - 3 * s,
-    oy = d.sy < 0 ? y + 1 : d.sy > 0 ? y + 15 - 4 * s : y + 6,
-    blinkP = (frame + d.tx * 53 + d.ty * 29) % (big ? 340 : 220),
+    ox = eye.sx < 0 ? x + 3 : eye.sx > 0 ? x + 13 - 6 * s : x + 8 - 3 * s,
+    oy = eye.sy < 0 ? y + 1 : eye.sy > 0 ? y + 15 - 4 * s : y + 6,
+    blinkP = (frame + eye.tx * 53 + eye.ty * 29) % (big ? 340 : 220),
     bl = blinkP < 10 ? 1 - Math.abs(blinkP - 5) / 5 : 0;
   const pcx = player ? player.x + player.w / 2 : ox,
     pcy = player ? player.y + player.h / 2 : oy,
@@ -1151,10 +1151,10 @@ function drawStareEye(d, x, y, big) {
     }
   }
 }
-function drawVein(d, x, y) {
-  const p = 0.5 + 0.5 * Math.sin(frame * 0.06 + d.tx),
-    bx = d.sx < 0 ? x : x + 16,
-    dir = d.sx < 0 ? 1 : -1;
+function drawVein(vein, x, y) {
+  const p = 0.5 + 0.5 * Math.sin(frame * 0.06 + vein.tx),
+    bx = vein.sx < 0 ? x : x + 16,
+    dir = vein.sx < 0 ? 1 : -1;
   ctx.strokeStyle = `rgba(${(90 + p * 60) | 0},10,24,.8)`;
   ctx.lineWidth = 1;
   for (let k = 0; k < 3; k++) {
@@ -1266,11 +1266,11 @@ function resetAtmosphere() {
 
 /* ================================================= below the eighth layer the other side starts seeping through */
 let corA = null;
-function spawnCorruption(lv, H) {
+function spawnCorruption(layer, gen) {
   corA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
-  if (inVoid || lv < 9) return;
-  const { ri } = H,
-    k = Math.min(1, (lv - 8) / 5);
+  if (inVoid || layer < 9) return;
+  const { ri } = gen,
+    k = Math.min(1, (layer - 8) / 5);
   // creeping patches of the other side's rock
   const blobs = 2 + Math.round(k * 7);
   for (let b = 0; b < blobs; b++) {
@@ -1322,7 +1322,7 @@ function spawnCorruption(lv, H) {
       reach: 0,
       cd: ri(0, 300),
       grab: 0,
-      weak: lv < 10,
+      weak: layer < 10,
     });
     c++;
   }

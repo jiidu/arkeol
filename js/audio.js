@@ -73,19 +73,19 @@ function ensureAudio() {
     Echo.init();
   }
 }
-function tone(f, d, type, vol, slide) {
+function tone(frequency, duration, type, vol, slide) {
   if (!AC || muted) return;
   const t = AC.currentTime,
     o = AC.createOscillator(),
     g = AC.createGain();
   o.type = type || 'square';
-  o.frequency.setValueAtTime(f, t);
-  if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, f + slide), t + d);
+  o.frequency.setValueAtTime(frequency, t);
+  if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, frequency + slide), t + duration);
   g.gain.setValueAtTime(Math.max(0.0001, (vol || 0.05) * sfxVol), t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
   o.connect(g).connect(AC.destination);
   o.start(t);
-  o.stop(t + d + 0.02);
+  o.stop(t + duration + 0.02);
 }
 let NB = null;
 function noiseBuf() {
@@ -96,7 +96,7 @@ function noiseBuf() {
   }
   return NB;
 }
-function noise(d, vol, freq, type) {
+function noise(duration, vol, freq, type) {
   if (!AC || muted) return;
   const t = AC.currentTime,
     s = AC.createBufferSource(),
@@ -106,11 +106,11 @@ function noise(d, vol, freq, type) {
   f.type = type || 'lowpass';
   f.frequency.value = freq || 1200;
   g.gain.setValueAtTime(Math.max(0.0001, vol * sfxVol), t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
   s.connect(f).connect(g).connect(AC.destination);
   if (Echo.in) g.connect(Echo.in);
   s.start(t, Math.random() * 1.5);
-  s.stop(t + d + 0.02);
+  s.stop(t + duration + 0.02);
 }
 const sfx = {
   jump: () => tone(420, 0.09, 'square', 0.035, 260),
@@ -468,7 +468,7 @@ const sfx = {
    desert   – D hijaz: drone, oud-like plucks and a frame-drum groove
    campfire – D major lullaby: music-box arpeggios and soft bass
    In-game tracks add a heartbeat layer when enemies are close. */
-const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const mtof = midiNote => 440 * Math.pow(2, (midiNote - 69) / 12);
 const TRACKS = {
   theme: {
     bpm: 72,

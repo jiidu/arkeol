@@ -152,10 +152,10 @@ function mkWisp(x, y) {
   };
 }
 
-function spawnExtraFoes(lv, H) {
-  const { ri, r, airFloor, far, sy } = H;
+function spawnExtraFoes(layer, gen) {
+  const { ri, r, airFloor, far, sy } = gen;
   // bats roost in little groups under ceilings
-  const nG = lv === 1 ? 1 : Math.min(1 + Math.floor(lv / 3), 3);
+  const nG = layer === 1 ? 1 : Math.min(1 + Math.floor(layer / 3), 3);
   let g = 0;
   for (let a = 0; a < 2000 && g < nG; a++) {
     const x = ri(3, MAP_WIDTH - 4),
@@ -180,8 +180,8 @@ function spawnExtraFoes(lv, H) {
     g++;
   }
   // a mimic sits where a chest would be
-  if (lv >= 3) {
-    const nM = (r() < 0.55 ? 1 : 0) + (lv >= 6 && r() < 0.35 ? 1 : 0);
+  if (layer >= 3) {
+    const nM = (r() < 0.55 ? 1 : 0) + (layer >= 6 && r() < 0.35 ? 1 : 0);
     let m = 0;
     for (let a = 0; a < 1500 && m < nM; a++) {
       const x = ri(2, MAP_WIDTH - 3),
@@ -192,7 +192,7 @@ function spawnExtraFoes(lv, H) {
     }
   }
   // one burrowing worm in soft ground
-  if (lv >= 3 && biome !== 'cold' && (lv >= 5 || r() < 0.55)) {
+  if (layer >= 3 && biome !== 'cold' && (layer >= 5 || r() < 0.55)) {
     for (let a = 0; a < 1500; a++) {
       const x = ri(4, MAP_WIDTH - 5),
         y = ri(Math.max(sy + 6, (MAP_HEIGHT * 0.35) | 0), MAP_HEIGHT - 4);
@@ -205,9 +205,9 @@ function spawnExtraFoes(lv, H) {
   {
     const nF =
       biome === 'moss'
-        ? 3 + Math.floor(lv / 3)
+        ? 3 + Math.floor(layer / 3)
         : biome === 'normal'
-          ? 1 + (lv > 2 ? 1 : 0)
+          ? 1 + (layer > 2 ? 1 : 0)
           : biome === 'shroom'
             ? 1
             : 0;
@@ -221,7 +221,7 @@ function spawnExtraFoes(lv, H) {
     }
   }
   // will-o'-the-wisps in the deep
-  if (lv >= 4) {
+  if (layer >= 4) {
     const nW = 1 + (r() < 0.4 ? 1 : 0);
     let w = 0;
     for (let a = 0; a < 1500 && w < nW; a++) {
@@ -235,231 +235,235 @@ function spawnExtraFoes(lv, H) {
 }
 
 /* ------------------------------------------------ behaviour (each returns how much it adds to the music's tension) */
-function wakeBat(f) {
-  if (f.st !== 'sleep') return;
-  f.st = 'fly';
-  f.t = 0;
-  f.vy = 1;
+function wakeBat(bat) {
+  if (bat.st !== 'sleep') return;
+  bat.st = 'fly';
+  bat.t = 0;
+  bat.vy = 1;
   sfx.batScreech();
   for (const foe of foes)
-    if (foe.type === 'bat' && foe.st === 'sleep' && Math.hypot(foe.x - f.x, foe.y - f.y) < 3 * TILE_SIZE) {
+    if (
+      foe.type === 'bat' &&
+      foe.st === 'sleep' &&
+      Math.hypot(foe.x - bat.x, foe.y - bat.y) < 3 * TILE_SIZE
+    ) {
       foe.st = 'fly';
       foe.t = Math.random() * 40;
       foe.vy = 1;
     }
 }
-function updBat(f, dx, dy, dist, sees, fcx, fcy) {
+function updBat(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
-  if (f.st === 'sleep') {
-    f.vx = f.vy = 0;
+  if (foe.st === 'sleep') {
+    foe.vx = foe.vy = 0;
     if (
       (sees && dist < 3.6 * TILE_SIZE) ||
       (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 6 * TILE_SIZE)
     )
-      wakeBat(f);
+      wakeBat(foe);
     return 0;
   }
-  f.t++;
-  if (f.st === 'fly') {
-    const tx = pcx + Math.sin(f.t * 0.045 + f.anim) * 26,
-      ty = pcy - 8 + Math.cos(f.t * 0.07 + f.anim) * 12;
-    if (f.t % 150 > 100) {
-      f.vx *= 0.86;
-      f.vy *= 0.86;
+  foe.t++;
+  if (foe.st === 'fly') {
+    const tx = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
+      ty = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
+    if (foe.t % 150 > 100) {
+      foe.vx *= 0.86;
+      foe.vy *= 0.86;
     } else {
-      f.vx += (tx - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
-      f.vy += (ty - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
+      foe.vx += (tx - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
+      foe.vy += (ty - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
     }
     if (!sees) {
-      if (++f.lost > 300) f.st = 'home';
-    } else f.lost = 0;
-  } else if (f.st === 'flee') {
-    f.vx += -Math.sign(dx) * 0.06;
-    f.vy -= 0.05;
-    if (f.t > 110) {
-      f.st = 'fly';
-      f.t = 0;
+      if (++foe.lost > 300) foe.st = 'home';
+    } else foe.lost = 0;
+  } else if (foe.st === 'flee') {
+    foe.vx += -Math.sign(dx) * 0.06;
+    foe.vy -= 0.05;
+    if (foe.t > 110) {
+      foe.st = 'fly';
+      foe.t = 0;
     }
   } else {
-    const hx = f.hx - fcx,
-      hy = f.hy - fcy,
+    const hx = foe.hx - fcx,
+      hy = foe.hy - fcy,
       d = Math.hypot(hx, hy);
-    f.vx += (hx / (d || 1)) * 0.08;
-    f.vy += (hy / (d || 1)) * 0.08;
+    foe.vx += (hx / (d || 1)) * 0.08;
+    foe.vy += (hy / (d || 1)) * 0.08;
     if (d < 3) {
-      f.x = f.hx;
-      f.y = f.hy;
-      f.st = 'sleep';
-      f.lost = 0;
+      foe.x = foe.hx;
+      foe.y = foe.hy;
+      foe.st = 'sleep';
+      foe.lost = 0;
       return 0;
     }
-    if (sees && dist < 5 * TILE_SIZE) f.st = 'fly';
+    if (sees && dist < 5 * TILE_SIZE) foe.st = 'fly';
   }
-  const sp = Math.hypot(f.vx, f.vy),
-    mx = f.st === 'flee' ? 1.3 : 1.35;
+  const sp = Math.hypot(foe.vx, foe.vy),
+    mx = foe.st === 'flee' ? 1.3 : 1.35;
   if (sp > mx) {
-    f.vx *= mx / sp;
-    f.vy *= mx / sp;
+    foe.vx *= mx / sp;
+    foe.vy *= mx / sp;
   }
   if (shop) {
-    const nx = f.x + f.w / 2 + f.vx * 4,
-      ny = f.y + f.h / 2 + f.vy * 4;
+    const nx = foe.x + foe.w / 2 + foe.vx * 4,
+      ny = foe.y + foe.h / 2 + foe.vy * 4;
     if (
       nx > shop.x0 * TILE_SIZE &&
       nx < (shop.x0 + shop.w) * TILE_SIZE &&
       ny > shop.y0 * TILE_SIZE &&
       ny < (shop.y0 + shop.h) * TILE_SIZE
     ) {
-      f.vx *= -1;
-      f.vy *= -1;
-      if (f.st === 'fly') {
-        f.st = 'flee';
-        f.t = 0;
+      foe.vx *= -1;
+      foe.vy *= -1;
+      if (foe.st === 'fly') {
+        foe.st = 'flee';
+        foe.t = 0;
       }
     }
   }
-  move(f);
-  if (f.hitX) f.vx *= -0.6;
-  if (f.hitY) f.vy *= -0.6;
-  if (Math.abs(f.vx) > 0.1) f.face = Math.sign(f.vx);
-  if (f.st === 'fly' && state === 'play' && overlap(player, f)) {
+  move(foe);
+  if (foe.hitX) foe.vx *= -0.6;
+  if (foe.hitY) foe.vy *= -0.6;
+  if (Math.abs(foe.vx) > 0.1) foe.face = Math.sign(foe.vx);
+  if (foe.st === 'fly' && state === 'play' && overlap(player, foe)) {
     hurt(1, 'cBat', fcx);
-    f.st = 'flee';
-    f.t = 0;
+    foe.st = 'flee';
+    foe.t = 0;
   }
-  return f.st === 'fly' ? 0.3 : 0;
+  return foe.st === 'fly' ? 0.3 : 0;
 }
-function updMimic(f, dx, dy, dist, sees, fcx) {
-  f.vy = Math.min(f.vy + 0.3, 7);
-  if (f.st === 'disguise') {
-    f.vx = 0;
-    move(f);
-    if (f.hitY) f.vy = 0;
-    if ((sees && dist < 1.7 * TILE_SIZE) || (state === 'play' && overlap(player, f))) {
-      f.st = 'awake';
-      f.vy = -3.2;
-      f.hop = 30;
+function updMimic(foe, dx, dy, dist, sees, fcx) {
+  foe.vy = Math.min(foe.vy + 0.3, 7);
+  if (foe.st === 'disguise') {
+    foe.vx = 0;
+    move(foe);
+    if (foe.hitY) foe.vy = 0;
+    if ((sees && dist < 1.7 * TILE_SIZE) || (state === 'play' && overlap(player, foe))) {
+      foe.st = 'awake';
+      foe.vy = -3.2;
+      foe.hop = 30;
       sfx.chomp();
-      floatText(fcx, f.y - 6, '!', '#ff8a6a');
+      floatText(fcx, foe.y - 6, '!', '#ff8a6a');
       shake = Math.max(shake, 4);
     }
     return 0;
   }
-  f.face = Math.sign(dx) || f.face;
-  if (f.onGround) {
-    f.vx *= 0.75;
-    if (--f.hop <= 0) {
-      f.vx = f.face * 2.2;
-      f.vy = -3.6;
-      f.hop = 36 + Math.random() * 16;
+  foe.face = Math.sign(dx) || foe.face;
+  if (foe.onGround) {
+    foe.vx *= 0.75;
+    if (--foe.hop <= 0) {
+      foe.vx = foe.face * 2.2;
+      foe.vy = -3.6;
+      foe.hop = 36 + Math.random() * 16;
       sfx.chomp();
     }
   }
-  move(f);
-  if (f.hitX) f.vx *= -0.4;
-  if (f.hitY) f.vy = 0;
+  move(foe);
+  if (foe.hitX) foe.vx *= -0.4;
+  if (foe.hitY) foe.vy = 0;
   if (!sees && dist > 10 * TILE_SIZE) {
-    if (++f.lost > 420) {
-      f.st = 'disguise';
-      f.lost = 0;
+    if (++foe.lost > 420) {
+      foe.st = 'disguise';
+      foe.lost = 0;
     }
-  } else f.lost = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 7 && !player.climb) {
-      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+  } else foe.lost = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 7 && !player.climb) {
+      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
     } else hurt(1, 'cMimic', fcx);
   }
   return 0.6;
 }
-function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
+function updWorm(foe, dx, dy, dist, sees, fcx, fcy) {
   const pcx = fcx + dx,
     pcy = fcy + dy;
-  f.anim++;
-  if (f.st === 'lurk') {
-    f.cd--;
+  foe.anim++;
+  if (foe.st === 'lurk') {
+    foe.cd--;
     if (dist < 13 * TILE_SIZE && (dx || dy)) {
       const tx = pcx,
         ty = pcy + 4 * TILE_SIZE,
-        a = Math.atan2(ty - f.hy, tx - f.hx),
-        nx = f.hx + Math.cos(a) * 0.7,
-        ny = f.hy + Math.sin(a) * 0.7;
-      if (cellSolid(nx, ny) || !cellSolid(f.hx, f.hy)) {
-        f.hx = nx;
-        f.hy = ny;
+        a = Math.atan2(ty - foe.hy, tx - foe.hx),
+        nx = foe.hx + Math.cos(a) * 0.7,
+        ny = foe.hy + Math.sin(a) * 0.7;
+      if (cellSolid(nx, ny) || !cellSolid(foe.hx, foe.hy)) {
+        foe.hx = nx;
+        foe.hy = ny;
       } else {
         const b = a + (Math.random() < 0.5 ? 1.4 : -1.4),
-          bx = f.hx + Math.cos(b) * 0.7,
-          by = f.hy + Math.sin(b) * 0.7;
+          bx = foe.hx + Math.cos(b) * 0.7,
+          by = foe.hy + Math.sin(b) * 0.7;
         if (cellSolid(bx, by)) {
-          f.hx = bx;
-          f.hy = by;
+          foe.hx = bx;
+          foe.hy = by;
         }
       }
     }
     if (
-      f.cd <= 0 &&
-      Math.abs(f.hx - pcx) < 2.6 * TILE_SIZE &&
-      f.hy > pcy &&
-      f.hy - pcy < 7 * TILE_SIZE &&
+      foe.cd <= 0 &&
+      Math.abs(foe.hx - pcx) < 2.6 * TILE_SIZE &&
+      foe.hy > pcy &&
+      foe.hy - pcy < 7 * TILE_SIZE &&
       player.onGround &&
       !player.dead &&
-      cellSolid(f.hx, f.hy)
+      cellSolid(foe.hx, foe.hy)
     ) {
-      f.st = 'rumble';
-      f.t = 55;
+      foe.st = 'rumble';
+      foe.t = 55;
       sfx.rumble();
     }
-  } else if (f.st === 'rumble') {
+  } else if (foe.st === 'rumble') {
     shake = Math.max(shake, 2.2);
-    if (f.t % 6 === 0) {
-      const tx = Math.floor(f.hx / TILE_SIZE);
-      let ty = Math.floor(f.hy / TILE_SIZE);
+    if (foe.t % 6 === 0) {
+      const tx = Math.floor(foe.hx / TILE_SIZE);
+      let ty = Math.floor(foe.hy / TILE_SIZE);
       while (ty > 0 && isSolid(tx, ty)) ty--;
-      particle(f.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
+      particle(foe.hx + rand(-10, 10), (ty + 1) * TILE_SIZE, ['#8a7a66', '#6b5a4c'], 3, 1, 22, 0.15, 1);
     }
-    if (--f.t <= 0) {
-      const a = Math.atan2(pcy - 10 - f.hy, pcx - f.hx);
-      f.vx = Math.cos(a) * 3.7;
-      f.vy = Math.sin(a) * 3.7;
-      f.st = 'lunge';
-      f.t = 0;
+    if (--foe.t <= 0) {
+      const a = Math.atan2(pcy - 10 - foe.hy, pcx - foe.hx);
+      foe.vx = Math.cos(a) * 3.7;
+      foe.vy = Math.sin(a) * 3.7;
+      foe.st = 'lunge';
+      foe.t = 0;
       sfx.wormRoar();
       shake = Math.max(shake, 6);
     }
   } else {
-    f.t++;
-    f.vy += 0.11;
-    f.hx += f.vx;
-    f.hy += f.vy;
-    const tx = Math.floor(f.hx / TILE_SIZE),
-      ty = Math.floor(f.hy / TILE_SIZE);
+    foe.t++;
+    foe.vy += 0.11;
+    foe.hx += foe.vx;
+    foe.hy += foe.vy;
+    const tx = Math.floor(foe.hx / TILE_SIZE),
+      ty = Math.floor(foe.hy / TILE_SIZE);
     if (soft(tx, ty)) breakTile(tx, ty, true);
     if (
-      f.hx < TILE_SIZE ||
-      f.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
-      f.hy < TILE_SIZE ||
-      f.hy > (MAP_HEIGHT - 1) * TILE_SIZE
+      foe.hx < TILE_SIZE ||
+      foe.hx > (MAP_WIDTH - 1) * TILE_SIZE ||
+      foe.hy < TILE_SIZE ||
+      foe.hy > (MAP_HEIGHT - 1) * TILE_SIZE
     ) {
-      f.hx = clamp(f.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
-      f.hy = clamp(f.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
-      f.st = 'lurk';
-      f.cd = 240;
-    } else if ((f.t > 22 && cellSolid(f.hx, f.hy)) || f.t > 110) {
-      f.st = 'lurk';
-      f.cd = 260 + Math.random() * 160;
+      foe.hx = clamp(foe.hx, TILE_SIZE, (MAP_WIDTH - 1) * TILE_SIZE);
+      foe.hy = clamp(foe.hy, TILE_SIZE, (MAP_HEIGHT - 1) * TILE_SIZE);
+      foe.st = 'lurk';
+      foe.cd = 240;
+    } else if ((foe.t > 22 && cellSolid(foe.hx, foe.hy)) || foe.t > 110) {
+      foe.st = 'lurk';
+      foe.cd = 260 + Math.random() * 160;
     }
   }
-  f.trail.unshift([f.hx, f.hy]);
-  if (f.trail.length > 44) f.trail.length = 44;
-  f.x = f.hx - 6;
-  f.y = f.hy - 6;
-  f.face = f.vx >= 0 ? 1 : -1;
-  if (f.st === 'lunge' && state === 'play') {
-    for (let k = 0; k < f.trail.length; k += 4) {
-      const [sx, sy] = f.trail[k];
+  foe.trail.unshift([foe.hx, foe.hy]);
+  if (foe.trail.length > 44) foe.trail.length = 44;
+  foe.x = foe.hx - 6;
+  foe.y = foe.hy - 6;
+  foe.face = foe.vx >= 0 ? 1 : -1;
+  if (foe.st === 'lunge' && state === 'play') {
+    for (let k = 0; k < foe.trail.length; k += 4) {
+      const [sx, sy] = foe.trail[k];
       if (
         sx > player.x - 3 &&
         sx < player.x + player.w + 3 &&
@@ -471,21 +475,21 @@ function updWorm(f, dx, dy, dist, sees, fcx, fcy) {
       }
     }
   }
-  return f.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
+  return foe.st === 'lurk' ? (dist < 8 * TILE_SIZE ? 0.25 : 0) : 0.9;
 }
-function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
-  f.t++;
+function updWisp(foe, dx, dy, dist, sees, fcx, fcy) {
+  foe.t++;
   const pcx = fcx + dx,
     pcy = fcy + dy;
-  f.vx = f.vx || 0;
-  f.vy = f.vy || 0;
-  if (f.fade < 1) f.fade = Math.min(1, f.fade + 0.02);
-  if (sees && dist < 7 * TILE_SIZE && !player.dead) f.chase = 90;
-  else if (f.chase > 0) f.chase--;
-  if (f.st === 'drift') {
-    let tx = f.hx + Math.sin(f.t * 0.011 + f.anim) * 22,
-      ty = f.hy + Math.cos(f.t * 0.016 + f.anim) * 12;
-    if (f.chase > 0) {
+  foe.vx = foe.vx || 0;
+  foe.vy = foe.vy || 0;
+  if (foe.fade < 1) foe.fade = Math.min(1, foe.fade + 0.02);
+  if (sees && dist < 7 * TILE_SIZE && !player.dead) foe.chase = 90;
+  else if (foe.chase > 0) foe.chase--;
+  if (foe.st === 'drift') {
+    let tx = foe.hx + Math.sin(foe.t * 0.011 + foe.anim) * 22,
+      ty = foe.hy + Math.cos(foe.t * 0.016 + foe.anim) * 12;
+    if (foe.chase > 0) {
       tx = pcx;
       ty = pcy - 4;
     }
@@ -493,27 +497,27 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
     const ax = tx - fcx,
       ay = ty - fcy,
       d = Math.hypot(ax, ay) || 1,
-      top = f.chase > 0 ? 0.5 : 0.28,
+      top = foe.chase > 0 ? 0.5 : 0.28,
       sp = top * Math.min(1, d / 18);
-    f.vx += ((ax / d) * sp - f.vx) * 0.035;
-    f.vy += ((ay / d) * sp - f.vy) * 0.035;
-    f.x += f.vx;
-    f.y += f.vy;
-    if (state === 'play' && overlap(player, f) && f.fade >= 1) {
+    foe.vx += ((ax / d) * sp - foe.vx) * 0.035;
+    foe.vy += ((ay / d) * sp - foe.vy) * 0.035;
+    foe.x += foe.vx;
+    foe.y += foe.vy;
+    if (state === 'play' && overlap(player, foe) && foe.fade >= 1) {
       player.dark = 720;
       sfx.wispSteal();
-      floatText(fcx, f.y - 8, t('lightStolen'), '#9fe8ff');
-      f.st = 'flee';
-      f.t = 0;
+      floatText(fcx, foe.y - 8, t('lightStolen'), '#9fe8ff');
+      foe.st = 'flee';
+      foe.t = 0;
       particle(fcx, fcy, ['#c8fbff', '#7fe8ff'], 16, 1.8, 40, 0, 1);
     }
   } else {
-    f.vx += (-Math.sign(dx || 1) * 1.3 - f.vx) * 0.05;
-    f.vy += (-0.45 - f.vy) * 0.05;
-    f.x += f.vx;
-    f.y += f.vy;
-    f.fade = Math.max(0, 1 - f.t / 110);
-    if (f.t > 110) {
+    foe.vx += (-Math.sign(dx || 1) * 1.3 - foe.vx) * 0.05;
+    foe.vy += (-0.45 - foe.vy) * 0.05;
+    foe.x += foe.vx;
+    foe.y += foe.vy;
+    foe.fade = Math.max(0, 1 - foe.t / 110);
+    if (foe.t > 110) {
       for (let a = 0; a < 200; a++) {
         const x = 1 + Math.floor(Math.random() * (MAP_WIDTH - 2)),
           y = 1 + Math.floor(Math.random() * (MAP_HEIGHT - 2));
@@ -521,29 +525,29 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
           grid[idx(x, y)] === AIR &&
           Math.hypot(x * TILE_SIZE - pcx, y * TILE_SIZE - pcy) > 14 * TILE_SIZE
         ) {
-          f.x = f.hx = x * TILE_SIZE + 4;
-          f.y = f.hy = y * TILE_SIZE + 4;
+          foe.x = foe.hx = x * TILE_SIZE + 4;
+          foe.y = foe.hy = y * TILE_SIZE + 4;
           break;
         }
       }
-      f.st = 'drift';
-      f.t = 0;
-      f.fade = 0;
-      f.vx = f.vy = 0;
-      f.chase = 0;
-      f.trail = [];
+      foe.st = 'drift';
+      foe.t = 0;
+      foe.fade = 0;
+      foe.vx = foe.vy = 0;
+      foe.chase = 0;
+      foe.trail = [];
     }
   }
-  f.trail = f.trail || [];
-  if (f.t % 3 === 0) {
-    f.trail.unshift([f.x + 4, f.y + 4]);
-    if (f.trail.length > 7) f.trail.length = 7;
+  foe.trail = foe.trail || [];
+  if (foe.t % 3 === 0) {
+    foe.trail.unshift([foe.x + 4, foe.y + 4]);
+    if (foe.trail.length > 7) foe.trail.length = 7;
   }
   if (frame % 14 === 0)
     parts.push({
-      x: f.x + 4 + rand(-1.5, 1.5),
-      y: f.y + 2,
-      vx: f.vx * 0.2,
+      x: foe.x + 4 + rand(-1.5, 1.5),
+      y: foe.y + 2,
+      vx: foe.vx * 0.2,
       vy: -0.12,
       life: 40,
       max: 40,
@@ -554,63 +558,63 @@ function updWisp(f, dx, dy, dist, sees, fcx, fcy) {
   return 0;
 }
 
-function updFrog(f, dx, dy, dist, sees, fcx) {
-  const wet = inWaterAt(fcx, f.y + f.h / 2);
-  f.vy = Math.min(f.vy + (wet ? 0.12 : 0.28), wet ? 1.6 : 7);
-  if (f.croak > 0) f.croak--;
+function updFrog(foe, dx, dy, dist, sees, fcx) {
+  const wet = inWaterAt(fcx, foe.y + foe.h / 2);
+  foe.vy = Math.min(foe.vy + (wet ? 0.12 : 0.28), wet ? 1.6 : 7);
+  if (foe.croak > 0) foe.croak--;
   else if (Math.random() < 0.004 && dist < 12 * TILE_SIZE) {
-    f.croak = 30;
+    foe.croak = 30;
     if (dist < 9 * TILE_SIZE) sfx.croak();
   }
-  if (f.onGround || wet) {
-    f.vx *= 0.6;
-    if (--f.hop <= 0) {
+  if (foe.onGround || wet) {
+    foe.vx *= 0.6;
+    if (--foe.hop <= 0) {
       if (sees && dist < 7 * TILE_SIZE) {
-        f.face = Math.sign(dx) || f.face;
-        f.vx = f.face * (1.8 + Math.random() * 0.8);
-        f.vy = -(3.8 + Math.random() * 1.2);
-        f.hop = 55 + Math.random() * 45;
+        foe.face = Math.sign(dx) || foe.face;
+        foe.vx = foe.face * (1.8 + Math.random() * 0.8);
+        foe.vy = -(3.8 + Math.random() * 1.2);
+        foe.hop = 55 + Math.random() * 45;
         if (Math.random() < 0.5) sfx.croak();
       } else {
-        f.face = Math.random() < 0.5 ? -1 : 1;
-        f.vx = f.face * 1.1;
-        f.vy = -2.6;
-        f.hop = 90 + Math.random() * 140;
+        foe.face = Math.random() < 0.5 ? -1 : 1;
+        foe.vx = foe.face * 1.1;
+        foe.vy = -2.6;
+        foe.hop = 90 + Math.random() * 140;
       }
     }
   }
-  move(f);
-  if (f.hitX) {
-    f.vx *= -0.5;
-    f.face *= -1;
+  move(foe);
+  if (foe.hitX) {
+    foe.vx *= -0.5;
+    foe.face *= -1;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 6 && !player.climb) {
-      killFoe(f, 'stomp');
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
+      killFoe(foe, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
     } else {
-      if (f.pz) poisonHit(1, 'cFrog', fcx, 360);
+      if (foe.pz) poisonHit(1, 'cFrog', fcx, 360);
       else hurt(1, 'cFrog', fcx);
-      f.vx = -Math.sign(dx || 1) * 2;
-      f.vy = -3;
-      f.hop = 80;
+      foe.vx = -Math.sign(dx || 1) * 2;
+      foe.vy = -3;
+      foe.hop = 80;
     }
   }
   return sees && dist < 6 * TILE_SIZE ? 0.25 : 0;
 }
-function drawFrog(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y + f.h),
-    air = !f.onGround,
-    hc = f.hurt > 0 && (f.hurt >> 1) % 2;
-  const body = hc ? '#fff' : f.pz ? '#2a7ad8' : '#4a8a3a',
-    belly = f.pz ? '#f0a020' : '#a8c870',
-    dark = f.pz ? '#1a3a7a' : '#2e5a24';
+function drawFrog(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y + foe.h),
+    air = !foe.onGround,
+    hc = foe.hurt > 0 && (foe.hurt >> 1) % 2;
+  const body = hc ? '#fff' : foe.pz ? '#2a7ad8' : '#4a8a3a',
+    belly = foe.pz ? '#f0a020' : '#a8c870',
+    dark = foe.pz ? '#1a3a7a' : '#2e5a24';
   ctx.save();
   ctx.translate(x, y);
-  if (f.face < 0) ctx.scale(-1, 1);
+  if (foe.face < 0) ctx.scale(-1, 1);
   if (air) {
     fillRect(-7, -3, 4, 2, dark);
     fillRect(-9, -2, 3, 1, dark);
@@ -624,7 +628,7 @@ function drawFrog(f) {
   fillRect(-5, -6, 10, 5, body);
   fillRect(-4, -7, 8, 1, body);
   fillRect(-3, -3, 7, 2, belly);
-  if (f.pz) {
+  if (foe.pz) {
     fillRect(-3, -6, 2, 1, '#101820');
     fillRect(1, -5, 2, 1, '#101820');
   }
@@ -635,22 +639,22 @@ function drawFrog(f) {
   fillRect(2, -8, 1, 1, '#101010');
   fillRect(5, -8, 1, 1, '#101010');
   fillRect(4, -4, 3, 1, dark);
-  if (f.croak > 0 && f.croak % 10 < 7) {
-    ctx.fillStyle = f.pz ? '#f0c040' : '#d8e8a0';
+  if (foe.croak > 0 && foe.croak % 10 < 7) {
+    ctx.fillStyle = foe.pz ? '#f0c040' : '#d8e8a0';
     ctx.beginPath();
     ctx.arc(4, -3, 2.5, 0, 7);
     ctx.fill();
   }
   ctx.restore();
 }
-function onExtraHurt(f) {
-  if (f.type === 'mimic' && f.st === 'disguise') {
-    f.st = 'awake';
-    f.hop = 10;
+function onExtraHurt(foe) {
+  if (foe.type === 'mimic' && foe.st === 'disguise') {
+    foe.st = 'awake';
+    foe.hop = 10;
     sfx.chomp();
   }
-  if (f.type === 'bat') wakeBat(f);
-  if (f.type === 'worm' && f.st === 'lurk') f.cd = 0;
+  if (foe.type === 'bat') wakeBat(foe);
+  if (foe.type === 'worm' && foe.st === 'lurk') foe.cd = 0;
 }
 const EXTRA_UPD = { frog: updFrog, bat: updBat, mimic: updMimic, worm: updWorm, wisp: updWisp };
 const EXTRA_KILL = {
@@ -719,21 +723,21 @@ const EXTRA_KILL = {
 };
 
 /* ------------------------------------------------ drawing */
-function drawBat(f) {
-  const x = Math.round(f.x + f.w / 2),
-    y = Math.round(f.y),
+function drawBat(foe) {
+  const x = Math.round(foe.x + foe.w / 2),
+    y = Math.round(foe.y),
     body = biome === 'cold' ? '#6a6a7a' : '#3a2a32',
     wing = biome === 'cold' ? '#8a8a9a' : '#4e3a44';
-  if (f.st === 'sleep') {
+  if (foe.st === 'sleep') {
     fillRect(x - 1, y, 1, 1, '#2a2026');
     fillRect(x + 1, y, 1, 1, '#2a2026');
     fillRect(x - 2, y + 1, 5, 5, wing);
     fillRect(x - 1, y + 2, 3, 4, body);
     fillRect(x, y + 6, 1, 1, body);
-    if (((frame + f.anim * 10) | 0) % 200 < 30) fillRect(x - 2, y + 3, 1, 2, wing);
+    if (((frame + foe.anim * 10) | 0) % 200 < 30) fillRect(x - 2, y + 3, 1, 2, wing);
     return;
   }
-  const fl = Math.sin(frame * 0.55 + f.anim),
+  const fl = Math.sin(frame * 0.55 + foe.anim),
     wy = Math.round(fl * 3);
   ctx.fillStyle = wing;
   for (const s of [-1, 1]) {
@@ -748,12 +752,12 @@ function drawBat(f) {
   fillRect(x - 2, y + 1, 1, 1, body);
   fillRect(x + 1, y + 1, 1, 1, body);
 }
-function drawMimic(f) {
-  const x = Math.round(f.x),
-    y = Math.round(f.y),
-    hurtC = f.hurt > 0 && (f.hurt >> 1) % 2;
-  if (f.st === 'disguise') {
-    const tell = ((frame + f.anim) | 0) % 260 < 14 ? 1 : 0;
+function drawMimic(foe) {
+  const x = Math.round(foe.x),
+    y = Math.round(foe.y),
+    hurtC = foe.hurt > 0 && (foe.hurt >> 1) % 2;
+  if (foe.st === 'disguise') {
+    const tell = ((frame + foe.anim) | 0) % 260 < 14 ? 1 : 0;
     fillRect(x, y + 1, 12, 10, '#8a5a2c');
     fillRect(x, y - tell, 12, 4, '#a06a34');
     fillRect(x + 1, y - tell, 10, 1, '#c08a4c');
@@ -768,7 +772,7 @@ function drawMimic(f) {
     }
     return;
   }
-  const open = f.onGround ? 0.35 + Math.abs(Math.sin(frame * 0.25)) * 0.35 : 0.9;
+  const open = foe.onGround ? 0.35 + Math.abs(Math.sin(frame * 0.25)) * 0.35 : 0.9;
   fillRect(x, y + 4, 12, 7, hurtC ? '#fff' : '#8a5a2c');
   fillRect(x + 1, y + 4, 10, 3, '#5a0e14');
   fillRect(x + 2, y + 7, 1, 4, '#b0b4bc');
@@ -776,8 +780,8 @@ function drawMimic(f) {
   for (let i = 0; i < 5; i++) fillRect(x + 1 + i * 2, y + 4, 1, 2, '#efe8dc');
   fillRect(x + 4, y + 6, 4, 1, '#e07a8a');
   ctx.save();
-  ctx.translate(x + (f.face > 0 ? 0 : 12), y + 4);
-  ctx.scale(f.face > 0 ? 1 : -1, 1);
+  ctx.translate(x + (foe.face > 0 ? 0 : 12), y + 4);
+  ctx.scale(foe.face > 0 ? 1 : -1, 1);
   ctx.rotate(-open);
   fillRect(0, -4, 12, 4, hurtC ? '#fff' : '#a06a34');
   fillRect(1, -4, 10, 1, '#c08a4c');
@@ -785,15 +789,15 @@ function drawMimic(f) {
   fillRect(8, -3, 2, 1, '#ff5a3a');
   ctx.restore();
 }
-function drawWorm(f) {
+function drawWorm(foe) {
   const N = 11;
   for (let k = N - 1; k >= 0; k--) {
-    const p = f.trail[Math.min(k * 4, f.trail.length - 1)];
+    const p = foe.trail[Math.min(k * 4, foe.trail.length - 1)];
     if (!p) continue;
     const [sx, sy] = p;
     if (cellSolid(sx, sy)) continue;
     const r = 6.5 - k * 0.38,
-      c = f.hurt > 0 ? '#fff' : k % 2 ? '#b8706a' : '#a8605c';
+      c = foe.hurt > 0 ? '#fff' : k % 2 ? '#b8706a' : '#a8605c';
     ctx.fillStyle = c;
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, 7);
@@ -804,7 +808,7 @@ function drawWorm(f) {
     ctx.fillStyle = 'rgba(255,220,210,.35)';
     ctx.fillRect(sx - r * 0.5, sy - r * 0.7, r * 0.8, 1);
     if (k === 0) {
-      const a = Math.atan2(f.vy, f.vx);
+      const a = Math.atan2(foe.vy, foe.vx);
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(a);
@@ -821,14 +825,14 @@ function drawWorm(f) {
     }
   }
 }
-function drawWisp(f) {
-  const a = f.fade,
-    bob = Math.sin(frame * 0.035 + f.anim) * 1.2,
-    x = f.x + 4,
-    y = f.y + 4 + bob,
-    pul = 0.9 + Math.sin(frame * 0.05 + f.anim) * 0.1;
+function drawWisp(foe) {
+  const a = foe.fade,
+    bob = Math.sin(frame * 0.035 + foe.anim) * 1.2,
+    x = foe.x + 4,
+    y = foe.y + 4 + bob,
+    pul = 0.9 + Math.sin(frame * 0.05 + foe.anim) * 0.1;
   // a soft trail of fading light
-  (f.trail || []).forEach((q, i) => {
+  (foe.trail || []).forEach((q, i) => {
     const k = 1 - i / 7;
     ctx.fillStyle = `rgba(140,225,255,${(0.16 * k * a).toFixed(3)})`;
     ctx.beginPath();
@@ -845,7 +849,7 @@ function drawWisp(f) {
   ctx.arc(x, y, 11 * pul, 0, 7);
   ctx.fill();
   // flame-like body: a teardrop that leans against its motion
-  const lean = clamp(-f.vx * 2.5, -2.5, 2.5);
+  const lean = clamp(-foe.vx * 2.5, -2.5, 2.5);
   ctx.fillStyle = `rgba(200,248,255,${0.9 * a})`;
   ctx.beginPath();
   ctx.moveTo(x + lean, y - 7);
@@ -860,9 +864,9 @@ function drawWisp(f) {
   ctx.arc(x, y, 2.8, 0, 7);
   ctx.fill();
   // eyes that watch you when you are near
-  if (player && Math.hypot(player.x - f.x, player.y - f.y) < 4 * TILE_SIZE && f.st === 'drift') {
-    const lx = clamp((player.x - f.x) / 40, -0.8, 0.8),
-      blink = ((frame + f.anim * 7) | 0) % 200 < 6;
+  if (player && Math.hypot(player.x - foe.x, player.y - foe.y) < 4 * TILE_SIZE && foe.st === 'drift') {
+    const lx = clamp((player.x - foe.x) / 40, -0.8, 0.8),
+      blink = ((frame + foe.anim * 7) | 0) % 200 < 6;
     ctx.fillStyle = `rgba(20,50,80,${0.85 * a})`;
     if (blink) {
       ctx.fillRect(x - 2.2 + lx, y, 1.6, 0.6);
@@ -883,15 +887,15 @@ function extraLight(hole, glows) {
     }
   }
 }
-function extraEyes(f) {
-  if (f.type === 'bat' && f.st !== 'sleep') {
-    const x = Math.round(f.x + f.w / 2),
-      y = Math.round(f.y) + 3;
+function extraEyes(foe) {
+  if (foe.type === 'bat' && foe.st !== 'sleep') {
+    const x = Math.round(foe.x + foe.w / 2),
+      y = Math.round(foe.y) + 3;
     ctx.fillStyle = 'rgba(255,60,50,.9)';
     ctx.fillRect(x - 1, y, 1, 1);
     ctx.fillRect(x + 1, y, 1, 1);
-  } else if (f.type === 'mimic' && f.st === 'awake') {
+  } else if (foe.type === 'mimic' && foe.st === 'awake') {
     ctx.fillStyle = 'rgba(255,90,58,.9)';
-    ctx.fillRect(f.x + (f.face > 0 ? 8 : 3), f.y + 1, 1, 1);
+    ctx.fillRect(foe.x + (foe.face > 0 ? 8 : 3), foe.y + 1, 1, 1);
   }
 }

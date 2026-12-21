@@ -32,10 +32,10 @@ function applyLang() {
   if (openPanel === 'achv') renderAch();
   if (openPanel === 'wardrobe') renderWardrobe();
 }
-function setLang(l) {
-  LANG = l;
+function setLang(language) {
+  LANG = language;
   try {
-    localStorage.setItem('arkeol-lang', l);
+    localStorage.setItem('arkeol-lang', language);
   } catch (error) {
     console.warn('Arkeol: could not save the language choice.', error);
   }

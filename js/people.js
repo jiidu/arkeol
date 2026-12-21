@@ -20,7 +20,7 @@ const NPC_TITLE = {
   traveler: { en: 'The traveller', fi: 'Matkailija' },
   alien: { en: 'The visitor', fi: 'Vierailija' },
 };
-const npcTitle = n => tr(NPC_TITLE[n.type] || { en: 'Someone', fi: 'Joku' });
+const npcTitle = npc => tr(NPC_TITLE[npc.type] || { en: 'Someone', fi: 'Joku' });
 Object.assign(STR.en, {
   shopTitle: "The merchant's bazaar",
   junkTitle: 'The junk dealer',
@@ -91,8 +91,8 @@ const RUMOUR = {
     'Jos joskus pääset pohjalle, älä etsi ovea. Etsi hehkua.',
   ],
 };
-function extraLine(n) {
-  if (n.type === 'alien' || n.type === 'stoic' || n.type === 'hippie') return null;
+function extraLine(npc) {
+  if (npc.type === 'alien' || npc.type === 'stoic' || npc.type === 'hippie') return null;
   if (level >= 6 && Math.random() < 0.25) return pickRandom(tr(WARN));
   return null;
 }
@@ -158,12 +158,12 @@ NPC_TYPES.traveler = {
     return '';
   },
 };
-function travelerTalk(n) {
-  n.talks = (n.talks || 0) + 1;
-  const pl = tr(PLACES)[n.li++ % PLACES.en.length];
-  if (n.talks === 1 || (n.talks % 3 === 0 && (n.given || 0) < 3)) {
-    n.given = (n.given || 0) + 1;
-    if (n.talks === 1) {
+function travelerTalk(npc) {
+  npc.talks = (npc.talks || 0) + 1;
+  const pl = tr(PLACES)[npc.li++ % PLACES.en.length];
+  if (npc.talks === 1 || (npc.talks % 3 === 0 && (npc.given || 0) < 3)) {
+    npc.given = (npc.given || 0) + 1;
+    if (npc.talks === 1) {
       store.stats.talks++;
       save();
     }
@@ -171,11 +171,11 @@ function travelerTalk(n) {
     let extra;
     const k = Math.random() < 0.5 ? randomCosmetic() : null;
     if (k) {
-      setTimeout(() => gainCosmetic(k, n.x, n.y - 24), 700);
+      setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 700);
       extra = '';
     } else {
       const v = 150 + ((Math.random() * 6) | 0) * 50;
-      setTimeout(() => addMoney(v, n.x, n.y - 24, '#ffe08a'), 600);
+      setTimeout(() => addMoney(v, npc.x, npc.y - 24, '#ffe08a'), 600);
       extra = '';
     }
     return (
@@ -203,11 +203,11 @@ const ALIEN_WORDS = [
   'AKKA NAA VEL MIRR',
   'XORR OSSU AKKA',
 ];
-function alienTalk(n) {
+function alienTalk(npc) {
   const words = pickRandom(ALIEN_WORDS) + ' ' + pickRandom(ALIEN_WORDS);
   let gift = null;
-  if (!n.gift) {
-    n.gift = true;
+  if (!npc.gift) {
+    npc.gift = true;
     store.stats.talks++;
     save();
     if (!(player.drill > 2)) {
@@ -230,7 +230,7 @@ function alienTalk(n) {
     }, 500);
   }
   const el = $('talk');
-  el.innerHTML = `<b>${escapeHtml(npcTitle(n))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
+  el.innerHTML = `<b>${escapeHtml(npcTitle(npc))}</b><img class="talkGlyph" alt="" src="${alienImg(words)}">${gift ? `<i class="talkGift">${escapeHtml(TL('It hands you something: ', 'Se ojentaa sinulle jotain: ') + gift)}</i>` : ''}`;
   el.hidden = false;
   clearTimeout(talkHideTimer);
   for (let k = 0; k < 8; k++) setTimeout(() => blip(VOICE.alien), k * 70);
@@ -407,13 +407,13 @@ const NPC_NATURE = {
   alien: ['crystal', 'crystal', 'saucer'],
   baker: [],
 };
-function decorateNpc(n) {
-  giveDog(n);
-  const kinds = NPC_NATURE[n.type];
-  if (!kinds || n.decorated) return;
-  n.decorated = true;
-  const tx = Math.floor(n.x / TILE_SIZE),
-    ty = Math.round(n.y / TILE_SIZE) - 1;
+function decorateNpc(npc) {
+  giveDog(npc);
+  const kinds = NPC_NATURE[npc.type];
+  if (!kinds || npc.decorated) return;
+  npc.decorated = true;
+  const tx = Math.floor(npc.x / TILE_SIZE),
+    ty = Math.round(npc.y / TILE_SIZE) - 1;
   let i = 0;
   for (const dx of [-2, 2, -3, 3, -4, 4, -5, 5, -1, 1]) {
     if (i >= kinds.length) break;
@@ -432,14 +432,14 @@ function decorateNpc(n) {
 function decorateAllNpcs() {
   for (const npc of npcs) decorateNpc(npc);
 }
-function drawPeopleDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  switch (d.k) {
+function drawPeopleDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  switch (deco.k) {
     case 'flowers': {
-      const grow = d.born !== undefined ? Math.min(1, (frame - d.born) / 240 + 0.35) : 1,
-        sw = Math.sin(frame * 0.03 + d.tx);
+      const grow = deco.born !== undefined ? Math.min(1, (frame - deco.born) / 240 + 0.35) : 1,
+        sw = Math.sin(frame * 0.03 + deco.tx);
       const C = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
       for (let i = 0; i < 4; i++) {
         const fx = x + 2 + i * 4,
@@ -463,7 +463,7 @@ function drawPeopleDeco(d) {
       return true;
     }
     case 'reeds': {
-      const sw = Math.sin(frame * 0.025 + d.tx) * 0.8;
+      const sw = Math.sin(frame * 0.025 + deco.tx) * 0.8;
       for (let i = 0; i < 4; i++) {
         const rx = x + 3 + i * 3;
         fillRect(rx, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
@@ -493,12 +493,12 @@ function drawPeopleDeco(d) {
     }
     case 'candle': {
       fillRect(x + 6, y + 10, 3, 6, '#efe8dc');
-      const fl = Math.sin(frame * 0.4 + d.tx) * 0.5;
+      const fl = Math.sin(frame * 0.4 + deco.tx) * 0.5;
       fillRect(x + 7, y + 8 + fl, 1, 2, '#ffcf5a');
       return true;
     }
     case 'herb': {
-      const sw = Math.sin(frame * 0.03 + d.tx) * 0.7;
+      const sw = Math.sin(frame * 0.03 + deco.tx) * 0.7;
       fillRect(x + 4, y + 12, 8, 4, '#8a5a3a');
       fillRect(x + 4, y + 12, 8, 1, '#a8744a');
       for (let i = 0; i < 3; i++) {
@@ -528,7 +528,7 @@ function drawPeopleDeco(d) {
       return true;
     }
     case 'crystal': {
-      const g = 0.6 + 0.4 * Math.sin(frame * 0.05 + d.tx);
+      const g = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
       ctx.fillStyle = `rgba(127,240,255,${g})`;
       ctx.beginPath();
       ctx.moveTo(x + 6, y + 16);
@@ -863,16 +863,16 @@ function updDog(n) {
   if (d.st === 'sleep' && frame % 70 === 0)
     texts.push({ x: d.x + 4, y: d.y - 10, txt: 'z', col: '#c8d0dc', life: 50 });
 }
-function drawDog(d) {
-  const x = Math.round(d.x),
-    y = Math.round(d.y),
+function drawDog(dog) {
+  const x = Math.round(dog.x),
+    y = Math.round(dog.y),
     O = '#e07a2a',
     D = '#a8541a',
     L = '#f4a860';
   ctx.save();
   ctx.translate(x, y);
-  if (d.face < 0) ctx.scale(-1, 1);
-  if (d.st === 'sleep') {
+  if (dog.face < 0) ctx.scale(-1, 1);
+  if (dog.st === 'sleep') {
     fillRect(-7, -4, 13, 4, O);
     fillRect(-7, -4, 13, 1, L);
     fillRect(4, -5, 4, 4, O);

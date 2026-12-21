@@ -16,9 +16,9 @@ BIOPAL.desert = [
   [190, 150, 96],
   [244, 214, 150],
 ];
-function spawnDesertDecor(H) {
+function spawnDesertDecor(gen) {
   if (biome !== 'desert' || inVoid) return;
-  const { ri } = H;
+  const { ri } = gen;
   let c = 0;
   for (let a = 0; a < 1200 && c < 14; a++) {
     const x = ri(2, MAP_WIDTH - 3),
@@ -44,11 +44,11 @@ function spawnDesertDecor(H) {
 }
 
 /* ================================================= caravan, camel, cactus and other props */
-function drawAtmosDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  switch (d.k) {
+function drawAtmosDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  switch (deco.k) {
     case 'cactus': {
       const g = '#4f8a4a',
         l = '#6aaa5a';
@@ -117,7 +117,7 @@ function drawAtmosDeco(d) {
     case 'lanternpost': {
       fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
       fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
-      const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + d.tx);
+      const f = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
       fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * f) | 0},90,1)`);
       fillRect(x + 3, y - 7, 3, 1, '#3a3236');
       return true;

@@ -4,8 +4,8 @@
 */
 'use strict';
 /* =========================================================== render */
-function fillRect(x, y, w, h, c) {
-  ctx.fillStyle = c;
+function fillRect(x, y, w, h, color) {
+  ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
 }
 function stepDust(p) {
@@ -254,14 +254,14 @@ function drawPlayer(p = player) {
   }
 }
 /* spider: eight jointed legs around a small head and a big striped abdomen */
-function drawSpider(s) {
-  const jit = s.st === 'hang' && s.dropT > 8 ? (Math.random() - 0.5) * 1.4 : 0;
+function drawSpider(spider) {
+  const jit = spider.st === 'hang' && spider.dropT > 8 ? (Math.random() - 0.5) * 1.4 : 0;
   ctx.save();
-  ctx.translate(Math.round(s.x + s.w / 2) + jit, Math.round(s.y + s.h / 2) + 1);
-  if (s.st === 'hang') ctx.scale(1, -1);
-  if (s.face < 0) ctx.scale(-1, 1);
-  const moving = Math.abs(s.vx) > 0.2 || (!s.onGround && s.st !== 'hang');
-  const ph = s.anim * (moving ? 0.5 : 0.12);
+  ctx.translate(Math.round(spider.x + spider.w / 2) + jit, Math.round(spider.y + spider.h / 2) + 1);
+  if (spider.st === 'hang') ctx.scale(1, -1);
+  if (spider.face < 0) ctx.scale(-1, 1);
+  const moving = Math.abs(spider.vx) > 0.2 || (!spider.onGround && spider.st !== 'hang');
+  const ph = spider.anim * (moving ? 0.5 : 0.12);
   const leg = (hx, kx, ky, fx, fy, col, w) => {
     ctx.strokeStyle = col;
     ctx.lineWidth = w;
@@ -295,9 +295,9 @@ function drawSpider(s) {
       );
     });
   }
-  const glow = s.wind > 0 ? 0.5 + 0.5 * Math.sin(frame * 0.8) : 0,
-    sw = s.wind > 0 ? 1 + 0.38 * (1 - s.wind / 50) + Math.sin(frame * 0.7) * 0.05 : 1;
-  ctx.fillStyle = s.hurt ? '#5a4a3a' : '#2c2a1a';
+  const glow = spider.wind > 0 ? 0.5 + 0.5 * Math.sin(frame * 0.8) : 0,
+    sw = spider.wind > 0 ? 1 + 0.38 * (1 - spider.wind / 50) + Math.sin(frame * 0.7) * 0.05 : 1;
+  ctx.fillStyle = spider.hurt ? '#5a4a3a' : '#2c2a1a';
   ctx.beginPath();
   ctx.ellipse(-4 - (sw - 1) * 3, -1, 5.2 * sw, 4.2 * sw, -0.12, 0, Math.PI * 2);
   ctx.fill();
@@ -327,29 +327,29 @@ function drawSpider(s) {
   ctx.fillStyle = '#0e0d08';
   ctx.fillRect(4.6, 0.8, 1, 1.6);
   ctx.fillRect(3.8, 1.4, 1, 1.4);
-  if (s.charge) {
+  if (spider.charge) {
     ctx.fillStyle = '#b6f05a';
     ctx.fillRect(5, 2.6, 1, 1 + ((frame >> 2) % 2));
   }
   ctx.restore();
-  if (s.st === 'hang') {
+  if (spider.st === 'hang') {
     ctx.fillStyle = 'rgba(220,220,230,.35)';
     ctx.fillRect(
-      Math.round(s.x + s.w / 2),
-      Math.floor(s.y / TILE_SIZE) * TILE_SIZE - 1,
+      Math.round(spider.x + spider.w / 2),
+      Math.floor(spider.y / TILE_SIZE) * TILE_SIZE - 1,
       1,
-      Math.round(s.y - Math.floor(s.y / TILE_SIZE) * TILE_SIZE) + 2
+      Math.round(spider.y - Math.floor(spider.y / TILE_SIZE) * TILE_SIZE) + 2
     );
   }
 }
-function drawMummy(m) {
+function drawMummy(mummy) {
   ctx.save();
-  ctx.translate(Math.round(m.x + m.w / 2), Math.round(m.y + m.h));
-  if (m.face < 0) ctx.scale(-1, 1);
-  const ch = m.st === 'chase',
-    walk = m.onGround && Math.abs(m.vx) > 0.1 ? Math.floor(m.anim / (ch ? 6 : 11)) % 2 : 0,
-    sway = ch ? 0 : Math.sin(m.anim * 0.05) * 0.6;
-  const c1 = m.hurt ? '#f4e0d8' : '#cfc3a0',
+  ctx.translate(Math.round(mummy.x + mummy.w / 2), Math.round(mummy.y + mummy.h));
+  if (mummy.face < 0) ctx.scale(-1, 1);
+  const ch = mummy.st === 'chase',
+    walk = mummy.onGround && Math.abs(mummy.vx) > 0.1 ? Math.floor(mummy.anim / (ch ? 6 : 11)) % 2 : 0,
+    sway = ch ? 0 : Math.sin(mummy.anim * 0.05) * 0.6;
+  const c1 = mummy.hurt ? '#f4e0d8' : '#cfc3a0',
     c2 = '#a89878',
     c3 = '#8a7a5c';
   fillRect(-4, -5, 3, 5 - walk, c2);
@@ -363,8 +363,8 @@ function drawMummy(m) {
   fillRect(-4, -16, 8, 1, c3);
   fillRect(-4, -13, 8, 1, c2);
   fillRect(0, -15, 4, 1, '#1a1410');
-  fillRect(-6, -9 + ((m.anim >> 3) % 2), 1, 5, c2);
-  fillRect(-7, -5 + ((m.anim >> 3) % 2), 1, 2, c3);
+  fillRect(-6, -9 + ((mummy.anim >> 3) % 2), 1, 5, c2);
+  fillRect(-7, -5 + ((mummy.anim >> 3) % 2), 1, 2, c3);
   if (ch) {
     fillRect(2, -11, 8, 2, c1);
     fillRect(2, -10, 8, 1, c3);
@@ -403,9 +403,9 @@ function drawWolf(w) {
   if (w.st === 'chase' && w.cd > 55) fillRect(8, -7, 3, 1, '#efe4d2');
   ctx.restore();
 }
-function drawMerchant(m) {
-  const x = Math.round(m.x),
-    y = Math.round(m.y),
+function drawMerchant(merchant) {
+  const x = Math.round(merchant.x),
+    y = Math.round(merchant.y),
     bob = Math.sin(frame * 0.05) > 0.9 ? 1 : 0;
   fillRect(x - 3, y + 12, 20, 6, '#6b3a1e');
   fillRect(x - 3, y + 12, 20, 1, '#8a5228');
@@ -430,16 +430,16 @@ function drawMerchant(m) {
   fillRect(x + 14, y + 8, 3, 4, '#3d9fbf');
   fillRect(x + 15, y + 7, 1, 1, '#bff3ff');
 }
-function drawNpc(n) {
-  if (FOLK_DRAW[n.type]) {
-    FOLK_DRAW[n.type](n);
+function drawNpc(npc) {
+  if (FOLK_DRAW[npc.type]) {
+    FOLK_DRAW[npc.type](npc);
     return;
   }
-  const x = Math.round(n.x),
-    y = Math.round(n.y),
-    f = n.face,
-    b = Math.sin(n.anim * 0.05) > 0.92 ? 1 : 0;
-  if (n.type === 'coffee') {
+  const x = Math.round(npc.x),
+    y = Math.round(npc.y),
+    f = npc.face,
+    b = Math.sin(npc.anim * 0.05) > 0.92 ? 1 : 0;
+  if (npc.type === 'coffee') {
     const fx = x + f * 13;
     fillRect(fx - 6, y - 2, 12, 2, '#5a3a20');
     fillRect(fx - 5, y - 3, 10, 1, '#6b4426');
@@ -456,7 +456,7 @@ function drawNpc(n) {
     fillRect(fx + 6, y - 13, 2, 1, '#1d1d24');
     fillRect(x - 8, y - 4, 16, 4, '#6b4426');
     fillRect(x - 8, y - 4, 16, 1, '#8a5a32');
-  } else if (n.type === 'knitter') {
+  } else if (npc.type === 'knitter') {
     fillRect(x - 7, y - 12, 2, 12, '#6b4426');
     fillRect(x - 7, y - 1, 12, 1, '#5a3a20');
     fillRect(x - 5, y - 4, 10, 2, '#6b4426');
@@ -468,7 +468,7 @@ function drawNpc(n) {
     ctx.beginPath();
     ctx.arc(x + f * 9, y - 2, 2.5, 0, 7);
     ctx.fill();
-  } else if (n.type === 'reader') {
+  } else if (npc.type === 'reader') {
     fillRect(x - 6, y - 5, 12, 5, '#8a5a2c');
     fillRect(x - 6, y - 5, 12, 1, '#b07a40');
     const lx = x - f * 12;
@@ -488,7 +488,7 @@ function drawNpc(n) {
     harmonica: { shirt: '#3d5fb8', pants: '#4b3628', skin: '#c98f68', hat: '#2a2a32' },
     knitter: { shirt: '#8a3a5a', pants: '#5a4a5a', skin: '#ecc49a', hat: '#c8c8cc' },
     reader: { shirt: '#6a6a72', pants: '#3a3a48', skin: '#e2b48a', hat: '#5a4a3a' },
-  }[n.type];
+  }[npc.type];
   fillRect(-3, -3, 8, 3, C.pants);
   fillRect(4, -3, 2, 6, C.pants);
   fillRect(4, 2, 4, 1, '#2a1e16');
@@ -496,30 +496,30 @@ function drawNpc(n) {
   fillRect(-4, -10 - b, 7, 1, 'rgba(255,255,255,.15)');
   fillRect(-3, -14 - b, 6, 4, C.skin);
   fillRect(1, -13 - b, 1, 1, '#1a1410');
-  if (n.type === 'coffee') {
+  if (npc.type === 'coffee') {
     fillRect(-4, -16 - b, 7, 3, C.hat);
     fillRect(-2, -17 - b, 3, 1, C.hat);
     fillRect(-3, -11 - b, 6, 2, '#d8d0c4');
     fillRect(3, -8, 3, 3, '#efe8dc');
     fillRect(6, -7, 1, 1, '#efe8dc');
-  } else if (n.type === 'fisher') {
+  } else if (npc.type === 'fisher') {
     fillRect(-5, -15 - b, 9, 1, C.hat);
     fillRect(-3, -17 - b, 6, 2, C.hat);
     fillRect(2, -8, 4, 2, C.skin);
-  } else if (n.type === 'harmonica') {
+  } else if (npc.type === 'harmonica') {
     fillRect(-4, -16 - b, 7, 2, C.hat);
     fillRect(2, -16 - b, 3, 1, C.hat);
     const tt = (frame >> 4) % 2;
     fillRect(3, -12 - b + tt, 3, 1, '#c8ccd2');
     fillRect(2, -11, 3, 2, C.skin);
-  } else if (n.type === 'knitter') {
+  } else if (npc.type === 'knitter') {
     fillRect(-4, -16 - b, 6, 3, C.hat);
     fillRect(-5, -15 - b, 2, 2, C.hat);
     fillRect(-4, -9, 8, 3, '#b03a2e');
     fillRect(3, -7, 3, 2, '#c0392b');
     fillRect(2, -10, 1, 4, '#c8ccd2');
     fillRect(5, -10, 1, 4, '#c8ccd2');
-  } else if (n.type === 'reader') {
+  } else if (npc.type === 'reader') {
     fillRect(-4, -16 - b, 7, 2, C.hat);
     fillRect(1, -13 - b, 3, 1, '#c8ccd2');
     fillRect(3, -12, 6, 7, '#efe8dc');
@@ -527,7 +527,7 @@ function drawNpc(n) {
     fillRect(4, -8, 3, 1, '#8a8478');
   }
   ctx.restore();
-  if (n.type === 'fisher') {
+  if (npc.type === 'fisher') {
     const tx = x + f * 16,
       ty = y - 20;
     ctx.strokeStyle = '#8a5f34';
@@ -536,33 +536,33 @@ function drawNpc(n) {
     ctx.moveTo(x + f * 4, y - 11);
     ctx.lineTo(tx, ty);
     ctx.stroke();
-    if (n.wy) {
+    if (npc.wy) {
       ctx.strokeStyle = 'rgba(225,225,215,.5)';
       ctx.lineWidth = 0.5;
       ctx.beginPath();
       ctx.moveTo(tx, ty);
-      ctx.lineTo(n.wx, n.wy);
+      ctx.lineTo(npc.wx, npc.wy);
       ctx.stroke();
-      fillRect(n.wx - 1, n.wy - 1 + Math.sin(frame * 0.07 + n.anim) * 0.6, 3, 2, '#e2483d');
+      fillRect(npc.wx - 1, npc.wy - 1 + Math.sin(frame * 0.07 + npc.anim) * 0.6, 3, 2, '#e2483d');
     }
   }
 }
-function drawDoor(d) {
-  fillRect(d.x - 4, d.y - 4, 24, 28, '#3f3a44');
-  fillRect(d.x - 4, d.y - 4, 24, 1, '#5d5763');
-  fillRect(d.x - 3, d.y - 3, 22, 2, '#4b4550');
+function drawDoor(doorway) {
+  fillRect(doorway.x - 4, doorway.y - 4, 24, 28, '#3f3a44');
+  fillRect(doorway.x - 4, doorway.y - 4, 24, 1, '#5d5763');
+  fillRect(doorway.x - 3, doorway.y - 3, 22, 2, '#4b4550');
   for (let k = 0; k < 3; k++) {
-    fillRect(d.x - 4, d.y + 4 + k * 8, 4, 1, '#2c2830');
-    fillRect(d.x + 16, d.y + 4 + k * 8, 4, 1, '#2c2830');
+    fillRect(doorway.x - 4, doorway.y + 4 + k * 8, 4, 1, '#2c2830');
+    fillRect(doorway.x + 16, doorway.y + 4 + k * 8, 4, 1, '#2c2830');
   }
   const pulse = 0.75 + 0.25 * Math.sin(frame * 0.06);
-  fillRect(d.x, d.y, 16, 24, '#1a0d06');
+  fillRect(doorway.x, doorway.y, 16, 24, '#1a0d06');
   ctx.fillStyle = `rgba(255,170,70,${0.55 * pulse})`;
-  ctx.fillRect(d.x + 2, d.y + 2, 12, 22);
+  ctx.fillRect(doorway.x + 2, doorway.y + 2, 12, 22);
   ctx.fillStyle = `rgba(255,230,160,${0.5 * pulse})`;
-  ctx.fillRect(d.x + 5, d.y + 6, 6, 18);
-  fillRect(d.x, d.y, 3, 24, '#6b4426');
-  fillRect(d.x, d.y, 3, 1, '#8a5a32');
+  ctx.fillRect(doorway.x + 5, doorway.y + 6, 6, 18);
+  fillRect(doorway.x, doorway.y, 3, 24, '#6b4426');
+  fillRect(doorway.x, doorway.y, 3, 1, '#8a5a32');
 }
 
 /* ------------------------------------------------ surface trees, wind, leaves, campfire */
@@ -574,12 +574,12 @@ function windAt(tx) {
     Math.sin(frame * 0.004) * 0.35
   );
 }
-function drawTree(x, y, v, tx) {
-  const H = [44, 54, 48, 58][v],
+function drawTree(x, y, variant, tx) {
+  const H = [44, 54, 48, 58][variant],
     w = windAt(tx),
     base = y + 16,
     cx = x + 8;
-  const kind = v === 2 ? 'pine' : v === 3 ? 'birch' : 'oak';
+  const kind = variant === 2 ? 'pine' : variant === 3 ? 'birch' : 'oak';
   const bend = w * (kind === 'pine' ? 2 : 3),
     topY = base - H;
   // trunk: tapered, bent slightly by the wind
@@ -659,20 +659,20 @@ function drawTree(x, y, v, tx) {
         : [
             ['#6a2a10', '#a84a18', '#d87a28', '#f0b040'],
             ['#5a3a10', '#9a6a1a', '#c89a2a', '#f0d060'],
-          ][v & 1]
+          ][variant & 1]
       : SEA === 'spring'
         ? kind === 'birch'
           ? ['#4a7a2a', '#6aa03a', '#9ac858', '#d8f0a0']
           : [
               ['#2e5a24', '#4a7a32', '#6aa046', '#ffc8e0'],
               ['#2e5a24', '#4a7a32', '#6aa046', '#fff0f4'],
-            ][v & 1]
+            ][variant & 1]
         : kind === 'birch'
           ? ['#3f5a26', '#5a7a30', '#86a648', '#b0c868']
           : [
               ['#22381c', '#2f4a26', '#44662f', '#6a8a3e'],
               ['#263c1e', '#36522a', '#4c6e32', '#76963f'],
-            ][v & 1];
+            ][variant & 1];
   const blobs = [
     [0, -2, 10],
     [-8, 4, 8],
@@ -700,7 +700,7 @@ function drawTree(x, y, v, tx) {
   }
   // speckled leaf highlights
   for (let i = 0; i < 14; i++) {
-    const h = hash(tx * 31 + i, v + 5) >>> 0,
+    const h = hash(tx * 31 + i, variant + 5) >>> 0,
       px = (h % 22) - 11,
       py = ((h >>> 5) % 20) - 12,
       sw = bend * (1 - py / 40) + Math.sin(frame * 0.07 + i) * 0.7;
@@ -821,20 +821,20 @@ function drawCampfire(x, y, tx) {
     });
 }
 // Stalactites, roots, mushrooms, sprouts, bones and crystals. Returns false for kinds it does not draw.
-function drawCaveGrowthDeco(d, x, y, v) {
-  switch (d.k) {
+function drawCaveGrowthDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'stal': {
       ctx.fillStyle = biome === 'cold' ? '#bfe4fa' : '#6a6c77';
       ctx.beginPath();
-      const w = [6, 4, 8, 5][v],
-        l = [7, 5, 10, 6][v],
-        ox = [5, 9, 3, 7][v];
+      const w = [6, 4, 8, 5][variant],
+        l = [7, 5, 10, 6][variant],
+        ox = [5, 9, 3, 7][variant];
       ctx.moveTo(x + ox, y);
       ctx.lineTo(x + ox + w, y);
       ctx.lineTo(x + ox + w / 2, y + l);
       ctx.fill();
       fillRect(x + ox + 1, y, 1, l - 3, '#8a8c96');
-      if ((frame + d.tx * 13) % 160 < 2)
+      if ((frame + deco.tx * 13) % 160 < 2)
         parts.push({
           x: x + ox + w / 2,
           y: y + l,
@@ -851,17 +851,17 @@ function drawCaveGrowthDeco(d, x, y, v) {
     case 'roots': {
       ctx.strokeStyle = '#5a3b22';
       ctx.lineWidth = 1;
-      for (let i = 0; i < 2 + (v % 2); i++) {
-        const rx = x + 3 + i * 5 + v;
+      for (let i = 0; i < 2 + (variant % 2); i++) {
+        const rx = x + 3 + i * 5 + variant;
         ctx.beginPath();
         ctx.moveTo(rx, y);
-        ctx.quadraticCurveTo(rx + (i % 2 ? 3 : -3), y + 5, rx + 1, y + 8 + v * 2);
+        ctx.quadraticCurveTo(rx + (i % 2 ? 3 : -3), y + 5, rx + 1, y + 8 + variant * 2);
         ctx.stroke();
       }
       break;
     }
     case 'mush': {
-      const c = ['#58e0d0', '#9be86a', '#c58cff', '#58e0d0'][v];
+      const c = ['#58e0d0', '#9be86a', '#c58cff', '#58e0d0'][variant];
       fillRect(x + 5, y + 12, 2, 4, '#d8d2c4');
       fillRect(x + 3, y + 10, 6, 2, c);
       fillRect(x + 4, y + 9, 4, 1, c);
@@ -871,8 +871,14 @@ function drawCaveGrowthDeco(d, x, y, v) {
     }
     case 'sprout': {
       for (let i = 0; i < 4; i++) {
-        const sx = x + 2 + i * 3 + (v & 1);
-        fillRect(sx, y + 16 - (2 + ((i + v) % 3)), 1, 2 + ((i + v) % 3), i % 2 ? '#5f7a44' : '#7b9a52');
+        const sx = x + 2 + i * 3 + (variant & 1);
+        fillRect(
+          sx,
+          y + 16 - (2 + ((i + variant) % 3)),
+          1,
+          2 + ((i + variant) % 3),
+          i % 2 ? '#5f7a44' : '#7b9a52'
+        );
       }
       break;
     }
@@ -880,7 +886,7 @@ function drawCaveGrowthDeco(d, x, y, v) {
       const bc = '#e8e0cc',
         bs = '#b8ad94',
         bd = '#2a2420';
-      if (v === 0) {
+      if (variant === 0) {
         fillRect(x + 4, y + 14, 8, 1, bc);
         fillRect(x + 4, y + 15, 8, 1, bs);
         fillRect(x + 2, y + 13, 2, 2, bc);
@@ -889,7 +895,7 @@ function drawCaveGrowthDeco(d, x, y, v) {
         fillRect(x + 12, y + 13, 2, 2, bc);
         fillRect(x + 14, y + 14, 1, 1, bc);
         fillRect(x + 12, y + 15, 2, 1, bs);
-      } else if (v === 1) {
+      } else if (variant === 1) {
         fillRect(x + 2, y + 15, 12, 1, bs);
         for (let i = 0; i < 5; i++) {
           fillRect(
@@ -903,7 +909,7 @@ function drawCaveGrowthDeco(d, x, y, v) {
         }
         fillRect(x + 13, y + 14, 2, 1, bc);
       } else {
-        const sx = v === 3 ? x - 1 : x;
+        const sx = variant === 3 ? x - 1 : x;
         fillRect(sx + 5, y + 8, 6, 1, bc);
         fillRect(sx + 4, y + 9, 8, 4, bc);
         fillRect(sx + 4, y + 13, 8, 1, bs);
@@ -915,7 +921,7 @@ function drawCaveGrowthDeco(d, x, y, v) {
         fillRect(sx + 8, y + 15, 1, 1, bd);
         fillRect(sx + 10, y + 15, 1, 1, bd);
         fillRect(sx + 5, y + 8, 2, 1, '#fff8e8');
-        if (v === 3) {
+        if (variant === 3) {
           ctx.fillStyle = bc;
           for (let k = 0; k < 7; k++) {
             fillRect(x + 9 + k, y + 15 - ((k / 2) | 0), 1, 1, bc);
@@ -926,11 +932,11 @@ function drawCaveGrowthDeco(d, x, y, v) {
       break;
     }
     case 'crys': {
-      const up = d.sy < 0;
-      ctx.fillStyle = ['#b48cff', '#7fe8ff', '#ff8cc8', '#b48cff'][v];
+      const up = deco.sy < 0;
+      ctx.fillStyle = ['#b48cff', '#7fe8ff', '#ff8cc8', '#b48cff'][variant];
       for (let i = 0; i < 3; i++) {
         const cx = x + 4 + i * 4,
-          h = 4 + ((i + v) % 3) * 2;
+          h = 4 + ((i + variant) % 3) * 2;
         ctx.beginPath();
         if (up) {
           ctx.moveTo(cx - 1.5, y);
@@ -951,25 +957,25 @@ function drawCaveGrowthDeco(d, x, y, v) {
   return true;
 }
 // Vines, big mushrooms, glow-worms, ferns, glowing flowers, moss and grass. Returns false for kinds it does not draw.
-function drawPlantDeco(d, x, y, v) {
-  switch (d.k) {
+function drawPlantDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'vine': {
-      for (let k = 0; k < v; k++) {
+      for (let k = 0; k < variant; k++) {
         const yy = y + k * TILE_SIZE;
         ctx.strokeStyle = '#3a6224';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x + 8, yy);
-        ctx.quadraticCurveTo(x + 8 + Math.sin(frame * 0.02 + d.tx + k) * 2, yy + 8, x + 8, yy + 16);
+        ctx.quadraticCurveTo(x + 8 + Math.sin(frame * 0.02 + deco.tx + k) * 2, yy + 8, x + 8, yy + 16);
         ctx.stroke();
         fillRect(x + 6, yy + 4, 2, 2, '#5e9238');
         fillRect(x + 9, yy + 10, 2, 2, '#4a7a2e');
-        if (k === v - 1) fillRect(x + 7, yy + 14, 2, 2, '#6aa63c');
+        if (k === variant - 1) fillRect(x + 7, yy + 14, 2, 2, '#6aa63c');
       }
       break;
     }
     case 'bigmush': {
-      const cap = ['#5ae0d0', '#b07aff', '#ff7ab8'][v],
+      const cap = ['#5ae0d0', '#b07aff', '#ff7ab8'][variant],
         st = y + 16,
         ht = 26;
       fillRect(x + 6, st - ht + 6, 4, ht - 6, '#e8e0d0');
@@ -987,10 +993,10 @@ function drawPlantDeco(d, x, y, v) {
     }
     case 'glowworm': {
       for (let i = 0; i < 3; i++) {
-        const h = hash(d.tx * 3 + i, d.ty),
+        const h = hash(deco.tx * 3 + i, deco.ty),
           cx = x + 3 + i * 5 + (h & 1),
           len = 4 + ((h >>> 3) % 9),
-          sw = Math.sin(frame * 0.025 + i + d.tx) * 0.6;
+          sw = Math.sin(frame * 0.025 + i + deco.tx) * 0.6;
         ctx.fillStyle = 'rgba(200,240,255,.35)';
         ctx.fillRect(Math.round(cx + sw * 0.5), y, 1, len);
         const pulse = 0.6 + 0.4 * Math.sin(frame * 0.05 + h);
@@ -1000,8 +1006,8 @@ function drawPlantDeco(d, x, y, v) {
       break;
     }
     case 'fern': {
-      const sw = Math.sin(frame * 0.03 + d.tx * 1.7) * 0.8;
-      ctx.strokeStyle = v & 1 ? '#4f7a34' : '#3f6a2c';
+      const sw = Math.sin(frame * 0.03 + deco.tx * 1.7) * 0.8;
+      ctx.strokeStyle = variant & 1 ? '#4f7a34' : '#3f6a2c';
       ctx.lineWidth = 1;
       for (const [a, l] of [
         [-1.1, 8],
@@ -1027,18 +1033,18 @@ function drawPlantDeco(d, x, y, v) {
       break;
     }
     case 'glowflower': {
-      const c = ['#7fe8ff', '#ff9ad8', '#b9ff7a'][v % 3],
-        sw = Math.sin(frame * 0.035 + d.tx) * 0.7;
+      const c = ['#7fe8ff', '#ff9ad8', '#b9ff7a'][variant % 3],
+        sw = Math.sin(frame * 0.035 + deco.tx) * 0.7;
       for (let i = 0; i < 3; i++) {
         const sx = x + 3 + i * 5,
-          h = 6 + ((i * 7 + v) % 4) * 2,
+          h = 6 + ((i * 7 + variant) % 4) * 2,
           tx2 = Math.round(sx + sw * (i - 1));
         fillRect(sx, y + 16 - h + 2, 1, h - 2, '#3f6a3a');
         fillRect(tx2 - 1, y + 16 - h, 3, 2, c);
         fillRect(tx2, y + 16 - h + 2, 1, 1, c);
         fillRect(sx + 1, y + 12, 2, 1, '#4f7a40');
       }
-      if ((frame + d.tx * 17) % 140 === 0)
+      if ((frame + deco.tx * 17) % 140 === 0)
         parts.push({
           x: x + 8,
           y: y + 8,
@@ -1053,8 +1059,8 @@ function drawPlantDeco(d, x, y, v) {
       break;
     }
     case 'hangvine': {
-      const n = v,
-        sw0 = frame * 0.02 + d.tx * 0.9;
+      const n = variant,
+        sw0 = frame * 0.02 + deco.tx * 0.9;
       ctx.strokeStyle = '#3a6224';
       ctx.lineWidth = 1;
       let px = x + 8,
@@ -1072,7 +1078,7 @@ function drawPlantDeco(d, x, y, v) {
         px = nx;
         py = ny;
       }
-      if (biome === 'moss' || v > 2) fillRect(Math.round(px) - 1, py, 2, 2, '#c8e86a');
+      if (biome === 'moss' || variant > 2) fillRect(Math.round(px) - 1, py, 2, 2, '#c8e86a');
       break;
     }
     case 'mosscarpet': {
@@ -1080,12 +1086,12 @@ function drawPlantDeco(d, x, y, v) {
         b = y + 16;
       fillRect(x, b - 2, 16, 2, c[0]);
       for (let i = 0; i < 16; i += 2) {
-        const h = hash(d.tx * 16 + i, d.ty) >>> 0;
+        const h = hash(deco.tx * 16 + i, deco.ty) >>> 0;
         const hh = h % 3;
         fillRect(x + i, b - 2 - hh, 2, hh, c[1]);
         if (h % 5 === 0) fillRect(x + i, b - 3 - hh, 1, 1, c[2]);
       }
-      if (d.v === 3 && biome === 'moss' && (frame + d.tx * 7) % 120 < 60)
+      if (deco.v === 3 && biome === 'moss' && (frame + deco.tx * 7) % 120 < 60)
         fillRect(x + 7, b - 4, 1, 1, '#e0ff9a');
       break;
     }
@@ -1093,36 +1099,36 @@ function drawPlantDeco(d, x, y, v) {
       const c = biome === 'shroom' ? ['#3f6a6a', '#5a8a86'] : ['#3f6a2a', '#5a8a36'];
       fillRect(x, y, 16, 2, c[0]);
       for (let i = 0; i < 16; i += 2) {
-        const h = hash(d.tx * 16 + i, d.ty * 3) >>> 0,
+        const h = hash(deco.tx * 16 + i, deco.ty * 3) >>> 0,
           hh = h % 4;
         fillRect(x + i, y + 2, 2, hh >> 1, c[1]);
-        if (hh === 3) fillRect(x + i, y + 2, 1, 3 + (d.v & 1), c[0]);
+        if (hh === 3) fillRect(x + i, y + 2, 1, 3 + (deco.v & 1), c[0]);
       }
       break;
     }
     case 'grass': {
       for (let i = 0; i < 6; i++) {
         const gx = x + 1 + i * 2.5,
-          h = 2 + ((i * 5 + v) % 4),
-          sw = Math.round(Math.sin(frame * 0.04 + d.tx + i) * 0.6);
+          h = 2 + ((i * 5 + variant) % 4),
+          sw = Math.round(Math.sin(frame * 0.04 + deco.tx + i) * 0.6);
         fillRect(Math.round(gx) + sw * (h > 3 ? 1 : 0), y + 16 - h, 1, h, i % 2 ? '#5f8a40' : '#7aa652');
       }
       break;
     }
     case 'wallmoss': {
-      const side = d.sx > 0 ? 14 : 0;
+      const side = deco.sx > 0 ? 14 : 0;
       for (let i = 0; i < 6; i++) {
-        const h = hash(d.tx + i, d.ty * 5);
+        const h = hash(deco.tx + i, deco.ty * 5);
         fillRect(
-          x + side + (d.sx > 0 ? -((h >>> 4) % 3) : (h >>> 4) % 3),
+          x + side + (deco.sx > 0 ? -((h >>> 4) % 3) : (h >>> 4) % 3),
           y + 2 + i * 2,
           2,
           2,
           h & 3 ? '#4e7a32' : '#6a9a3e'
         );
       }
-      if (biome === 'moss' && (frame + d.ty * 31) % 90 < 45)
-        fillRect(x + side + (d.sx > 0 ? -2 : 2), y + 6, 1, 1, '#d8ff9a');
+      if (biome === 'moss' && (frame + deco.ty * 31) % 90 < 45)
+        fillRect(x + side + (deco.sx > 0 ? -2 : 2), y + 6, 1, 1, '#d8ff9a');
       break;
     }
     default:
@@ -1131,10 +1137,10 @@ function drawPlantDeco(d, x, y, v) {
   return true;
 }
 // What earlier expeditions left: beams, tools, bedrolls, lamps, flags, marks and cave paintings. Returns false for kinds it does not draw.
-function drawExpeditionDeco(d, x, y, v) {
-  switch (d.k) {
+function drawExpeditionDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'beam': {
-      const hh = (v || 2) * TILE_SIZE,
+      const hh = (variant || 2) * TILE_SIZE,
         yb = y + TILE_SIZE - hh;
       fillRect(x + 2, yb, 3, hh, '#6b4426');
       fillRect(x + 3, yb, 1, hh, '#8a5a32');
@@ -1190,7 +1196,7 @@ function drawExpeditionDeco(d, x, y, v) {
       break;
     }
     case 'oldlamp': {
-      fillRect(x + 5, y + 9, 6, 7, v ? '#ffcf7a' : '#3a3a40');
+      fillRect(x + 5, y + 9, 6, 7, variant ? '#ffcf7a' : '#3a3a40');
       fillRect(x + 5, y + 8, 6, 1, '#2a2a30');
       fillRect(x + 7, y + 6, 2, 2, '#2a2a30');
       fillRect(x + 5, y + 15, 6, 1, '#2a2a30');
@@ -1206,8 +1212,8 @@ function drawExpeditionDeco(d, x, y, v) {
     }
     case 'cavepaint': {
       ctx.globalAlpha = 0.5;
-      const C = v & 1 ? '#a83a1e' : '#8a4a1e';
-      if (v % 3 === 0) {
+      const C = variant & 1 ? '#a83a1e' : '#8a4a1e';
+      if (variant % 3 === 0) {
         fillRect(x + 2, y + 6, 9, 4, C);
         fillRect(x + 10, y + 4, 3, 3, C);
         fillRect(x + 12, y + 2, 1, 2, C);
@@ -1215,7 +1221,7 @@ function drawExpeditionDeco(d, x, y, v) {
         fillRect(x + 3, y + 10, 1, 4, C);
         fillRect(x + 9, y + 10, 1, 4, C);
         fillRect(x + 1, y + 6, 1, 2, C);
-      } else if (v % 3 === 1) {
+      } else if (variant % 3 === 1) {
         for (let i = 0; i < 3; i++) {
           const hx = x + 2 + i * 5;
           fillRect(hx, y + 3, 1, 4, C);
@@ -1240,15 +1246,15 @@ function drawExpeditionDeco(d, x, y, v) {
     case 'mark': {
       ctx.globalAlpha = 0.55;
       ctx.fillStyle = '#e8e2d0';
-      if (v === 0) {
+      if (variant === 0) {
         fillRect(x + 3, y + 8, 9, 1, '#e8e2d0');
         fillRect(x + 10, y + 6, 1, 5, '#e8e2d0');
         fillRect(x + 11, y + 7, 1, 3, '#e8e2d0');
-      } else if (v === 1) {
+      } else if (variant === 1) {
         fillRect(x + 7, y + 3, 1, 9, '#e8e2d0');
         fillRect(x + 5, y + 9, 5, 1, '#e8e2d0');
         fillRect(x + 6, y + 10, 3, 1, '#e8e2d0');
-      } else if (v === 2) {
+      } else if (variant === 2) {
         const MK = [
             'E.V.|09',
             'J.H.|06',
@@ -1278,13 +1284,13 @@ function drawExpeditionDeco(d, x, y, v) {
             'H-P.K.|NEIN',
             'R.O.|TAGASI',
           ],
-          mk = MK[hash(d.tx * 3, d.ty * 7) % MK.length].split('|');
+          mk = MK[hash(deco.tx * 3, deco.ty * 7) % MK.length].split('|');
         ctx.font = '5px "Pixelify Sans", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(mk[0], x + 8, y + 7);
         if (mk[1]) ctx.fillText(mk[1], x + 8, y + 13);
         ctx.textAlign = 'left';
-      } else if (v === 3) {
+      } else if (variant === 3) {
         for (let k = 0; k < 4; k++) fillRect(x + 3 + k * 2, y + 5, 1, 6, '#e8e2d0');
         fillRect(x + 2, y + 8, 10, 1, '#e8e2d0');
       } else {
@@ -1303,12 +1309,12 @@ function drawExpeditionDeco(d, x, y, v) {
   return true;
 }
 // Torches, lanterns and candles. Returns false for kinds it does not draw.
-function drawLightDeco(d, x, y, v) {
-  switch (d.k) {
+function drawLightDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'ftorch': {
       fillRect(x + 7, y + 6, 2, 10, '#5a3a20');
       fillRect(x + 6, y + 15, 4, 1, '#3a2614');
-      const f = Math.sin(frame * 0.3 + d.tx);
+      const f = Math.sin(frame * 0.3 + deco.tx);
       fillRect(x + 6, y + 3 + f * 0.5, 4, 3, '#ffb347');
       fillRect(x + 7, y + 2 + f, 2, 2, '#fff1b0');
       if (frame % 8 === 0)
@@ -1326,9 +1332,9 @@ function drawLightDeco(d, x, y, v) {
       break;
     }
     case 'torch': {
-      const wx = d.sx < 0 ? x + 2 : x + 10;
+      const wx = deco.sx < 0 ? x + 2 : x + 10;
       fillRect(wx, y + 8, 3, 6, '#5a3a20');
-      const f = Math.sin(frame * 0.3 + d.tx);
+      const f = Math.sin(frame * 0.3 + deco.tx);
       fillRect(wx, y + 5 + f * 0.5, 3, 3, '#ffb347');
       fillRect(wx + 1, y + 4 + f, 1, 2, '#fff1b0');
       if (frame % 8 === 0)
@@ -1355,7 +1361,7 @@ function drawLightDeco(d, x, y, v) {
       break;
     }
     case 'candle': {
-      const f = Math.sin(frame * 0.25 + d.tx * 3);
+      const f = Math.sin(frame * 0.25 + deco.tx * 3);
       fillRect(x + 6, y + 10, 3, 6, '#d8d0b8');
       fillRect(x + 5, y + 15, 5, 1, '#8a7a5a');
       fillRect(x + 7, y + 9, 1, 1, '#2a1e16');
@@ -1370,8 +1376,8 @@ function drawLightDeco(d, x, y, v) {
   return true;
 }
 // Furnishing of special rooms: banners, jars, terminals, levers, coffins, webs, junk and murals. Returns false for kinds it does not draw.
-function drawRoomDeco(d, x, y, v) {
-  switch (d.k) {
+function drawRoomDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'banner': {
       for (let i = -2; i <= 2; i++) {
         fillRect(x + i * 16 + 2, y, 12, 10, i % 2 ? '#3d5fb8' : '#c0392b');
@@ -1405,15 +1411,15 @@ function drawRoomDeco(d, x, y, v) {
       break;
     }
     case 'terminal': {
-      drawTerminal(d);
+      drawTerminal(deco);
       break;
     }
     case 'lever': {
-      drawLever(d);
+      drawLever(deco);
       break;
     }
     case 'wbutton': {
-      drawWButton(d);
+      drawWButton(deco);
       break;
     }
     case 'sarcoph': {
@@ -1426,7 +1432,7 @@ function drawRoomDeco(d, x, y, v) {
       fillRect(x + 4, y - 1, 8, 1, '#3d5fb8');
       fillRect(x + 4, y + 2, 8, 1, '#3d5fb8');
       for (let k = 0; k < 4; k++) fillRect(x + 5 + k * 2, y + 6, 1, 7, '#8a6a2a');
-      if ((frame + d.tx * 11) % 400 < 20) {
+      if ((frame + deco.tx * 11) % 400 < 20) {
         ctx.fillStyle = 'rgba(200,255,110,.9)';
         ctx.fillRect(x + 6, y - 9, 1, 1);
         ctx.fillRect(x + 9, y - 9, 1, 1);
@@ -1449,8 +1455,8 @@ function drawRoomDeco(d, x, y, v) {
     case 'cweb': {
       ctx.strokeStyle = 'rgba(220,224,232,.45)';
       ctx.lineWidth = 0.6;
-      const ox = d.sx < 0 ? x : x + 16,
-        dir = d.sx < 0 ? 1 : -1;
+      const ox = deco.sx < 0 ? x : x + 16,
+        dir = deco.sx < 0 ? 1 : -1;
       ctx.beginPath();
       for (let k = 0; k < 5; k++) {
         const a = ((k / 4) * Math.PI) / 2;
@@ -1470,7 +1476,7 @@ function drawRoomDeco(d, x, y, v) {
     case 'junkpile': {
       const C = ['#5e6670', '#8f99a3', '#a0522d', '#6b4426', '#3a5a8a'];
       for (let i = 0; i < 7; i++) {
-        const h = hash(d.tx * 7 + i, v);
+        const h = hash(deco.tx * 7 + i, variant);
         fillRect(
           x + 1 + (h % 11),
           y + 8 + ((h >> 3) % 6),
@@ -1479,11 +1485,11 @@ function drawRoomDeco(d, x, y, v) {
           C[(h >> 12) % 5]
         );
       }
-      if (v === 1) {
+      if (variant === 1) {
         fillRect(x + 3, y + 4, 8, 5, '#3a3236');
         fillRect(x + 4, y + 5, 6, 3, '#6a8a7a');
       }
-      if (v === 2) {
+      if (variant === 2) {
         ctx.strokeStyle = '#2a2a2a';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1517,7 +1523,7 @@ function drawRoomDeco(d, x, y, v) {
       break;
     }
     case 'mural': {
-      const k = (v + level) % 6;
+      const k = (variant + level) % 6;
       ctx.globalAlpha = 0.55;
       if (k === 0) {
         fillRect(x + 6, y + 4, 3, 8, '#c0392b');
@@ -1558,8 +1564,8 @@ function drawRoomDeco(d, x, y, v) {
   return true;
 }
 // The surface camp: chair, kettle, trees, campfire, tent and derrick. Returns false for kinds it does not draw.
-function drawCampDeco(d, x, y, v) {
-  switch (d.k) {
+function drawCampDeco(deco, x, y, variant) {
+  switch (deco.k) {
     case 'campchair': {
       fillRect(x + 3, y + 9, 10, 2, '#3a5a7a');
       fillRect(x + 11, y + 3, 2, 8, '#3a5a7a');
@@ -1593,7 +1599,7 @@ function drawCampDeco(d, x, y, v) {
         parts.push({
           x: bx,
           y: y + 1,
-          vx: windAt(d.tx) * 0.1,
+          vx: windAt(deco.tx) * 0.1,
           vy: -0.3,
           life: 45,
           max: 45,
@@ -1604,11 +1610,11 @@ function drawCampDeco(d, x, y, v) {
       break;
     }
     case 'tree': {
-      drawTree(x, y, v, d.tx);
+      drawTree(x, y, variant, deco.tx);
       break;
     }
     case 'campfire': {
-      drawCampfire(x, y, d.tx);
+      drawCampfire(x, y, deco.tx);
       break;
     }
     case 'tent': {
@@ -1678,12 +1684,12 @@ const DECO_GROUPS = [
   drawRoomDeco,
   drawCampDeco,
 ];
-function drawDeco(d) {
-  if (drawDeepDeco(d) || drawShamanDeco(d) || drawVoidDeco(d) || drawFolkDeco(d)) return;
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE,
-    v = d.v || 0;
-  for (const drawGroup of DECO_GROUPS) if (drawGroup(d, x, y, v)) return;
+function drawDeco(deco) {
+  if (drawDeepDeco(deco) || drawShamanDeco(deco) || drawVoidDeco(deco) || drawFolkDeco(deco)) return;
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE,
+    v = deco.v || 0;
+  for (const drawGroup of DECO_GROUPS) if (drawGroup(deco, x, y, v)) return;
 }
 // Share of the remaining distance the camera moves each frame: slow on the title screen, quick in play.
 const MENU_CAMERA_EASE = 0.02;

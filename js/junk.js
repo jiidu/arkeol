@@ -183,9 +183,9 @@ const REIJO = {
     fi: ['Raha ensin, hyvä ystävä. Täälläi alhaalla.', 'Vähän jää vajjaaksi. Käy kaevamassa lissee.'],
   },
 };
-function drawJunkMerchant(m) {
-  const x = Math.round(m.x),
-    y = Math.round(m.y),
+function drawJunkMerchant(merchant) {
+  const x = Math.round(merchant.x),
+    y = Math.round(merchant.y),
     b = Math.sin(frame * 0.04) > 0.92 ? 1 : 0;
   // oil-drum fire beside him
   fillRect(x + 17, y + 8, 8, 10, '#5e3a24');

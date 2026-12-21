@@ -71,35 +71,36 @@ function boxHits(x, y, w, h) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isSolid(tx, ty)) return true;
   return false;
 }
-function move(e) {
-  e.hitX = 0;
-  e.hitY = 0;
-  e.onGround = false;
-  if (e.vx) {
-    let nx = e.x + e.vx;
-    if (boxHits(nx, e.y, e.w, e.h)) {
+function move(entity) {
+  entity.hitX = 0;
+  entity.hitY = 0;
+  entity.onGround = false;
+  if (entity.vx) {
+    let nx = entity.x + entity.vx;
+    if (boxHits(nx, entity.y, entity.w, entity.h)) {
       nx =
-        e.vx > 0
-          ? Math.floor((nx + e.w) / TILE_SIZE) * TILE_SIZE - e.w - 0.001
+        entity.vx > 0
+          ? Math.floor((nx + entity.w) / TILE_SIZE) * TILE_SIZE - entity.w - 0.001
           : Math.floor(nx / TILE_SIZE) * TILE_SIZE + TILE_SIZE + 0.001;
-      if (boxHits(nx, e.y, e.w, e.h)) nx = e.x;
-      e.hitX = Math.sign(e.vx);
+      if (boxHits(nx, entity.y, entity.w, entity.h)) nx = entity.x;
+      entity.hitX = Math.sign(entity.vx);
     }
-    e.x = nx;
+    entity.x = nx;
   }
-  if (e.vy) {
-    let ny = e.y + e.vy;
-    if (boxHits(e.x, ny, e.w, e.h)) {
-      if (e.vy > 0) {
-        ny = Math.floor((ny + e.h) / TILE_SIZE) * TILE_SIZE - e.h - 0.001;
-        e.onGround = true;
+  if (entity.vy) {
+    let ny = entity.y + entity.vy;
+    if (boxHits(entity.x, ny, entity.w, entity.h)) {
+      if (entity.vy > 0) {
+        ny = Math.floor((ny + entity.h) / TILE_SIZE) * TILE_SIZE - entity.h - 0.001;
+        entity.onGround = true;
       } else ny = Math.floor(ny / TILE_SIZE) * TILE_SIZE + TILE_SIZE + 0.001;
-      if (boxHits(e.x, ny, e.w, e.h)) ny = e.y;
-      e.hitY = Math.sign(e.vy);
+      if (boxHits(entity.x, ny, entity.w, entity.h)) ny = entity.y;
+      entity.hitY = Math.sign(entity.vy);
     }
-    e.y = ny;
+    entity.y = ny;
   }
-  if (!e.onGround && e.vy >= 0 && boxHits(e.x, e.y + 1, e.w, e.h)) e.onGround = true;
+  if (!entity.onGround && entity.vy >= 0 && boxHits(entity.x, entity.y + 1, entity.w, entity.h))
+    entity.onGround = true;
 }
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function los(x0, y0, x1, y1) {
@@ -1575,7 +1576,7 @@ function mkMummy(x, y) {
     groan: 0,
   };
 }
-function mkSpider(x, y, st) {
+function mkSpider(x, y, startState) {
   return {
     type: 'spider',
     x,
@@ -1584,7 +1585,7 @@ function mkSpider(x, y, st) {
     h: 9,
     vx: 0,
     vy: 0,
-    st,
+    st: startState,
     hp: 2,
     cd: 60 + Math.random() * 120,
     hop: 30,

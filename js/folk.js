@@ -28,30 +28,30 @@ function blip(v) {
   const f = v.p * (0.8 + Math.random() * 0.6);
   tone(f, 0.055, v.w, v.w === 'sawtooth' ? 0.014 : 0.024, (Math.random() - 0.45) * f * 0.7);
 }
-function typeInto(el, txt, vk, done) {
-  if (el._tw) clearInterval(el._tw);
-  const v = VOICE[vk] || VOICE.coffee;
+function typeInto(element, text, voiceKey, done) {
+  if (element._tw) clearInterval(element._tw);
+  const v = VOICE[voiceKey] || VOICE.coffee;
   let i = 0;
-  el.textContent = '';
-  el._tw = setInterval(() => {
-    const n = Math.min(txt.length, i + 2);
-    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(txt[k]) && k % 3 === 0) blip(v);
+  element.textContent = '';
+  element._tw = setInterval(() => {
+    const n = Math.min(text.length, i + 2);
+    for (let k = i; k < n; k++) if (/[\p{L}\p{N}]/u.test(text[k]) && k % 3 === 0) blip(v);
     i = n;
-    el.textContent = txt.slice(0, i);
-    if (i >= txt.length) {
-      clearInterval(el._tw);
-      el._tw = 0;
+    element.textContent = text.slice(0, i);
+    if (i >= text.length) {
+      clearInterval(element._tw);
+      element._tw = 0;
       if (done) done();
     }
   }, 34);
 }
-function showTalk(name, txt, vk) {
+function showTalk(name, text, voiceKey) {
   const el = $('talk');
   el.innerHTML = `<b>${escapeHtml(name)}</b><span></span>`;
   el.hidden = false;
   clearTimeout(talkHideTimer);
-  typeInto(el.querySelector('span'), txt, vk, () => {
-    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + txt.length * 40);
+  typeInto(el.querySelector('span'), text, voiceKey, () => {
+    talkHideTimer = setTimeout(() => (el.hidden = true), 2600 + text.length * 40);
   });
 }
 const shopKind = () => (curShop === junk ? 'reijo' : curShop && curShop.kind === 'bake' ? 'baker' : 'sabu');
@@ -237,77 +237,77 @@ NPC_TYPES.stoic = {
     return '';
   },
 };
-function stoicTalk(n) {
-  const ready = !n.teaAt || frame - n.teaAt > 2400;
+function stoicTalk(npc) {
+  const ready = !npc.teaAt || frame - npc.teaAt > 2400;
   if (ready) {
-    n.teaAt = frame;
+    npc.teaAt = frame;
     player.maxHp = Math.max(player.maxHp, 3);
     player.hp = Math.max(player.hp, player.maxHp);
     player.poison = 0;
     player.cozy = 900;
     sfx.tea();
-    if (!n.gift) {
-      n.gift = true;
+    if (!npc.gift) {
+      npc.gift = true;
       store.stats.talks++;
       save();
       store.stats.teas = (store.stats.teas || 0) + 1;
     }
-    const L = tr(NPC_TYPES[n.type].tea);
-    const tl = L[(n.ti = (n.ti || 0) + 1) % L.length];
-    if (n.domain && !n.welcomed) {
-      n.welcomed = true;
+    const L = tr(NPC_TYPES[npc.type].tea);
+    const tl = L[(npc.ti = (npc.ti || 0) + 1) % L.length];
+    if (npc.domain && !npc.welcomed) {
+      npc.welcomed = true;
       return pickRandom(tr(DOMAIN_HELLO)) + ' ' + tl;
     }
     return tl;
   }
-  const ls = tr(NPC_TYPES[n.type].lines);
-  const l = ls[n.li % ls.length];
-  n.li++;
+  const ls = tr(NPC_TYPES[npc.type].lines);
+  const l = ls[npc.li % ls.length];
+  npc.li++;
   return l;
 }
 
 /* talking replaces the old one-liner: voices, the philosopher and the bakery */
-function talkTo(n) {
-  if (n.type === 'baker') {
-    if (!n.shop.greeted) {
-      n.shop.greeted = true;
+function talkTo(npc) {
+  if (npc.type === 'baker') {
+    if (!npc.shop.greeted) {
+      npc.shop.greeted = true;
     }
-    openShop(n.shop);
+    openShop(npc.shop);
     return;
   }
-  if (PEOPLE_TALK[n.type]) {
-    PEOPLE_TALK[n.type](n);
+  if (PEOPLE_TALK[npc.type]) {
+    PEOPLE_TALK[npc.type](npc);
     checkAch();
     return;
   }
-  const D = NPC_TYPES[n.type];
+  const D = NPC_TYPES[npc.type];
   let line;
-  if (n.type === 'stoic' || n.type === 'hippie') line = stoicTalk(n);
-  else if (!n.gift) {
-    n.gift = true;
+  if (npc.type === 'stoic' || npc.type === 'hippie') line = stoicTalk(npc);
+  else if (!npc.gift) {
+    npc.gift = true;
     line = D.gift();
-    if (n.type === 'coffee') {
+    if (npc.type === 'coffee') {
       player.mats.beans = (player.mats.beans || 0) + 2;
       setTimeout(() => floatText(player.x + 5, player.y - 14, '+2 ' + tr(MATS.beans.n), MATS.beans.c), 600);
     }
     store.stats.talks++;
     save();
     const k =
-      n.type === 'knitter'
+      npc.type === 'knitter'
         ? ['h:beanie', 'n:scarf', 't:sweater'].find(k => !wOwn(k)) || randomCosmetic()
         : Math.random() < 0.4
           ? randomCosmetic()
           : null;
-    if (k) setTimeout(() => gainCosmetic(k, n.x, n.y - 24), 900);
+    if (k) setTimeout(() => gainCosmetic(k, npc.x, npc.y - 24), 900);
   } else {
-    line = extraLine(n);
+    line = extraLine(npc);
     if (!line) {
       const ls = tr(D.lines);
-      line = ls[n.li % ls.length];
-      n.li++;
+      line = ls[npc.li % ls.length];
+      npc.li++;
     }
   }
-  showTalk(npcTitle(n), line, n.type);
+  showTalk(npcTitle(npc), line, npc.type);
   checkAch();
 }
 
@@ -583,9 +583,9 @@ function drawBakerPortrait(c) {
   p(22, 12, 2, 2, '#fff');
 }
 
-function spawnBakery(lv, H) {
-  const { ri, r, freeRect, protRect } = H;
-  if (inVoid || (!(DBG && DBG.bake) && (lv < 2 || r() > 0.4))) return;
+function spawnBakery(layer, gen) {
+  const { ri, r, freeRect, protRect } = gen;
+  if (inVoid || (!(DBG && DBG.bake) && (layer < 2 || r() > 0.4))) return;
   for (let a = 0; a < 300; a++) {
     const w = 9,
       h = 5,
@@ -733,20 +733,20 @@ const FOLK_DRAW = {
       });
   },
 };
-function drawFolkDeco(d) {
-  const x = d.tx * TILE_SIZE,
-    y = d.ty * TILE_SIZE;
-  if (drawTentDeco(d) || drawEraDeco(d) || drawPeopleDeco(d) || drawAtmosDeco(d)) return true;
-  if (d.k === 'vent') {
-    drawVent(d);
+function drawFolkDeco(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  if (drawTentDeco(deco) || drawEraDeco(deco) || drawPeopleDeco(deco) || drawAtmosDeco(deco)) return true;
+  if (deco.k === 'vent') {
+    drawVent(deco);
     return true;
   }
-  if (d.k === 'goldhole') return drawGoldHole(d);
-  if (d.k === 'ddoor') {
-    drawDebugDoor(d);
+  if (deco.k === 'goldhole') return drawGoldHole(deco);
+  if (deco.k === 'ddoor') {
+    drawDebugDoor(deco);
     return true;
   }
-  if (d.k === 'oven') {
+  if (deco.k === 'oven') {
     fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
     ctx.fillStyle = '#9a5a3e';
     ctx.beginPath();
@@ -778,7 +778,7 @@ function drawFolkDeco(d) {
       });
     return true;
   }
-  if (d.k === 'breadshelf') {
+  if (deco.k === 'breadshelf') {
     fillRect(x, y + 9, 30, 2, '#6b4426');
     fillRect(x, y + 9, 30, 1, '#8a5a32');
     fillRect(x + 2, y + 5, 7, 4, '#c8884a');
@@ -794,7 +794,7 @@ function drawFolkDeco(d) {
     ctx.textAlign = 'left';
     return true;
   }
-  if (d.k === 'flourbag') {
+  if (deco.k === 'flourbag') {
     fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
     fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
     fillRect(x + 6, y + 5, 4, 1, '#c8a070');

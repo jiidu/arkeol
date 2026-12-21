@@ -4,25 +4,25 @@
 */
 'use strict';
 /* =========================================================== helpers */
-function particle(x, y, col, n, spd, life, grav, size) {
-  for (let i = 0; i < n; i++) {
+function particle(x, y, color, count, speed, life, gravity, size) {
+  for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2,
-      s = Math.random() * spd;
+      s = Math.random() * speed;
     parts.push({
       x,
       y,
       vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - (grav > 0 ? spd * 0.4 : 0),
+      vy: Math.sin(a) * s - (gravity > 0 ? speed * 0.4 : 0),
       life: life * (0.6 + Math.random() * 0.6),
       max: life,
-      col: Array.isArray(col) ? col[i % col.length] : col,
-      g: grav,
+      col: Array.isArray(color) ? color[i % color.length] : color,
+      g: gravity,
       sz: size || 1,
     });
   }
 }
-function floatText(x, y, txt, col) {
-  texts.push({ x, y, txt, col, life: 80 });
+function floatText(x, y, text, color) {
+  texts.push({ x, y, txt: text, col: color, life: 80 });
 }
 const TILE_BREAK_COLORS = {
   [SAND]: ['#d0b886', '#b69e6e', '#e4d0a0'],
@@ -161,9 +161,9 @@ function damageTile(tx, ty, amount) {
   if (tileDamage[index] >= TILE_HP[tile]) breakTile(tx, ty);
   return true;
 }
-function hurt(n, why, fromX) {
+function hurt(damage, why, fromX) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
-  player.hp -= n;
+  player.hp -= damage;
   player.inv = 80;
   shake = Math.max(shake, 7);
   sfx.hurt();
@@ -184,53 +184,53 @@ function hurt(n, why, fromX) {
     setTimeout(gameOver, 1400);
   }
 }
-function damageFoe(f, dmg, fromX, how) {
-  if (f.dead) return;
-  f.hp -= dmg;
-  f.hurt = 10;
+function damageFoe(foe, dmg, fromX, how) {
+  if (foe.dead) return;
+  foe.hp -= dmg;
+  foe.hurt = 10;
   if (player) {
-    f.mx = player.x + player.w / 2;
-    f.my = player.y + player.h / 2;
-    f.mt = frame;
+    foe.mx = player.x + player.w / 2;
+    foe.my = player.y + player.h / 2;
+    foe.mt = frame;
   }
   if (fromX !== undefined) {
-    const d = Math.sign(f.x + f.w / 2 - fromX) || 1;
-    f.vx = d * (f.type === 'wolf' ? 2.4 : 1.8);
-    if (f.st === 'hang') f.st = 'fall';
-    else f.vy = Math.min(f.vy, -1.8);
+    const d = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
+    foe.vx = d * (foe.type === 'wolf' ? 2.4 : 1.8);
+    if (foe.st === 'hang') foe.st = 'fall';
+    else foe.vy = Math.min(foe.vy, -1.8);
   }
-  if (f.type === 'wolf' && f.st !== 'chase') f.st = 'chase';
-  if (f.type === 'mummy' && f.st !== 'chase') {
-    f.st = 'chase';
-    f.groan = 200;
+  if (foe.type === 'wolf' && foe.st !== 'chase') foe.st = 'chase';
+  if (foe.type === 'mummy' && foe.st !== 'chase') {
+    foe.st = 'chase';
+    foe.groan = 200;
     sfx.groan();
   }
-  onExtraHurt(f);
-  if (f.type === 'dragon') wakeDragon(f);
-  if (f.hp <= 0) killFoe(f, how);
+  onExtraHurt(foe);
+  if (foe.type === 'dragon') wakeDragon(foe);
+  if (foe.hp <= 0) killFoe(foe, how);
   else sfx.squish();
 }
-function killFoe(f, how) {
-  if (f.dead) return;
-  f.dead = true;
+function killFoe(foe, how) {
+  if (foe.dead) return;
+  foe.dead = true;
   levelKills++;
-  if (runKills[f.type] !== undefined) runKills[f.type]++;
-  if (EXTRA_KILL[f.type]) EXTRA_KILL[f.type](f);
-  else if (f.type === 'spider') {
+  if (runKills[foe.type] !== undefined) runKills[foe.type]++;
+  if (EXTRA_KILL[foe.type]) EXTRA_KILL[foe.type](foe);
+  else if (foe.type === 'spider') {
     sfx.squish();
-    particle(f.x + 6, f.y + 5, ['#a6f03a', '#2b3320', '#6fb42a'], 16, 2.4, 40, 0.2, 1.5);
+    particle(foe.x + 6, foe.y + 5, ['#a6f03a', '#2b3320', '#6fb42a'], 16, 2.4, 40, 0.2, 1.5);
     store.stats.spiders++;
-    addMoney(25, f.x + 6, f.y - 4, '#c9f58a');
-  } else if (f.type === 'mummy') {
+    addMoney(25, foe.x + 6, foe.y - 4, '#c9f58a');
+  } else if (foe.type === 'mummy') {
     sfx.groan(0.5);
-    particle(f.x + 5, f.y + 8, ['#d8cca8', '#a89878', '#6a5a48'], 22, 2.4, 50, 0.15, 1.5);
+    particle(foe.x + 5, foe.y + 8, ['#d8cca8', '#a89878', '#6a5a48'], 22, 2.4, 50, 0.15, 1.5);
     store.stats.mummies = (store.stats.mummies || 0) + 1;
-    addMoney(200, f.x + 5, f.y - 4, '#efe4c0');
+    addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
     if (Math.random() < 0.15) {
       const rel = chooseRelic();
       pickups.push({
-        x: f.x,
-        y: f.y,
+        x: foe.x,
+        y: foe.y,
         w: 8,
         h: 8,
         vx: 0,
@@ -243,13 +243,13 @@ function killFoe(f, how) {
     }
   } else {
     sfx.growl();
-    particle(f.x + 7, f.y + 5, ['#7d7f88', '#4a4b52', '#a02b24'], 18, 2.4, 40, 0.2, 1.5);
+    particle(foe.x + 7, foe.y + 5, ['#7d7f88', '#4a4b52', '#a02b24'], 18, 2.4, 40, 0.2, 1.5);
     store.stats.wolves++;
-    addMoney(60, f.x + 7, f.y - 4, '#d9dbe2');
+    addMoney(60, foe.x + 7, foe.y - 4, '#d9dbe2');
     if (Math.random() < 0.5)
       pickups.push({
-        x: f.x + 4,
-        y: f.y,
+        x: foe.x + 4,
+        y: foe.y,
         w: 6,
         h: 5,
         vx: rand(-1, 1),
@@ -261,15 +261,15 @@ function killFoe(f, how) {
       });
   }
   if (how === 'stomp') unlock('stomp');
-  if (how === 'ranged' && player && Math.hypot(f.x - player.x, f.y - player.y) > 6 * TILE_SIZE)
+  if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > 6 * TILE_SIZE)
     unlock('sniper');
   save();
 }
-function addMoney(v, x, y, col) {
-  if (x !== undefined && v > 0 && player.goldK) v = Math.round(v * player.goldK);
-  player.money += v;
-  player.earned += v;
-  if (x !== undefined) floatText(x, y, `+${formatMoney(v)}`, col || '#ffe08a');
+function addMoney(amount, x, y, col) {
+  if (x !== undefined && amount > 0 && player.goldK) amount = Math.round(amount * player.goldK);
+  player.money += amount;
+  player.earned += amount;
+  if (x !== undefined) floatText(x, y, `+${formatMoney(amount)}`, col || '#ffe08a');
 }
 function recordRun() {
   let nr = false;
@@ -372,11 +372,11 @@ function mouseAim() {
   return { tx, ty, ang, hx: cx + dx * 12, hy: cy + dy * 12 };
 }
 const aimFor = src => (src === 'mouse' ? mouseAim() : keyAim());
-function setFaceFromAim(a) {
-  const c = Math.cos(a.ang);
+function setFaceFromAim(aim) {
+  const c = Math.cos(aim.ang);
   if (Math.abs(c) > 0.2) player.face = c > 0 ? 1 : -1;
-  player.ang = a.ang;
-  let d = a.ang - player.aimAng;
+  player.ang = aim.ang;
+  let d = aim.ang - player.aimAng;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   player.aimAng += d * 0.7;
 }
@@ -443,15 +443,15 @@ function hitStuff(box, dmg, fromX, how) {
     }
   return any;
 }
-function breakPot(p) {
-  if (p.broken) return;
-  p.broken = true;
+function breakPot(pot) {
+  if (pot.broken) return;
+  pot.broken = true;
   sfx.pot();
-  particle(p.x + 5, p.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
-  if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), p.x + 5, p.y - 6)) return;
+  particle(pot.x + 5, pot.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
+  if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
   const r = Math.random(),
-    cx = p.x + 2,
-    cy = p.y;
+    cx = pot.x + 2,
+    cy = pot.y;
   if (r < 0.4) {
     const n = 1 + ((Math.random() * 2) | 0);
     for (let k = 0; k < n; k++)
@@ -470,7 +470,7 @@ function breakPot(p) {
     pickups.push({ x: cx, y: cy, w: 6, h: 5, vx: rand(-1, 1), vy: -2, kind: 'gold', value: 30, t: 0 });
   } else if (r < 0.73) {
     player.bombs++;
-    floatText(p.x + 5, p.y - 6, t('plus1Bomb'), '#ffe7a8');
+    floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
   } else if (r < 0.77) {
     const it = chooseLore();
     if (it)
@@ -581,19 +581,19 @@ function explode(x, y) {
   for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < R) breakPot(pot);
   save();
 }
-function openCrate(c) {
-  c.open = true;
+function openCrate(crate) {
+  crate.open = true;
   sfx.crate();
-  particle(c.x + 6, c.y + 5, ['#a8743c', '#7a5228'], 10, 2, 30, 0.2, 2);
-  dropMat('wood', c.x + 6, c.y + 4, 1 + (Math.random() < 0.5 ? 1 : 0));
-  if (Math.random() < 0.18) dropMat('beans', c.x + 6, c.y + 4);
-  if (Math.random() < 0.25) dropMat('scrap', c.x + 6, c.y + 4);
+  particle(crate.x + 6, crate.y + 5, ['#a8743c', '#7a5228'], 10, 2, 30, 0.2, 2);
+  dropMat('wood', crate.x + 6, crate.y + 4, 1 + (Math.random() < 0.5 ? 1 : 0));
+  if (Math.random() < 0.18) dropMat('beans', crate.x + 6, crate.y + 4);
+  if (Math.random() < 0.25) dropMat('scrap', crate.x + 6, crate.y + 4);
   if (Math.random() < 0.12) {
     const lk = lockedRecipes();
     if (lk.length) {
       pickups.push({
-        x: c.x + 2,
-        y: c.y,
+        x: crate.x + 2,
+        y: crate.y,
         w: 8,
         h: 6,
         vx: 0,
@@ -606,7 +606,7 @@ function openCrate(c) {
       return;
     }
   }
-  if (Math.random() < 0.16 && gainCosmetic(randomCosmetic(), c.x + 6, c.y - 6)) {
+  if (Math.random() < 0.16 && gainCosmetic(randomCosmetic(), crate.x + 6, crate.y - 6)) {
     renderHotbar();
     return;
   }
@@ -640,7 +640,7 @@ function openCrate(c) {
     player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
     txt = t('plusHeart');
   }
-  floatText(c.x + 6, c.y - 6, txt, '#ffe7a8');
+  floatText(crate.x + 6, crate.y - 6, txt, '#ffe7a8');
   renderHotbar();
 }
 
@@ -684,7 +684,7 @@ function slotNames() {
     t('torchS'),
   ];
 }
-function slotIcon(i) {
+function slotIcon(slot) {
   const w = currentWeapon();
   return [
     !player.hasDrill
@@ -702,9 +702,9 @@ function slotIcon(i) {
     ICON.plank,
     ICON.campfireI,
     ICON.torch,
-  ][i];
+  ][slot];
 }
-function slotHas(i) {
+function slotHas(slot) {
   return [
     player.hasDrill,
     player.weapons.length > 0,
@@ -715,7 +715,7 @@ function slotHas(i) {
     player.gotPlank || player.planks > 0,
     player.gotFire || player.fires > 0,
     player.gotTorch || player.torches > 0,
-  ][i];
+  ][slot];
 }
 function renderHotbar() {
   if (!player) return;
@@ -803,28 +803,28 @@ function showSlotName() {
   clearTimeout(slotNameTimer);
   slotNameTimer = setTimeout(() => el.classList.remove('on'), 1300);
 }
-function selectSlot(i) {
-  if (!player || !slotHas(i)) return;
-  player.slot = i;
-  if (i !== 2) player.line = null;
+function selectSlot(slot) {
+  if (!player || !slotHas(slot)) return;
+  player.slot = slot;
+  if (slot !== 2) player.line = null;
   renderHotbar();
   showSlotName();
 }
 function slotAtPos(n) {
   return player && player.order && player.order[n] !== undefined ? player.order[n] : n;
 }
-function stepSlot(d) {
+function stepSlot(direction) {
   if (!player || !player.order || !player.order.length) return;
   let k = player.order.indexOf(player.slot);
   for (let j = 0; j < 9; j++) {
-    k = (k + d + player.order.length) % player.order.length;
+    k = (k + direction + player.order.length) % player.order.length;
     if (slotHas(player.order[k])) break;
   }
   selectSlot(player.order[k]);
 }
-function pickSlot(i) {
-  if (i === 1 && player.slot === 1 && player.weapons.length > 1) cycleWeapon();
-  else selectSlot(i);
+function pickSlot(slot) {
+  if (slot === 1 && player.slot === 1 && player.weapons.length > 1) cycleWeapon();
+  else selectSlot(slot);
 }
 function cycleWeapon() {
   if (!player.weapons.length) return;
@@ -1508,10 +1508,10 @@ const FOOD = {
   berryR: { en: 'the red berries', fi: 'punaiset marjat' },
   berryB: { en: 'the blue berries', fi: 'siniset marjat' },
 };
-function puffSpores(f) {
-  f.cd = 720;
-  const x = f.x + 5,
-    y = f.y + 3;
+function puffSpores(food) {
+  food.cd = 720;
+  const x = food.x + 5,
+    y = food.y + 3;
   noise(0.6, 0.07, 700, 'bandpass');
   setTimeout(() => tone(520, 0.6, 'sine', 0.02, -260), 60);
   for (let k = 0; k < 34; k++)
@@ -1529,19 +1529,19 @@ function puffSpores(f) {
   player.trip = Math.max(player.trip || 0, 900);
   floatText(x, y - 10, t('fxTrip'), '#d8a0ff');
 }
-function eatFood(f) {
-  foods = foods.filter(food => food !== f);
+function eatFood(food) {
+  foods = foods.filter(other => other !== food);
   const cx = player.x + player.w / 2;
   sfx.eat();
-  if (f.kind === 'mushR') {
+  if (food.kind === 'mushR') {
     player.haste = 1200;
     floatText(cx, player.y - 10, t('fxHaste'), '#ffb347');
     particle(cx, player.y + 4, ['#ffb347', '#fff1b0'], 12, 1.8, 24, 0, 1);
-  } else if (f.kind === 'mushP') {
+  } else if (food.kind === 'mushP') {
     player.trip = 900;
     floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
     particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
-  } else if (f.kind === 'berryR') {
+  } else if (food.kind === 'berryR') {
     if (player.hp < 8) {
       player.hp++;
       player.maxHp = Math.max(player.maxHp, player.hp);
@@ -1556,13 +1556,13 @@ function eatFood(f) {
     floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
 }
-function drawFood(f) {
-  const x = Math.round(f.x),
-    y = Math.round(f.y);
-  if (f.kind === 'mushP') {
-    const spent = f.cd > 0,
+function drawFood(food) {
+  const x = Math.round(food.x),
+    y = Math.round(food.y);
+  if (food.kind === 'mushP') {
+    const spent = food.cd > 0,
       cap = spent ? '#6a4a8a' : '#9a5ad8',
-      sw = spent ? 0 : Math.round(Math.sin(frame * 0.05 + f.ph));
+      sw = spent ? 0 : Math.round(Math.sin(frame * 0.05 + food.ph));
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
     fillRect(x + 1, y + 3 + (spent ? 1 : 0), 8, 2, cap);
     fillRect(x + 2, y + 2 + (spent ? 1 : 0) + sw * 0, 6, 1, cap);
@@ -1570,7 +1570,7 @@ function drawFood(f) {
       fillRect(x + 3, y + 1, 4, 1, cap);
       fillRect(x + 3, y + 3, 1, 1, '#e8c8ff');
       fillRect(x + 6, y + 2, 1, 1, '#e8c8ff');
-      if (((frame + f.ph * 40) | 0) % 50 === 0)
+      if (((frame + food.ph * 40) | 0) % 50 === 0)
         parts.push({
           x: x + 5,
           y: y + 1,
@@ -1583,7 +1583,7 @@ function drawFood(f) {
           sz: 1,
         });
     }
-  } else if (f.kind === 'mushR') {
+  } else if (food.kind === 'mushR') {
     const cap = '#d83a2a';
     fillRect(x + 4, y + 5, 2, 4, '#efe8dc');
     fillRect(x + 1, y + 3, 8, 2, cap);
@@ -1592,7 +1592,7 @@ function drawFood(f) {
     fillRect(x + 3, y + 3, 1, 1, '#fff');
     fillRect(x + 6, y + 2, 1, 1, '#fff');
   } else {
-    const b = f.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
+    const b = food.kind === 'berryR' ? '#e2483d' : '#3a5ad8';
     fillRect(x, y + 5, 10, 4, '#3e6a2a');
     fillRect(x + 1, y + 4, 8, 2, '#4f7a32');
     fillRect(x + 4, y + 3, 2, 2, '#5e9238');
@@ -1679,9 +1679,9 @@ function clickInteract() {
     }
   return false;
 }
-function fallBottom(s) {
-  const x = s.tx;
-  let y = s.ty + 1;
+function fallBottom(spring) {
+  const x = spring.tx;
+  let y = spring.ty + 1;
   while (y < MAP_HEIGHT && !isSolid(x, y) && !isWater(x, y)) y++;
   return y * TILE_SIZE;
 }
@@ -2000,73 +2000,79 @@ function wolfChase(wolf, dx, dy, sees) {
   }
   return threat;
 }
-function updateSnake(f, dx, dy, dist, sees, fcx) {
-  f.vy = Math.min(f.vy + 0.33, 7.5);
-  if (f.cd > 0) f.cd--;
-  if (f.st === 'slither') {
-    if (sees && dist < 4.5 * TILE_SIZE && Math.abs(dy) < TILE_SIZE * 1.2 && f.cd <= 0 && onScreen(fcx, f.y)) {
-      f.st = 'coil';
-      f.t = 42;
-      f.face = Math.sign(dx) || f.face;
-      f.vx = 0;
+function updateSnake(foe, dx, dy, dist, sees, fcx) {
+  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+  if (foe.cd > 0) foe.cd--;
+  if (foe.st === 'slither') {
+    if (
+      sees &&
+      dist < 4.5 * TILE_SIZE &&
+      Math.abs(dy) < TILE_SIZE * 1.2 &&
+      foe.cd <= 0 &&
+      onScreen(fcx, foe.y)
+    ) {
+      foe.st = 'coil';
+      foe.t = 42;
+      foe.face = Math.sign(dx) || foe.face;
+      foe.vx = 0;
       sfx.snakeHiss();
-    } else if (f.onGround) {
-      f.vx = f.face * 0.35;
-      f.turn--;
-      const ahead = Math.floor((f.face > 0 ? f.x + f.w + 1 : f.x - 1) / TILE_SIZE),
-        row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || f.turn <= 0) {
-        f.face *= -1;
-        f.turn = 120 + Math.random() * 120;
+    } else if (foe.onGround) {
+      foe.vx = foe.face * 0.35;
+      foe.turn--;
+      const ahead = Math.floor((foe.face > 0 ? foe.x + foe.w + 1 : foe.x - 1) / TILE_SIZE),
+        row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
+      if (isSolid(ahead, row) || !isSolid(ahead, row + 1) || foe.turn <= 0) {
+        foe.face *= -1;
+        foe.turn = 120 + Math.random() * 120;
       }
     }
-  } else if (f.st === 'coil') {
-    f.vx *= 0.6;
-    f.face = Math.sign(dx) || f.face;
-    if (--f.t <= 0) {
-      f.st = 'strike';
-      f.t = 22;
-      f.vx = f.face * 3.1;
-      f.vy = -1.6;
+  } else if (foe.st === 'coil') {
+    foe.vx *= 0.6;
+    foe.face = Math.sign(dx) || foe.face;
+    if (--foe.t <= 0) {
+      foe.st = 'strike';
+      foe.t = 22;
+      foe.vx = foe.face * 3.1;
+      foe.vy = -1.6;
     }
   } else {
-    if (--f.t <= 0) {
-      f.st = 'slither';
-      f.cd = 100;
+    if (--foe.t <= 0) {
+      foe.st = 'slither';
+      foe.cd = 100;
     }
   }
-  move(f);
-  if (f.hitX) {
-    f.face *= -1;
-    f.vx = 0;
+  move(foe);
+  if (foe.hitX) {
+    foe.face *= -1;
+    foe.vx = 0;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 6 && !player.climb) {
-      damageFoe(f, 2, player.x + player.w / 2, 'stomp');
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 6 && !player.climb) {
+      damageFoe(foe, 2, player.x + player.w / 2, 'stomp');
       player.vy = -4.6;
       player.peak = player.y;
     } else poisonHit(1, 'cSnake', fcx, 540);
   }
 }
-function drawSnake(s) {
+function drawSnake(snake) {
   ctx.save();
-  ctx.translate(Math.round(s.x + s.w / 2), Math.round(s.y + s.h));
-  if (s.face < 0) ctx.scale(-1, 1);
-  const c1 = s.hurt ? '#c8e0a0' : '#5a8a3a',
+  ctx.translate(Math.round(snake.x + snake.w / 2), Math.round(snake.y + snake.h));
+  if (snake.face < 0) ctx.scale(-1, 1);
+  const c1 = snake.hurt ? '#c8e0a0' : '#5a8a3a',
     c2 = '#3e6a26',
     c3 = '#d8c04a',
-    up = s.st === 'coil' ? 5 : s.st === 'strike' ? 2 : 0;
+    up = snake.st === 'coil' ? 5 : snake.st === 'strike' ? 2 : 0;
   for (let i = 0; i < 7; i++) {
     const x = -8 + i * 2,
-      w = Math.sin(s.anim * 0.25 - i * 0.9) * (s.st === 'slither' ? 1 : 0.4);
+      w = Math.sin(snake.anim * 0.25 - i * 0.9) * (snake.st === 'slither' ? 1 : 0.4);
     fillRect(x, -3 + w, 2, 3, i % 2 ? c1 : c2);
     if (i % 3 === 1) fillRect(x, -3 + w, 1, 1, c3);
   }
   fillRect(5, -4 - up, 4, 3, c1);
   fillRect(6, -4 - up, 3, 1, c2);
   fillRect(8, -3 - up, 1, 1, '#1a1410');
-  if ((s.anim >> 3) % 3 === 0 || s.st !== 'slither') {
+  if ((snake.anim >> 3) % 3 === 0 || snake.st !== 'slither') {
     fillRect(9, -2 - up, 2, 1, '#e2483d');
     fillRect(11, -3 - up, 1, 1, '#e2483d');
     fillRect(11, -1 - up, 1, 1, '#e2483d');
@@ -2076,9 +2082,9 @@ function drawSnake(s) {
   }
   ctx.restore();
 }
-function poisonHit(n, cause, fromX, dur) {
+function poisonHit(damage, cause, fromX, dur) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
-  hurt(n, cause, fromX);
+  hurt(damage, cause, fromX);
   applyPoison(dur);
 }
 function applyPoison(dur) {
@@ -2194,53 +2200,53 @@ function updateFireballs() {
   }
   fireballs = fireballs.filter(fireball => !fireball.dead);
 }
-function updateMummy(f, dx, dy, dist, sees, fcx) {
-  f.vy = Math.min(f.vy + 0.33, 7.5);
-  if (f.st === 'patrol') {
+function updateMummy(foe, dx, dy, dist, sees, fcx) {
+  foe.vy = Math.min(foe.vy + 0.33, 7.5);
+  if (foe.st === 'patrol') {
     if (sees && dist < 7 * TILE_SIZE) {
-      f.st = 'chase';
-      f.groan = 220;
+      foe.st = 'chase';
+      foe.groan = 220;
       sfx.groan();
       shake = Math.max(shake, 3);
-    } else if (f.onGround) {
-      if (f.pause > 0) {
-        f.pause--;
-        f.vx = 0;
+    } else if (foe.onGround) {
+      if (foe.pause > 0) {
+        foe.pause--;
+        foe.vx = 0;
       } else {
-        f.vx = f.face * 0.42;
-        if (Math.random() < 0.004) f.pause = 60 + Math.random() * 90;
+        foe.vx = foe.face * 0.42;
+        if (Math.random() < 0.004) foe.pause = 60 + Math.random() * 90;
       }
     }
   } else {
     if (!sees) {
-      f.lost++;
-      if (f.lost > 420) {
-        f.st = 'patrol';
-        f.lost = 0;
+      foe.lost++;
+      if (foe.lost > 420) {
+        foe.st = 'patrol';
+        foe.lost = 0;
       }
-    } else f.lost = 0;
-    const tg = Math.abs(dx) > 3 ? Math.sign(dx) : f.face;
-    f.face = tg;
-    if (f.onGround) {
-      f.vx = tg * 1.25;
-      const ahead = Math.floor((tg > 0 ? f.x + f.w + 2 : f.x - 2) / TILE_SIZE),
-        row = Math.floor((f.y + f.h - 2) / TILE_SIZE);
-      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) f.vy = -4.4;
+    } else foe.lost = 0;
+    const tg = Math.abs(dx) > 3 ? Math.sign(dx) : foe.face;
+    foe.face = tg;
+    if (foe.onGround) {
+      foe.vx = tg * 1.25;
+      const ahead = Math.floor((tg > 0 ? foe.x + foe.w + 2 : foe.x - 2) / TILE_SIZE),
+        row = Math.floor((foe.y + foe.h - 2) / TILE_SIZE);
+      if (isSolid(ahead, row) && !isSolid(ahead, row - 1)) foe.vy = -4.4;
     }
-    if (--f.groan <= 0) {
-      f.groan = 220 + Math.random() * 160;
+    if (--foe.groan <= 0) {
+      foe.groan = 220 + Math.random() * 160;
       sfx.groan(0.7);
     }
   }
-  move(f);
-  if (f.hitX) {
-    if (f.st === 'patrol') f.face *= -1;
-    else f.vx = 0;
+  move(foe);
+  if (foe.hitX) {
+    if (foe.st === 'patrol') foe.face *= -1;
+    else foe.vx = 0;
   }
-  if (f.hitY) f.vy = 0;
-  if (state === 'play' && overlap(player, f)) {
-    if (player.vy > 1 && player.y + player.h - f.y < 8 && !player.climb) {
-      damageFoe(f, 1, player.x + player.w / 2, 'stomp');
+  if (foe.hitY) foe.vy = 0;
+  if (state === 'play' && overlap(player, foe)) {
+    if (player.vy > 1 && player.y + player.h - foe.y < 8 && !player.climb) {
+      damageFoe(foe, 1, player.x + player.w / 2, 'stomp');
       player.vy = -5;
       player.peak = player.y;
     } else hurt(1, 'cMummy', fcx);
@@ -2309,11 +2315,11 @@ function shatter(d) {
   shake = Math.max(shake, 3);
 }
 /* stones: pick them up, throw them; a thrown stone can set off a pressure plate */
-function pickRock(r) {
-  rocks = rocks.filter(rock => rock !== r);
+function pickRock(rock) {
+  rocks = rocks.filter(other => other !== rock);
   player.stones++;
   sfx.pickup();
-  floatText(r.x + 3, r.y - 4, t('plusStone'), '#d8d0c4');
+  floatText(rock.x + 3, rock.y - 4, t('plusStone'), '#d8d0c4');
   renderHotbar();
 }
 function throwStone(src, cx) {
@@ -2379,16 +2385,16 @@ function updateRocks() {
   }
   rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
-function spit(s) {
-  const scx = s.x + s.w / 2,
-    scy = s.y + (s.st === 'hang' ? s.h : 2);
+function spit(foe) {
+  const scx = foe.x + foe.w / 2,
+    scy = foe.y + (foe.st === 'hang' ? foe.h : 2);
   const dx = player.x + player.w / 2 - scx + rand(-26, 26),
     dy = player.y + player.h / 2 - scy + rand(-10, 8);
   const dist = Math.hypot(dx, dy);
   const tt = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
     g = 0.18;
   acids.push({ x: scx, y: scy, vx: dx / tt, vy: dy / tt - 0.5 * g * tt, life: 0 });
-  s.cd = 230 + Math.random() * 160;
+  foe.cd = 230 + Math.random() * 160;
   lastEnemyShot = frame;
   sfx.spit();
 }
@@ -3015,56 +3021,56 @@ function settleCrates() {
       particle(crate.x + 6, crate.y + 11, '#6b5a4c', 6, 1, 16, 0.05, 1);
     }
 }
-function collect(p) {
-  p.got = true;
-  const cx = p.x + 3,
-    cy = p.y - 4;
-  if (p.kind === 'mat') {
-    gainMat(p.mat, 1, cx, cy);
+function collect(pickup) {
+  pickup.got = true;
+  const cx = pickup.x + 3,
+    cy = pickup.y - 4;
+  if (pickup.kind === 'mat') {
+    gainMat(pickup.mat, 1, cx, cy);
     return;
   }
-  if (p.kind === 'disc') {
-    applyDisc(p.db, cx, cy);
+  if (pickup.kind === 'disc') {
+    applyDisc(pickup.db, cx, cy);
     return;
   }
-  if (p.kind === 'recipe') {
-    if (!learnRecipe(p.rid, cx, cy - 4)) addMoney(150, cx, cy, '#efe4d2');
+  if (pickup.kind === 'recipe') {
+    if (!learnRecipe(pickup.rid, cx, cy - 4)) addMoney(150, cx, cy, '#efe4d2');
     return;
   }
-  if (p.kind === 'parrow') {
+  if (pickup.kind === 'parrow') {
     player.arrows++;
     floatText(cx, cy, t('plusArrow'), '#e6e0d0');
     sfx.click();
     renderHotbar();
     return;
   }
-  if (p.kind === 'fish') {
+  if (pickup.kind === 'fish') {
     player.mats.fish = (player.mats.fish || 0) + 1;
     store.stats.fish++;
     save();
     unlock('fish1');
     sfx.gold();
-    addMoney(p.value, cx, cy - 6, '#cfeaff');
-    floatText(cx, cy + 4, tr(p.fname), p.col);
+    addMoney(pickup.value, cx, cy - 6, '#cfeaff');
+    floatText(cx, cy + 4, tr(pickup.fname), pickup.col);
     checkAch();
     return;
   }
-  if (p.kind === 'gem') {
-    const G = GEMS[p.gid ?? 4];
+  if (pickup.kind === 'gem') {
+    const G = GEMS[pickup.gid ?? 4];
     gemsTotal++;
     sfx.gem();
-    particle(cx, cy + 6, [hexOf(G.c[2]), hexOf(G.c[0])], 10 + (p.gid === 6 ? 20 : 0), 1.6, 26, 0, 1);
-    addMoney(p.value, cx, cy, hexOf(G.c[0]));
+    particle(cx, cy + 6, [hexOf(G.c[2]), hexOf(G.c[0])], 10 + (pickup.gid === 6 ? 20 : 0), 1.6, 26, 0, 1);
+    addMoney(pickup.value, cx, cy, hexOf(G.c[0]));
     floatText(cx, cy + 6, tr(G.n), hexOf(G.c[0]));
     unlock('first_gem');
-    if (p.gid === 6) rareFx({ r: 4, n: G.n, v: p.value });
-  } else if (p.kind === 'gold') {
+    if (pickup.gid === 6) rareFx({ r: 4, n: G.n, v: pickup.value });
+  } else if (pickup.kind === 'gold') {
     sfx.gold();
     particle(cx, cy + 6, '#ffe28a', 5, 1.2, 18, 0, 1);
-    addMoney(p.value, cx, cy);
+    addMoney(pickup.value, cx, cy);
     unlock('first_gold');
-  } else if (p.kind === 'relic') {
-    const rel = RELICS.find(relic => relic.id === p.rid);
+  } else if (pickup.kind === 'relic') {
+    const rel = RELICS.find(relic => relic.id === pickup.rid);
     sfx.relic();
     addMoney(rel.value, cx, cy, '#ffd27a');
     relicsRun++;
@@ -3073,18 +3079,18 @@ function collect(p) {
     save();
     particle(cx, cy + 6, ['#ffd27a', '#fff3c0', '#d9a826'], 24, 2.2, 40, 0, 1.5);
     showRelic(rel, isNew, true);
-  } else if (p.kind === 'lore') {
-    if (p.cat === 'paper') rollKeepsake(cx, cy);
-    if (p.cat === 'paper' && PAPERS[p.lid] && PAPERS[p.lid].unlock)
-      setTimeout(() => learnRecipe(PAPERS[p.lid].unlock), 600);
+  } else if (pickup.kind === 'lore') {
+    if (pickup.cat === 'paper') rollKeepsake(cx, cy);
+    if (pickup.cat === 'paper' && PAPERS[pickup.lid] && PAPERS[pickup.lid].unlock)
+      setTimeout(() => learnRecipe(PAPERS[pickup.lid].unlock), 600);
     sfx.page();
     runFinds++;
-    const k = (p.cat === 'paper' ? 'p' : 'f') + p.lid;
+    const k = (pickup.cat === 'paper' ? 'p' : 'f') + pickup.lid;
     store.lore[k] = true;
     save();
     addMoney(100, cx, cy, '#efe4d2');
-    if (p.cat === 'paper') showPaper(p.lid, true);
-    else showPhoto(p.lid, true);
+    if (pickup.cat === 'paper') showPaper(pickup.lid, true);
+    else showPhoto(pickup.lid, true);
   }
   checkAch();
 }
@@ -3105,7 +3111,7 @@ function clampCam() {
 }
 
 /* =========================================================== ranged weapons */
-function fireWeapon(a, cx) {
+function fireWeapon(aim, cx) {
   const p = player,
     w = currentWeapon(),
     d = WEAPONS[w];
@@ -3117,7 +3123,7 @@ function fireWeapon(a, cx) {
       return;
     }
     if (d.am) p[d.am]--;
-    DEMON_FIRE[w](a, cx);
+    DEMON_FIRE[w](aim, cx);
     renderHotbar();
     return;
   }
@@ -3139,8 +3145,8 @@ function fireWeapon(a, cx) {
   if (d.am) p[d.am]--;
   p.wcd = d.cd;
   setTimeout(() => wearWeapon(w), 0);
-  const ca = Math.cos(a.ang),
-    sa = Math.sin(a.ang),
+  const ca = Math.cos(aim.ang),
+    sa = Math.sin(aim.ang),
     mx = cx + ca * 9,
     my = p.y + 6 + sa * 9;
   if (w === 'bow') {
@@ -3157,7 +3163,7 @@ function fireWeapon(a, cx) {
     shake = Math.max(shake, 2);
   } else {
     for (let k = 0; k < 6; k++) {
-      const an = a.ang + rand(-0.2, 0.2),
+      const an = aim.ang + rand(-0.2, 0.2),
         sp = rand(7, 9);
       shots.push({
         x: mx,
@@ -3346,8 +3352,8 @@ function updateLine(cx) {
     }
   }
 }
-function catchFish(L) {
-  spotCaught(L.x, L.y);
+function catchFish(line) {
+  spotCaught(line.x, line.y);
   const tot = FISH.reduce((s, f) => s + f.w, 0);
   let r = Math.random() * tot,
     f = FISH[0];
@@ -3358,13 +3364,13 @@ function catchFish(L) {
       break;
     }
   }
-  const dx = player.x + player.w / 2 - L.x,
-    dy = player.y - L.y;
+  const dx = player.x + player.w / 2 - line.x,
+    dy = player.y - line.y;
   if (f.n === 'relic') {
     const rel = chooseRelic();
     pickups.push({
-      x: L.x - 4,
-      y: L.y - 6,
+      x: line.x - 4,
+      y: line.y - 6,
       w: 8,
       h: 8,
       vx: dx / 40,
@@ -3374,11 +3380,11 @@ function catchFish(L) {
       value: rel.value,
       t: 0,
     });
-    floatText(L.x, L.y - 10, t('heavy'), '#ffd27a');
+    floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else
     pickups.push({
-      x: L.x - 4,
-      y: L.y - 6,
+      x: line.x - 4,
+      y: line.y - 6,
       w: 8,
       h: 5,
       vx: dx / 40,
@@ -3390,7 +3396,7 @@ function catchFish(L) {
       t: 0,
     });
   sfx.splash();
-  particle(L.x, L.y, '#cfeaff', 10, 2, 20, 0.15, 1);
+  particle(line.x, line.y, '#cfeaff', 10, 2, 20, 0.15, 1);
 }
 function rodTip() {
   return { x: player.x + player.w / 2 + player.face * 14, y: player.y + player.h - 22 };
