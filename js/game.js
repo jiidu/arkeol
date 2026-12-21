@@ -516,11 +516,27 @@ function ropeAt() {
   }
   return null;
 }
+// A blast breaks every tile within the radius. Its reach is longer for the player, creatures,
+// other bombs and loose pickups (shares of the radius below).
+const BLAST_RADIUS = 2.6 * TILE_SIZE;
+const BLAST_SHAKE = 16;
+const BLAST_FLASH_TILES = 7;
+const BLAST_PLAYER_REACH = 1.35;
+const BLAST_DAMAGE = 2;
+const BLAST_KNOCK_UP_SPEED = 5;
+const BLAST_FOE_REACH = 1.4;
+// Nearby bombs go off this many steps later.
+const BLAST_CHAIN_REACH = 1.3;
+const BLAST_CHAIN_FUSE = 6;
+// Pickups are pushed away from the blast and a little upward.
+const BLAST_PICKUP_REACH = 1.5;
+const BLAST_PICKUP_PUSH = 3;
+const BLAST_PICKUP_LIFT = 2;
 function explode(x, y) {
-  const radius = 2.6 * TILE_SIZE;
+  const radius = BLAST_RADIUS;
   sfx.boom();
-  shake = 16;
-  flashes.push({ x, y, life: 26, max: 26, r: 7 * TILE_SIZE });
+  shake = BLAST_SHAKE;
+  flashes.push({ x, y, life: 26, max: 26, r: BLAST_FLASH_TILES * TILE_SIZE });
   store.stats.bombs++;
   for (let ty = Math.floor((y - radius) / TILE_SIZE); ty <= Math.floor((y + radius) / TILE_SIZE); ty++)
     for (let tx = Math.floor((x - radius) / TILE_SIZE); tx <= Math.floor((x + radius) / TILE_SIZE); tx++) {
@@ -531,25 +547,26 @@ function explode(x, y) {
   particle(x, y, ['#fff1b0', '#ffb347', '#ff7a2e', '#d63c1e'], 40, 4, 28, 0.04, 2);
   particle(x, y, ['#3a3438', '#55494c'], 20, 2, 70, -0.02, 3);
   const distance = Math.hypot(player.x + player.w / 2 - x, player.y + player.h / 2 - y);
-  if (distance < radius * 1.35) {
+  if (distance < radius * BLAST_PLAYER_REACH) {
     player.inv = 0;
-    hurt(2, 'cBomb', x);
-    player.vy = -5;
+    hurt(BLAST_DAMAGE, 'cBomb', x);
+    player.vy = -BLAST_KNOCK_UP_SPEED;
   }
   for (const foe of foes)
-    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < radius * 1.4)
+    if (!foe.dead && Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < radius * BLAST_FOE_REACH)
       killFoe(foe, 'bomb');
   for (const bomb of bombs)
-    if (bomb.fuse > 6 && Math.hypot(bomb.x - x, bomb.y - y) < radius * 1.3) bomb.fuse = 6;
+    if (bomb.fuse > BLAST_CHAIN_FUSE && Math.hypot(bomb.x - x, bomb.y - y) < radius * BLAST_CHAIN_REACH)
+      bomb.fuse = BLAST_CHAIN_FUSE;
   for (const pickup of pickups) {
     if (pickup.still && Math.hypot(pickup.x - x, pickup.y - y) < radius) pickup.still = false;
     if (pickup.still) continue;
     const dx = pickup.x - x,
       dy = pickup.y - y,
       distance = Math.hypot(dx, dy) || 1;
-    if (distance < radius * 1.5) {
-      pickup.vx += (dx / distance) * 3;
-      pickup.vy += (dy / distance) * 3 - 2;
+    if (distance < radius * BLAST_PICKUP_REACH) {
+      pickup.vx += (dx / distance) * BLAST_PICKUP_PUSH;
+      pickup.vy += (dy / distance) * BLAST_PICKUP_PUSH - BLAST_PICKUP_LIFT;
     }
   }
   for (const crate of crates)
@@ -1289,13 +1306,18 @@ function throwBomb(towardsCursor, cx) {
   else bombs.push(bombFromHand(cx));
   renderHotbar();
 }
-// Thrown towards the cursor: the further away the cursor, the harder the throw.
+// Thrown towards the cursor: the further away the cursor, the harder the throw (one more speed for
+// every this many pixels, between the minimum and the maximum), and a little upward.
+const BOMB_PIXELS_PER_SPEED = 22;
+const BOMB_MIN_SPEED = 2;
+const BOMB_MAX_SPEED = 6;
+const BOMB_LIFT = 1.6;
 function bombTowardsCursor(cx) {
   const cursor = mouseWorld();
   const dx = cursor.x - cx,
     dy = cursor.y - (player.y + 4),
     distance = Math.hypot(dx, dy) || 1;
-  const power = clamp(distance / 22, 2, 6);
+  const power = clamp(distance / BOMB_PIXELS_PER_SPEED, BOMB_MIN_SPEED, BOMB_MAX_SPEED);
   player.face = dx > 0 ? 1 : -1;
   return {
     x: cx - 3,
@@ -1303,11 +1325,16 @@ function bombTowardsCursor(cx) {
     w: 6,
     h: 6,
     vx: (dx / distance) * power,
-    vy: (dy / distance) * power - 1.6,
+    vy: (dy / distance) * power - BOMB_LIFT,
     fuse: BOMB_FUSE_STEPS,
   };
 }
 // With the keys a bomb is tossed forward, higher when holding up, or dropped at the feet when holding down.
+// Some of the player's own speed carries over.
+const BOMB_TOSS_SPEED = 3.6;
+const BOMB_CARRY_SPEED = 0.5;
+const BOMB_HIGH_TOSS_SPEED = 5.2;
+const BOMB_TOSS_UP_SPEED = 3.2;
 function bombFromHand(cx) {
   const drop = held.down;
   return {
@@ -1315,8 +1342,8 @@ function bombFromHand(cx) {
     y: player.y + 4,
     w: 6,
     h: 6,
-    vx: drop ? 0 : player.face * 3.6 + player.vx * 0.5,
-    vy: drop ? 0 : held.up ? -5.2 : -3.2,
+    vx: drop ? 0 : player.face * BOMB_TOSS_SPEED + player.vx * BOMB_CARRY_SPEED,
+    vy: drop ? 0 : held.up ? -BOMB_HIGH_TOSS_SPEED : -BOMB_TOSS_UP_SPEED,
     fuse: BOMB_FUSE_STEPS,
   };
 }
@@ -2524,40 +2551,67 @@ function throwStone(src, cx) {
   sfx.throwS();
   renderHotbar();
 }
+// Stones fall and bounce; one thrown hard enough hurts creatures and breaks pots, and stops counting
+// as thrown once it lies still on the ground.
+const STONE_GRAVITY = 0.3;
+const STONE_MAX_FALL_SPEED = 7;
+const STONE_WATER_GRAVITY = 0.12;
+const STONE_WATER_MAX_FALL_SPEED = 1.4;
+// Share of the speed kept on bouncing off a wall or the floor, and floor and ground friction.
+const STONE_WALL_BOUNCE = 0.4;
+const STONE_FLOOR_BOUNCE = 0.3;
+const STONE_MIN_FLOOR_BOUNCE_SPEED = 1.5;
+const STONE_FLOOR_FRICTION = 0.7;
+const STONE_GROUND_FRICTION = 0.85;
+const STONE_MIN_ROLL_SPEED = 0.03;
+// Hits faster than these make a knock.
+const STONE_KNOCK_WALL_SPEED = 2;
+const STONE_KNOCK_FLOOR_SPEED = 2;
+const STONE_HIT_MIN_SPEED = 2.5;
+const STONE_DAMAGE = 1.2;
+const STONE_HIT_REBOUND = 0.3;
+const STONE_HIT_POP_UP_SPEED = 1.5;
+const STONE_REST_SPEED = 0.4;
+const STONE_MIN_FLIGHT_STEPS = 10;
 function updateRocks() {
   for (const rock of rocks) {
     rock.t++;
     const wet = inWaterAt(rock.x + 3, rock.y + 3);
-    applyGravity(rock, wet ? 0.12 : 0.3, wet ? 1.4 : 7);
+    applyGravity(
+      rock,
+      wet ? STONE_WATER_GRAVITY : STONE_GRAVITY,
+      wet ? STONE_WATER_MAX_FALL_SPEED : STONE_MAX_FALL_SPEED
+    );
     const startVx = rock.vx,
       startVy = rock.vy,
       distance = Math.hypot(startVx, startVy);
     move(rock);
     if (rock.hitX) {
-      rock.vx = -startVx * 0.4;
-      if (distance > 2) sfx.knock();
+      rock.vx = -startVx * STONE_WALL_BOUNCE;
+      if (distance > STONE_KNOCK_WALL_SPEED) sfx.knock();
     }
     if (rock.hitY > 0) {
-      rock.vy = Math.abs(startVy) > 1.5 ? -startVy * 0.3 : 0;
-      rock.vx *= 0.7;
-      if (Math.abs(startVy) > 2) sfx.knock();
+      rock.vy = Math.abs(startVy) > STONE_MIN_FLOOR_BOUNCE_SPEED ? -startVy * STONE_FLOOR_BOUNCE : 0;
+      rock.vx *= STONE_FLOOR_FRICTION;
+      if (Math.abs(startVy) > STONE_KNOCK_FLOOR_SPEED) sfx.knock();
     } else if (rock.hitY < 0) rock.vy = 0;
-    if (rock.onGround) rock.vx *= 0.85;
-    if (Math.abs(rock.vx) < 0.03) rock.vx = 0;
+    if (rock.onGround) rock.vx *= STONE_GROUND_FRICTION;
+    if (Math.abs(rock.vx) < STONE_MIN_ROLL_SPEED) rock.vx = 0;
     if (rock.thrown) {
-      if (distance > 2.5) {
+      if (distance > STONE_HIT_MIN_SPEED) {
         const box = { x: rock.x - 1, y: rock.y - 1, w: rock.w + 2, h: rock.h + 2 };
         for (const foe of foes)
           if (!foe.dead && overlap(foe, box)) {
-            damageFoe(foe, 1.2, rock.x - rock.vx, 'ranged');
-            rock.vx *= -0.3;
-            rock.vy = -1.5;
+            damageFoe(foe, STONE_DAMAGE, rock.x - rock.vx, 'ranged');
+            rock.vx *= -STONE_HIT_REBOUND;
+            rock.vy = -STONE_HIT_POP_UP_SPEED;
             sfx.knock();
             break;
           }
         for (const pot of pots) if (!pot.broken && overlap(pot, box)) breakPot(pot);
       }
-      if (rock.onGround && distance < 0.4 && rock.t > 10) rock.thrown = false;
+      if (rock.onGround && distance < STONE_REST_SPEED && rock.t > STONE_MIN_FLIGHT_STEPS)
+        rock.thrown = false;
     }
     if (tileAt(Math.floor((rock.x + 3) / TILE_SIZE), Math.floor((rock.y + 3) / TILE_SIZE)) === LAVA)
       rock.gone = true;
