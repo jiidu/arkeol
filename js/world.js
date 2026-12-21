@@ -182,6 +182,9 @@ function newPlayer() {
   };
 }
 const NT = ['coffee', 'fisher', 'harmonica', 'knitter', 'reader'];
+// Builds a whole layer into the shared world globals, step by step. Every step that shapes the
+// layout draws from one seeded generator (random / randomInt), never from Math.random, and the steps
+// must stay in this order because each one consumes the generator and sees what earlier ones built.
 function genLevel(layer) {
   const seed = (Math.random() * 2 ** 31) | 0;
   const random = mulberry32(seed),
@@ -189,6 +192,53 @@ function genLevel(layer) {
     graniteNoise = makeNoise(random),
     sandNoise = makeNoise(random);
   const randomInt = (a, b) => a + Math.floor(random() * (b - a + 1));
+  chooseBiome(layer, randomInt);
+  const isMapEdge = (x, y) => x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2;
+  // shared by the steps below; a step adds what later steps need (shaft, exit, placement helpers)
+  const gen = { layer, random, rockNoise, graniteNoise, sandNoise, randomInt, isMapEdge };
+  shapeSurfaceAndCaves(gen);
+  carveTunnels(gen);
+  fillTiles(gen);
+  digDropShaft(gen);
+  setUpPlacement(gen);
+  clearLevelContent(gen);
+  placeSurfaceCamp(gen);
+  placeShop(gen);
+  placeSecrets(gen);
+  placeScrapStallAndBakery(gen);
+  placeRelicChamber(gen);
+  placeOreVeins(gen);
+  placeWaterBasins(gen);
+  placeDwellers(gen);
+  placeArrowTraps(gen);
+  placeSpiders(gen);
+  placeWolves(gen);
+  placeSnakes(gen);
+  placeMummies(gen);
+  spawnOtherCreatures(gen);
+  placeDrips(gen);
+  placeFood(gen);
+  placeLooseRocks(gen);
+  placeWebs(gen);
+  placeCrates(gen);
+  placePots(gen);
+  placeLore(gen);
+  decorateCaveSurfaces(gen);
+  decorateBiomePlants(gen);
+  addExtraLife(gen);
+  placeSupportBeams(gen);
+  placeRemnants(gen);
+  placeWallMarkings(gen);
+  placeGnats(gen);
+  placeWallTorches(gen);
+  placeAbandonedCamps(gen);
+  placeRecipeNote(gen);
+  spawnDeepAndEraContent(gen);
+  return finishLevel(gen);
+}
+// The other side has its own biome, the debug hall can force one, layer 1 is always normal, and
+// deeper layers never repeat the biome of the layer above.
+function chooseBiome(layer, randomInt) {
   if (inVoid) biome = 'void';
   else if (DBG && DBG.biome) {
     biome = DBG.biome;
@@ -201,7 +251,11 @@ function genLevel(layer) {
     }
     lastBiome = biome;
   }
-  const isMapEdge = (x, y) => x <= 1 || y <= 1 || x >= MAP_WIDTH - 2 || y >= MAP_HEIGHT - 2;
+}
+// The surface line (layer 1) or a flat ceiling, the shaft position, and the cave shape grown with a
+// cellular automaton from random noise.
+function shapeSurfaceAndCaves(gen) {
+  const { layer, random, graniteNoise, randomInt, isMapEdge } = gen;
   // the surface (layer 1) or a ceiling with a light shaft (deeper layers)
   const shaftX = randomInt(6, MAP_WIDTH - 7);
   const surfaceTop = new Int16Array(MAP_WIDTH);
@@ -238,6 +292,12 @@ function genLevel(layer) {
       }
     caveMap = n;
   }
+  Object.assign(gen, { shaftX, surfaceTop, groundLevel, shaftBottom, caveMap });
+}
+// A solid crust under the surface, a winding tunnel from the start to the exit door, two short
+// side tunnels, and open rooms at the start and the exit.
+function carveTunnels(gen) {
+  const { random, randomInt, isMapEdge, shaftX, surfaceTop, shaftBottom, caveMap } = gen;
   // solid crust right under the surface
   for (let x = 0; x < MAP_WIDTH; x++)
     for (let y = surfaceTop[x]; y < surfaceTop[x] + 3 && y < MAP_HEIGHT; y++) caveMap[idx(x, y)] = 1;
@@ -284,7 +344,12 @@ function genLevel(layer) {
   for (let x = shaftX - 2; x <= shaftX + 3; x++) caveMap[idx(x, shaftBottom + 2)] = 1;
   for (let y = exitY - 2; y <= exitY; y++)
     for (let x = exitX - 2; x <= exitX + 2; x++) caveMap[idx(x, y)] = 0;
-
+  Object.assign(gen, { exitX, exitY });
+}
+// Turns the cave shape into tiles: sky, bedrock edges, air, and dirt, stone, granite or sand by depth
+// and noise.
+function fillTiles(gen) {
+  const { layer, random, rockNoise, graniteNoise, sandNoise, surfaceTop, caveMap } = gen;
   grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   tileDamage = new Float32Array(MAP_WIDTH * MAP_HEIGHT);
   webA = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
@@ -316,6 +381,10 @@ function genLevel(layer) {
         tt = SAND;
       grid[i] = tt;
     }
+}
+// The drop shaft, the floor under the exit door, and loose sand settled before anything is placed.
+function digDropShaft(gen) {
+  const { layer, shaftX, surfaceTop, groundLevel, shaftBottom, exitX, exitY } = gen;
   // the drop shaft: two tiles wide, from the light down to the first cavern
   for (let y = layer === 1 ? 0 : 0; y < shaftBottom; y++)
     for (const x of [shaftX, shaftX + 1]) {
@@ -345,6 +414,11 @@ function genLevel(layer) {
   surf = layer === 1 ? { top: surfaceTop, ground: groundLevel } : null;
   if (layer === 1) firstGround = groundLevel;
   shaft = { x: shaftX, y0: layer === 1 ? groundLevel : 0, y1: shaftBottom };
+}
+// Protects the start, the exit and the surface from random content, and defines the placement helpers
+// that the later steps share.
+function setUpPlacement(gen) {
+  const { layer, shaftX, surfaceTop, shaftBottom, exitX, exitY } = gen;
   const protectRect = (x0, y0, x1, y1) => {
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++)
@@ -362,7 +436,11 @@ function genLevel(layer) {
       }
     return true;
   };
-
+  const isAirOverFloor = (x, y) => grid[idx(x, y)] === AIR && isSolid(x, y + 1) && !prot[idx(x, y)];
+  Object.assign(gen, { protectRect, farFromStart, isFreeRect, isAirOverFloor });
+}
+// Empties the per-layer lists before they are filled again.
+function clearLevelContent(gen) {
   decos = [];
   springs = [];
   foes = [];
@@ -373,6 +451,10 @@ function genLevel(layer) {
   shop = null;
   junk = null;
   npcs = [];
+}
+// The dig camp, the derrick, trees and clouds on the surface layer.
+function placeSurfaceCamp(gen) {
+  const { layer, random, shaftX, surfaceTop, groundLevel } = gen;
   if (layer === 1) {
     // a little dig camp on the surface
     const camp = shaftX - 4;
@@ -401,6 +483,10 @@ function genLevel(layer) {
         s: 0.05 + random() * 0.12,
       });
   }
+}
+// The main trader's shop, carved into the rock when this layer has one.
+function placeShop(gen) {
+  const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Sabu's shop
   if (!inVoid && ((DBG && DBG.shop) || (layer >= 2 && (layer === 2 || random() < 0.7)))) {
     for (let a = 0; a < 300; a++) {
@@ -463,16 +549,24 @@ function genLevel(layer) {
       break;
     }
   }
+}
+// Hidden interactive content (secrets.js).
+function placeSecrets(gen) {
+  const { layer, random, randomInt, shaftX, shaftBottom, protectRect, isFreeRect, isAirOverFloor } = gen;
   if (!inVoid)
     spawnSecrets(layer, {
       ri: randomInt,
       r: random,
-      airFloor: (x, y) => grid[idx(x, y)] === AIR && isSolid(x, y + 1) && !prot[idx(x, y)],
+      airFloor: isAirOverFloor,
       far: (x, y, d) => Math.hypot(x - shaftX, y - shaftBottom) > d,
       sy: shaftBottom,
       freeRect: isFreeRect,
       protRect: protectRect,
     });
+}
+// The second trader's scrap stall, and the bakery (folk.js).
+function placeScrapStallAndBakery(gen) {
+  const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // Reijo's scrap stall: a low nook with an oil-drum fire
   if (!inVoid && ((DBG && DBG.junk) || (layer >= 2 && random() < 0.5))) {
     for (let a = 0; a < 300; a++) {
@@ -520,6 +614,10 @@ function genLevel(layer) {
     }
   }
   spawnBakery(layer, { ri: randomInt, r: random, freeRect: isFreeRect, protRect: protectRect });
+}
+// Sometimes a sealed brick chamber with a relic inside.
+function placeRelicChamber(gen) {
+  const { layer, random, randomInt, protectRect, isFreeRect } = gen;
   // sealed relic chamber
   if (layer >= 2 && random() < 0.5) {
     for (let a = 0; a < 300; a++) {
@@ -573,6 +671,10 @@ function genLevel(layer) {
       break;
     }
   }
+}
+// Gold and diamond veins, and ice in the cold biome.
+function placeOreVeins(gen) {
+  const { layer, random, randomInt, shaftBottom } = gen;
   const vein = (n, ymin, lenA, lenB, type) => {
     for (let k = 0; k < n; k++) {
       let x = randomInt(2, MAP_WIDTH - 3),
@@ -598,6 +700,10 @@ function genLevel(layer) {
         if ((tt === DIRT || tt === STONE) && grid[idx(x, y - 1)] === AIR && !prot[i] && random() < 0.35)
           grid[i] = ICE;
       }
+}
+// Water basins, some fed by a spring from the ceiling.
+function placeWaterBasins(gen) {
+  const { layer, random, randomInt, farFromStart } = gen;
   // water basins and their springs
   const basins = [];
   for (let a = 0; a < 500 && basins.length < 2 + (layer % 3); a++) {
@@ -637,6 +743,11 @@ function genLevel(layer) {
       }
     }
   }
+  Object.assign(gen, { basins });
+}
+// The friendly people who live on this layer.
+function placeDwellers(gen) {
+  const { layer, random, randomInt, shaftBottom, exitX, exitY, protectRect, farFromStart, basins } = gen;
   // underground dwellers
   const want = [];
   if (inVoid) {
@@ -720,6 +831,10 @@ function genLevel(layer) {
       break;
     }
   }
+}
+// Pressure plates linked to arrow traps in the walls.
+function placeArrowTraps(gen) {
+  const { layer, random, randomInt, shaftBottom, exitX, exitY, farFromStart } = gen;
   // arrow traps
   const nTraps = Math.min(1 + Math.floor(layer / 2), 5);
   for (let a = 0; a < 900 && links.length < nTraps; a++) {
@@ -746,7 +861,10 @@ function genLevel(layer) {
     grid[idx(x, y + 1)] = PRESSURE_PLATE;
     links.push({ tx, ty: y, dir: -dir, px: x, py: y + 1, pressed: false, anim: 0 });
   }
-  const isAirOverFloor = (x, y) => grid[idx(x, y)] === AIR && isSolid(x, y + 1) && !prot[idx(x, y)];
+}
+// Spiders, hanging from ceilings or on the floor.
+function placeSpiders(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
   const nSp = Math.min(4 + layer * 2, 20);
   for (let a = 0; a < 1500 && foes.length < nSp; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
@@ -765,6 +883,10 @@ function genLevel(layer) {
       if (grid[idx(x + dx, y)] === AIR && isSolid(x + dx, y - 1) && !prot[idx(x + dx, y)] && random() < 0.6)
         webA[idx(x + dx, y)] = isSolid(x + dx * 2, y) ? (dx < 0 ? 1 : 2) : 3;
   }
+}
+// Wolves, away from the start.
+function placeWolves(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   const nW = layer <= 1 ? 1 : Math.min(1 + layer, 8);
   let wc = 0;
   for (let a = 0; a < 1500 && wc < nW; a++) {
@@ -795,6 +917,10 @@ function genLevel(layer) {
     });
     wc++;
   }
+}
+// Snakes (not in the cold biome).
+function placeSnakes(gen) {
+  const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   if (biome !== 'cold') {
     const nS = biome === 'moss' ? 3 + Math.floor(layer / 3) : 1 + (layer > 2 ? 1 : 0);
     let sc = 0;
@@ -807,6 +933,10 @@ function genLevel(layer) {
       sc++;
     }
   }
+}
+// Mummies from layer 2 down.
+function placeMummies(gen) {
+  const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   if (layer >= 2) {
     const nM = Math.min((biome === 'hot' ? 2 : 1) + Math.floor(layer / 3), 5);
     let mc = 0;
@@ -819,6 +949,11 @@ function genLevel(layer) {
       mc++;
     }
   }
+}
+// Creatures and features added by other files: extra enemies, bugs, fish, vents, desert props and
+// the other side seeping in.
+function spawnOtherCreatures(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   spawnExtraFoes(layer, {
     ri: randomInt,
     r: random,
@@ -839,6 +974,10 @@ function genLevel(layer) {
   decorateAllNpcs();
   spawnCorruption(layer, { ri: randomInt });
   drips = [];
+}
+// Ceiling drips; many in the cold biome, few in the hot one.
+function placeDrips(gen) {
+  const { layer, randomInt, shaftBottom, farFromStart } = gen;
   const nD = layer === 1 ? 6 : biome === 'cold' ? 9 : biome === 'hot' ? 2 : 4;
   for (let a = 0; a < 900 && drips.length < nD; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
@@ -866,6 +1005,10 @@ function genLevel(layer) {
     });
   }
   foods = [];
+}
+// Food growing on the cave floors.
+function placeFood(gen) {
+  const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
   const nF = 3 + randomInt(0, 2) + (biome === 'shroom' ? 3 : 0) + (biome === 'moss' ? 2 : 0);
   for (let a = 0; a < 900 && foods.length < nF; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
@@ -895,6 +1038,10 @@ function genLevel(layer) {
     foods.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 9, kind, ph: random() * 7 });
   }
   rocks = [];
+}
+// Loose rocks the player can pick up and throw.
+function placeLooseRocks(gen) {
+  const { randomInt, shaftBottom, isAirOverFloor } = gen;
   for (let a = 0; a < 900 && rocks.length < 10; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
@@ -910,6 +1057,10 @@ function genLevel(layer) {
       t: 0,
     });
   }
+}
+// Spider webs in corners.
+function placeWebs(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart } = gen;
   let webs = 0;
   for (let a = 0; a < 800 && webs < 12 + layer * 2; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
@@ -921,6 +1072,10 @@ function genLevel(layer) {
     else if (random() < 0.3) webA[i] = 3;
     if (webA[i]) webs++;
   }
+}
+// Supply crates.
+function placeCrates(gen) {
+  const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   for (let a = 0; a < 900 && crates.length < 3 + Math.floor(layer / 2); a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
@@ -934,6 +1089,10 @@ function genLevel(layer) {
     if (crates.some(c => Math.abs(c.x / TILE_SIZE - x) < 5)) continue;
     crates.push({ x: x * TILE_SIZE + 2, y: (y + 1) * TILE_SIZE - 11.001, w: 12, h: 11 });
   }
+}
+// Breakable pots.
+function placePots(gen) {
+  const { layer, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   for (let a = 0; a < 900 && pots.length < 6 + layer; a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
@@ -941,6 +1100,10 @@ function genLevel(layer) {
     if (pots.some(c => Math.abs(c.x / TILE_SIZE - x) < 3 && Math.abs(c.y / TILE_SIZE - y) < 2)) continue;
     pots.push({ x: x * TILE_SIZE + 3, y: (y + 1) * TILE_SIZE - 10.001, w: 10, h: 10 });
   }
+}
+// One or two collectible notes, photographs or relics.
+function placeLore(gen) {
+  const { random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   const loreN = 1 + (random() < 0.55 ? 1 : 0);
   for (let n = 0; n < loreN; n++) {
     const item = chooseLore();
@@ -965,6 +1128,10 @@ function genLevel(layer) {
       break;
     }
   }
+}
+// Stalactites, roots, mushrooms, sprouts, bones and crystals on free cave surfaces.
+function decorateCaveSurfaces(gen) {
+  const { layer } = gen;
   for (let y = 2; y < MAP_HEIGHT - 1; y++)
     for (let x = 1; x < MAP_WIDTH - 1; x++) {
       const i = idx(x, y);
@@ -986,6 +1153,10 @@ function genLevel(layer) {
       else if (y > MAP_HEIGHT * 0.45 && (IS_SOLID[dn] || IS_SOLID[up]) && q < 0.125)
         decos.push({ tx: x, ty: y, k: 'crys', sx: 0, sy: IS_SOLID[dn] ? 1 : -1, v: (h >> 12) & 3 });
     }
+}
+// Hanging vines in moss caves, large and small mushrooms in mushroom caves.
+function decorateBiomePlants(gen) {
+  const { layer, shaftBottom } = gen;
   if (biome === 'moss' || biome === 'shroom')
     for (let y = shaftBottom; y < MAP_HEIGHT - 1; y++)
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
@@ -1000,6 +1171,10 @@ function genLevel(layer) {
         else if (biome === 'shroom' && isSolid(x, y + 1) && q < 0.16)
           decos.push({ tx: x, ty: y, k: 'mush', sx: 0, sy: 1, v: (h >>> 9) & 3 });
       }
+}
+// Ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss.
+function addExtraLife(gen) {
+  const { layer, random, shaftBottom } = gen;
   // ---- extra life: ferns, grass, glowing flowers, glow-worms, hanging vines and wall moss
   const taken = new Set(decos.map(d => d.tx + ',' + d.ty));
   motes = [];
@@ -1058,6 +1233,10 @@ function genLevel(layer) {
           });
       }
     }
+}
+// Old wooden support beams under low ceilings.
+function placeSupportBeams(gen) {
+  const { layer, randomInt, shaftBottom } = gen;
   let bc = 0;
   const ceilH = (x, y) => {
     for (let h = 1; h <= 4; h++) {
@@ -1081,6 +1260,10 @@ function genLevel(layer) {
     decos.push({ tx: x, ty: y, k: 'beam', sx: 0, sy: 1, v: h1 });
     bc++;
   }
+}
+// Things left behind by earlier expeditions: picks, bedrolls, lamps, flags and marks.
+function placeRemnants(gen) {
+  const { randomInt, shaftBottom, isAirOverFloor } = gen;
   const REM = ['oldpick', 'bedroll', 'tripod', 'oldlamp', 'flag', 'mark', 'mark'];
   let rc = 0;
   for (let a = 0; a < 800 && rc < 4 + randomInt(0, 3); a++) {
@@ -1103,6 +1286,10 @@ function genLevel(layer) {
     decos.push({ tx: x, ty: y, k, sx: 0, sy: 1, v: randomInt(0, 1) });
     rc++;
   }
+}
+// Initials and messages scratched into the walls, and much older paintings.
+function placeWallMarkings(gen) {
+  const { random, randomInt, shaftBottom } = gen;
   // initials and messages scratched by earlier expeditions, and much older paintings
   if (!inVoid) {
     let mc = 0;
@@ -1140,6 +1327,10 @@ function genLevel(layer) {
     }
   }
   gnats = [];
+}
+// Swarms of gnats.
+function placeGnats(gen) {
+  const { random, randomInt, shaftBottom, isAirOverFloor } = gen;
   for (let a = 0; a < 400 && gnats.length < 3 + randomInt(0, 2); a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(shaftBottom, MAP_HEIGHT - 3);
@@ -1154,6 +1345,10 @@ function genLevel(layer) {
       })),
     });
   }
+}
+// Torches on walls.
+function placeWallTorches(gen) {
+  const { layer, randomInt, shaftBottom } = gen;
   let tc = 0;
   for (let a = 0; a < 400 && tc < 3 + (layer >> 1); a++) {
     const x = randomInt(2, MAP_WIDTH - 3),
@@ -1164,6 +1359,10 @@ function genLevel(layer) {
     decos.push({ tx: x, ty: y, k: 'torch', sx: sd, sy: 0 });
     tc++;
   }
+}
+// Abandoned camps: a campfire that still works as a workbench, and maybe a recipe note.
+function placeAbandonedCamps(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   // ---- abandoned camps: a campfire that still works as a workbench, and maybe a recipe note
   if (layer > 1) {
     let cc = 0;
@@ -1196,28 +1395,34 @@ function genLevel(layer) {
       cc++;
     }
   }
-  {
-    const lk = lockedRecipes();
-    if (lk.length && random() < 0.6)
-      for (let a = 0; a < 600; a++) {
-        const x = randomInt(2, MAP_WIDTH - 3),
-          y = randomInt(shaftBottom, MAP_HEIGHT - 3);
-        if (!isAirOverFloor(x, y) || !farFromStart(x, y, 9) || isWater(x, y)) continue;
-        pickups.push({
-          x: x * TILE_SIZE + 4,
-          y: (y + 1) * TILE_SIZE - 6.001,
-          w: 8,
-          h: 6,
-          vx: 0,
-          vy: 0,
-          kind: 'recipe',
-          rid: lk[randomInt(0, lk.length - 1)].id,
-          value: 0,
-          t: 99,
-        });
-        break;
-      }
-  }
+}
+// Sometimes a note that teaches a recipe the player does not know yet.
+function placeRecipeNote(gen) {
+  const { random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
+  const lk = lockedRecipes();
+  if (lk.length && random() < 0.6)
+    for (let a = 0; a < 600; a++) {
+      const x = randomInt(2, MAP_WIDTH - 3),
+        y = randomInt(shaftBottom, MAP_HEIGHT - 3);
+      if (!isAirOverFloor(x, y) || !farFromStart(x, y, 9) || isWater(x, y)) continue;
+      pickups.push({
+        x: x * TILE_SIZE + 4,
+        y: (y + 1) * TILE_SIZE - 6.001,
+        w: 8,
+        h: 6,
+        vx: 0,
+        vy: 0,
+        kind: 'recipe',
+        rid: lk[randomInt(0, lk.length - 1)].id,
+        value: 0,
+        t: 99,
+      });
+      break;
+    }
+}
+// Late-layer content (deep.js) and the creatures of an era (beasts.js).
+function spawnDeepAndEraContent(gen) {
+  const { layer, random, randomInt, shaftBottom, farFromStart, isAirOverFloor } = gen;
   spawnDeep(layer, {
     ri: randomInt,
     r: random,
@@ -1232,6 +1437,11 @@ function genLevel(layer) {
     far: farFromStart,
     sy: shaftBottom,
   });
+}
+// Old ropes and ladders at natural drops, the exit door, sand that must not hang in the air, and
+// waking the liquids. Returns the start position for buildLevel().
+function finishLevel(gen) {
+  const { layer, random, randomInt, shaftX, groundLevel, shaftBottom, exitX, exitY } = gen;
   // ---- old ropes and ladders left by earlier expeditions at natural drops
   const natRopes = [];
   ropes = [];

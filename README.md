@@ -26,13 +26,15 @@ Done:
   `updateWorld()` (acid, arrows, ambience, music, bombs, pickups, particles, pots and crates).
   `updateFoes()` is split into what an enemy knows (sight, hearing, memory), the spider and the
   wolf.
+- `world.js`: the 1070-line `genLevel()` is a list of about 40 named generation steps that share a
+  `gen` context, and its shared locals have descriptive names.
 
 Still to do, file by file (start with `game.js`, `world.js` and `render.js`):
 
 - Rename short global names defined in other files, e.g. `R()` → a descriptive drawing helper
   name, and short local names inside functions.
 - Replace magic numbers with named constants that explain the value.
-- Split long functions such as `genLevel()` and `render()` into smaller ones.
+- Split long functions such as `render()` and `drawDeco()` into smaller ones.
 - Remove remaining duplicated code and silently swallowed errors (`catch (e) {}`).
 
 How to do it safely: rename globals with a scope-aware tool (acorn + eslint-scope) so that local
