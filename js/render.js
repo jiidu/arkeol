@@ -2537,98 +2537,28 @@ function lightAroundPlayer(view) {
 }
 // Light from people, decorations, motes, acid, fires, flashes, pickups, springs and lava.
 // Each source cuts a hole; warm or coloured ones are also listed in glows for drawGlows().
+// Mushroom glow colours by variant.
+const MUSHROOM_GLOWS = [
+  'rgba(80,230,210,.2)',
+  'rgba(150,240,100,.2)',
+  'rgba(190,130,255,.2)',
+  'rgba(80,230,210,.2)',
+];
+const BIG_MUSHROOM_GLOWS = ['rgba(90,224,208,.22)', 'rgba(176,122,255,.22)', 'rgba(255,122,184,.22)'];
+const GLOWFLOWER_GLOWS = ['rgba(120,230,255,.2)', 'rgba(255,150,220,.2)', 'rgba(180,255,120,.18)'];
+
+// Every light in view: a hole cut into the darkness and, for most, a coloured glow drawn on top.
 function collectLightSources(view) {
-  const { firstColumn, lastColumn, firstRow, lastRow, hole } = view;
+  const { hole } = view;
   const glows = [];
-  for (const npc of npcs) {
-    if (npc.type === 'coffee') {
-      const f = 1 + Math.sin(frame * 0.25 + npc.anim) * 0.07;
-      hole(npc.x + npc.face * 13, npc.y - 6, 4.2 * TILE_SIZE * f, 0.95);
-      glows.push([npc.x + npc.face * 13, npc.y - 6, 3 * TILE_SIZE, 'rgba(255,140,50,.2)']);
-    } else if (npc.type === 'knitter' || npc.type === 'reader') {
-      hole(npc.x - npc.face * 12, npc.y - 5, 3.2 * TILE_SIZE, 0.85);
-      glows.push([npc.x - npc.face * 12, npc.y - 5, 2.2 * TILE_SIZE, 'rgba(255,180,90,.16)']);
-    } else hole(npc.x, npc.y - 8, 2 * TILE_SIZE, 0.5);
-  }
-  for (const deco of decos) {
-    if (deco.dead) continue;
-    const x = deco.tx * TILE_SIZE + 8,
-      y = deco.ty * TILE_SIZE + 8;
-    if (deco.k === 'ftorch') {
-      const f = 1 + Math.sin(frame * 0.2 + deco.tx) * 0.06;
-      hole(x, y - 4, 3.6 * TILE_SIZE * f, 0.85);
-      glows.push([x, y - 4, 2.6 * TILE_SIZE, 'rgba(255,150,60,.16)']);
-    } else if (deco.k === 'torch') {
-      const f = 1 + Math.sin(frame * 0.2 + deco.tx) * 0.06;
-      hole(x, y, 3.6 * TILE_SIZE * f, 0.85);
-      glows.push([x, y, 2.6 * TILE_SIZE, 'rgba(255,150,60,.16)']);
-    } else if (deco.k === 'campfire') {
-      const f = 1 + Math.sin(frame * 0.23) * 0.05 + Math.sin(frame * 0.61) * 0.03;
-      hole(x, y - 2, 5.5 * TILE_SIZE * f, 0.95);
-      glows.push([x, y - 2, 4 * TILE_SIZE * f, 'rgba(255,130,40,.22)']);
-    } else if (deco.k === 'tent' && surface && skyNow().dl < 0.6) {
-      hole(x + 1, y + 3, 2.6 * TILE_SIZE, 0.8);
-      glows.push([x + 1, y + 3, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)']);
-    } else if (deco.k === 'lantern') {
-      if (
-        shop &&
-        deco.tx >= shop.x0 &&
-        deco.tx < shop.x0 + shop.w &&
-        deco.ty >= shop.y0 &&
-        deco.ty < shop.y0 + shop.h
-      ) {
-        const fl = 0.75 + Math.sin(frame * 0.23 + deco.tx) * 0.12 + (Math.random() < 0.03 ? -0.3 : 0);
-        hole(x, y + 2, 2.3 * TILE_SIZE * fl, 0.75);
-        glows.push([x, y + 2, 1.8 * TILE_SIZE, 'rgba(255,120,40,.16)']);
-      } else {
-        hole(x, y + 2, 4.5 * TILE_SIZE, 0.9);
-        glows.push([x, y + 2, 3 * TILE_SIZE, 'rgba(255,170,80,.18)']);
-      }
-    } else if (deco.k === 'candle') {
-      const fl = 1 + Math.sin(frame * 0.31 + deco.tx) * 0.1;
-      hole(x, y, 1.6 * TILE_SIZE * fl, 0.7);
-      glows.push([x, y, 1.2 * TILE_SIZE, 'rgba(255,150,60,.2)']);
-    } else if (deco.k === 'mush') {
-      hole(x, y + 4, 1.6 * TILE_SIZE, 0.55);
-      glows.push([
-        x,
-        y + 4,
-        TILE_SIZE,
-        ['rgba(80,230,210,.2)', 'rgba(150,240,100,.2)', 'rgba(190,130,255,.2)', 'rgba(80,230,210,.2)'][
-          deco.v
-        ],
-      ]);
-    } else if (deco.k === 'oldlamp' && deco.v) {
-      hole(x, y + 4, 2.2 * TILE_SIZE, 0.6);
-      glows.push([x, y + 4, 1.4 * TILE_SIZE, 'rgba(255,180,90,.14)']);
-    } else if (deco.k === 'bigmush') {
-      const c = ['rgba(90,224,208,.22)', 'rgba(176,122,255,.22)', 'rgba(255,122,184,.22)'][deco.v];
-      hole(x, y - 14, 3.4 * TILE_SIZE, 0.8);
-      glows.push([x, y - 14, 2.4 * TILE_SIZE, c]);
-    } else if (deco.k === 'glowworm') {
-      hole(x, y + 2, 2 * TILE_SIZE, 0.5);
-      glows.push([x, y + 6, 1.5 * TILE_SIZE, 'rgba(90,210,255,.16)']);
-    } else if (deco.k === 'glowflower') {
-      hole(x, y + 2, 1.9 * TILE_SIZE, 0.55);
-      glows.push([
-        x,
-        y + 3,
-        1.3 * TILE_SIZE,
-        ['rgba(120,230,255,.2)', 'rgba(255,150,220,.2)', 'rgba(180,255,120,.18)'][deco.v % 3],
-      ]);
-    } else if (deco.k === 'crys') {
-      hole(x, y, 1.8 * TILE_SIZE, 0.5);
-      glows.push([x, y, 1.3 * TILE_SIZE, 'rgba(180,140,255,.18)']);
-    }
-  }
-  for (const mote of motes) {
-    const mx = mote.x + Math.sin(frame * mote.s + mote.p) * mote.r,
-      my = mote.y + Math.cos(frame * mote.s * 1.3 + mote.p) * mote.r * 0.6;
-    if ((frame * mote.s * 3 + mote.p) % 6 < 4.5) {
-      hole(mx, my, TILE_SIZE * 0.7, 0.45);
-      glows.push([mx, my, TILE_SIZE * 0.6, 'rgba(210,255,140,.22)']);
-    }
-  }
+  // A light at (x, y) whose glow may sit a little lower (glowY) than the hole.
+  const light = (x, y, holeRadius, holeStrength, glowRadius, glowColor, glowY = y) => {
+    hole(x, y, holeRadius, holeStrength);
+    glows.push([x, glowY, glowRadius, glowColor]);
+  };
+  addNpcLights(light, hole);
+  for (const deco of decos) if (!deco.dead) addDecoLight(deco, light);
+  addMoteLights(light);
   for (const acidDrop of acids) hole(acidDrop.x, acidDrop.y, TILE_SIZE * 1.1, 0.6);
   extraLight(hole, glows);
   deepLight(hole, glows);
@@ -2636,15 +2566,101 @@ function collectLightSources(view) {
   secretsLight(hole, glows);
   folkLight(hole, glows);
   if (junk) {
-    const m = junk.merchant,
-      fl = 1 + Math.sin(frame * 0.27) * 0.07;
-    hole(m.x + 21, m.y + 4, 4.2 * TILE_SIZE * fl, 0.92);
-    glows.push([m.x + 21, m.y + 4, 3 * TILE_SIZE, 'rgba(255,140,50,.22)']);
+    const merchant = junk.merchant,
+      flicker = 1 + Math.sin(frame * 0.27) * 0.07;
+    light(
+      merchant.x + 21,
+      merchant.y + 4,
+      4.2 * TILE_SIZE * flicker,
+      0.92,
+      3 * TILE_SIZE,
+      'rgba(255,140,50,.22)'
+    );
   }
-  for (const fireball of fireballs) {
-    hole(fireball.x + 3, fireball.y + 3, 1.8 * TILE_SIZE, 0.85);
-    glows.push([fireball.x + 3, fireball.y + 3, 1.4 * TILE_SIZE, 'rgba(255,140,40,.3)']);
+  for (const fireball of fireballs)
+    light(fireball.x + 3, fireball.y + 3, 1.8 * TILE_SIZE, 0.85, 1.4 * TILE_SIZE, 'rgba(255,140,40,.3)');
+  addSmallLights(hole);
+  addLavaLights(view, light);
+  Object.assign(view, { glows });
+}
+// The coffee drinker's fire and the reading lamps; everyone else carries a faint light.
+function addNpcLights(light, hole) {
+  for (const npc of npcs) {
+    if (npc.type === 'coffee') {
+      const flicker = 1 + Math.sin(frame * 0.25 + npc.anim) * 0.07;
+      light(
+        npc.x + npc.face * 13,
+        npc.y - 6,
+        4.2 * TILE_SIZE * flicker,
+        0.95,
+        3 * TILE_SIZE,
+        'rgba(255,140,50,.2)'
+      );
+    } else if (npc.type === 'knitter' || npc.type === 'reader') {
+      light(npc.x - npc.face * 12, npc.y - 5, 3.2 * TILE_SIZE, 0.85, 2.2 * TILE_SIZE, 'rgba(255,180,90,.16)');
+    } else hole(npc.x, npc.y - 8, 2 * TILE_SIZE, 0.5);
   }
+}
+// Torches, fires, lanterns, candles and glowing growths.
+function addDecoLight(deco, light) {
+  const x = deco.tx * TILE_SIZE + 8,
+    y = deco.ty * TILE_SIZE + 8;
+  if (deco.k === 'ftorch') {
+    const flicker = 1 + Math.sin(frame * 0.2 + deco.tx) * 0.06;
+    light(x, y - 4, 3.6 * TILE_SIZE * flicker, 0.85, 2.6 * TILE_SIZE, 'rgba(255,150,60,.16)');
+  } else if (deco.k === 'torch') {
+    const flicker = 1 + Math.sin(frame * 0.2 + deco.tx) * 0.06;
+    light(x, y, 3.6 * TILE_SIZE * flicker, 0.85, 2.6 * TILE_SIZE, 'rgba(255,150,60,.16)');
+  } else if (deco.k === 'campfire') {
+    const flicker = 1 + Math.sin(frame * 0.23) * 0.05 + Math.sin(frame * 0.61) * 0.03;
+    light(x, y - 2, 5.5 * TILE_SIZE * flicker, 0.95, 4 * TILE_SIZE * flicker, 'rgba(255,130,40,.22)');
+  } else if (deco.k === 'tent' && surface && skyNow().dl < 0.6) {
+    light(x + 1, y + 3, 2.6 * TILE_SIZE, 0.8, 1.8 * TILE_SIZE, 'rgba(255,190,90,.22)');
+  } else if (deco.k === 'lantern') {
+    if (isInsideShop(deco)) {
+      // the trader's lanterns burn low and sometimes nearly go out
+      const flicker = 0.75 + Math.sin(frame * 0.23 + deco.tx) * 0.12 + (Math.random() < 0.03 ? -0.3 : 0);
+      light(x, y + 2, 2.3 * TILE_SIZE * flicker, 0.75, 1.8 * TILE_SIZE, 'rgba(255,120,40,.16)');
+    } else {
+      light(x, y + 2, 4.5 * TILE_SIZE, 0.9, 3 * TILE_SIZE, 'rgba(255,170,80,.18)');
+    }
+  } else if (deco.k === 'candle') {
+    const flicker = 1 + Math.sin(frame * 0.31 + deco.tx) * 0.1;
+    light(x, y, 1.6 * TILE_SIZE * flicker, 0.7, 1.2 * TILE_SIZE, 'rgba(255,150,60,.2)');
+  } else if (deco.k === 'mush') {
+    light(x, y + 4, 1.6 * TILE_SIZE, 0.55, TILE_SIZE, MUSHROOM_GLOWS[deco.v]);
+  } else if (deco.k === 'oldlamp' && deco.v) {
+    light(x, y + 4, 2.2 * TILE_SIZE, 0.6, 1.4 * TILE_SIZE, 'rgba(255,180,90,.14)');
+  } else if (deco.k === 'bigmush') {
+    light(x, y - 14, 3.4 * TILE_SIZE, 0.8, 2.4 * TILE_SIZE, BIG_MUSHROOM_GLOWS[deco.v]);
+  } else if (deco.k === 'glowworm') {
+    light(x, y + 2, 2 * TILE_SIZE, 0.5, 1.5 * TILE_SIZE, 'rgba(90,210,255,.16)', y + 6);
+  } else if (deco.k === 'glowflower') {
+    light(x, y + 2, 1.9 * TILE_SIZE, 0.55, 1.3 * TILE_SIZE, GLOWFLOWER_GLOWS[deco.v % 3], y + 3);
+  } else if (deco.k === 'crys') {
+    light(x, y, 1.8 * TILE_SIZE, 0.5, 1.3 * TILE_SIZE, 'rgba(180,140,255,.18)');
+  }
+}
+function isInsideShop(deco) {
+  return (
+    shop &&
+    deco.tx >= shop.x0 &&
+    deco.tx < shop.x0 + shop.w &&
+    deco.ty >= shop.y0 &&
+    deco.ty < shop.y0 + shop.h
+  );
+}
+// Fireflies blink: each is lit for three quarters of its cycle.
+function addMoteLights(light) {
+  for (const mote of motes) {
+    const moteX = mote.x + Math.sin(frame * mote.s + mote.p) * mote.r,
+      moteY = mote.y + Math.cos(frame * mote.s * 1.3 + mote.p) * mote.r * 0.6;
+    if ((frame * mote.s * 3 + mote.p) % 6 < 4.5)
+      light(moteX, moteY, TILE_SIZE * 0.7, 0.45, TILE_SIZE * 0.6, 'rgba(210,255,140,.22)');
+  }
+}
+// Things that only lift the darkness a little: acid, bombs, flashes, gems and relics, springs.
+function addSmallLights(hole) {
   for (const puddle of puddles)
     hole(puddle.tx * TILE_SIZE + 8, puddle.ty * TILE_SIZE - 2, TILE_SIZE * 1.3, 0.55);
   for (const bomb of bombs) hole(bomb.x + 4, bomb.y, TILE_SIZE * 1.2, 0.6);
@@ -2654,14 +2670,21 @@ function collectLightSources(view) {
       hole(pickup.x + 3, pickup.y + 3, TILE_SIZE * (pickup.kind === 'relic' ? 1.6 : 0.9), 0.55);
   for (const spring of springs)
     hole(spring.tx * TILE_SIZE + 8, (spring.ty * TILE_SIZE + fallBottom(spring)) / 2, 2 * TILE_SIZE, 0.25);
+}
+// Open lava in view glows; every second column is enough for an even glow.
+function addLavaLights(view, light) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
   for (let y = firstRow; y <= lastRow; y++)
-    for (let x = firstColumn; x <= lastColumn; x += 2) {
-      if (grid[tileIndex(x, y)] === LAVA && !IS_LIQUID[tileAt(x, y - 1)]) {
-        hole(x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2.6 * TILE_SIZE, 0.75);
-        glows.push([x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2 * TILE_SIZE, 'rgba(255,110,30,.22)']);
-      }
-    }
-  Object.assign(view, { glows });
+    for (let x = firstColumn; x <= lastColumn; x += 2)
+      if (grid[tileIndex(x, y)] === LAVA && !IS_LIQUID[tileAt(x, y - 1)])
+        light(
+          x * TILE_SIZE + 8,
+          y * TILE_SIZE + 4,
+          2.6 * TILE_SIZE,
+          0.75,
+          2 * TILE_SIZE,
+          'rgba(255,110,30,.22)'
+        );
 }
 // Draws the darkness over the scene, then the full-screen overlays that sit under the glows.
 function compositeLighting(view) {
