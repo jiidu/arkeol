@@ -3016,56 +3016,24 @@ const heartSVG = (full, pz) =>
   `<svg viewBox="0 0 16 15"><path d="M8 14 1.5 7.5A3.6 3.6 0 0 1 8 3a3.6 3.6 0 0 1 6.5 4.5Z" fill="${full ? (pz ? '#6fbf2a' : '#e2483d') : 'none'}" stroke="${full ? (pz ? '#b8f07a' : '#ff8a7a') : '#6a4a4e'}" stroke-width="1.4"/></svg>`;
 let hudCache = '',
   hbCache = '';
+// Timed effects shown as chips under the health bar: the player field that counts down (in steps),
+// the chip colour and its text key.
+const STATUS_CHIPS = [
+  ['haste', '#ffb347', 'stHaste'],
+  ['trip', '#d8a0ff', 'stTrip'],
+  ['poison', '#9be86a', 'stPoison'],
+];
+// The status chips and the minimap are refreshed every 15 steps, four times a second.
+const HUD_SLOW_REFRESH_STEPS = 15;
+
+// Updates the heads-up display. Parts that rarely change are rebuilt only when their inputs change.
 function hud() {
-  const dep = curDepth(),
-    pz = player.poison > 0;
-  const key = [
-    player.hp,
-    player.money,
-    Math.round(player.fuel),
-    dep,
-    player.maxHp,
-    LANG,
-    pz,
-    level,
-    inVoid,
-  ].join('|');
   $('lvlNum').textContent = inVoid ? '???' : inDebug ? 'DBG' : inTent ? '⌂' : level;
-  if (key !== hudCache) {
-    hudCache = key;
-    let h = '';
-    for (let i = 0; i < Math.max(4, player.maxHp, player.hp); i++) h += heartSVG(i < player.hp, pz);
-    $('hp').innerHTML = h;
-    $('money').textContent = formatMoney(player.money);
-    $('fuel').style.width = player.fuel + '%';
-    $('depth').textContent = dep + ' m';
-  }
-  const pk = clamp((player.poison || 0) / 120, 0, 1),
-    tk = clamp((player.trip || 0) / 90, 0, 1);
-  let flt = pk > 0 ? `blur(${(0.5 + pk * 1.3).toFixed(1)}px) saturate(${(1 - pk * 0.35).toFixed(2)})` : '';
-  if (tk > 0)
-    flt += ` hue-rotate(${Math.round(Math.sin(frame * 0.02) * 160 * tk)}deg) saturate(${(1 + tk * 0.6).toFixed(2)})`;
-  if (frame % 15 === 0) {
-    const ch = [];
-    if (player.haste > 0)
-      ch.push(
-        `<span class="chip" style="background:#ffb347">${escapeHtml(t('stHaste'))} ${Math.ceil(player.haste / 60)}</span>`
-      );
-    if (player.trip > 0)
-      ch.push(
-        `<span class="chip" style="background:#d8a0ff">${escapeHtml(t('stTrip'))} ${Math.ceil(player.trip / 60)}</span>`
-      );
-    if (player.poison > 0)
-      ch.push(
-        `<span class="chip" style="background:#9be86a">${escapeHtml(t('stPoison'))} ${Math.ceil(player.poison / 60)}</span>`
-      );
-    const element = $('status'),
-      h = ch.join('');
-    if (element.innerHTML !== h) element.innerHTML = h;
-    element.hidden = !ch.length;
-  }
-  if (gameCanvas.style.filter !== flt) gameCanvas.style.filter = flt;
-  const hk = [
+  updateHudCounters();
+  if (frame % HUD_SLOW_REFRESH_STEPS === 0) updateStatusChips();
+  const filter = screenEffectFilter();
+  if (gameCanvas.style.filter !== filter) gameCanvas.style.filter = filter;
+  const hotbarKey = [
     player.stones,
     player.bombs,
     player.ropes,
@@ -3084,18 +3052,66 @@ function hud() {
     player.torches,
     player.souls,
   ].join('|');
-  if (hk !== hbCache) {
-    hbCache = hk;
+  if (hotbarKey !== hbCache) {
+    hbCache = hotbarKey;
     renderHotbar();
   }
-  const hv = $('hurt');
-  const o = +hv.style.opacity || 0;
-  if (o > 0) hv.style.opacity = Math.max(0, o - 0.03).toFixed(2);
+  const hurtFlash = $('hurt');
+  const hurtOpacity = +hurtFlash.style.opacity || 0;
+  if (hurtOpacity > 0) hurtFlash.style.opacity = Math.max(0, hurtOpacity - 0.03).toFixed(2);
+  // poison darkens the edges of the screen, pulsing
   $('vign').style.opacity =
     player.poison > 0
       ? (Math.min(1, player.poison / 90) * (0.75 + 0.25 * Math.sin(frame * 0.12))).toFixed(2)
       : 0;
-  if (mapOn && frame % 15 === 0) drawMini();
+  if (mapOn && frame % HUD_SLOW_REFRESH_STEPS === 0) drawMini();
+}
+// Hearts, money, drill fuel and depth.
+function updateHudCounters() {
+  const depth = curDepth(),
+    poisoned = player.poison > 0;
+  const key = [
+    player.hp,
+    player.money,
+    Math.round(player.fuel),
+    depth,
+    player.maxHp,
+    LANG,
+    poisoned,
+    level,
+    inVoid,
+  ].join('|');
+  if (key === hudCache) return;
+  hudCache = key;
+  let hearts = '';
+  for (let i = 0; i < Math.max(4, player.maxHp, player.hp); i++) hearts += heartSVG(i < player.hp, poisoned);
+  $('hp').innerHTML = hearts;
+  $('money').textContent = formatMoney(player.money);
+  $('fuel').style.width = player.fuel + '%';
+  $('depth').textContent = depth + ' m';
+}
+// A chip with the seconds left for each timed effect.
+function updateStatusChips() {
+  const chips = STATUS_CHIPS.filter(([field]) => player[field] > 0).map(
+    ([field, color, textKey]) =>
+      `<span class="chip" style="background:${color}">${escapeHtml(t(textKey))} ${Math.ceil(player[field] / 60)}</span>`
+  );
+  const element = $('status'),
+    html = chips.join('');
+  if (element.innerHTML !== html) element.innerHTML = html;
+  element.hidden = !chips.length;
+}
+// Poison blurs and greys the view; a trip shifts its colours back and forth.
+function screenEffectFilter() {
+  const poison = clamp((player.poison || 0) / 120, 0, 1),
+    trip = clamp((player.trip || 0) / 90, 0, 1);
+  let filter =
+    poison > 0
+      ? `blur(${(0.5 + poison * 1.3).toFixed(1)}px) saturate(${(1 - poison * 0.35).toFixed(2)})`
+      : '';
+  if (trip > 0)
+    filter += ` hue-rotate(${Math.round(Math.sin(frame * 0.02) * 160 * trip)}deg) saturate(${(1 + trip * 0.6).toFixed(2)})`;
+  return filter;
 }
 let toastTimer = 0;
 function showToast(big, small, kick) {

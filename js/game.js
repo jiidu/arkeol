@@ -666,83 +666,87 @@ function slotHas(slot) {
     player.gotTorch || player.torches > 0,
   ][slot];
 }
+// Hotbar slots that hold a counted item: the slot, the player field with the count, and the flag
+// that remembers the item was ever carried (a slot stays in the hotbar order once it has been used).
+const COUNTED_SLOTS = [
+  { slot: 3, field: 'bombs', gotFlag: 'gotBomb' },
+  { slot: 4, field: 'ropes', gotFlag: 'gotRope' },
+  { slot: 5, field: 'stones', gotFlag: 'gotStone' },
+  { slot: 6, field: 'planks', gotFlag: 'gotPlank' },
+  { slot: 7, field: 'fires', gotFlag: 'gotFire' },
+  { slot: 8, field: 'torches', gotFlag: 'gotTorch' },
+];
+const HOTBAR_SLOTS = 9;
+// New slots join the hotbar order in this order: weapon, drill, rod, then the items.
+const HOTBAR_JOIN_ORDER = [1, 0, 2, 3, 4, 5, 6, 7, 8];
+const DRILL_SLOT = 0;
+const WEAPON_SLOT = 1;
+const ROD_SLOT = 2;
+
 function renderHotbar() {
   if (!player) return;
   const element = $('hotbar');
-  if (!element.children.length) {
-    for (let i = 0; i < 9; i++) {
-      const button = document.createElement('button');
-      button.className = 'slot';
-      button.type = 'button';
-      button.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
-      button.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-        e.preventDefault();
-        ensureAudio();
-        pickSlot(i);
-      });
-      element.appendChild(button);
-    }
+  if (!element.children.length) createHotbarButtons(element);
+  for (const { field, gotFlag } of COUNTED_SLOTS) if (player[field] > 0) player[gotFlag] = true;
+  player.order = player.order || [];
+  for (const i of HOTBAR_JOIN_ORDER) if (slotHas(i) && !player.order.includes(i)) player.order.push(i);
+  if (!slotHas(player.slot)) {
+    const firstAvailable = player.order.find(slotHas);
+    if (firstAvailable !== undefined) player.slot = firstAvailable;
   }
   const names = slotNames(),
-    w = currentWeapon();
-  if (player.bombs > 0) player.gotBomb = true;
-  if (player.ropes > 0) player.gotRope = true;
-  if (player.stones > 0) player.gotStone = true;
-  if (player.planks > 0) player.gotPlank = true;
-  if (player.fires > 0) player.gotFire = true;
-  if (player.torches > 0) player.gotTorch = true;
-  player.order = player.order || [];
-  for (const i of [1, 0, 2, 3, 4, 5, 6, 7, 8])
-    if (slotHas(i) && !player.order.includes(i)) player.order.push(i);
-  if (!slotHas(player.slot)) {
-    const f = player.order.find(slotHas);
-    if (f !== undefined) player.slot = f;
-  }
-  [...element.children].forEach((b, i) => {
-    b.hidden = !slotHas(i);
-    const pos = player.order.indexOf(i);
-    b.style.order = pos < 0 ? 9 : pos;
-    b.querySelector('.k').textContent = pos < 0 ? '' : pos + 1;
-    const img = b.querySelector('img');
-    const src = slotIcon(i);
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-    b.classList.toggle('sel', player.slot === i);
-    b.title = names[i];
-    b.setAttribute('aria-label', names[i]);
-    b.dataset.btn = t('rmb');
-    b.classList.toggle(
-      'off',
-      (i === 1 && !w) ||
-        (i === 2 && !player.rod) ||
-        (i === 3 && !player.bombs) ||
-        (i === 4 && !player.ropes) ||
-        (i === 5 && !player.stones) ||
-        (i === 6 && !player.planks) ||
-        (i === 7 && !player.fires) ||
-        (i === 8 && !player.torches) ||
-        (i === 0 && (!player.hasDrill || player.fuel <= 0))
-    );
-    b.querySelector('.n').textContent =
-      i === 3
-        ? player.bombs
-        : i === 4
-          ? player.ropes
-          : i === 5
-            ? player.stones
-            : i === 6
-              ? player.planks
-              : i === 7
-                ? player.fires || 0
-                : i === 8
-                  ? player.torches || 0
-                  : i === 1 && w && WEAPONS[w].am
-                    ? player[WEAPONS[w].am]
-                    : i === 0 && player.hasDrill
-                      ? Math.round(player.fuel) + '%'
-                      : '';
-  });
+    weapon = currentWeapon();
+  [...element.children].forEach((button, i) => updateHotbarButton(button, i, names[i], weapon));
   $('fuelGrp').hidden = !player.hasDrill;
+}
+function createHotbarButtons(element) {
+  for (let i = 0; i < HOTBAR_SLOTS; i++) {
+    const button = document.createElement('button');
+    button.className = 'slot';
+    button.type = 'button';
+    button.innerHTML = `<img alt=""><span class="k">${i + 1}</span><span class="n"></span>`;
+    button.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      ensureAudio();
+      pickSlot(i);
+    });
+    element.appendChild(button);
+  }
+}
+// Shows the slot in its place in the hotbar order with its key number, icon, name, and count, and
+// greys it out when it cannot be used.
+function updateHotbarButton(button, i, name, weapon) {
+  button.hidden = !slotHas(i);
+  const position = player.order.indexOf(i);
+  button.style.order = position < 0 ? HOTBAR_SLOTS : position;
+  button.querySelector('.k').textContent = position < 0 ? '' : position + 1;
+  const img = button.querySelector('img');
+  const src = slotIcon(i);
+  if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  button.classList.toggle('sel', player.slot === i);
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.dataset.btn = t('rmb');
+  const counted = COUNTED_SLOTS.find(entry => entry.slot === i);
+  const unusable = counted
+    ? !player[counted.field]
+    : (i === WEAPON_SLOT && !weapon) ||
+      (i === ROD_SLOT && !player.rod) ||
+      (i === DRILL_SLOT && (!player.hasDrill || player.fuel <= 0));
+  button.classList.toggle('off', unusable);
+  button.querySelector('.n').textContent = hotbarCount(i, counted, weapon);
+}
+// The number shown on a slot: how many items, the weapon's ammunition, or the drill's fuel.
+function hotbarCount(i, counted, weapon) {
+  // fires and torches show 0 before the player has had any; the other items show their field as is
+  if (counted)
+    return counted.field === 'fires' || counted.field === 'torches'
+      ? player[counted.field] || 0
+      : player[counted.field];
+  if (i === WEAPON_SLOT && weapon && WEAPONS[weapon].am) return player[WEAPONS[weapon].am];
+  if (i === DRILL_SLOT && player.hasDrill) return Math.round(player.fuel) + '%';
+  return '';
 }
 let slotNameTimer = 0;
 function showSlotName() {
