@@ -4,7 +4,14 @@
   foes2.js – bats, mimic chests, burrowing worms and will-o'-the-wisps
 */
 'use strict';
+// The last loud noise (a broken tile, an explosion): where and in which frame.
 let lastNoise = { x: 0, y: 0, f: -999 };
+// Sleeping creatures wake to a noise up to this many frames old.
+const SLEEPER_NOISE_STEPS = 4;
+// Whether a noise no older than `freshSteps` frames was made within `range` pixels of (x, y).
+function heardNoise(x, y, range, freshSteps) {
+  return frame - lastNoise.f < freshSteps && Math.hypot(lastNoise.x - x, lastNoise.y - y) < range;
+}
 Object.assign(sfx, {
   batScreech: () => {
     tone(3400, 0.05, 'square', 0.012, 1800);
@@ -217,77 +224,33 @@ function wakeBat(bat) {
       foe.vy = 1;
     }
 }
+/* Bats sleep under ceilings until they see the player close by or hear a noise, then circle the
+   player, flee after a bite or when they near the shop, and fly home when they lose the player. */
+const BAT_WAKE_SIGHT = 3.6 * TILE_SIZE;
+const BAT_WAKE_HEARING = 6 * TILE_SIZE;
+const BAT_GIVE_UP_STEPS = 300;
+const BAT_MAX_SPEED = 1.35;
+const BAT_FLEE_MAX_SPEED = 1.3;
+
 function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
-  const pcx = fcx + dx,
-    pcy = fcy + dy;
   if (foe.st === 'sleep') {
     foe.vx = foe.vy = 0;
-    if (
-      (sees && dist < 3.6 * TILE_SIZE) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 6 * TILE_SIZE)
-    )
+    if ((sees && dist < BAT_WAKE_SIGHT) || heardNoise(fcx, fcy, BAT_WAKE_HEARING, SLEEPER_NOISE_STEPS))
       wakeBat(foe);
     return 0;
   }
   foe.t++;
-  if (foe.st === 'fly') {
-    const tx = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
-      ty = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
-    if (foe.t % 150 > 100) {
-      foe.vx *= 0.86;
-      foe.vy *= 0.86;
-    } else {
-      foe.vx += (tx - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
-      foe.vy += (ty - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
-    }
-    if (!sees) {
-      if (++foe.lost > 300) foe.st = 'home';
-    } else foe.lost = 0;
-  } else if (foe.st === 'flee') {
+  if (foe.st === 'fly') batCirclePlayer(foe, fcx + dx, fcy + dy, sees, fcx, fcy);
+  else if (foe.st === 'flee') {
     foe.vx += -Math.sign(dx) * 0.06;
     foe.vy -= 0.05;
     if (foe.t > 110) {
       foe.st = 'fly';
       foe.t = 0;
     }
-  } else {
-    const hx = foe.hx - fcx,
-      hy = foe.hy - fcy,
-      distance = Math.hypot(hx, hy);
-    foe.vx += (hx / (distance || 1)) * 0.08;
-    foe.vy += (hy / (distance || 1)) * 0.08;
-    if (distance < 3) {
-      foe.x = foe.hx;
-      foe.y = foe.hy;
-      foe.st = 'sleep';
-      foe.lost = 0;
-      return 0;
-    }
-    if (sees && dist < 5 * TILE_SIZE) foe.st = 'fly';
-  }
-  const sp = Math.hypot(foe.vx, foe.vy),
-    mx = foe.st === 'flee' ? 1.3 : 1.35;
-  if (sp > mx) {
-    foe.vx *= mx / sp;
-    foe.vy *= mx / sp;
-  }
-  if (shop) {
-    const nx = foe.x + foe.w / 2 + foe.vx * 4,
-      ny = foe.y + foe.h / 2 + foe.vy * 4;
-    if (
-      nx > shop.x0 * TILE_SIZE &&
-      nx < (shop.x0 + shop.w) * TILE_SIZE &&
-      ny > shop.y0 * TILE_SIZE &&
-      ny < (shop.y0 + shop.h) * TILE_SIZE
-    ) {
-      foe.vx *= -1;
-      foe.vy *= -1;
-      if (foe.st === 'fly') {
-        foe.st = 'flee';
-        foe.t = 0;
-      }
-    }
-  }
+  } else if (batFlyHome(foe, sees, dist, fcx, fcy)) return 0;
+  limitBatSpeed(foe);
+  if (shop) keepBatOutOfShop(foe);
   move(foe);
   if (foe.hitX) foe.vx *= -0.6;
   if (foe.hitY) foe.vy *= -0.6;
@@ -298,6 +261,58 @@ function updateBat(foe, dx, dy, dist, sees, fcx, fcy) {
     foe.t = 0;
   }
   return foe.st === 'fly' ? 0.3 : 0;
+}
+// Swoops around a point above the player, pausing now and then; goes home after losing the player.
+function batCirclePlayer(foe, pcx, pcy, sees, fcx, fcy) {
+  const targetX = pcx + Math.sin(foe.t * 0.045 + foe.anim) * 26,
+    targetY = pcy - 8 + Math.cos(foe.t * 0.07 + foe.anim) * 12;
+  if (foe.t % 150 > 100) {
+    foe.vx *= 0.86;
+    foe.vy *= 0.86;
+  } else {
+    foe.vx += (targetX - fcx) * 0.0035 + (Math.random() - 0.5) * 0.06;
+    foe.vy += (targetY - fcy) * 0.0035 + (Math.random() - 0.5) * 0.06;
+  }
+  if (!sees) {
+    if (++foe.lost > BAT_GIVE_UP_STEPS) foe.st = 'home';
+  } else foe.lost = 0;
+}
+// Flies back to its roost and falls asleep there (returns true then), unless it sees the player again.
+function batFlyHome(foe, sees, dist, fcx, fcy) {
+  const toHomeX = foe.hx - fcx,
+    toHomeY = foe.hy - fcy,
+    distance = Math.hypot(toHomeX, toHomeY);
+  foe.vx += (toHomeX / (distance || 1)) * 0.08;
+  foe.vy += (toHomeY / (distance || 1)) * 0.08;
+  if (distance < 3) {
+    foe.x = foe.hx;
+    foe.y = foe.hy;
+    foe.st = 'sleep';
+    foe.lost = 0;
+    return true;
+  }
+  if (sees && dist < 5 * TILE_SIZE) foe.st = 'fly';
+  return false;
+}
+function limitBatSpeed(foe) {
+  const speed = Math.hypot(foe.vx, foe.vy),
+    maxSpeed = foe.st === 'flee' ? BAT_FLEE_MAX_SPEED : BAT_MAX_SPEED;
+  if (speed > maxSpeed) {
+    foe.vx *= maxSpeed / speed;
+    foe.vy *= maxSpeed / speed;
+  }
+}
+// The shop is a safe place: a bat about to fly in turns back, and an attacking one flees.
+function keepBatOutOfShop(foe) {
+  const aheadX = foe.x + foe.w / 2 + foe.vx * 4,
+    aheadY = foe.y + foe.h / 2 + foe.vy * 4;
+  if (!isInShopArea(aheadX, aheadY)) return;
+  foe.vx *= -1;
+  foe.vy *= -1;
+  if (foe.st === 'fly') {
+    foe.st = 'flee';
+    foe.t = 0;
+  }
 }
 function updateMimic(foe, dx, dy, dist, sees, fcx) {
   foe.vy = Math.min(foe.vy + 0.3, 7);

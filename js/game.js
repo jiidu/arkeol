@@ -1708,10 +1708,7 @@ function rememberPlayer(foe, sees, pcx, pcy, fcx, fcy) {
     foe.mx = pcx;
     foe.my = pcy;
     foe.mt = frame;
-  } else if (
-    frame - lastNoise.f < NOISE_FRESH_STEPS &&
-    Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < FOE_HEARING_RANGE
-  ) {
+  } else if (heardNoise(fcx, fcy, FOE_HEARING_RANGE, NOISE_FRESH_STEPS)) {
     foe.mx = lastNoise.x;
     foe.my = lastNoise.y;
     foe.mt = frame;
@@ -2759,12 +2756,7 @@ function chooseMusicTrack() {
   const nearPeople = npcs.some(
     npc => Math.hypot(npc.x - (player.x + player.w / 2), npc.y - (player.y + player.h)) < 7 * TILE_SIZE
   );
-  const inShop =
-    shop &&
-    player.x > shop.x0 * TILE_SIZE &&
-    player.x < (shop.x0 + shop.w) * TILE_SIZE &&
-    player.y > shop.y0 * TILE_SIZE &&
-    player.y < (shop.y0 + shop.h) * TILE_SIZE;
+  const inShop = isInShopArea(player.x, player.y);
   if (inTent) return 'tent';
   if (inVoid) return 'void';
   if (nearPeace()) return 'peace';

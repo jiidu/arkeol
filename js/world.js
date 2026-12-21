@@ -525,6 +525,16 @@ function makeClouds(count, random) {
     });
   return made;
 }
+// Whether a point in pixels lies inside the main trader's shop.
+function isInShopArea(x, y) {
+  return (
+    shop &&
+    x > shop.x0 * TILE_SIZE &&
+    x < (shop.x0 + shop.w) * TILE_SIZE &&
+    y > shop.y0 * TILE_SIZE &&
+    y < (shop.y0 + shop.h) * TILE_SIZE
+  );
+}
 // The main trader's shop, carved into the rock when this layer has one.
 function placeShop(gen) {
   const { layer, random, randomInt, protectRect, isFreeRect } = gen;

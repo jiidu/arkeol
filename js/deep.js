@@ -475,10 +475,7 @@ function updateDragon(foe, dx, dy, dist, sees, fcx, fcy) {
         g: -0.002,
         sz: 2,
       });
-    if (
-      (sees && dist < 8 * TILE_SIZE) ||
-      (frame - lastNoise.f < 4 && Math.hypot(lastNoise.x - fcx, lastNoise.y - fcy) < 5 * TILE_SIZE)
-    )
+    if ((sees && dist < 8 * TILE_SIZE) || heardNoise(fcx, fcy, 5 * TILE_SIZE, SLEEPER_NOISE_STEPS))
       wakeDragon(foe);
     return dist < 10 * TILE_SIZE ? 0.2 : 0;
   }

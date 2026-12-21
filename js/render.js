@@ -2520,13 +2520,7 @@ function lightAroundPlayer(view) {
         TILE_SIZE *
         flick *
         (1 - 0.45 * poisonLevel) *
-        (shop &&
-        pcx > shop.x0 * TILE_SIZE &&
-        pcx < (shop.x0 + shop.w) * TILE_SIZE &&
-        pcy > shop.y0 * TILE_SIZE &&
-        pcy < (shop.y0 + shop.h) * TILE_SIZE
-          ? 0.55
-          : 1) *
+        (isInShopArea(pcx, pcy) ? 0.55 : 1) *
         (player.dark > 0 ? (player.dark < 60 ? 0.42 + 0.58 * (1 - player.dark / 60) : 0.42) : 1) *
         (level >= 8 ? 0.9 : 1) *
         (inVoid ? 0.62 : 1),
