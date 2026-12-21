@@ -1629,44 +1629,88 @@ function drawDeco(d) {
     }
   }
 }
+// Share of the remaining distance the camera moves each frame: slow on the title screen, quick in play.
+const MENU_CAMERA_EASE = 0.02;
+const PLAY_CAMERA_EASE = 0.12;
+// With the mouse, the camera leans a little towards the cursor (share of the distance, max pixels).
+const MOUSE_LOOK_SHARE = 0.15;
+const MOUSE_LOOK_MAX = 30;
+// The title screen looks at the top of the shaft; play keeps the player centred.
+function followCamera(pcx, pcy) {
+  let lookX = 0;
+  if (mouse.seen && mouse.inside && state === 'play' && !isCoarsePointer) {
+    const cursor = mouseWorld();
+    lookX = clamp((cursor.x - pcx) * MOUSE_LOOK_SHARE, -MOUSE_LOOK_MAX, MOUSE_LOOK_MAX);
+  }
+  if (state === 'menu') {
+    const targetY = (surf ? surf.ground * TILE_SIZE : shaft.y1 * TILE_SIZE) - viewHeight * 0.45;
+    cam.x += (shaft.x * TILE_SIZE - viewWidth / 2 - cam.x) * MENU_CAMERA_EASE;
+    cam.y += (targetY - cam.y) * MENU_CAMERA_EASE;
+  } else if (state !== 'trans') {
+    cam.x += (pcx + lookX - viewWidth / 2 - cam.x) * PLAY_CAMERA_EASE;
+    cam.y += (pcy - viewHeight / 2 - cam.y) * PLAY_CAMERA_EASE;
+  }
+  clampCam();
+}
+// Draws one frame: the world in layers from back to front, then the lighting, then screen effects.
+// pcx/pcy are the player's centre; the visible tile range and inView() let each step skip what is off screen.
 function render() {
   const pcx = player.x + player.w / 2,
     pcy = player.y + player.h / 2;
-  let lookX = 0;
-  if (mouse.seen && mouse.inside && state === 'play' && !isCoarsePointer) {
-    const m = mouseWorld();
-    lookX = clamp((m.x - pcx) * 0.15, -30, 30);
-  }
-  if (state === 'menu') {
-    cam.x += (shaft.x * TILE_SIZE - viewWidth / 2 - cam.x) * 0.02;
-    cam.y += ((surf ? surf.ground * TILE_SIZE : shaft.y1 * TILE_SIZE) - viewHeight * 0.45 - cam.y) * 0.02;
-  } else if (state !== 'trans') {
-    cam.x += (pcx + lookX - viewWidth / 2 - cam.x) * 0.12;
-    cam.y += (pcy - viewHeight / 2 - cam.y) * 0.12;
-  }
-  clampCam();
-  const shx = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0,
-    shy = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0;
+  followCamera(pcx, pcy);
+  const shakeX = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0,
+    shakeY = shakeOn && shake > 0.3 ? rand(-shake, shake) : 0;
   shake *= 0.86;
-  const ox = Math.round((cam.x + shx) * pixelScale),
-    oy = Math.round((cam.y + shy) * pixelScale);
-  lastCameraOffsetX = ox;
-  lastCameraOffsetY = oy;
+  const cameraPixelX = Math.round((cam.x + shakeX) * pixelScale),
+    cameraPixelY = Math.round((cam.y + shakeY) * pixelScale);
+  lastCameraOffsetX = cameraPixelX;
+  lastCameraOffsetY = cameraPixelY;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0c0a0f';
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
-  ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+  ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   ctx.imageSmoothingEnabled = false;
-  const x0 = Math.max(0, Math.floor(cam.x / TILE_SIZE) - 1),
-    x1 = Math.min(MAP_WIDTH - 1, Math.ceil((cam.x + viewWidth) / TILE_SIZE) + 1),
-    y0 = Math.max(0, Math.floor(cam.y / TILE_SIZE) - 1),
-    y1 = Math.min(MAP_HEIGHT - 1, Math.ceil((cam.y + viewHeight) / TILE_SIZE) + 1);
+  const firstColumn = Math.max(0, Math.floor(cam.x / TILE_SIZE) - 1),
+    lastColumn = Math.min(MAP_WIDTH - 1, Math.ceil((cam.x + viewWidth) / TILE_SIZE) + 1),
+    firstRow = Math.max(0, Math.floor(cam.y / TILE_SIZE) - 1),
+    lastRow = Math.min(MAP_HEIGHT - 1, Math.ceil((cam.y + viewHeight) / TILE_SIZE) + 1);
   const inView = (x, y, m) =>
     x > cam.x - m && x < cam.x + viewWidth + m && y > cam.y - m && y < cam.y + viewHeight + m;
+  const view = { pcx, pcy, cameraPixelX, cameraPixelY, firstColumn, lastColumn, firstRow, lastRow, inView };
+  drawBackground(view);
+  drawShopShade(view);
+  drawDecorations(view);
+  drawDoorAndRopes(view);
+  drawTiles(view);
+  drawWebsAndProps(view);
+  drawPeople(view);
+  drawPickups(view);
+  drawSmallLife(view);
+  drawCreatures(view);
+  drawFishingLine(view);
+  drawProjectiles(view);
+  drawLiquids(view);
+  drawSpringsAndParticles(view);
+  beginLighting(view);
+  lightFromSurface(view);
+  lightAroundPlayer(view);
+  collectLightSources(view);
+  compositeLighting(view);
+  drawGlows(view);
+  drawGemSparkles(view);
+  drawFoeEyes(view);
+  drawGlints(view);
+  drawAimMarker(view);
+  drawScreenTints(view);
+  drawFloatingTexts(view);
+}
+// The sky on the surface layer, then the background tiles behind the cave.
+function drawBackground(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
   // sky, sun or moon, hills, clouds and weather (layer 1) – surface.js
   if (surf) drawSky();
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       const i = idx(x, y),
         tt = grid[i];
       if (IS_SOLID[tt] || skyA[i]) continue;
@@ -1690,6 +1734,9 @@ function render() {
         ctx.fillRect(x * TILE_SIZE + TILE_SIZE - 2, y * TILE_SIZE, 2, TILE_SIZE);
       }
     }
+}
+// A darker backdrop inside the trader's shop.
+function drawShopShade(view) {
   if (shop) {
     ctx.fillStyle = 'rgba(10,4,16,.32)';
     ctx.fillRect(
@@ -1709,8 +1756,19 @@ function render() {
       (shop.h - 2) * TILE_SIZE
     );
   }
+}
+// Decorations, falling leaves and dust motes.
+function drawDecorations(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
   for (const d of decos) {
-    if (d.dead || d.tx < x0 - 3 || d.tx > x1 + 3 || d.ty < y0 - 4 || d.ty > y1 + 1) continue;
+    if (
+      d.dead ||
+      d.tx < firstColumn - 3 ||
+      d.tx > lastColumn + 3 ||
+      d.ty < firstRow - 4 ||
+      d.ty > lastRow + 1
+    )
+      continue;
     if (d.sx || d.sy) {
       if (!isSolid(d.tx + d.sx, d.ty + d.sy)) {
         d.dead = true;
@@ -1729,6 +1787,9 @@ function render() {
       my = m.y + Math.cos(frame * m.s * 1.3 + m.p) * m.r * 0.6;
     if ((frame * m.s * 3 + m.p) % 6 < 4.5) fillRect(Math.round(mx), Math.round(my), 1, 1, '#e8ff9a');
   }
+}
+// The exit door, then ropes and ladders.
+function drawDoorAndRopes(view) {
   drawDoor(door);
   for (const r of ropes) {
     const x = r.tx * TILE_SIZE + 7;
@@ -1779,8 +1840,12 @@ function render() {
       }
     }
   }
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+}
+// The solid tiles with their damage cracks and edges.
+function drawTiles(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       const i = idx(x, y),
         tt = grid[i];
       if (!IS_SOLID[tt]) continue;
@@ -1841,8 +1906,12 @@ function render() {
         ctx.drawImage(CRACK[st], x * TILE_SIZE, y * TILE_SIZE);
       }
     }
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+}
+// Spider webs, acid puddles, crates and pots.
+function drawWebsAndProps(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow, inView } = view;
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       const w = webA[idx(x, y)];
       if (w) ctx.drawImage(WEB[w], x * TILE_SIZE, y * TILE_SIZE);
     }
@@ -1884,10 +1953,18 @@ function render() {
     fillRect(p.x + 1, p.y + 5, 8, 1, '#d6b04a');
     fillRect(p.x + 2, p.y + 3, 1, 5, '#b87a50');
   }
+}
+// Traders, the people of the layer and the dogs.
+function drawPeople(view) {
+  const { inView } = view;
   if (shop) drawMerchant(shop.merchant);
   if (junk) drawJunkMerchant(junk.merchant);
   for (const n of npcs) if (inView(n.x, n.y, 40)) drawNpc(n);
   drawDogs();
+}
+// Gold, gems, relics, notes and other things to collect.
+function drawPickups(view) {
+  const { inView } = view;
   for (const p of pickups) {
     if (!inView(p.x, p.y, 20)) continue;
     if (p.kind === 'gold') {
@@ -1972,6 +2049,10 @@ function render() {
       }
     }
   }
+}
+// Food, gnats, loose rocks and ceiling drips.
+function drawSmallLife(view) {
+  const { inView } = view;
   for (const f of foods) {
     if (inView(f.x, f.y, 20)) drawFood(f);
   }
@@ -2029,6 +2110,10 @@ function render() {
         sz: 1,
       });
   }
+}
+// Enemies, the player and things the player has thrown.
+function drawCreatures(view) {
+  const { inView } = view;
   for (const f of foes) {
     if (f.dead || !inView(f.x, f.y, 24)) continue;
     if (EXTRA_DRAW[f.type]) EXTRA_DRAW[f.type](f);
@@ -2039,6 +2124,9 @@ function render() {
   }
   if (state !== 'trans' && state !== 'menu') drawPlayer();
   drawTossed();
+}
+// The fishing line from the rod tip to the float.
+function drawFishingLine(view) {
   if (player.line && state !== 'trans') {
     const L = player.line,
       tp = rodTip();
@@ -2060,6 +2148,9 @@ function render() {
       ctx.fillText('!', L.x, L.y - 7);
     }
   }
+}
+// Bombs, shots, arrows, acid drops and fireballs.
+function drawProjectiles(view) {
   for (const b of bombs) {
     ctx.fillStyle = b.fuse < 40 && (b.fuse >> 2) % 2 ? '#7a1c14' : '#1d1d24';
     ctx.beginPath();
@@ -2114,9 +2205,13 @@ function render() {
     ctx.arc(f.x + 3, f.y + 2.5, 1.8, 0, 7);
     ctx.fill();
   }
+}
+// Fish, then lava and water drawn over the tiles behind them.
+function drawLiquids(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
   drawFish();
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       if (grid[idx(x, y)] !== LAVA) continue;
       const top = !IS_LIQUID[tileAt(x, y - 1)] && !isSolid(x, y - 1);
       fillRect(x * TILE_SIZE, y * TILE_SIZE + (top ? 3 : 0), TILE_SIZE, TILE_SIZE - (top ? 3 : 0), '#c8401a');
@@ -2129,8 +2224,8 @@ function render() {
       if (((frame >> 4) + x * 3 + y * 7) % 11 === 0)
         fillRect(x * TILE_SIZE + (hash(x, y) % 12), y * TILE_SIZE + 9, 3, 2, '#ff8a3a');
     }
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       if (grid[idx(x, y)] !== WATER) continue;
       const top = !isWater(x, y - 1) && !isSolid(x, y - 1);
       ctx.fillStyle = 'rgba(38,104,180,.58)';
@@ -2145,8 +2240,12 @@ function render() {
         ctx.fillRect(x * TILE_SIZE + (hash(x, y) % 12), y * TILE_SIZE + 8, 3, 1);
       }
     }
+}
+// Falling spring water, particles, surface weather effects and fog.
+function drawSpringsAndParticles(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
   for (const s of springs) {
-    if (s.tx < x0 - 1 || s.tx > x1 + 1) continue;
+    if (s.tx < firstColumn - 1 || s.tx > lastColumn + 1) continue;
     const top = (s.ty + 1) * TILE_SIZE,
       bot = fallBottom(s),
       x = s.tx * TILE_SIZE + 4;
@@ -2168,22 +2267,34 @@ function render() {
   }
   ctx.globalAlpha = 1;
 
-  drawSurfaceFx(x0, x1, y0, y1);
-  drawAtmos(x0, x1, y0, y1);
+  drawSurfaceFx(firstColumn, lastColumn, firstRow, lastRow);
+  drawAtmos(firstColumn, lastColumn, firstRow, lastRow);
+}
+// Lighting is drawn on a small canvas: it starts dark, and every light source cuts a soft hole
+// (hole()) into the darkness. The canvas is drawn over the scene in compositeLighting().
+function beginLighting(view) {
+  const { cameraPixelX, cameraPixelY, inView } = view;
   /* ---- lighting ---- */
-  const LS = (lightCanvas.width / gameCanvas.width) * pixelScale;
+  const lightScale = (lightCanvas.width / gameCanvas.width) * pixelScale;
   lightCtx.setTransform(1, 0, 0, 1, 0, 0);
   lightCtx.globalCompositeOperation = 'source-over';
-  const dark = inVoid
+  const darkness = inVoid
     ? 0.99
     : inTent
       ? 0.5
       : inDebug
         ? 0.45
         : Math.min(0.97, 0.87 + level * 0.012 + clamp((player.poison || 0) / 120, 0, 1) * 0.04);
-  lightCtx.fillStyle = `rgba(5,4,9,${dark})`;
+  lightCtx.fillStyle = `rgba(5,4,9,${darkness})`;
   lightCtx.fillRect(0, 0, lightCanvas.width, lightCanvas.height);
-  lightCtx.setTransform(LS, 0, 0, LS, (-ox * LS) / pixelScale, (-oy * LS) / pixelScale);
+  lightCtx.setTransform(
+    lightScale,
+    0,
+    0,
+    lightScale,
+    (-cameraPixelX * lightScale) / pixelScale,
+    (-cameraPixelY * lightScale) / pixelScale
+  );
   lightCtx.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a) => {
     if (!inView(x, y, r)) return;
@@ -2194,9 +2305,14 @@ function render() {
     lightCtx.fillStyle = g;
     lightCtx.fillRect(x - r, y - r, r * 2, r * 2);
   };
+  Object.assign(view, { hole });
+}
+// Daylight from the surface, and the light falling down the shaft.
+function lightFromSurface(view) {
+  const { hole } = view;
   // daylight from the surface and the glow falling down the shaft
-  const sx0 = shaft.x * TILE_SIZE,
-    sx1 = (shaft.x + 2) * TILE_SIZE;
+  const shaftLeft = shaft.x * TILE_SIZE,
+    shaftRight = (shaft.x + 2) * TILE_SIZE;
   if (surf) {
     const DL = skyDL(),
       gy = (surf.ground + 4) * TILE_SIZE;
@@ -2216,27 +2332,32 @@ function render() {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     lightCtx.fillStyle = g;
     lightCtx.beginPath();
-    lightCtx.moveTo(sx0, y0s);
-    lightCtx.lineTo(sx1, y0s);
-    lightCtx.lineTo(sx1 + 1.2 * TILE_SIZE, y1s);
-    lightCtx.lineTo(sx0 - 1.2 * TILE_SIZE, y1s);
+    lightCtx.moveTo(shaftLeft, y0s);
+    lightCtx.lineTo(shaftRight, y0s);
+    lightCtx.lineTo(shaftRight + 1.2 * TILE_SIZE, y1s);
+    lightCtx.lineTo(shaftLeft - 1.2 * TILE_SIZE, y1s);
     lightCtx.fill();
-    hole((sx0 + sx1) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surf ? 0.8 : 0.55);
+    hole((shaftLeft + shaftRight) / 2, (shaft.y1 + 1) * TILE_SIZE, 4.5 * TILE_SIZE, surf ? 0.8 : 0.55);
   }
-  const pk = clamp((player.poison || 0) / 120, 0, 1);
+  Object.assign(view, { shaftLeft, shaftRight });
+}
+// The player's lamp (dimmer when poisoned or deep down) and the light at the exit door.
+function lightAroundPlayer(view) {
+  const { pcx, pcy, hole } = view;
+  const poisonLevel = clamp((player.poison || 0) / 120, 0, 1);
   if (state !== 'menu') {
     const flick =
       1 +
       Math.sin(frame * 0.13) * 0.015 +
       Math.sin(frame * 0.37) * 0.01 +
-      (pk ? Math.sin(frame * 0.07) * 0.06 * pk : 0);
+      (poisonLevel ? Math.sin(frame * 0.07) * 0.06 * poisonLevel : 0);
     hole(
       pcx + player.face * 3,
       pcy - 4,
       player.lampR *
         TILE_SIZE *
         flick *
-        (1 - 0.45 * pk) *
+        (1 - 0.45 * poisonLevel) *
         (shop &&
         pcx > shop.x0 * TILE_SIZE &&
         pcx < (shop.x0 + shop.w) * TILE_SIZE &&
@@ -2251,6 +2372,11 @@ function render() {
     );
   }
   if (!inVoid) hole(door.x + 8, door.y + 12, 3.4 * TILE_SIZE, 0.9);
+}
+// Light from people, decorations, motes, acid, fires, flashes, pickups, springs and lava.
+// Each source cuts a hole; warm or coloured ones are also listed in glows for drawGlows().
+function collectLightSources(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow, hole } = view;
   const glows = [];
   for (const n of npcs) {
     if (n.type === 'coffee') {
@@ -2357,13 +2483,18 @@ function render() {
       hole(p.x + 3, p.y + 3, TILE_SIZE * (p.kind === 'relic' ? 1.6 : 0.9), 0.55);
   for (const s of springs)
     hole(s.tx * TILE_SIZE + 8, (s.ty * TILE_SIZE + fallBottom(s)) / 2, 2 * TILE_SIZE, 0.25);
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x += 2) {
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x += 2) {
       if (grid[idx(x, y)] === LAVA && !IS_LIQUID[tileAt(x, y - 1)]) {
         hole(x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2.6 * TILE_SIZE, 0.75);
         glows.push([x * TILE_SIZE + 8, y * TILE_SIZE + 4, 2 * TILE_SIZE, 'rgba(255,110,30,.22)']);
       }
     }
+  Object.assign(view, { glows });
+}
+// Draws the darkness over the scene, then the full-screen overlays that sit under the glows.
+function compositeLighting(view) {
+  const { cameraPixelX, cameraPixelY } = view;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(lightCanvas, 0, 0, gameCanvas.width, gameCanvas.height);
@@ -2371,9 +2502,13 @@ function render() {
   drawFlash();
   voidOverlay();
   folkOverlay();
-  drawHorror(ox, oy);
-  ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+  drawHorror(cameraPixelX, cameraPixelY);
+  ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   ctx.globalCompositeOperation = 'lighter';
+}
+// Additive coloured glows, then fireflies.
+function drawGlows(view) {
+  const { pcx, pcy, inView, shaftLeft, shaftRight, glows } = view;
   const glow = (x, y, r, c) => {
     if (!inView(x, y, r)) return;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -2391,12 +2526,12 @@ function render() {
     g.addColorStop(1, 'rgba(255,190,120,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(sx0, y0s);
-    ctx.lineTo(sx1, y0s);
-    ctx.lineTo(sx1 + 1 * TILE_SIZE, y1s);
-    ctx.lineTo(sx0 - 1 * TILE_SIZE, y1s);
+    ctx.moveTo(shaftLeft, y0s);
+    ctx.lineTo(shaftRight, y0s);
+    ctx.lineTo(shaftRight + 1 * TILE_SIZE, y1s);
+    ctx.lineTo(shaftLeft - 1 * TILE_SIZE, y1s);
     ctx.fill();
-    if (!surf) glow((sx0 + sx1) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
+    if (!surf) glow((shaftLeft + shaftRight) / 2, y0s + 4, 3 * TILE_SIZE, 'rgba(255,214,150,.25)');
   }
   if (state !== 'menu') glow(pcx + player.face * 3, pcy - 6, 4 * TILE_SIZE, 'rgba(255,190,100,.10)');
   glow(door.x + 8, door.y + 12, 2.5 * TILE_SIZE, 'rgba(255,150,60,.16)');
@@ -2414,8 +2549,12 @@ function render() {
     ctx.fillStyle = `rgba(216,255,106,${a * 0.25})`;
     ctx.fillRect(f.x - 1, f.y - 1, 3, 3);
   }
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
+}
+// Diamonds in the walls sparkle now and then, even in the dark.
+function drawGemSparkles(view) {
+  const { firstColumn, lastColumn, firstRow, lastRow } = view;
+  for (let y = firstRow; y <= lastRow; y++)
+    for (let x = firstColumn; x <= lastColumn; x++) {
       if (grid[idx(x, y)] !== DIAMOND) continue;
       const h = hash(x, y),
         ph = (frame + h) % 110;
@@ -2432,6 +2571,10 @@ function render() {
         ctx.fillRect(sx, sy + 1, 1, 1);
       }
     }
+}
+// Enemy eyes, drawn after the darkness so they shine in it.
+function drawFoeEyes(view) {
+  const { inView } = view;
   for (const f of foes) {
     if (f.dead || !inView(f.x, f.y, 20)) continue;
     if (EXTRA_DRAW[f.type]) {
@@ -2470,6 +2613,9 @@ function render() {
       ctx.fillRect(ex + (f.face > 0 ? 1 : -1), ey, 1, 1);
     }
   }
+}
+// Small glints: the trader's eye, recipe and lore pickups.
+function drawGlints(view) {
   if (shop && frame % 260 > 6) {
     const m = shop.merchant;
     ctx.fillStyle = 'rgba(255,210,90,.95)';
@@ -2490,6 +2636,10 @@ function render() {
       ctx.fillRect(p.x + 6, p.y - 1, 1, 1);
       ctx.fillRect(p.x + 5, p.y, 3, 1);
     }
+}
+// The aim marker: the tile under the cursor or the tile the keys aim at.
+function drawAimMarker(view) {
+  const { pcx, pcy } = view;
   if (state === 'play' && !player.dead) {
     if (mouse.seen && mouse.inside && !isCoarsePointer) {
       const a = mouseAim();
@@ -2525,11 +2675,15 @@ function render() {
       }
     }
   }
+}
+// Full-screen effects: a red tint deep down, the spore trip and heat shimmer.
+function drawScreenTints(view) {
+  const { cameraPixelX, cameraPixelY } = view;
   if (level >= 7 && !domain && state === 'play') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(${level >= 9 ? 60 : 40},0,6,${Math.min(0.16, 0.05 + (level - 7) * 0.035)})`;
     ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
-    ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   }
   if (player.trip > 0 && state === 'play') {
     const tk = clamp(player.trip / 90, 0, 1);
@@ -2544,7 +2698,7 @@ function render() {
       const off = Math.sin(frame * 0.05 + (yy * 0.012) / pixelRatio) * pixelScale * 2.2 * tk;
       ctx.drawImage(shimC, 0, yy, gameCanvas.width, band, off, yy, gameCanvas.width, band);
     }
-    ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   }
   if (biome === 'hot') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2560,7 +2714,7 @@ function render() {
     }
     ctx.fillStyle = 'rgba(255,110,40,.07)';
     ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
-    ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   } else {
     const tint = {
       cold: 'rgba(120,170,255,.07)',
@@ -2573,12 +2727,15 @@ function render() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = tint;
       ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
-      ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+      ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
     }
   }
-  ctx.setTransform(pixelScale, 0, 0, pixelScale, -ox, -oy);
+  ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   ctx.font = '600 7px "Pixelify Sans", monospace';
   ctx.textAlign = 'center';
+}
+// Floating texts such as money and item names.
+function drawFloatingTexts(view) {
   for (const tx of texts) {
     ctx.globalAlpha = Math.min(1, tx.life / 20);
     ctx.fillStyle = '#000';
