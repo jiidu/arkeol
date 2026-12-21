@@ -22,9 +22,9 @@ const PUZZLES = {
   arith(difficulty) {
     const x = randInt(3, 6 + difficulty),
       y = randInt(3, 6 + difficulty),
-      z = randInt(2, Math.min(10 + difficulty * 2, x * y - 1)),
+      term = randInt(2, Math.min(10 + difficulty * 2, x * y - 1)),
       add = Math.random() < 0.5;
-    return { q: `${x} * ${y} ${add ? '+' : '-'} ${z}`, a: x * y + (add ? z : -z) };
+    return { q: `${x} * ${y} ${add ? '+' : '-'} ${term}`, a: x * y + (add ? term : -term) };
   },
   // geometric, arithmetic, squares or triangular numbers
   seq(difficulty) {
@@ -46,12 +46,12 @@ const PUZZLES = {
     if (pattern === 2) {
       const offset = randInt(0, 3);
       return askNext(
-        [1, 2, 3, 4, 5].map(n => n * n + offset),
+        [1, 2, 3, 4, 5].map(position => position * position + offset),
         36 + offset
       );
     }
     return askNext(
-      [1, 2, 3, 4].map(n => (n * (n + 1)) / 2),
+      [1, 2, 3, 4].map(position => (position * (position + 1)) / 2),
       15
     );
   },
@@ -61,24 +61,24 @@ const PUZZLES = {
     return { q: terms.join(', ') + ', ?', a: terms[terms.length - 1] + terms[terms.length - 2] };
   },
   bin(difficulty) {
-    const n = randInt(5, 16 + difficulty * 6);
-    return { q: `0b${n.toString(2)} = ? (decimal)`, a: n };
+    const number = randInt(5, 16 + difficulty * 6);
+    return { q: `0b${number.toString(2)} = ? (decimal)`, a: number };
   },
   hex() {
-    const n = randInt(20, 200);
-    return { q: `0x${n.toString(16).toUpperCase()} = ? (decimal)`, a: n };
+    const number = randInt(20, 200);
+    return { q: `0x${number.toString(16).toUpperCase()} = ? (decimal)`, a: number };
   },
   mod() {
-    const n = randInt(40, 400),
-      m = randInt(3, 9);
-    return { q: `${n} mod ${m} = ?`, a: n % m };
+    const number = randInt(40, 400),
+      divisor = randInt(3, 9);
+    return { q: `${number} mod ${divisor} = ?`, a: number % divisor };
   },
   // a linear equation: m·x + c = result
   eq(difficulty) {
     const x = randInt(2, 9 + difficulty),
-      m = randInt(2, 6),
-      c = randInt(1, 20);
-    return { q: `${m}x + ${c} = ${m * x + c}   x = ?`, a: x };
+      coefficient = randInt(2, 6),
+      constant = randInt(1, 20);
+    return { q: `${coefficient}x + ${constant} = ${coefficient * x + constant}   x = ?`, a: x };
   },
 };
 const ANSWER_CHOICES = 4;
@@ -114,22 +114,22 @@ const DISCS = {
   unlock: 'WARDROBE.ISO',
 };
 function pickDb() {
-  const v = vaults.find(vault => !vault.open),
+  const lockedVault = vaults.find(vault => !vault.open),
     w = [];
   if (lockedRecipes().length) w.push(['recipe', 3]);
-  if (v) w.push(['vault', 2]);
+  if (lockedVault) w.push(['vault', 2]);
   w.push(['map', 1], ['cash', 3]);
   if (randomCosmetic()) w.push(['unlock', 1.5]);
-  let r = Math.random() * w.reduce((s, q) => s + q[1], 0),
-    k = 'cash';
-  for (const [kk, n] of w) {
-    r -= n;
-    if (r <= 0) {
-      k = kk;
+  let roll = Math.random() * w.reduce((sum, entry) => sum + entry[1], 0),
+    kind = 'cash';
+  for (const [entryKind, weight] of w) {
+    roll -= weight;
+    if (roll <= 0) {
+      kind = entryKind;
       break;
     }
   }
-  return { id: k, kind: k, f: DISCS[k] };
+  return { id: kind, kind: kind, f: DISCS[kind] };
 }
 
 /* ------------------------------------------------ generation */
@@ -283,8 +283,8 @@ function placeOldComputers(layer, gen) {
 }
 
 /* ------------------------------------------------ interaction */
-function secretsHint(p, cx) {
-  const cy = p.y + p.h / 2;
+function secretsHint(figure, cx) {
+  const cy = figure.y + figure.h / 2;
   for (const terminal of terms) {
     if (
       Math.abs(terminal.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
@@ -301,14 +301,14 @@ function secretsHint(p, cx) {
     }
   }
   for (const vault of vaults) {
-    const L = vault.lever;
+    const lever = vault.lever;
     if (
-      L &&
-      Math.abs(L.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
-      Math.abs(L.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+      lever &&
+      Math.abs(lever.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
+      Math.abs(lever.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
     ) {
       if (hit.act) pullLever(vault);
-      return vault.open ? t('leverDone') : L.k === 'lever' ? t('hintLever') : t('hintButton');
+      return vault.open ? t('leverDone') : lever.k === 'lever' ? t('hintLever') : t('hintButton');
     }
     if (!vault.open) {
       for (const [x, y] of vault.door)
@@ -321,25 +321,25 @@ function secretsHint(p, cx) {
   }
   return '';
 }
-function secretsClick(m, cx) {
+function secretsClick(point, cx) {
   for (const terminal of terms)
     if (
-      m.x > terminal.tx * TILE_SIZE &&
-      m.x < terminal.tx * TILE_SIZE + 2 * TILE_SIZE &&
-      m.y > terminal.ty * TILE_SIZE - 4 &&
-      m.y < terminal.ty * TILE_SIZE + TILE_SIZE &&
+      point.x > terminal.tx * TILE_SIZE &&
+      point.x < terminal.tx * TILE_SIZE + 2 * TILE_SIZE &&
+      point.y > terminal.ty * TILE_SIZE - 4 &&
+      point.y < terminal.ty * TILE_SIZE + TILE_SIZE &&
       Math.hypot(terminal.tx * TILE_SIZE + 16 - cx, terminal.ty * TILE_SIZE - player.y) < 4 * TILE_SIZE
     ) {
       openTerm(terminal);
       return true;
     }
   for (const vault of vaults) {
-    const L = vault.lever;
+    const lever = vault.lever;
     if (
-      L &&
-      Math.abs(m.x - (L.tx * TILE_SIZE + 8)) < 10 &&
-      Math.abs(m.y - (L.ty * TILE_SIZE + 8)) < 10 &&
-      Math.hypot(L.tx * TILE_SIZE + 8 - cx, L.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
+      lever &&
+      Math.abs(point.x - (lever.tx * TILE_SIZE + 8)) < 10 &&
+      Math.abs(point.y - (lever.ty * TILE_SIZE + 8)) < 10 &&
+      Math.hypot(lever.tx * TILE_SIZE + 8 - cx, lever.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
     ) {
       pullLever(vault);
       return true;
@@ -347,19 +347,20 @@ function secretsClick(m, cx) {
   }
   return false;
 }
-function pullLever(v) {
-  if (v.open || v.opening) return;
-  const d = decos.find(
-    deco => deco.tx === v.lever.tx && deco.ty === v.lever.ty && (deco.k === 'lever' || deco.k === 'wbutton')
+function pullLever(vault) {
+  if (vault.open || vault.opening) return;
+  const leverDeco = decos.find(
+    deco =>
+      deco.tx === vault.lever.tx && deco.ty === vault.lever.ty && (deco.k === 'lever' || deco.k === 'wbutton')
   );
-  if (d) d.on = 1;
+  if (leverDeco) leverDeco.on = 1;
   sfx.knock();
   setTimeout(() => {
     sfx.rumble();
     shake = Math.max(shake, 5);
   }, 250);
-  v.opening = 1;
-  const [x, y] = v.door[0],
+  vault.opening = 1;
+  const [x, y] = vault.door[0],
     far2 = Math.hypot(x * TILE_SIZE - player.x, y * TILE_SIZE - player.y) > 8 * TILE_SIZE;
   floatText(player.x + 5, player.y - 10, far2 ? t('doorFar') : t('doorNear'), '#ffe7a8');
   unlock('vault1');
@@ -369,12 +370,12 @@ function updateSecrets() {
     if (!vault.opening || vault.open) continue;
     vault.opening++;
     if (vault.opening % 14 === 0) {
-      const c = vault.door.find(([x, y]) => grid[tileIndex(x, y)] === VAULT_DOOR);
-      if (c) {
-        grid[tileIndex(c[0], c[1])] = AIR;
+      const doorTile = vault.door.find(([x, y]) => grid[tileIndex(x, y)] === VAULT_DOOR);
+      if (doorTile) {
+        grid[tileIndex(doorTile[0], doorTile[1])] = AIR;
         particle(
-          c[0] * TILE_SIZE + 8,
-          c[1] * TILE_SIZE + 8,
+          doorTile[0] * TILE_SIZE + 8,
+          doorTile[1] * TILE_SIZE + 8,
           ['#5e6670', '#3a3236', '#c8a030'],
           10,
           1.6,
@@ -444,36 +445,36 @@ function openTerm(terminal) {
 function showAnswer(terminal) {
   const element = $('termOpts');
   element.innerHTML = '';
-  terminal.puz.opts.forEach((v, i) => {
+  terminal.puz.opts.forEach((choice, i) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'termBtn';
-    button.textContent = `[${i + 1}] ${v}`;
-    button.addEventListener('click', () => answerTerm(v));
+    button.textContent = `[${i + 1}] ${choice}`;
+    button.addEventListener('click', () => answerTerm(choice));
     element.append(button);
   });
   const inp = $('termInput');
   inp.disabled = false;
   setTimeout(() => inp.focus(), 20);
 }
-function answerTerm(v) {
-  const tm = curTerm;
-  if (!tm || termBusy || tm.solved || tm.locked) return;
+function answerTerm(answer) {
+  const terminal = curTerm;
+  if (!terminal || termBusy || terminal.solved || terminal.locked) return;
   $('termOpts').innerHTML = '';
   $('termInput').value = '';
-  if (+v === tm.puz.a) {
-    tm.solved = true;
-    tm.db = pickDb();
+  if (+answer === terminal.puz.a) {
+    terminal.solved = true;
+    terminal.db = pickDb();
     store.stats.hacks = (store.stats.hacks || 0) + 1;
     save();
     if (store.stats.hacks >= 5) unlock('hacker');
     sfx.relic();
     termPrint(
       [
-        `> ${v}`,
+        `> ${answer}`,
         ``,
         'ACCESS GRANTED',
-        `burning ${tm.db.f} to CD-ROM ... OK`,
+        `burning ${terminal.db.f} to CD-ROM ... OK`,
         ``,
         LANG === 'fi'
           ? '[ asema avautuu ja romppu liukuu ulos ]'
@@ -481,85 +482,95 @@ function answerTerm(v) {
       ],
       () => {}
     );
-    addPickup('disc', tm.tx * TILE_SIZE + 12, tm.ty * TILE_SIZE - 2, {
+    addPickup('disc', terminal.tx * TILE_SIZE + 12, terminal.ty * TILE_SIZE - 2, {
       vx: rand(-0.6, 0.6),
       vy: -2.2,
-      db: tm.db,
+      db: terminal.db,
       value: 0,
     });
   } else {
-    tm.tries--;
+    terminal.tries--;
     sfx.nope();
-    if (tm.tries <= 0) {
-      tm.locked = true;
+    if (terminal.tries <= 0) {
+      terminal.locked = true;
       termPrint(
-        [`> ${v}`, 'ACCESS DENIED', '', `Kernel panic - not syncing: too many wrong answers`],
+        [`> ${answer}`, 'ACCESS DENIED', '', `Kernel panic - not syncing: too many wrong answers`],
         () => {}
       );
-      particle(tm.tx * TILE_SIZE + 16, tm.ty * TILE_SIZE + 4, ['#fff1b0', '#ffb347'], 14, 2, 24, 0.15, 1);
+      particle(
+        terminal.tx * TILE_SIZE + 16,
+        terminal.ty * TILE_SIZE + 4,
+        ['#fff1b0', '#ffb347'],
+        14,
+        2,
+        24,
+        0.15,
+        1
+      );
     } else {
-      tm.puz = makePuzzle(level);
-      termPrint([`> ${v}`, 'ACCESS DENIED', t('termSolve', tm.tries), ``, `    ${tm.puz.q}`, ``], () =>
-        showAnswer(tm)
+      terminal.puz = makePuzzle(level);
+      termPrint(
+        [`> ${answer}`, 'ACCESS DENIED', t('termSolve', terminal.tries), ``, `    ${terminal.puz.q}`, ``],
+        () => showAnswer(terminal)
       );
     }
   }
 }
 /* run the reward (once) and describe it */
-function dbLines(db, first) {
-  const L = [];
-  if (db.kind === 'recipe') {
+function dbLines(disc, first) {
+  const lines = [];
+  if (disc.kind === 'recipe') {
     if (first) {
       const locked = lockedRecipes();
       if (locked.length) {
-        const r = pickRandom(locked);
-        learnRecipe(r.id);
-        db.got = tr(r.n);
+        const recipe = pickRandom(locked);
+        learnRecipe(recipe.id);
+        disc.got = tr(recipe.n);
       }
     }
-    L.push(t('dbRecipe', db.got || '—'));
-  } else if (db.kind === 'map') {
+    lines.push(t('dbRecipe', disc.got || '—'));
+  } else if (disc.kind === 'map') {
     if (first) {
       seen.fill(1);
       if (!mapOn) toggleMap();
       else drawMini();
     }
-    L.push(t('dbMap'));
-  } else if (db.kind === 'vault') {
-    const v = vaults.find(vault => !vault.open) || vaults[0];
-    if (v && v.lever) {
+    lines.push(t('dbMap'));
+  } else if (disc.kind === 'vault') {
+    const vault = vaults.find(vault => !vault.open) || vaults[0];
+    if (vault && vault.lever) {
       if (first) {
-        const { tx, ty } = v.lever;
+        const { tx, ty } = vault.lever;
         for (let y = ty - 2; y <= ty + 2; y++)
           for (let x = tx - 2; x <= tx + 2; x++)
             if (x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT) seen[tileIndex(x, y)] = 1;
-        for (const [x, y] of v.door) seen[tileIndex(x, y)] = 1;
+        for (const [x, y] of vault.door) seen[tileIndex(x, y)] = 1;
         if (!mapOn) toggleMap();
         else drawMini();
       }
-      const dx = v.lever.tx - Math.floor((player.x + 5) / TILE_SIZE),
-        dy = v.lever.ty - Math.floor((player.y + 8) / TILE_SIZE);
-      L.push(
+      const dx = vault.lever.tx - Math.floor((player.x + 5) / TILE_SIZE),
+        dy = vault.lever.ty - Math.floor((player.y + 8) / TILE_SIZE);
+      lines.push(
         t('dbVault', Math.abs(dx), dx < 0 ? t('west') : t('east'), Math.abs(dy), dy < 0 ? t('up') : t('down'))
       );
-    } else L.push(t('dbVaultNone'));
-  } else if (db.kind === 'cash') {
-    const v = 300 + level * 60;
-    if (first) addMoney(v, player.x + 5, player.y - 6, '#9ff0a0');
-    L.push(t('dbCash', formatMoney(v)));
-  } else if (db.kind === 'unlock') {
+    } else lines.push(t('dbVaultNone'));
+  } else if (disc.kind === 'cash') {
+    const cash = 300 + level * 60;
+    if (first) addMoney(cash, player.x + 5, player.y - 6, '#9ff0a0');
+    lines.push(t('dbCash', formatMoney(cash)));
+  } else if (disc.kind === 'unlock') {
     if (first) {
-      const k = randomCosmetic();
-      if (k) {
-        db.got = k;
-        setTimeout(() => gainCosmetic(k, player.x + 5, player.y - 20), 300);
+      const cosmetic = randomCosmetic();
+      if (cosmetic) {
+        disc.got = cosmetic;
+        setTimeout(() => gainCosmetic(cosmetic, player.x + 5, player.y - 20), 300);
       } else {
         addMoney(400, player.x + 5, player.y - 6, '#9ff0a0');
       }
     }
-    L.push(t('dbUnlock'));
+    lines.push(t('dbUnlock'));
   }
-  return L;
+  return lines;
 }
 function termPrint(lines, done) {
   termBusy = true;
@@ -594,8 +605,8 @@ $('termClose').addEventListener('click', closeTerm);
 $('termInput').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    const v = e.target.value.trim();
-    if (v !== '' && !isNaN(+v)) answerTerm(+v);
+    const typed = e.target.value.trim();
+    if (typed !== '' && !isNaN(+typed)) answerTerm(+typed);
   }
 });
 
@@ -603,7 +614,7 @@ $('termInput').addEventListener('keydown', e => {
 function drawTerminal(deco) {
   const x = deco.tx * TILE_SIZE,
     y = deco.ty * TILE_SIZE,
-    tm = terms.find(terminal => terminal.tx === deco.tx && terminal.ty === deco.ty);
+    terminal = terms.find(terminal => terminal.tx === deco.tx && terminal.ty === deco.ty);
   fillRect(x, y + 9, 30, 2, '#6b4426');
   fillRect(x + 1, y + 11, 2, 5, '#4b2e18');
   fillRect(x + 27, y + 11, 2, 5, '#4b2e18');
@@ -612,15 +623,15 @@ function drawTerminal(deco) {
   fillRect(x + 4, y - 6, 18, 1, '#e0d8bc');
   fillRect(x + 21, y - 6, 1, 15, '#9a9078');
   fillRect(x + 6, y - 4, 14, 10, '#0a140c');
-  const on = tm && !tm.locked,
-    fl = (frame >> 2) % 9 === 0 ? 0.7 : 1;
-  if (on) {
-    ctx.globalAlpha = fl;
+  const lit = terminal && !terminal.locked,
+    flicker = (frame >> 2) % 9 === 0 ? 0.7 : 1;
+  if (lit) {
+    ctx.globalAlpha = flicker;
     fillRect(x + 7, y - 3, 8, 1, '#33ff66');
     fillRect(x + 7, y - 1, 5, 1, '#33ff66');
-    fillRect(x + 7, y + 1, tm.solved ? 3 : 9, 1, '#33ff66');
-    if (!tm.solved && (frame >> 4) % 2) fillRect(x + 7, y + 3, 2, 1, '#33ff66');
-    if (tm.solved) fillRect(x + 7, y + 3, 6, 1, '#9ff0a0');
+    fillRect(x + 7, y + 1, terminal.solved ? 3 : 9, 1, '#33ff66');
+    if (!terminal.solved && (frame >> 4) % 2) fillRect(x + 7, y + 3, 2, 1, '#33ff66');
+    if (terminal.solved) fillRect(x + 7, y + 3, 6, 1, '#9ff0a0');
     ctx.globalAlpha = 1;
   } else {
     fillRect(x + 12, y, 2, 1, '#2a3a2a');
@@ -659,13 +670,13 @@ function secretsLight(hole, glows) {
   }
 }
 
-function applyDisc(db, x, y) {
-  if (!db) return;
+function applyDisc(disc, x, y) {
+  if (!disc) return;
   sfx.relic();
-  const L = dbLines(db, true);
+  const lines = dbLines(disc, true);
   const element = document.createElement('div');
   element.className = 'achT';
-  element.innerHTML = `<small>CD-ROM · ${escapeHtml(db.f)}</small><b>${escapeHtml(t('discT'))}</b>${escapeHtml(L.join(' '))}`;
+  element.innerHTML = `<small>CD-ROM · ${escapeHtml(disc.f)}</small><b>${escapeHtml(t('discT'))}</b>${escapeHtml(lines.join(' '))}`;
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 5200);
 }
