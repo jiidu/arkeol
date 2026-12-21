@@ -510,15 +510,20 @@ function placeSurfaceCamp(gen) {
       else if (h % 3 === 0)
         decos.push({ tx: x, ty: surfaceTop[x] - 1, k: 'sprout', sx: 0, sy: 1, v: (h >> 8) & 3 });
     }
-    clouds = [];
-    for (let i = 0; i < 7; i++)
-      clouds.push({
-        x: random() * MAP_WIDTH * TILE_SIZE,
-        y: random() * 60 + 10,
-        w: 30 + random() * 50,
-        s: 0.05 + random() * 0.12,
-      });
+    clouds = makeClouds(7, random);
   }
+}
+// Clouds drifting across the sky at different heights, sizes and speeds.
+function makeClouds(count, random) {
+  const made = [];
+  for (let i = 0; i < count; i++)
+    made.push({
+      x: random() * MAP_WIDTH * TILE_SIZE,
+      y: random() * 60 + 10,
+      w: 30 + random() * 50,
+      s: 0.05 + random() * 0.12,
+    });
+  return made;
 }
 // The main trader's shop, carved into the rock when this layer has one.
 function placeShop(gen) {
