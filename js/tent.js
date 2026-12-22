@@ -95,27 +95,35 @@ function drawLayerShot(canvas, layer, info) {
     palette = BIOPAL[info && info.b] || BIOPAL.normal;
   const colorAt = (paletteIndex, brightness) =>
     `rgb(${palette[paletteIndex].map(channel => Math.max(0, Math.min(255, channel * brightness)) | 0).join(',')})`;
+  drawShotPassage(context, random, colorAt, shotWidth, shotHeight);
+  drawShotGlints(context, random, colorAt, shotWidth);
+  drawShotEra(context, colorAt, info && info.e);
+  drawShotExplorer(context, shotWidth, shotHeight);
+  addShotGrain(context, random, shotWidth, shotHeight);
+}
+// the cave passage: rock, wavy ceiling and floor, and loose rubble
+function drawShotPassage(context, random, colorAt, shotWidth, shotHeight) {
   context.fillStyle = colorAt(0, 1);
   context.fillRect(0, 0, shotWidth, shotHeight);
-  // a cave passage: wavy floor and ceiling
   context.fillStyle = colorAt(1, 1);
-  context.beginPath();
-  context.moveTo(0, 0);
-  for (let x = 0; x <= shotWidth; x += 4)
-    context.lineTo(x, 10 + Math.sin(x * 0.08 + random() * 2) * 5 + random() * 3);
-  context.lineTo(shotWidth, 0);
-  context.fill();
-  context.beginPath();
-  context.moveTo(0, shotHeight);
-  for (let x = 0; x <= shotWidth; x += 4)
-    context.lineTo(x, 48 + Math.sin(x * 0.06 + random() * 2) * 4 + random() * 3);
-  context.lineTo(shotWidth, shotHeight);
-  context.fill();
+  fillShotWave(context, random, shotWidth, 0, 10, 0.08, 5);
+  fillShotWave(context, random, shotWidth, shotHeight, 48, 0.06, 4);
   for (let i = 0; i < 30; i++) {
     context.fillStyle = colorAt(1, 0.7 + random() * 0.5);
     context.fillRect(random() * shotWidth, random() < 0.5 ? random() * 14 : 46 + random() * 18, 2, 2);
   }
-  // glints of something precious
+}
+// one wavy rock edge, filled from the photo's top or bottom edge (edgeY) to the wave
+function fillShotWave(context, random, shotWidth, edgeY, waveY, waveFrequency, waveHeight) {
+  context.beginPath();
+  context.moveTo(0, edgeY);
+  for (let x = 0; x <= shotWidth; x += 4)
+    context.lineTo(x, waveY + Math.sin(x * waveFrequency + random() * 2) * waveHeight + random() * 3);
+  context.lineTo(shotWidth, edgeY);
+  context.fill();
+}
+// glints of something precious in the ceiling and the floor
+function drawShotGlints(context, random, colorAt, shotWidth) {
   for (let i = 0; i < 4; i++) {
     context.fillStyle = colorAt(2, 1.1);
     const x = random() * shotWidth,
@@ -124,8 +132,9 @@ function drawLayerShot(canvas, layer, info) {
     context.fillStyle = 'rgba(255,255,255,.7)';
     context.fillRect(x, y, 1, 1);
   }
-  // the era, if the layer had slipped in time
-  const era = info && info.e;
+}
+// the era, if the layer had slipped in time
+function drawShotEra(context, colorAt, era) {
   context.fillStyle = colorAt(2, 0.9);
   if (era === 'roman') {
     for (const x of [20, 70]) {
@@ -142,7 +151,9 @@ function drawLayerShot(canvas, layer, info) {
     context.fillStyle = 'rgba(140,240,255,.7)';
     context.fillRect(64, 22, 14, 10);
   }
-  // a small explorer with a lamp
+}
+// a small explorer with a lamp, and the lamp's glow over the whole photo
+function drawShotExplorer(context, shotWidth, shotHeight) {
   context.fillStyle = '#1a1410';
   context.fillRect(40, 38, 6, 10);
   context.fillRect(41, 34, 4, 4);
@@ -154,7 +165,9 @@ function drawLayerShot(canvas, layer, info) {
   gradient.addColorStop(1, 'rgba(255,220,150,0)');
   context.fillStyle = gradient;
   context.fillRect(0, 0, shotWidth, shotHeight);
-  // photo grain and vignette
+}
+// photo grain and vignette
+function addShotGrain(context, random, shotWidth, shotHeight) {
   const imageData = context.getImageData(0, 0, shotWidth, shotHeight);
   for (let i = 0; i < imageData.data.length; i += 4) {
     const grain = (random() - 0.5) * 16,
