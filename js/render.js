@@ -296,47 +296,49 @@ function drawBreathBubbles(figure) {
   }
 }
 /* spider: eight jointed legs around a small head and a big striped abdomen */
+// A spider: legs behind the body, then the abdomen and the head, in a frame centred on the
+// spider and flipped when it hangs upside down or faces left; a hanging spider also shows its thread.
 function drawSpider(spider) {
   const jitter = spider.st === 'hang' && spider.dropT > 8 ? (Math.random() - 0.5) * 1.4 : 0;
   ctx.save();
   ctx.translate(Math.round(spider.x + spider.w / 2) + jitter, Math.round(spider.y + spider.h / 2) + 1);
   if (spider.st === 'hang') ctx.scale(1, -1);
   if (spider.face < 0) ctx.scale(-1, 1);
+  drawSpiderLegs(spider);
+  drawSpiderAbdomen(spider);
+  drawSpiderHead(spider);
+  ctx.restore();
+  if (spider.st === 'hang') drawSpiderThread(spider);
+}
+// Each leg as [hip x, knee x, knee y, foot x, foot y], front to back.
+const SPIDER_LEG_SPANS = [
+  [-1, -7, -5, -10, 4],
+  [0, -3, -7, -5, 4],
+  [2, 3, -7, 4, 4],
+  [3, 7, -5, 10, 4],
+];
+// Four legs on the far side (darker, thinner, a pixel behind) and four on the near side, swinging
+// quickly while the spider moves and slowly while it waits.
+function drawSpiderLegs(spider) {
   const moving = Math.abs(spider.vx) > 0.2 || (!spider.onGround && spider.st !== 'hang');
   const gaitPhase = spider.anim * (moving ? 0.5 : 0.12);
-  const leg = (hipX, kneeX, kneeY, footX, footY, color, w) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.moveTo(hipX, -1);
-    ctx.lineTo(kneeX, kneeY);
-    ctx.lineTo(footX, footY);
-    ctx.stroke();
-  };
-  const legSpans = [
-    [-1, -7, -5, -10, 4],
-    [0, -3, -7, -5, 4],
-    [2, 3, -7, 4, 4],
-    [3, 7, -5, 10, 4],
-  ];
   for (let side = 0; side < 2; side++) {
     const far = side === 0;
-    const color = far ? '#14120c' : '#262116',
-      w = far ? 0.8 : 1.1,
-      dx = far ? 1 : 0;
-    legSpans.forEach(([hipX, kneeX, kneeY, footX, footY], i) => {
+    const offsetX = far ? 1 : 0;
+    ctx.strokeStyle = far ? '#14120c' : '#262116';
+    ctx.lineWidth = far ? 0.8 : 1.1;
+    SPIDER_LEG_SPANS.forEach(([hipX, kneeX, kneeY, footX, footY], i) => {
       const legSwing = Math.sin(gaitPhase + i * 1.7 + side * Math.PI) * (moving ? 1.6 : 0.5);
-      leg(
-        hipX + dx,
-        kneeX + dx + legSwing * 0.6,
-        kneeY - Math.abs(legSwing) * 0.6 + (far ? 1 : 0),
-        footX + dx + legSwing,
-        footY + (far ? -0.5 : 0),
-        color,
-        w
-      );
+      ctx.beginPath();
+      ctx.moveTo(hipX + offsetX, -1);
+      ctx.lineTo(kneeX + offsetX + legSwing * 0.6, kneeY - Math.abs(legSwing) * 0.6 + (far ? 1 : 0));
+      ctx.lineTo(footX + offsetX + legSwing, footY + (far ? -0.5 : 0));
+      ctx.stroke();
     });
   }
+}
+// The abdomen with its green markings; it swells and the markings glow while the spider winds up.
+function drawSpiderAbdomen(spider) {
   const glow = spider.wind > 0 ? 0.5 + 0.5 * Math.sin(frame * 0.8) : 0,
     windStretch = spider.wind > 0 ? 1 + 0.38 * (1 - spider.wind / 50) + Math.sin(frame * 0.7) * 0.05 : 1;
   ctx.fillStyle = spider.hurt ? '#5a4a3a' : '#2c2a1a';
@@ -357,6 +359,9 @@ function drawSpider(spider) {
   ctx.fillRect(-9, -2, 1, 1);
   ctx.fillRect(-8, 1, 1, 1);
   ctx.fillRect(-1, -4, 1, 1);
+}
+// The head with red eyes and fangs, dripping venom while the spider charges.
+function drawSpiderHead(spider) {
   ctx.fillStyle = '#1d1b12';
   ctx.beginPath();
   ctx.ellipse(2.4, 0, 2.8, 2.3, 0, 0, Math.PI * 2);
@@ -373,16 +378,12 @@ function drawSpider(spider) {
     ctx.fillStyle = '#b6f05a';
     ctx.fillRect(5, 2.6, 1, 1 + ((frame >> 2) % 2));
   }
-  ctx.restore();
-  if (spider.st === 'hang') {
-    ctx.fillStyle = 'rgba(220,220,230,.35)';
-    ctx.fillRect(
-      Math.round(spider.x + spider.w / 2),
-      Math.floor(spider.y / TILE_SIZE) * TILE_SIZE - 1,
-      1,
-      Math.round(spider.y - Math.floor(spider.y / TILE_SIZE) * TILE_SIZE) + 2
-    );
-  }
+}
+// The thread from the ceiling tile above down to a hanging spider.
+function drawSpiderThread(spider) {
+  const ceilingY = Math.floor(spider.y / TILE_SIZE) * TILE_SIZE;
+  ctx.fillStyle = 'rgba(220,220,230,.35)';
+  ctx.fillRect(Math.round(spider.x + spider.w / 2), ceilingY - 1, 1, Math.round(spider.y - ceilingY) + 2);
 }
 function drawMummy(mummy) {
   ctx.save();
