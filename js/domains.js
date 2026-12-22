@@ -12,17 +12,35 @@ let domain = null,
   ending = null;
 
 /* ------------------------------------------------ which layers open up to the sky */
+// From the second layer to the one before the last, a layer sometimes opens up to the sky, never two
+// in a row. Each kind takes the share of the roll up to its value.
+const DOMAIN_FIRST_LAYER = 2;
+const DOMAIN_MIN_GAP = 2;
+const DOMAIN_SHARES = [
+  ['philo', 0.11],
+  ['fisher', 0.22],
+  ['traveler', 0.29],
+];
 function pickDomain(layer) {
   if (inVoid) return null;
   if (debugOptions && debugOptions.domain) return debugOptions.domain;
   if (debugOptions) return null;
-  if (layer < 2 || layer >= LAST_LAYER || layer - lastDomainLv < 2) return null;
-  const roll = Math.random();
-  return roll < 0.11 ? 'philo' : roll < 0.22 ? 'fisher' : roll < 0.29 ? 'traveler' : null;
+  if (layer < DOMAIN_FIRST_LAYER || layer >= LAST_LAYER || layer - lastDomainLv < DOMAIN_MIN_GAP) return null;
+  return pickByShare(DOMAIN_SHARES, Math.random(), null);
 }
 // Domain ground: gentle hills around this row, with flat spots for the arrival and the exit door.
 const DOMAIN_GROUND_ROW = 26;
 const DOMAIN_ARRIVAL_X = 5;
+// The exit door stands this many columns from the right edge; the fisher's pond and the traveler's
+// camp sit on ground levelled CLEARING_HALF_WIDTH columns each way from the middle.
+const DOMAIN_EXIT_FROM_EDGE = 7;
+const CLEARING_HALF_WIDTH = 8;
+const POND_HALF_WIDTH = 5;
+const POND_DEPTH = 3;
+const DOMAIN_CLOUDS = 8;
+// Below the ground: this many rows of dirt, then stone down to STONE_DEPTH, then granite.
+const DOMAIN_DIRT_DEPTH = 3;
+const DOMAIN_STONE_DEPTH = 10;
 
 function buildDomain(kind) {
   lastDomainLv = level;
@@ -31,18 +49,18 @@ function buildDomain(kind) {
   clearPlacedThings();
   biome = kind === 'traveler' ? 'desert' : 'normal';
   era = null;
-  const exitX = MAP_WIDTH - 7,
+  const exitX = MAP_WIDTH - DOMAIN_EXIT_FROM_EDGE,
     centerX = Math.floor(MAP_WIDTH / 2);
   const top = shapeDomainGround(phase, exitX);
   let pond = null;
   if (kind === 'fisher') {
-    const pondRow = flattenGround(top, centerX, 8);
-    pond = { x0: centerX - 5, x1: centerX + 5, y: pondRow };
+    const pondRow = flattenGround(top, centerX, CLEARING_HALF_WIDTH);
+    pond = { x0: centerX - POND_HALF_WIDTH, x1: centerX + POND_HALF_WIDTH, y: pondRow };
   }
   fillDomainTiles(top);
   if (pond) fillPond(pond);
   surface = { top, ground: Math.max(...top) };
-  clouds = makeClouds(8, Math.random);
+  clouds = makeClouds(DOMAIN_CLOUDS, Math.random);
   shaft = { x: -20, y0: 0, y1: 0 };
   door = { x: exitX * TILE_SIZE, y: top[exitX] * TILE_SIZE - 24, w: 16, h: 24 };
   plantDomainMeadow(kind, top, exitX, centerX, pond);
@@ -89,34 +107,49 @@ function fillDomainTiles(top) {
         openSkyTiles[i] = 1;
         continue;
       }
-      grid[i] = y < top[x] + 3 ? DIRT : y < top[x] + 10 ? STONE : GRANITE;
+      grid[i] = y < top[x] + DOMAIN_DIRT_DEPTH ? DIRT : y < top[x] + DOMAIN_STONE_DEPTH ? STONE : GRANITE;
     }
 }
-// Three rows of water with the bottom corners left as shore.
+// Rows of water with the bottom corners left as shore.
 function fillPond(pond) {
-  for (let y = pond.y; y < pond.y + 3; y++)
+  const bottomRow = pond.y + POND_DEPTH - 1;
+  for (let y = pond.y; y <= bottomRow; y++)
     for (let x = pond.x0; x <= pond.x1; x++) {
-      if (y === pond.y + 2 && (x === pond.x0 || x === pond.x1)) continue;
+      if (y === bottomRow && (x === pond.x0 || x === pond.x1)) continue;
       grid[tileIndex(x, y)] = WATER;
     }
 }
-// Trees, flowers and sprouts, or cactuses in the desert, away from the door, the arrival and the pond.
+// Trees, flowers and sprouts, or cactuses in the desert, away from the door, the arrival, the pond and
+// the traveler's camp. Which column gets what comes from a hash: every n-th column by kind.
+const MEADOW_CLEAR_LEFT = 8;
+const MEADOW_DOOR_CLEARANCE = 3;
+const MEADOW_POND_CLEARANCE = 2;
+const DESERT_CAMP_CLEARANCE = 9;
+const CACTUS_EVERY = 9;
+const DESERT_SPROUT_EVERY = 5;
+const MEADOW_TREE_EVERY = 7;
+const MEADOW_FLOWERS_EVERY = 3;
+const MEADOW_SPROUT_EVERY = 4;
 function plantDomainMeadow(kind, top, exitX, centerX, pond) {
   const plant = (x, plantKind, variant) =>
     decos.push({ tx: x, ty: top[x] - 1, k: plantKind, sx: 0, sy: 1, v: variant });
   for (let x = 2; x < MAP_WIDTH - 2; x++) {
-    if (Math.abs(x - exitX) < 3 || x < 8 || (pond && x >= pond.x0 - 2 && x <= pond.x1 + 2)) continue;
+    if (
+      Math.abs(x - exitX) < MEADOW_DOOR_CLEARANCE ||
+      x < MEADOW_CLEAR_LEFT ||
+      (pond && x >= pond.x0 - MEADOW_POND_CLEARANCE && x <= pond.x1 + MEADOW_POND_CLEARANCE)
+    )
+      continue;
     const hashed = hash(x, 91 + level);
     if (kind === 'traveler') {
-      // the camp in the middle stays clear
-      if (Math.abs(x - centerX) < 9) continue;
-      if (hashed % 9 === 0) plant(x, 'cactus', (hashed >> 8) & 3);
-      else if (hashed % 5 === 0) plant(x, 'sprout', (hashed >> 8) & 3);
+      if (Math.abs(x - centerX) < DESERT_CAMP_CLEARANCE) continue;
+      if (hashed % CACTUS_EVERY === 0) plant(x, 'cactus', (hashed >> 8) & 3);
+      else if (hashed % DESERT_SPROUT_EVERY === 0) plant(x, 'sprout', (hashed >> 8) & 3);
       continue;
     }
-    if (hashed % 7 === 0) plant(x, 'tree', (hashed >> 8) & 3);
-    else if (hashed % 3 === 0) plant(x, 'flowers', (hashed >> 4) & 3);
-    else if (hashed % 4 === 1) plant(x, 'sprout', (hashed >> 8) & 3);
+    if (hashed % MEADOW_TREE_EVERY === 0) plant(x, 'tree', (hashed >> 8) & 3);
+    else if (hashed % MEADOW_FLOWERS_EVERY === 0) plant(x, 'flowers', (hashed >> 4) & 3);
+    else if (hashed % MEADOW_SPROUT_EVERY === 1) plant(x, 'sprout', (hashed >> 8) & 3);
   }
 }
 // The host of a domain stands facing the arrival; fields the kinds differ in come in `fields`.
@@ -138,14 +171,14 @@ function addDomainHost(type, tileX, groundRow, fields) {
 }
 // The traveler's caravan camp on flat ground in the middle.
 function placeTravelerCamp(top, centerX) {
-  const groundRow = flattenGround(top, centerX, 8);
-  for (let x = centerX - 8; x <= centerX + 8; x++)
+  const groundRow = flattenGround(top, centerX, CLEARING_HALF_WIDTH);
+  for (let x = centerX - CLEARING_HALF_WIDTH; x <= centerX + CLEARING_HALF_WIDTH; x++)
     for (let y = 0; y < MAP_HEIGHT - 1; y++) {
       const i = tileIndex(x, y);
       if (y < groundRow) {
         grid[i] = AIR;
         openSkyTiles[i] = 1;
-      } else grid[i] = y < groundRow + 3 ? DIRT : STONE;
+      } else grid[i] = y < groundRow + DOMAIN_DIRT_DEPTH ? DIRT : STONE;
     }
   for (const [offsetX, propKind] of [
     [-6, 'caravan'],
@@ -203,8 +236,7 @@ function domainArrive() {
   levelMusic = 'camp';
   Music.play('camp');
 }
-/* the weather and the season keep turning in the fisher's domain */
-// The fisher's lake rolls a new sky every so often.
+// The weather and the season keep turning in the fisher's domain.
 const FISHER_SKY_CHANGE_STEPS = 2400;
 function updateDomain() {
   if (domain && domain.kind === 'fisher' && frame - domain.lastWx > FISHER_SKY_CHANGE_STEPS) {
