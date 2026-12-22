@@ -238,8 +238,10 @@ Swings call `startMelee(side, reach, dmg, how)`, which keeps a generous box on t
 
 ### Add a decoration
 
-Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, and add a `case` in `drawDeco()`
-(`render.js`) or `drawDeepDeco()`. Light sources are added in the lighting pass with `hole()` and `glows`.
+Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, write a drawing function
+`(deco, x, y, variant)` (x and y are the tile's top-left corner in world pixels) and add it to the
+`DECO_DRAWERS` table with `Object.assign(DECO_DRAWERS, { mykind: drawMyKind })` in the file that draws it.
+`render.js` holds the table and the common kinds. Light sources are added in the lighting pass with `hole()` and `glows`.
 
 ### Add a recipe or material
 

@@ -739,217 +739,209 @@ function drawDragon(foe) {
 }
 
 /* ================================================= drawing the new decorations */
-function drawDeepDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE,
-    variant = deco.v || 0;
-  switch (deco.k) {
-    case 'painting': {
-      const wallX = deco.sx < 0 ? x + 1 : x + 9;
-      ctx.globalAlpha = 0.85;
-      fillRect(wallX, y + 5, 1, 4, '#b85a2a');
-      fillRect(wallX + 1, y + 5, 1, 1, '#b85a2a');
-      fillRect(wallX + 3, y + 4, 1, 5, '#b85a2a');
-      fillRect(wallX + 2, y + 6, 3, 1, '#b85a2a');
-      fillRect(wallX, y + 11, 6, 3, '#8a3a1a');
-      fillRect(wallX + 1, y + 10, 4, 1, '#8a3a1a');
-      fillRect(wallX + 5, y + 12, 1, 3, '#8a3a1a');
-      fillRect(wallX, y + 14, 1, 1, '#8a3a1a');
-      ctx.globalAlpha = 1;
-      break;
-    }
-    case 'tusk': {
-      ctx.strokeStyle = '#efe8d8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y + 15);
-      ctx.quadraticCurveTo(x + 4, y + 4, x + 13, y + 6);
-      ctx.stroke();
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 5, y + 15);
-      ctx.quadraticCurveTo(x + 7, y + 9, x + 12, y + 10);
-      ctx.stroke();
-      break;
-    }
-    case 'flint': {
-      fillRect(x + 4, y + 13, 5, 3, '#5a5a66');
-      fillRect(x + 5, y + 12, 3, 1, '#7a7a88');
-      fillRect(x + 10, y + 14, 3, 2, '#4a4a56');
-      break;
-    }
-    case 'column': {
-      fillRect(x + 3, y - 10, 10, 3, '#e8e2d4');
-      fillRect(x + 4, y - 7, 8, 21, '#d8d2c4');
-      for (let i = 0; i < 3; i++) fillRect(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
-      fillRect(x + 2, y + 14, 12, 2, '#c8c2b4');
-      ctx.fillStyle = '#d8d2c4';
-      ctx.beginPath();
-      ctx.moveTo(x + 3, y - 10);
-      ctx.lineTo(x + 8, y - 14);
-      ctx.lineTo(x + 13, y - 10);
-      ctx.fill();
-      break;
-    }
-    case 'amphora': {
-      fillRect(x + 5, y + 4, 6, 10, '#b86a3a');
-      fillRect(x + 4, y + 6, 8, 6, '#b86a3a');
-      fillRect(x + 6, y + 2, 4, 2, '#a85a2a');
-      fillRect(x + 3, y + 4, 1, 4, '#8a4a2a');
-      fillRect(x + 12, y + 4, 1, 4, '#8a4a2a');
-      fillRect(x + 5, y + 9, 6, 1, '#1a1410');
-      fillRect(x + 7, y + 14, 2, 2, '#8a4a2a');
-      break;
-    }
-    case 'mosaic': {
-      const colors = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
-      for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, colors[(i + variant) % 4]);
-      break;
-    }
-    case 'armor': {
-      fillRect(x + 5, y - 12, 6, 5, '#8f99a3');
-      fillRect(x + 6, y - 10, 4, 1, '#1a1a20');
-      fillRect(x + 4, y - 7, 8, 9, '#a8b0b8');
-      fillRect(x + 4, y - 7, 8, 1, '#c8d0d8');
-      fillRect(x + 3, y - 6, 1, 7, '#8f99a3');
-      fillRect(x + 12, y - 6, 1, 7, '#8f99a3');
-      fillRect(x + 5, y + 2, 2, 12, '#8f99a3');
-      fillRect(x + 9, y + 2, 2, 12, '#8f99a3');
-      fillRect(x + 13, y - 10, 1, 24, '#6b4426');
-      fillRect(x + 12, y - 12, 3, 2, '#c8d0d8');
-      break;
-    }
-    case 'swordstone': {
-      fillRect(x + 2, y + 10, 12, 6, '#6a6c77');
-      fillRect(x + 3, y + 9, 10, 1, '#80828c');
-      fillRect(x + 7, y - 1, 2, 11, '#c8d0d8');
-      fillRect(x + 5, y + 1, 6, 1, '#c8a040');
-      fillRect(x + 7, y - 3, 2, 2, '#6b4426');
-      if ((frame + deco.tx * 9) % 150 < 5) fillRect(x + 8, y, 1, 1, '#fff');
-      break;
-    }
-    case 'shield': {
-      const wallX = deco.sx < 0 ? x + 1 : x + 8;
-      fillRect(wallX, y + 3, 7, 8, '#3d5fb8');
-      fillRect(wallX + 1, y + 11, 5, 1, '#3d5fb8');
-      fillRect(wallX + 2, y + 12, 3, 1, '#3d5fb8');
-      fillRect(wallX + 3, y + 4, 1, 8, '#c8a040');
-      fillRect(wallX + 1, y + 6, 5, 1, '#c8a040');
-      break;
-    }
-    case 'neon': {
-      const wallX = deco.sx < 0 ? x : x + 11,
-        lit = (frame + deco.tx * 13) % 97 > 3;
-      fillRect(wallX, y + 2, 5, 12, '#1a1a24');
-      if (lit) {
-        fillRect(wallX + 1, y + 3, 3, 1, variant & 1 ? '#ff4ad8' : '#4af0ff');
-        fillRect(wallX + 1, y + 6, 2, 1, '#4af0ff');
-        fillRect(wallX + 1, y + 9, 3, 1, variant & 1 ? '#4af0ff' : '#ff4ad8');
-        fillRect(wallX + 2, y + 12, 1, 1, '#fff');
-      }
-      break;
-    }
-    case 'robot': {
-      fillRect(x + 2, y + 9, 12, 7, '#7a828c');
-      fillRect(x + 3, y + 10, 10, 1, '#9aa2ac');
-      fillRect(x + 4, y + 4, 7, 5, '#8f99a3');
-      fillRect(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
-      fillRect(x + 9, y + 5, 1, 2, '#3a3236');
-      fillRect(x + 11, y + 2, 1, 3, '#5e6670');
-      fillRect(x + 13, y + 13, 3, 2, '#5e6670');
-      break;
-    }
-    case 'holo': {
-      if ((frame + deco.tx * 7) % 60 < 3) break;
-      ctx.globalAlpha = 0.45 + Math.sin(frame * 0.2) * 0.1;
-      ctx.fillStyle = '#6af8ff';
-      fillRect(x + 6, y - 10, 4, 4, '#6af8ff');
-      fillRect(x + 5, y - 6, 6, 8, '#6af8ff');
-      fillRect(x + 5, y + 2, 2, 8, '#6af8ff');
-      fillRect(x + 9, y + 2, 2, 8, '#6af8ff');
-      for (let k = 0; k < 4; k++)
-        fillRect(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
-      fillRect(x + 3, y + 14, 10, 2, '#2a6a7a');
-      ctx.globalAlpha = 1;
-      break;
-    }
-    case 'rift': {
-      const pulse = Math.sin(frame * 0.07 + deco.tx);
-      ctx.save();
-      ctx.translate(x + 8, y + 4);
-      for (let k = 3; k > 0; k--) {
-        ctx.fillStyle = ['', 'rgba(255,255,255,.7)', 'rgba(200,120,255,.55)', 'rgba(110,60,220,.4)'][k];
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 3 + k * 2 + pulse, 7 + k * 3 + pulse, 0, 0, 7);
-        ctx.fill();
-      }
-      ctx.restore();
-      if (frame % 5 === 0) {
-        const angle = Math.random() * 7;
-        parts.push({
-          x: x + 8 + Math.cos(angle) * 12,
-          y: y + 4 + Math.sin(angle) * 16,
-          vx: -Math.cos(angle) * 0.5,
-          vy: -Math.sin(angle) * 0.6,
-          life: 22,
-          max: 22,
-          col: '#d8a0ff',
-          g: 0,
-          sz: 1,
-        });
-      }
-      break;
-    }
-    case 'blood': {
-      const wallX = deco.sx < 0 ? x : x + 10;
-      ctx.globalAlpha = 0.8;
-      fillRect(wallX, y + 2, 6, 5, '#5a0a0e');
-      fillRect(wallX + 1, y + 7, 2, 6, '#6a0c12');
-      fillRect(wallX + 4, y + 6, 1, 8, '#5a0a0e');
-      fillRect(wallX + 2, y + 3, 2, 2, '#7a1218');
-      ctx.globalAlpha = 1;
-      break;
-    }
-    case 'hand': {
-      const wallX = deco.sx < 0 ? x + 1 : x + 9;
-      ctx.globalAlpha = 0.85;
-      fillRect(wallX, y + 6, 5, 5, '#6a0c12');
-      for (let i = 0; i < 4; i++)
-        fillRect(wallX + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
-      fillRect(wallX + 5, y + 8, 2, 1, '#6a0c12');
-      fillRect(wallX + 2, y + 11, 1, 3, '#5a0a0e');
-      ctx.globalAlpha = 1;
-      break;
-    }
-    case 'tally': {
-      const wallX = deco.sx < 0 ? x + 1 : x + 3;
-      ctx.globalAlpha = 0.7;
-      for (let i = 0; i < 4; i++) fillRect(wallX + i * 2, y + 4, 1, 7, '#8a7a6a');
-      ctx.strokeStyle = '#8a7a6a';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(wallX - 1, y + 9);
-      ctx.lineTo(wallX + 8, y + 5);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      break;
-    }
-    case 'scrawl': {
-      const text = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
-      ctx.save();
-      ctx.font = '5px Silkscreen, monospace';
-      ctx.fillStyle = 'rgba(120,10,16,.9)';
-      ctx.textBaseline = 'top';
-      const w = ctx.measureText(text).width;
-      ctx.fillText(text, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
-      ctx.restore();
-      break;
-    }
-    default:
-      return false;
-  }
-  return true;
+function drawWallPainting(deco, x, y) {
+  const wallX = deco.sx < 0 ? x + 1 : x + 9;
+  ctx.globalAlpha = 0.85;
+  fillRect(wallX, y + 5, 1, 4, '#b85a2a');
+  fillRect(wallX + 1, y + 5, 1, 1, '#b85a2a');
+  fillRect(wallX + 3, y + 4, 1, 5, '#b85a2a');
+  fillRect(wallX + 2, y + 6, 3, 1, '#b85a2a');
+  fillRect(wallX, y + 11, 6, 3, '#8a3a1a');
+  fillRect(wallX + 1, y + 10, 4, 1, '#8a3a1a');
+  fillRect(wallX + 5, y + 12, 1, 3, '#8a3a1a');
+  fillRect(wallX, y + 14, 1, 1, '#8a3a1a');
+  ctx.globalAlpha = 1;
 }
+function drawTusk(deco, x, y) {
+  ctx.strokeStyle = '#efe8d8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 15);
+  ctx.quadraticCurveTo(x + 4, y + 4, x + 13, y + 6);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 5, y + 15);
+  ctx.quadraticCurveTo(x + 7, y + 9, x + 12, y + 10);
+  ctx.stroke();
+}
+function drawFlintTools(deco, x, y) {
+  fillRect(x + 4, y + 13, 5, 3, '#5a5a66');
+  fillRect(x + 5, y + 12, 3, 1, '#7a7a88');
+  fillRect(x + 10, y + 14, 3, 2, '#4a4a56');
+}
+function drawColumn(deco, x, y) {
+  fillRect(x + 3, y - 10, 10, 3, '#e8e2d4');
+  fillRect(x + 4, y - 7, 8, 21, '#d8d2c4');
+  for (let i = 0; i < 3; i++) fillRect(x + 5 + i * 2, y - 7, 1, 21, '#b8b2a4');
+  fillRect(x + 2, y + 14, 12, 2, '#c8c2b4');
+  ctx.fillStyle = '#d8d2c4';
+  ctx.beginPath();
+  ctx.moveTo(x + 3, y - 10);
+  ctx.lineTo(x + 8, y - 14);
+  ctx.lineTo(x + 13, y - 10);
+  ctx.fill();
+}
+function drawAmphora(deco, x, y) {
+  fillRect(x + 5, y + 4, 6, 10, '#b86a3a');
+  fillRect(x + 4, y + 6, 8, 6, '#b86a3a');
+  fillRect(x + 6, y + 2, 4, 2, '#a85a2a');
+  fillRect(x + 3, y + 4, 1, 4, '#8a4a2a');
+  fillRect(x + 12, y + 4, 1, 4, '#8a4a2a');
+  fillRect(x + 5, y + 9, 6, 1, '#1a1410');
+  fillRect(x + 7, y + 14, 2, 2, '#8a4a2a');
+}
+function drawMosaic(deco, x, y, variant) {
+  const colors = ['#c8a040', '#3d5fb8', '#e8e2d4', '#a83a2a'];
+  for (let i = 0; i < 8; i++) fillRect(x + i * 2, y + 15, 2, 1, colors[(i + variant) % 4]);
+}
+function drawArmorStand(deco, x, y) {
+  fillRect(x + 5, y - 12, 6, 5, '#8f99a3');
+  fillRect(x + 6, y - 10, 4, 1, '#1a1a20');
+  fillRect(x + 4, y - 7, 8, 9, '#a8b0b8');
+  fillRect(x + 4, y - 7, 8, 1, '#c8d0d8');
+  fillRect(x + 3, y - 6, 1, 7, '#8f99a3');
+  fillRect(x + 12, y - 6, 1, 7, '#8f99a3');
+  fillRect(x + 5, y + 2, 2, 12, '#8f99a3');
+  fillRect(x + 9, y + 2, 2, 12, '#8f99a3');
+  fillRect(x + 13, y - 10, 1, 24, '#6b4426');
+  fillRect(x + 12, y - 12, 3, 2, '#c8d0d8');
+}
+function drawSwordInStone(deco, x, y) {
+  fillRect(x + 2, y + 10, 12, 6, '#6a6c77');
+  fillRect(x + 3, y + 9, 10, 1, '#80828c');
+  fillRect(x + 7, y - 1, 2, 11, '#c8d0d8');
+  fillRect(x + 5, y + 1, 6, 1, '#c8a040');
+  fillRect(x + 7, y - 3, 2, 2, '#6b4426');
+  if ((frame + deco.tx * 9) % 150 < 5) fillRect(x + 8, y, 1, 1, '#fff');
+}
+function drawWallShield(deco, x, y) {
+  const wallX = deco.sx < 0 ? x + 1 : x + 8;
+  fillRect(wallX, y + 3, 7, 8, '#3d5fb8');
+  fillRect(wallX + 1, y + 11, 5, 1, '#3d5fb8');
+  fillRect(wallX + 2, y + 12, 3, 1, '#3d5fb8');
+  fillRect(wallX + 3, y + 4, 1, 8, '#c8a040');
+  fillRect(wallX + 1, y + 6, 5, 1, '#c8a040');
+}
+function drawNeonSign(deco, x, y, variant) {
+  const wallX = deco.sx < 0 ? x : x + 11,
+    lit = (frame + deco.tx * 13) % 97 > 3;
+  fillRect(wallX, y + 2, 5, 12, '#1a1a24');
+  if (lit) {
+    fillRect(wallX + 1, y + 3, 3, 1, variant & 1 ? '#ff4ad8' : '#4af0ff');
+    fillRect(wallX + 1, y + 6, 2, 1, '#4af0ff');
+    fillRect(wallX + 1, y + 9, 3, 1, variant & 1 ? '#4af0ff' : '#ff4ad8');
+    fillRect(wallX + 2, y + 12, 1, 1, '#fff');
+  }
+}
+function drawBrokenRobot(deco, x, y) {
+  fillRect(x + 2, y + 9, 12, 7, '#7a828c');
+  fillRect(x + 3, y + 10, 10, 1, '#9aa2ac');
+  fillRect(x + 4, y + 4, 7, 5, '#8f99a3');
+  fillRect(x + 5, y + 5, 2, 2, (frame >> 4) % 2 ? '#ff3a3a' : '#5a1a1a');
+  fillRect(x + 9, y + 5, 1, 2, '#3a3236');
+  fillRect(x + 11, y + 2, 1, 3, '#5e6670');
+  fillRect(x + 13, y + 13, 3, 2, '#5e6670');
+}
+function drawHologram(deco, x, y) {
+  if ((frame + deco.tx * 7) % 60 < 3) return;
+  ctx.globalAlpha = 0.45 + Math.sin(frame * 0.2) * 0.1;
+  ctx.fillStyle = '#6af8ff';
+  fillRect(x + 6, y - 10, 4, 4, '#6af8ff');
+  fillRect(x + 5, y - 6, 6, 8, '#6af8ff');
+  fillRect(x + 5, y + 2, 2, 8, '#6af8ff');
+  fillRect(x + 9, y + 2, 2, 8, '#6af8ff');
+  for (let k = 0; k < 4; k++)
+    fillRect(x + 3, y - 10 + (((frame >> 1) + k * 6) % 22), 10, 1, 'rgba(255,255,255,.6)');
+  fillRect(x + 3, y + 14, 10, 2, '#2a6a7a');
+  ctx.globalAlpha = 1;
+}
+function drawRift(deco, x, y) {
+  const pulse = Math.sin(frame * 0.07 + deco.tx);
+  ctx.save();
+  ctx.translate(x + 8, y + 4);
+  for (let k = 3; k > 0; k--) {
+    ctx.fillStyle = ['', 'rgba(255,255,255,.7)', 'rgba(200,120,255,.55)', 'rgba(110,60,220,.4)'][k];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 3 + k * 2 + pulse, 7 + k * 3 + pulse, 0, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (frame % 5 === 0) {
+    const angle = Math.random() * 7;
+    parts.push({
+      x: x + 8 + Math.cos(angle) * 12,
+      y: y + 4 + Math.sin(angle) * 16,
+      vx: -Math.cos(angle) * 0.5,
+      vy: -Math.sin(angle) * 0.6,
+      life: 22,
+      max: 22,
+      col: '#d8a0ff',
+      g: 0,
+      sz: 1,
+    });
+  }
+}
+function drawBloodStain(deco, x, y) {
+  const wallX = deco.sx < 0 ? x : x + 10;
+  ctx.globalAlpha = 0.8;
+  fillRect(wallX, y + 2, 6, 5, '#5a0a0e');
+  fillRect(wallX + 1, y + 7, 2, 6, '#6a0c12');
+  fillRect(wallX + 4, y + 6, 1, 8, '#5a0a0e');
+  fillRect(wallX + 2, y + 3, 2, 2, '#7a1218');
+  ctx.globalAlpha = 1;
+}
+function drawHandPrint(deco, x, y) {
+  const wallX = deco.sx < 0 ? x + 1 : x + 9;
+  ctx.globalAlpha = 0.85;
+  fillRect(wallX, y + 6, 5, 5, '#6a0c12');
+  for (let i = 0; i < 4; i++)
+    fillRect(wallX + i + (i > 2 ? 1 : 0), y + 2 + (i === 1 || i === 2 ? -1 : 0), 1, 4, '#6a0c12');
+  fillRect(wallX + 5, y + 8, 2, 1, '#6a0c12');
+  fillRect(wallX + 2, y + 11, 1, 3, '#5a0a0e');
+  ctx.globalAlpha = 1;
+}
+function drawTallyMarks(deco, x, y) {
+  const wallX = deco.sx < 0 ? x + 1 : x + 3;
+  ctx.globalAlpha = 0.7;
+  for (let i = 0; i < 4; i++) fillRect(wallX + i * 2, y + 4, 1, 7, '#8a7a6a');
+  ctx.strokeStyle = '#8a7a6a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(wallX - 1, y + 9);
+  ctx.lineTo(wallX + 8, y + 5);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+function drawScrawl(deco, x, y) {
+  const text = (SCRAWL[LANG] || SCRAWL.en)[deco.txt % 9];
+  ctx.save();
+  ctx.font = '5px Silkscreen, monospace';
+  ctx.fillStyle = 'rgba(120,10,16,.9)';
+  ctx.textBaseline = 'top';
+  const w = ctx.measureText(text).width;
+  ctx.fillText(text, deco.sx < 0 ? x + 1 : x + 15 - w, y + 5);
+  ctx.restore();
+}
+Object.assign(DECO_DRAWERS, {
+  painting: drawWallPainting,
+  tusk: drawTusk,
+  flint: drawFlintTools,
+  column: drawColumn,
+  amphora: drawAmphora,
+  mosaic: drawMosaic,
+  armor: drawArmorStand,
+  swordstone: drawSwordInStone,
+  shield: drawWallShield,
+  neon: drawNeonSign,
+  robot: drawBrokenRobot,
+  holo: drawHologram,
+  rift: drawRift,
+  blood: drawBloodStain,
+  hand: drawHandPrint,
+  tally: drawTallyMarks,
+  scrawl: drawScrawl,
+});
 function deepLight(hole, glows) {
   for (const deco of decos) {
     if (deco.dead) continue;

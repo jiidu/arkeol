@@ -282,7 +282,7 @@ function buildBottom() {
   };
 }
 function drawGoldHole(deco) {
-  if (!bottom) return true;
+  if (!bottom) return;
   const x = bottom.cx,
     y0 = bottom.y0,
     y1 = bottom.ybot,
@@ -307,8 +307,8 @@ function drawGoldHole(deco) {
       ctx.fillRect(sparkX - 1, sparkY, 3, 0.5);
     }
   }
-  return true;
 }
+Object.assign(DECO_DRAWERS, { goldhole: drawGoldHole });
 function bottomLight(hole, glows) {
   if (!bottom) return;
   for (let y = bottom.y0; y < bottom.ybot; y += 2 * TILE_SIZE) {

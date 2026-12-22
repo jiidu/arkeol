@@ -242,3 +242,4 @@ function drawDebugDoor(doorway) {
   ctx.fillText(label, x + 8, y - 7);
   ctx.textAlign = 'left';
 }
+Object.assign(DECO_DRAWERS, { ddoor: drawDebugDoor });

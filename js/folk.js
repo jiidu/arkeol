@@ -773,76 +773,64 @@ const FOLK_DRAW = {
       });
   },
 };
-function drawFolkDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE;
-  if (drawTentDeco(deco) || drawEraDeco(deco) || drawPeopleDeco(deco) || drawAtmosDeco(deco)) return true;
-  if (deco.k === 'vent') {
-    drawVent(deco);
-    return true;
-  }
-  if (deco.k === 'goldhole') return drawGoldHole(deco);
-  if (deco.k === 'ddoor') {
-    drawDebugDoor(deco);
-    return true;
-  }
-  if (deco.k === 'oven') {
-    fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
-    ctx.fillStyle = '#9a5a3e';
-    ctx.beginPath();
-    ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
-    ctx.fill();
-    fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
-    for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
-    for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
-    fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
-    const flicker = Math.sin(frame * 0.25) * 0.6 + 0.8;
-    ctx.fillStyle = `rgba(255,140,40,${0.7 * flicker})`;
-    ctx.fillRect(x + 4, y + 10, 10, 4);
-    ctx.fillStyle = `rgba(255,220,120,${0.8 * flicker})`;
-    ctx.fillRect(x + 6, y + 12, 6, 2);
-    fillRect(x + 5, y + 7, 8, 2, '#c8884a');
-    fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
-    fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
-    if (frame % 14 === 0)
-      parts.push({
-        x: x + 14,
-        y: y - 14,
-        vx: rand(-0.1, 0.1),
-        vy: -0.35,
-        life: 80,
-        max: 80,
-        col: 'rgba(200,190,180,.35)',
-        g: -0.002,
-        sz: 2,
-      });
-    return true;
-  }
-  if (deco.k === 'breadshelf') {
-    fillRect(x, y + 9, 30, 2, '#6b4426');
-    fillRect(x, y + 9, 30, 1, '#8a5a32');
-    fillRect(x + 2, y + 5, 7, 4, '#c8884a');
-    fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
-    fillRect(x + 11, y + 6, 5, 3, '#b06a30');
-    fillRect(x + 18, y + 4, 4, 5, '#d8b070');
-    fillRect(x + 23, y + 6, 6, 3, '#c07a34');
-    fillRect(x + 24, y + 5, 4, 1, '#e0a454');
-    ctx.font = '5px "Pixelify Sans", monospace';
-    ctx.fillStyle = '#f3dfb0';
-    ctx.textAlign = 'center';
-    ctx.fillText(LANG === 'fi' ? 'LEIPOMO' : 'BAKERY', x + 15, y + 16);
-    ctx.textAlign = 'left';
-    return true;
-  }
-  if (deco.k === 'flourbag') {
-    fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
-    fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
-    fillRect(x + 6, y + 5, 4, 1, '#c8a070');
-    fillRect(x + 5, y + 10, 6, 3, '#c8b090');
-    return true;
-  }
-  return false;
+// The bakery: oven, bread shelf and flour bag.
+function drawBakeryOven(deco, x, y) {
+  fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
+  ctx.fillStyle = '#9a5a3e';
+  ctx.beginPath();
+  ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
+  ctx.fill();
+  fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
+  for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
+  for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
+  fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
+  const flicker = Math.sin(frame * 0.25) * 0.6 + 0.8;
+  ctx.fillStyle = `rgba(255,140,40,${0.7 * flicker})`;
+  ctx.fillRect(x + 4, y + 10, 10, 4);
+  ctx.fillStyle = `rgba(255,220,120,${0.8 * flicker})`;
+  ctx.fillRect(x + 6, y + 12, 6, 2);
+  fillRect(x + 5, y + 7, 8, 2, '#c8884a');
+  fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
+  fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
+  if (frame % 14 === 0)
+    parts.push({
+      x: x + 14,
+      y: y - 14,
+      vx: rand(-0.1, 0.1),
+      vy: -0.35,
+      life: 80,
+      max: 80,
+      col: 'rgba(200,190,180,.35)',
+      g: -0.002,
+      sz: 2,
+    });
 }
+function drawBreadShelf(deco, x, y) {
+  fillRect(x, y + 9, 30, 2, '#6b4426');
+  fillRect(x, y + 9, 30, 1, '#8a5a32');
+  fillRect(x + 2, y + 5, 7, 4, '#c8884a');
+  fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
+  fillRect(x + 11, y + 6, 5, 3, '#b06a30');
+  fillRect(x + 18, y + 4, 4, 5, '#d8b070');
+  fillRect(x + 23, y + 6, 6, 3, '#c07a34');
+  fillRect(x + 24, y + 5, 4, 1, '#e0a454');
+  ctx.font = '5px "Pixelify Sans", monospace';
+  ctx.fillStyle = '#f3dfb0';
+  ctx.textAlign = 'center';
+  ctx.fillText(LANG === 'fi' ? 'LEIPOMO' : 'BAKERY', x + 15, y + 16);
+  ctx.textAlign = 'left';
+}
+function drawFlourBag(deco, x, y) {
+  fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
+  fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
+  fillRect(x + 6, y + 5, 4, 1, '#c8a070');
+  fillRect(x + 5, y + 10, 6, 3, '#c8b090');
+}
+Object.assign(DECO_DRAWERS, {
+  oven: drawBakeryOven,
+  breadshelf: drawBreadShelf,
+  flourbag: drawFlourBag,
+});
 function folkLight(hole, glows) {
   tentLight(hole, glows);
   atmosLight(hole, glows);

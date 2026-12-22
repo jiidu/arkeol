@@ -1732,9 +1732,7 @@ Object.assign(DECO_DRAWERS, {
   tent: drawTent,
   derrick: drawDerrick,
 });
-// The deep-layer, other-side and folk drawings still answer first, then the kind table.
 function drawDeco(deco) {
-  if (drawDeepDeco(deco) || drawShamanDeco(deco) || drawVoidDeco(deco) || drawFolkDeco(deco)) return;
   const draw = DECO_DRAWERS[deco.k];
   if (draw) draw(deco, deco.tx * TILE_SIZE, deco.ty * TILE_SIZE, deco.v || 0);
 }

@@ -44,87 +44,81 @@ function spawnDesertDecor(gen) {
 }
 
 /* ================================================= caravan, camel, cactus and other props */
-function drawAtmosDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE,
-    variant = deco.v || 0;
-  switch (deco.k) {
-    case 'cactus': {
-      const leafColor = '#4f8a4a',
-        leafLight = '#6aaa5a';
-      fillRect(x + 6, y + 3, 4, 13, leafColor);
-      fillRect(x + 7, y + 3, 1, 13, leafLight);
-      if (variant % 2 === 0) {
-        fillRect(x + 2, y + 7, 4, 2, leafColor);
-        fillRect(x + 2, y + 4, 2, 4, leafColor);
-      } else {
-        fillRect(x + 10, y + 8, 4, 2, leafColor);
-        fillRect(x + 12, y + 5, 2, 4, leafColor);
-      }
-      if (variant === 3) {
-        fillRect(x + 7, y + 2, 2, 1, '#ff7aa0');
-      }
-      for (let k = 0; k < 4; k++) fillRect(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
-      return true;
-    }
-    case 'skullsand': {
-      fillRect(x + 4, y + 11, 8, 5, '#e8e0cc');
-      fillRect(x + 5, y + 12, 2, 2, '#2a2016');
-      fillRect(x + 9, y + 12, 2, 2, '#2a2016');
-      fillRect(x + 2, y + 15, 12, 1, '#c8a870');
-      return true;
-    }
-    case 'caravan': {
-      fillRect(x - 6, y - 14, 40, 22, '#e8dcc0');
-      ctx.fillStyle = '#e8dcc0';
-      ctx.beginPath();
-      ctx.ellipse(x + 14, y - 14, 20, 9, 0, Math.PI, 0);
-      ctx.fill();
-      for (let k = 0; k < 5; k++) fillRect(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
-      fillRect(x - 6, y + 6, 40, 4, '#7a4a24');
-      fillRect(x - 6, y + 6, 40, 1, '#9a6a3a');
-      for (const wheelX of [x - 1, x + 27]) {
-        ctx.fillStyle = '#5a3a1a';
-        ctx.beginPath();
-        ctx.arc(wheelX, y + 12, 4, 0, 7);
-        ctx.fill();
-        fillRect(wheelX - 0.5, y + 8, 1, 8, '#3a2410');
-        fillRect(wheelX - 4, y + 11.5, 8, 1, '#3a2410');
-      }
-      fillRect(x + 6, y - 6, 10, 10, '#2a1e14');
-      fillRect(x + 7, y - 5, 8, 8, '#c86a3a');
-      fillRect(x + 10, y - 5, 2, 8, '#e0b040');
-      fillRect(x + 20, y - 4, 8, 4, '#3d5fb8');
-      fillRect(x + 34, y + 4, 8, 1, '#7a4a24');
-      return true;
-    }
-    case 'camel': {
-      const chew = (frame >> 4) % 2,
-        bob = Math.sin(frame * 0.04) * 0.5;
-      fillRect(x - 6, y + 3, 18, 7, '#c89a5a');
-      fillRect(x - 3, y - 1 + bob, 6, 4, '#c89a5a');
-      fillRect(x + 5, y, 5, 4, '#c89a5a');
-      fillRect(x + 11, y - 5, 3, 9, '#c89a5a');
-      fillRect(x + 11, y - 8, 6, 4, '#c89a5a');
-      fillRect(x + 16, y - 6 + chew, 2, 1, '#8a6a3a');
-      fillRect(x + 14, y - 7, 1, 1, '#2a1e14');
-      for (const legX of [-5, -1, 5, 9]) fillRect(x + legX, y + 10, 2, 6, '#a87a40');
-      fillRect(x - 8, y + 4, 2, 4, '#a87a40');
-      fillRect(x - 2, y + 2, 10, 2, '#c0392b');
-      fillRect(x, y + 2, 2, 3, '#e0b040');
-      return true;
-    }
-    case 'lanternpost': {
-      fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
-      fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
-      const flicker = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
-      fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * flicker) | 0},90,1)`);
-      fillRect(x + 3, y - 7, 3, 1, '#3a3236');
-      return true;
-    }
+function drawCactus(deco, x, y, variant) {
+  const leafColor = '#4f8a4a',
+    leafLight = '#6aaa5a';
+  fillRect(x + 6, y + 3, 4, 13, leafColor);
+  fillRect(x + 7, y + 3, 1, 13, leafLight);
+  if (variant % 2 === 0) {
+    fillRect(x + 2, y + 7, 4, 2, leafColor);
+    fillRect(x + 2, y + 4, 2, 4, leafColor);
+  } else {
+    fillRect(x + 10, y + 8, 4, 2, leafColor);
+    fillRect(x + 12, y + 5, 2, 4, leafColor);
   }
-  return false;
+  if (variant === 3) {
+    fillRect(x + 7, y + 2, 2, 1, '#ff7aa0');
+  }
+  for (let k = 0; k < 4; k++) fillRect(x + 6 + (k % 2) * 3, y + 5 + k * 3, 1, 1, '#e8f0c0');
 }
+function drawSandSkull(deco, x, y) {
+  fillRect(x + 4, y + 11, 8, 5, '#e8e0cc');
+  fillRect(x + 5, y + 12, 2, 2, '#2a2016');
+  fillRect(x + 9, y + 12, 2, 2, '#2a2016');
+  fillRect(x + 2, y + 15, 12, 1, '#c8a870');
+}
+function drawCaravanWagon(deco, x, y) {
+  fillRect(x - 6, y - 14, 40, 22, '#e8dcc0');
+  ctx.fillStyle = '#e8dcc0';
+  ctx.beginPath();
+  ctx.ellipse(x + 14, y - 14, 20, 9, 0, Math.PI, 0);
+  ctx.fill();
+  for (let k = 0; k < 5; k++) fillRect(x - 4 + k * 9, y - 20 + Math.abs(2 - k), 1, 28, '#c8b890');
+  fillRect(x - 6, y + 6, 40, 4, '#7a4a24');
+  fillRect(x - 6, y + 6, 40, 1, '#9a6a3a');
+  for (const wheelX of [x - 1, x + 27]) {
+    ctx.fillStyle = '#5a3a1a';
+    ctx.beginPath();
+    ctx.arc(wheelX, y + 12, 4, 0, 7);
+    ctx.fill();
+    fillRect(wheelX - 0.5, y + 8, 1, 8, '#3a2410');
+    fillRect(wheelX - 4, y + 11.5, 8, 1, '#3a2410');
+  }
+  fillRect(x + 6, y - 6, 10, 10, '#2a1e14');
+  fillRect(x + 7, y - 5, 8, 8, '#c86a3a');
+  fillRect(x + 10, y - 5, 2, 8, '#e0b040');
+  fillRect(x + 20, y - 4, 8, 4, '#3d5fb8');
+  fillRect(x + 34, y + 4, 8, 1, '#7a4a24');
+}
+function drawCamel(deco, x, y) {
+  const chew = (frame >> 4) % 2,
+    bob = Math.sin(frame * 0.04) * 0.5;
+  fillRect(x - 6, y + 3, 18, 7, '#c89a5a');
+  fillRect(x - 3, y - 1 + bob, 6, 4, '#c89a5a');
+  fillRect(x + 5, y, 5, 4, '#c89a5a');
+  fillRect(x + 11, y - 5, 3, 9, '#c89a5a');
+  fillRect(x + 11, y - 8, 6, 4, '#c89a5a');
+  fillRect(x + 16, y - 6 + chew, 2, 1, '#8a6a3a');
+  fillRect(x + 14, y - 7, 1, 1, '#2a1e14');
+  for (const legX of [-5, -1, 5, 9]) fillRect(x + legX, y + 10, 2, 6, '#a87a40');
+  fillRect(x - 8, y + 4, 2, 4, '#a87a40');
+  fillRect(x - 2, y + 2, 10, 2, '#c0392b');
+  fillRect(x, y + 2, 2, 3, '#e0b040');
+}
+function drawLanternPost(deco, x, y) {
+  fillRect(x + 7, y - 8, 2, 24, '#5a3a22');
+  fillRect(x + 4, y - 8, 8, 1, '#5a3a22');
+  const flicker = 0.8 + 0.2 * Math.sin(frame * 0.2 + deco.tx);
+  fillRect(x + 3, y - 7, 3, 4, `rgba(255,${(190 + 40 * flicker) | 0},90,1)`);
+  fillRect(x + 3, y - 7, 3, 1, '#3a3236');
+}
+Object.assign(DECO_DRAWERS, {
+  cactus: drawCactus,
+  skullsand: drawSandSkull,
+  caravan: drawCaravanWagon,
+  camel: drawCamel,
+  lanternpost: drawLanternPost,
+});
 function atmosLight(hole, glows) {
   for (const deco of decos) {
     if (deco.k === 'lanternpost') {

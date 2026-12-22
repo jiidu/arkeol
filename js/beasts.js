@@ -601,42 +601,39 @@ function drawMammoth(foe) {
   }
   ctx.restore();
 }
-function drawEraDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE;
-  if (deco.k === 'dinoegg') {
-    for (let i = 0; i < 3; i++) {
-      const eggX = x + 2 + i * 4,
-        eggY = y + 9 + (i % 2);
-      ctx.fillStyle = i === 1 ? '#d8d0a8' : '#c8c098';
-      ctx.beginPath();
-      ctx.ellipse(eggX + 1.5, eggY + 3, 2.2, 3, 0, 0, 7);
-      ctx.fill();
-      fillRect(eggX, eggY + 2, 1, 1, '#8a8a6a');
-    }
-    fillRect(x, y + 14, 16, 2, '#6a5a3a');
-    return true;
+function drawDinosaurEggs(deco, x, y) {
+  for (let i = 0; i < 3; i++) {
+    const eggX = x + 2 + i * 4,
+      eggY = y + 9 + (i % 2);
+    ctx.fillStyle = i === 1 ? '#d8d0a8' : '#c8c098';
+    ctx.beginPath();
+    ctx.ellipse(eggX + 1.5, eggY + 3, 2.2, 3, 0, 0, 7);
+    ctx.fill();
+    fillRect(eggX, eggY + 2, 1, 1, '#8a8a6a');
   }
-  if (deco.k === 'fossil') {
-    const wallX = deco.sx < 0 ? x + 1 : x + 5;
-    ctx.globalAlpha = 0.75;
-    fillRect(wallX, y + 8, 10, 1, '#d8d0c0');
-    for (let k = 0; k < 4; k++) fillRect(wallX + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
-    fillRect(wallX + 9, y + 6, 3, 3, '#d8d0c0');
-    ctx.globalAlpha = 1;
-    return true;
-  }
-  if (deco.k === 'bigbone') {
-    fillRect(x - 4, y + 12, 24, 2, '#e8e0cc');
-    fillRect(x - 6, y + 10, 4, 6, '#e8e0cc');
-    fillRect(x + 18, y + 10, 4, 6, '#e8e0cc');
-    fillRect(x + 2, y + 6, 2, 6, '#d8d0bc');
-    fillRect(x + 8, y + 5, 2, 7, '#d8d0bc');
-    fillRect(x + 14, y + 6, 2, 6, '#d8d0bc');
-    return true;
-  }
-  return false;
+  fillRect(x, y + 14, 16, 2, '#6a5a3a');
 }
+function drawFossil(deco, x, y) {
+  const wallX = deco.sx < 0 ? x + 1 : x + 5;
+  ctx.globalAlpha = 0.75;
+  fillRect(wallX, y + 8, 10, 1, '#d8d0c0');
+  for (let k = 0; k < 4; k++) fillRect(wallX + 1 + k * 2, y + 5, 1, 6, '#d8d0c0');
+  fillRect(wallX + 9, y + 6, 3, 3, '#d8d0c0');
+  ctx.globalAlpha = 1;
+}
+function drawBigBone(deco, x, y) {
+  fillRect(x - 4, y + 12, 24, 2, '#e8e0cc');
+  fillRect(x - 6, y + 10, 4, 6, '#e8e0cc');
+  fillRect(x + 18, y + 10, 4, 6, '#e8e0cc');
+  fillRect(x + 2, y + 6, 2, 6, '#d8d0bc');
+  fillRect(x + 8, y + 5, 2, 7, '#d8d0bc');
+  fillRect(x + 14, y + 6, 2, 6, '#d8d0bc');
+}
+Object.assign(DECO_DRAWERS, {
+  dinoegg: drawDinosaurEggs,
+  fossil: drawFossil,
+  bigbone: drawBigBone,
+});
 
 Object.assign(EXTRA_UPD, {
   raptor: updateRaptor,
