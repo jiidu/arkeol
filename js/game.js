@@ -3909,9 +3909,11 @@ const NPC_TYPES = {
       if (!player.rod) {
         player.rod = true;
         renderHotbar();
+        // the hotbar is in the order things were first carried, so the rod's place varies
+        const rodPlace = player.order.indexOf(ROD_SLOT) + 1;
         return LANG === 'fi'
-          ? 'Ota tämä onki, minulla on toinen. Heitä se veteen ja vedä, kun koho nykäisee. (Onki: paikka 3)'
-          : 'Take this rod, I have another. Cast it into the water and reel in when the float bobs. (Rod: slot 3)';
+          ? `Ota tämä onki, minulla on toinen. Heitä se veteen ja vedä, kun koho nykäisee. (Onki: paikka ${rodPlace})`
+          : `Take this rod, I have another. Cast it into the water and reel in when the float bobs. (Rod: slot ${rodPlace})`;
       }
       addMoney(150);
       return LANG === 'fi'
