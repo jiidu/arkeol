@@ -1800,9 +1800,10 @@ function followCamera(playerCenterX, playerCenterY) {
   }
   clampCam();
 }
-// Draws one frame: the world in layers from back to front, then the lighting, then screen effects.
-// playerCenterX/Y are the player's centre; the visible tile range and inView() let each step skip what is off screen.
-function render() {
+// Moves and shakes the camera, clears the screen and sets the world transform. Returns the view
+// every drawing step uses: the player's centre, the camera offset, the visible tile range and an
+// inView(x, y, margin) test.
+function setUpView() {
   const playerCenterX = player.x + player.w / 2,
     playerCenterY = player.y + player.h / 2;
   followCamera(playerCenterX, playerCenterY);
@@ -1818,26 +1819,26 @@ function render() {
   ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
   ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   ctx.imageSmoothingEnabled = false;
-  const firstColumn = Math.max(0, Math.floor(cam.x / TILE_SIZE) - 1),
-    lastColumn = Math.min(MAP_WIDTH - 1, Math.ceil((cam.x + viewWidth) / TILE_SIZE) + 1),
-    firstRow = Math.max(0, Math.floor(cam.y / TILE_SIZE) - 1),
-    lastRow = Math.min(MAP_HEIGHT - 1, Math.ceil((cam.y + viewHeight) / TILE_SIZE) + 1);
-  const inView = (x, y, margin) =>
-    x > cam.x - margin &&
-    x < cam.x + viewWidth + margin &&
-    y > cam.y - margin &&
-    y < cam.y + viewHeight + margin;
-  const view = {
+  return {
     playerCenterX,
     playerCenterY,
     cameraPixelX,
     cameraPixelY,
-    firstColumn,
-    lastColumn,
-    firstRow,
-    lastRow,
-    inView,
+    firstColumn: Math.max(0, Math.floor(cam.x / TILE_SIZE) - 1),
+    lastColumn: Math.min(MAP_WIDTH - 1, Math.ceil((cam.x + viewWidth) / TILE_SIZE) + 1),
+    firstRow: Math.max(0, Math.floor(cam.y / TILE_SIZE) - 1),
+    lastRow: Math.min(MAP_HEIGHT - 1, Math.ceil((cam.y + viewHeight) / TILE_SIZE) + 1),
+    inView: (x, y, margin) =>
+      x > cam.x - margin &&
+      x < cam.x + viewWidth + margin &&
+      y > cam.y - margin &&
+      y < cam.y + viewHeight + margin,
   };
+}
+// Draws one frame: the world in layers from back to front, then the lighting, then screen effects.
+// playerCenterX/Y are the player's centre; the visible tile range and inView() let each step skip what is off screen.
+function render() {
+  const view = setUpView();
   drawBackground(view);
   drawShopShade(view);
   drawDecorations(view);
@@ -2285,65 +2286,66 @@ function drawLorePickup(pickup) {
   }
 }
 // Food, gnats, loose rocks and ceiling drips.
+// Food on the ground, gnat swarms, thrown stones and stalactites about to fall.
 function drawSmallLife(view) {
   const { inView } = view;
-  for (const food of foods) {
-    if (inView(food.x, food.y, 20)) drawFood(food);
+  for (const food of foods) if (inView(food.x, food.y, 20)) drawFood(food);
+  for (const gnat of gnats) if (inView(gnat.x, gnat.y, 20)) drawGnatSwarm(gnat);
+  for (const rock of rocks) if (inView(rock.x, rock.y, 20)) drawStone(rock);
+  for (const drip of drips) if (inView(drip.x, drip.y, 30)) drawLooseStalactite(drip);
+}
+// Each gnat circles its own way around the swarm's centre.
+function drawGnatSwarm(gnat) {
+  for (const dot of gnat.d) {
+    const angle = frame * dot.s + dot.a;
+    ctx.fillStyle = 'rgba(20,18,16,.85)';
+    ctx.fillRect(
+      gnat.x + Math.cos(angle) * dot.r + Math.sin(angle * 2.3) * 1.5,
+      gnat.y + Math.sin(angle * 1.3) * dot.r * 0.6,
+      1,
+      1
+    );
   }
-  for (const gnat of gnats) {
-    if (!inView(gnat.x, gnat.y, 20)) continue;
-    for (const dot of gnat.d) {
-      const angle = frame * dot.s + dot.a;
-      ctx.fillStyle = 'rgba(20,18,16,.85)';
-      ctx.fillRect(
-        gnat.x + Math.cos(angle) * dot.r + Math.sin(angle * 2.3) * 1.5,
-        gnat.y + Math.sin(angle * 1.3) * dot.r * 0.6,
-        1,
-        1
-      );
-    }
-  }
-  for (const rock of rocks) {
-    if (!inView(rock.x, rock.y, 20)) continue;
-    ctx.fillStyle = '#7a7c87';
-    ctx.beginPath();
-    ctx.ellipse(rock.x + 3, rock.y + 2.8, 3.2, 2.4, 0, 0, 7);
-    ctx.fill();
-    fillRect(rock.x + 1, rock.y + 1, 2, 1, '#a8aab4');
-    fillRect(rock.x + 3, rock.y + 4, 3, 1, '#5a5c66');
-  }
-  for (const drip of drips) {
-    if (!inView(drip.x, drip.y, 30)) continue;
-    const jitter = drip.st === 'shake' ? (Math.random() - 0.5) * 1.6 : 0;
-    const dripLight = drip.ice ? '#cfeeff' : '#7a7c87',
-      dripDark = drip.ice ? '#8cc4ea' : '#5a5c66',
-      dripShine = drip.ice ? '#ffffff' : '#9a9ca6';
-    ctx.fillStyle = dripLight;
-    ctx.beginPath();
-    ctx.moveTo(drip.x + jitter, drip.y);
-    ctx.lineTo(drip.x + 8 + jitter, drip.y);
-    ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
-    ctx.fill();
-    ctx.fillStyle = dripDark;
-    ctx.beginPath();
-    ctx.moveTo(drip.x + 5 + jitter, drip.y);
-    ctx.lineTo(drip.x + 8 + jitter, drip.y);
-    ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
-    ctx.fill();
-    fillRect(drip.x + 2 + jitter, drip.y, 1, 6, dripShine);
-    if (drip.st === 'shake' && frame % 4 === 0)
-      parts.push({
-        x: drip.x + 4,
-        y: drip.y + 1,
-        vx: rand(-0.3, 0.3),
-        vy: 0.4,
-        life: 20,
-        max: 20,
-        col: drip.ice ? '#e8f8ff' : '#8a8c96',
-        g: 0.15,
-        sz: 1,
-      });
-  }
+}
+function drawStone(rock) {
+  ctx.fillStyle = '#7a7c87';
+  ctx.beginPath();
+  ctx.ellipse(rock.x + 3, rock.y + 2.8, 3.2, 2.4, 0, 0, 7);
+  ctx.fill();
+  fillRect(rock.x + 1, rock.y + 1, 2, 1, '#a8aab4');
+  fillRect(rock.x + 3, rock.y + 4, 3, 1, '#5a5c66');
+}
+// A stalactite that will fall (of ice in the cold); it shakes and sheds grit just before it drops.
+function drawLooseStalactite(drip) {
+  const jitter = drip.st === 'shake' ? (Math.random() - 0.5) * 1.6 : 0;
+  const dripLight = drip.ice ? '#cfeeff' : '#7a7c87',
+    dripDark = drip.ice ? '#8cc4ea' : '#5a5c66',
+    dripShine = drip.ice ? '#ffffff' : '#9a9ca6';
+  ctx.fillStyle = dripLight;
+  ctx.beginPath();
+  ctx.moveTo(drip.x + jitter, drip.y);
+  ctx.lineTo(drip.x + 8 + jitter, drip.y);
+  ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
+  ctx.fill();
+  ctx.fillStyle = dripDark;
+  ctx.beginPath();
+  ctx.moveTo(drip.x + 5 + jitter, drip.y);
+  ctx.lineTo(drip.x + 8 + jitter, drip.y);
+  ctx.lineTo(drip.x + 4 + jitter, drip.y + 12);
+  ctx.fill();
+  fillRect(drip.x + 2 + jitter, drip.y, 1, 6, dripShine);
+  if (drip.st === 'shake' && frame % 4 === 0)
+    parts.push({
+      x: drip.x + 4,
+      y: drip.y + 1,
+      vx: rand(-0.3, 0.3),
+      vy: 0.4,
+      life: 20,
+      max: 20,
+      col: drip.ice ? '#e8f8ff' : '#8a8c96',
+      g: 0.15,
+      sz: 1,
+    });
 }
 // Enemies, the player and things the player has thrown.
 function drawCreatures(view) {
