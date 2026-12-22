@@ -722,224 +722,202 @@ BRICK_BACKGROUNDS[1] = makeTexture((setPixel, random) => {
   setPixel(9, 9, [150, 130, 90]);
   setPixel(10, 9, [150, 130, 90]);
 }, 2201);
-function drawShamanDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE,
-    variant = deco.v || 0,
-    sway = Math.sin(frame * 0.03 + deco.tx);
-  switch (deco.k) {
-    case 'herbs': {
-      for (let i = 0; i < 3; i++) {
-        const hookX = x + 3 + i * 5,
-          len = 6 + ((i + variant) % 3) * 2,
-          swingOffset = Math.round(sway * (i - 1) * 0.5);
-        fillRect(hookX, y, 1, 3, '#6a5030');
-        fillRect(
-          hookX - 1 + swingOffset,
-          y + 3,
-          3,
-          len,
-          ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + variant) % 3]
-        );
-        fillRect(hookX + swingOffset, y + 3 + len, 1, 2, '#8a7a40');
-      }
-      break;
-    }
-    case 'chimes': {
-      for (let i = 0; i < 4; i++) {
-        const cx = x + 3 + i * 3,
-          len = 5 + (i % 2) * 3,
-          swingOffset = Math.round(Math.sin(frame * 0.05 + i) * 0.8);
-        fillRect(cx, y, 1, len, '#5a4a3a');
-        fillRect(cx - 1 + swingOffset, y + len, 2, 3, '#e8e0d0');
-      }
-      break;
-    }
-    case 'mask': {
-      fillRect(x + 3, y + 1, 10, 13, '#7a4a24');
-      fillRect(x + 4, y + 2, 8, 11, '#a86a34');
-      fillRect(x + 5, y + 5, 2, 2, '#1a0a04');
-      fillRect(x + 9, y + 5, 2, 2, '#1a0a04');
-      fillRect(x + 7, y + 8, 2, 2, '#5a2a14');
-      fillRect(x + 5, y + 11, 6, 1, '#e8e0d0');
-      fillRect(x + 2, y + 3, 1, 6, '#c84a2a');
-      fillRect(x + 13, y + 3, 1, 6, '#2a6ac8');
-      fillRect(x + 7, y, 2, 2, '#e8c050');
-      break;
-    }
-    case 'potions': {
-      fillRect(x, y + 12, 16, 2, '#5a3a20');
-      for (let i = 0; i < 4; i++) {
-        const color = ['#4ad06a', '#c84ad8', '#3a8ae8', '#e8a83a'][(i + variant) % 4];
-        fillRect(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), color);
-        fillRect(x + 2 + i * 4, y + 5 + (i % 2), 1, 2, '#d8d0c0');
-      }
-      break;
-    }
-    case 'bigplant': {
-      for (let k = 0; k < 7; k++) {
-        const angle = -1.3 + k * 0.43 + sway * 0.08,
-          length = 10 + (k % 3) * 3;
-        ctx.strokeStyle = k % 2 ? '#3a7a3a' : '#4a9a42';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + 8, y + 12);
-        ctx.quadraticCurveTo(
-          x + 8 + Math.sin(angle) * length * 0.5,
-          y + 12 - length * 0.7,
-          x + 8 + Math.sin(angle) * length,
-          y + 12 - Math.cos(angle) * length
-        );
-        ctx.stroke();
-      }
-      fillRect(x + 4, y + 11, 8, 5, '#8a4a2a');
-      fillRect(x + 4, y + 11, 8, 1, '#a86a3a');
-      break;
-    }
-    case 'skullcandle': {
-      fillRect(x + 4, y + 9, 8, 6, '#d8d0c0');
-      fillRect(x + 5, y + 11, 2, 2, '#1a1410');
-      fillRect(x + 9, y + 11, 2, 2, '#1a1410');
-      fillRect(x + 6, y + 14, 4, 1, '#b8b0a0');
-      fillRect(x + 7, y + 5, 2, 4, '#e8e0c8');
-      const flicker = Math.sin(frame * 0.3 + deco.tx);
-      fillRect(x + 7, y + 2 + (flicker > 0 ? 1 : 0), 2, 3, '#ffb347');
-      fillRect(x + 7, y + 2, 1, 1, '#fff1b0');
-      break;
-    }
-    case 'drum': {
-      fillRect(x + 3, y + 8, 10, 8, '#8a4a2a');
-      fillRect(x + 2, y + 7, 12, 2, '#e0d0b0');
-      for (let i = 0; i < 4; i++) fillRect(x + 3 + i * 3, y + 10, 1, 5, '#3a2614');
-      break;
-    }
-    case 'incense': {
-      fillRect(x + 6, y + 13, 4, 3, '#5a3a20');
-      fillRect(x + 7, y + 8, 1, 5, '#3a2a1a');
-      fillRect(x + 7, y + 7, 1, 1, '#ff6a2a');
-      if (frame % 6 === 0)
-        parts.push({
-          x: x + 7.5,
-          y: y + 6,
-          vx: Math.sin(frame * 0.05) * 0.15,
-          vy: -0.35,
-          life: 80,
-          max: 80,
-          col: 'rgba(200,190,210,.35)',
-          g: -0.002,
-          sz: 2,
-        });
-      break;
-    }
-    case 'crystals': {
-      for (let i = 0; i < 3; i++) {
-        const cx = x + 4 + i * 4,
-          h = 5 + ((i * 3 + variant) % 4);
-        ctx.fillStyle = ['#c88aff', '#7ae8ff', '#ff8ad8'][(i + variant) % 3];
-        ctx.beginPath();
-        ctx.moveTo(cx - 1.5, y + 16);
-        ctx.lineTo(cx + 1.5, y + 16);
-        ctx.lineTo(cx, y + 16 - h);
-        ctx.fill();
-      }
-      break;
-    }
-    default:
-      return false;
-  }
-  return true;
+// The hanging herbs and the big plant in the main trader's shop sway in the same slow draught (-1..1).
+function shopSway(deco) {
+  return Math.sin(frame * 0.03 + deco.tx);
 }
-function drawVoidDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE;
-  switch (deco.k) {
-    case 'eyes': {
-      drawStareEye(deco, x, y, false);
-      break;
-    }
-    case 'bigeye': {
-      drawStareEye(deco, x, y, true);
-      break;
-    }
-    case 'vein': {
-      drawVein(deco, x, y);
-      break;
-    }
-    case 'tentacle': {
-      drawTentacle(deco);
-      break;
-    }
-    case 'chain': {
-      const linkCount = (deco.v || 1) * 4 + 2,
-        swayOffset = Math.sin(frame * 0.02 + deco.tx) * 1.5;
-      for (let k = 0; k < linkCount; k++)
-        fillRect(
-          Math.round(x + 7 + (swayOffset * k) / linkCount),
-          y + k * 4,
-          2,
-          3,
-          k % 2 ? '#4a4a52' : '#6a6a74'
-        );
-      fillRect(Math.round(x + 6 + swayOffset), y + linkCount * 4, 4, 3, '#5a5a64');
-      break;
-    }
-    case 'demonchest': {
-      const opened = demon && demon.open,
-        glow = 0.6 + 0.4 * Math.sin(frame * 0.08);
-      fillRect(x + 1, y + 5, 30, 11, '#1a0a0c');
-      fillRect(x + 2, y + 6, 28, 9, '#2a1014');
-      fillRect(x, y + 15, 32, 1, '#0a0406');
-      for (let i = 0; i < 4; i++)
-        fillRect(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${glow.toFixed(2)})`);
-      fillRect(x - 2, y + 1, 4, 4, '#d8d0c0');
-      fillRect(x + 30, y + 1, 4, 4, '#d8d0c0');
-      fillRect(x - 3, y - 1, 2, 3, '#d8d0c0');
-      fillRect(x + 33, y - 1, 2, 3, '#d8d0c0');
-      if (opened) {
-        fillRect(x + 2, y - 4, 28, 4, '#2a1014');
-        fillRect(x + 4, y - 2, 24, 2, '#ff3a2a');
-      } else {
-        fillRect(x + 1, y + 2, 30, 4, '#3a141a');
-        fillRect(x + 1, y + 2, 30, 1, '#5a1a22');
-        fillRect(x + 14, y + 4, 4, 4, '#c8a030');
-        fillRect(x + 15, y + 5, 2, 2, '#ff3a2a');
-      }
-      break;
-    }
-    case 'vportal': {
-      const pulse = Math.sin(frame * 0.09),
-        age = Math.min(1, (frame - (deco.born || 0)) / 40);
-      ctx.save();
-      ctx.translate(x + 8, y + 2);
-      ctx.scale(age, age);
-      for (let k = 3; k > 0; k--) {
-        ctx.fillStyle = ['', 'rgba(255,255,255,.8)', 'rgba(220,140,255,.6)', 'rgba(120,60,220,.45)'][k];
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 3 + k * 2.5 + pulse, 8 + k * 3.5 + pulse, 0, 0, 7);
-        ctx.fill();
-      }
-      ctx.restore();
-      if (frame % 4 === 0) {
-        const angle = Math.random() * 7;
-        parts.push({
-          x: x + 8 + Math.cos(angle) * 14,
-          y: y + 2 + Math.sin(angle) * 18,
-          vx: -Math.cos(angle) * 0.6,
-          vy: -Math.sin(angle) * 0.7,
-          life: 22,
-          max: 22,
-          col: '#e8b0ff',
-          g: 0,
-          sz: 1,
-        });
-      }
-      break;
-    }
-    default:
-      return false;
+function drawHangingHerbs(deco, x, y, variant) {
+  const sway = shopSway(deco);
+  for (let i = 0; i < 3; i++) {
+    const hookX = x + 3 + i * 5,
+      len = 6 + ((i + variant) % 3) * 2,
+      swingOffset = Math.round(sway * (i - 1) * 0.5);
+    fillRect(hookX, y, 1, 3, '#6a5030');
+    fillRect(hookX - 1 + swingOffset, y + 3, 3, len, ['#5a6a30', '#7a6a3a', '#4a5a2a'][(i + variant) % 3]);
+    fillRect(hookX + swingOffset, y + 3 + len, 1, 2, '#8a7a40');
   }
-  return true;
 }
+function drawChimes(deco, x, y) {
+  for (let i = 0; i < 4; i++) {
+    const cx = x + 3 + i * 3,
+      len = 5 + (i % 2) * 3,
+      swingOffset = Math.round(Math.sin(frame * 0.05 + i) * 0.8);
+    fillRect(cx, y, 1, len, '#5a4a3a');
+    fillRect(cx - 1 + swingOffset, y + len, 2, 3, '#e8e0d0');
+  }
+}
+function drawMask(deco, x, y) {
+  fillRect(x + 3, y + 1, 10, 13, '#7a4a24');
+  fillRect(x + 4, y + 2, 8, 11, '#a86a34');
+  fillRect(x + 5, y + 5, 2, 2, '#1a0a04');
+  fillRect(x + 9, y + 5, 2, 2, '#1a0a04');
+  fillRect(x + 7, y + 8, 2, 2, '#5a2a14');
+  fillRect(x + 5, y + 11, 6, 1, '#e8e0d0');
+  fillRect(x + 2, y + 3, 1, 6, '#c84a2a');
+  fillRect(x + 13, y + 3, 1, 6, '#2a6ac8');
+  fillRect(x + 7, y, 2, 2, '#e8c050');
+}
+function drawPotionShelf(deco, x, y, variant) {
+  fillRect(x, y + 12, 16, 2, '#5a3a20');
+  for (let i = 0; i < 4; i++) {
+    const color = ['#4ad06a', '#c84ad8', '#3a8ae8', '#e8a83a'][(i + variant) % 4];
+    fillRect(x + 1 + i * 4, y + 7 + (i % 2), 3, 5 - (i % 2), color);
+    fillRect(x + 2 + i * 4, y + 5 + (i % 2), 1, 2, '#d8d0c0');
+  }
+}
+function drawBigPlant(deco, x, y) {
+  const sway = shopSway(deco);
+  for (let k = 0; k < 7; k++) {
+    const angle = -1.3 + k * 0.43 + sway * 0.08,
+      length = 10 + (k % 3) * 3;
+    ctx.strokeStyle = k % 2 ? '#3a7a3a' : '#4a9a42';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + 12);
+    ctx.quadraticCurveTo(
+      x + 8 + Math.sin(angle) * length * 0.5,
+      y + 12 - length * 0.7,
+      x + 8 + Math.sin(angle) * length,
+      y + 12 - Math.cos(angle) * length
+    );
+    ctx.stroke();
+  }
+  fillRect(x + 4, y + 11, 8, 5, '#8a4a2a');
+  fillRect(x + 4, y + 11, 8, 1, '#a86a3a');
+}
+function drawSkullCandle(deco, x, y) {
+  fillRect(x + 4, y + 9, 8, 6, '#d8d0c0');
+  fillRect(x + 5, y + 11, 2, 2, '#1a1410');
+  fillRect(x + 9, y + 11, 2, 2, '#1a1410');
+  fillRect(x + 6, y + 14, 4, 1, '#b8b0a0');
+  fillRect(x + 7, y + 5, 2, 4, '#e8e0c8');
+  const flicker = Math.sin(frame * 0.3 + deco.tx);
+  fillRect(x + 7, y + 2 + (flicker > 0 ? 1 : 0), 2, 3, '#ffb347');
+  fillRect(x + 7, y + 2, 1, 1, '#fff1b0');
+}
+function drawDrum(deco, x, y) {
+  fillRect(x + 3, y + 8, 10, 8, '#8a4a2a');
+  fillRect(x + 2, y + 7, 12, 2, '#e0d0b0');
+  for (let i = 0; i < 4; i++) fillRect(x + 3 + i * 3, y + 10, 1, 5, '#3a2614');
+}
+function drawIncense(deco, x, y) {
+  fillRect(x + 6, y + 13, 4, 3, '#5a3a20');
+  fillRect(x + 7, y + 8, 1, 5, '#3a2a1a');
+  fillRect(x + 7, y + 7, 1, 1, '#ff6a2a');
+  if (frame % 6 === 0)
+    parts.push({
+      x: x + 7.5,
+      y: y + 6,
+      vx: Math.sin(frame * 0.05) * 0.15,
+      vy: -0.35,
+      life: 80,
+      max: 80,
+      col: 'rgba(200,190,210,.35)',
+      g: -0.002,
+      sz: 2,
+    });
+}
+function drawShopCrystals(deco, x, y, variant) {
+  for (let i = 0; i < 3; i++) {
+    const cx = x + 4 + i * 4,
+      h = 5 + ((i * 3 + variant) % 4);
+    ctx.fillStyle = ['#c88aff', '#7ae8ff', '#ff8ad8'][(i + variant) % 3];
+    ctx.beginPath();
+    ctx.moveTo(cx - 1.5, y + 16);
+    ctx.lineTo(cx + 1.5, y + 16);
+    ctx.lineTo(cx, y + 16 - h);
+    ctx.fill();
+  }
+}
+Object.assign(DECO_DRAWERS, {
+  herbs: drawHangingHerbs,
+  chimes: drawChimes,
+  mask: drawMask,
+  potions: drawPotionShelf,
+  bigplant: drawBigPlant,
+  skullcandle: drawSkullCandle,
+  drum: drawDrum,
+  incense: drawIncense,
+  crystals: drawShopCrystals,
+});
+function drawStaringEyes(deco, x, y) {
+  drawStareEye(deco, x, y, false);
+}
+function drawBigStaringEye(deco, x, y) {
+  drawStareEye(deco, x, y, true);
+}
+function drawHangingChain(deco, x, y) {
+  const linkCount = (deco.v || 1) * 4 + 2,
+    swayOffset = Math.sin(frame * 0.02 + deco.tx) * 1.5;
+  for (let k = 0; k < linkCount; k++)
+    fillRect(
+      Math.round(x + 7 + (swayOffset * k) / linkCount),
+      y + k * 4,
+      2,
+      3,
+      k % 2 ? '#4a4a52' : '#6a6a74'
+    );
+  fillRect(Math.round(x + 6 + swayOffset), y + linkCount * 4, 4, 3, '#5a5a64');
+}
+function drawDemonChest(deco, x, y) {
+  const opened = demon && demon.open,
+    glow = 0.6 + 0.4 * Math.sin(frame * 0.08);
+  fillRect(x + 1, y + 5, 30, 11, '#1a0a0c');
+  fillRect(x + 2, y + 6, 28, 9, '#2a1014');
+  fillRect(x, y + 15, 32, 1, '#0a0406');
+  for (let i = 0; i < 4; i++)
+    fillRect(x + 4 + i * 7, y + 9, 3, 3, `rgba(255,${40 + i * 10},40,${glow.toFixed(2)})`);
+  fillRect(x - 2, y + 1, 4, 4, '#d8d0c0');
+  fillRect(x + 30, y + 1, 4, 4, '#d8d0c0');
+  fillRect(x - 3, y - 1, 2, 3, '#d8d0c0');
+  fillRect(x + 33, y - 1, 2, 3, '#d8d0c0');
+  if (opened) {
+    fillRect(x + 2, y - 4, 28, 4, '#2a1014');
+    fillRect(x + 4, y - 2, 24, 2, '#ff3a2a');
+  } else {
+    fillRect(x + 1, y + 2, 30, 4, '#3a141a');
+    fillRect(x + 1, y + 2, 30, 1, '#5a1a22');
+    fillRect(x + 14, y + 4, 4, 4, '#c8a030');
+    fillRect(x + 15, y + 5, 2, 2, '#ff3a2a');
+  }
+}
+function drawVoidPortal(deco, x, y) {
+  const pulse = Math.sin(frame * 0.09),
+    age = Math.min(1, (frame - (deco.born || 0)) / 40);
+  ctx.save();
+  ctx.translate(x + 8, y + 2);
+  ctx.scale(age, age);
+  for (let k = 3; k > 0; k--) {
+    ctx.fillStyle = ['', 'rgba(255,255,255,.8)', 'rgba(220,140,255,.6)', 'rgba(120,60,220,.45)'][k];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 3 + k * 2.5 + pulse, 8 + k * 3.5 + pulse, 0, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (frame % 4 === 0) {
+    const angle = Math.random() * 7;
+    parts.push({
+      x: x + 8 + Math.cos(angle) * 14,
+      y: y + 2 + Math.sin(angle) * 18,
+      vx: -Math.cos(angle) * 0.6,
+      vy: -Math.sin(angle) * 0.7,
+      life: 22,
+      max: 22,
+      col: '#e8b0ff',
+      g: 0,
+      sz: 1,
+    });
+  }
+}
+Object.assign(DECO_DRAWERS, {
+  eyes: drawStaringEyes,
+  bigeye: drawBigStaringEye,
+  vein: drawVein,
+  tentacle: drawTentacle,
+  chain: drawHangingChain,
+  demonchest: drawDemonChest,
+  vportal: drawVoidPortal,
+});
 function voidLight(hole, glows) {
   for (const deco of decos) {
     if (deco.dead) continue;

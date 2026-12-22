@@ -122,70 +122,85 @@ function drawSky() {
     skyWidth = MAP_WIDTH * TILE_SIZE,
     sky = skyNow(),
     hour = skyState.hour;
+  drawSkyGradient(sky, skyWidth, skyHeight);
+  drawStars(sky, skyWidth, skyHeight);
+  if (hour > 5.6 && hour < 19.4) drawSun(sky, hour, skyWidth, skyHeight);
+  else drawMoon(sky, hour, skyWidth, skyHeight);
+  drawWeatherGrey(sky, skyWidth, skyHeight);
+  drawHills(sky, skyWidth, skyHeight);
+  drawClouds(sky);
+  drawFogBands(skyWidth, skyHeight);
+}
+// the sky's colour from top to horizon
+function drawSkyGradient(sky, skyWidth, skyHeight) {
   const gradient = ctx.createLinearGradient(0, 0, 0, skyHeight);
   gradient.addColorStop(0, sky.top);
   gradient.addColorStop(0.55, sky.mid);
   gradient.addColorStop(1, sky.bot);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, skyWidth, skyHeight);
-  // stars
+}
+// twinkling stars, fading in as the day darkens and hidden by grey weather
+function drawStars(sky, skyWidth, skyHeight) {
   const night = clamp(1 - sky.dl * 1.6, 0, 1) * (1 - sky.gray);
-  if (night > 0.02)
-    for (const star of skyState.stars) {
-      const alpha = night * (0.5 + 0.5 * Math.sin(frame * 0.03 + star.p)) * (0.4 + star.s * 0.6);
-      ctx.fillStyle = `rgba(255,255,240,${alpha.toFixed(2)})`;
-      ctx.fillRect(
-        Math.round(star.x * skyWidth),
-        Math.round(star.y * (skyHeight - 50)),
-        star.s > 0.85 ? 2 : 1,
-        star.s > 0.85 ? 2 : 1
-      );
-    }
-  // sun or moon on an arc
-  if (hour > 5.6 && hour < 19.4) {
-    const arc = (hour - 5.6) / 13.8,
-      x = skyWidth * (0.08 + 0.84 * arc),
-      y = skyHeight - 26 - Math.sin(Math.PI * arc) * (skyHeight - 60),
-      low = 1 - Math.sin(Math.PI * arc);
-    const sunGlow = ctx.createRadialGradient(x, y, 2, x, y, 90);
-    sunGlow.addColorStop(
-      0,
-      `rgba(255,${(240 - low * 40) | 0},${(200 - low * 80) | 0},${1 - sky.gray * 0.8})`
+  if (night <= 0.02) return;
+  for (const star of skyState.stars) {
+    const alpha = night * (0.5 + 0.5 * Math.sin(frame * 0.03 + star.p)) * (0.4 + star.s * 0.6);
+    ctx.fillStyle = `rgba(255,255,240,${alpha.toFixed(2)})`;
+    ctx.fillRect(
+      Math.round(star.x * skyWidth),
+      Math.round(star.y * (skyHeight - 50)),
+      star.s > 0.85 ? 2 : 1,
+      star.s > 0.85 ? 2 : 1
     );
-    sunGlow.addColorStop(
-      0.12,
-      `rgba(255,${(220 - low * 50) | 0},${(150 - low * 60) | 0},${0.9 - sky.gray * 0.7})`
-    );
-    sunGlow.addColorStop(1, 'rgba(255,190,120,0)');
-    ctx.fillStyle = sunGlow;
-    ctx.fillRect(x - 90, y - 90, 180, 180);
-  } else {
-    const nightHour = hour < 12 ? hour + 24 : hour,
-      arc = (nightHour - 19.4) / 10.2,
-      x = skyWidth * (0.12 + 0.76 * arc),
-      y = skyHeight - 30 - Math.sin(Math.PI * arc) * (skyHeight - 70);
-    ctx.globalAlpha = 1 - sky.gray * 0.85;
-    const moonGlow = ctx.createRadialGradient(x, y, 4, x, y, 40);
-    moonGlow.addColorStop(0, 'rgba(220,230,255,.35)');
-    moonGlow.addColorStop(1, 'rgba(220,230,255,0)');
-    ctx.fillStyle = moonGlow;
-    ctx.fillRect(x - 40, y - 40, 80, 80);
-    ctx.fillStyle = '#e8ecf4';
-    ctx.beginPath();
-    ctx.arc(x, y, 7, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = '#c8ccd8';
-    ctx.fillRect(x - 3, y - 2, 2, 2);
-    ctx.fillRect(x + 2, y + 2, 3, 2);
-    ctx.fillRect(x - 1, y + 4, 1, 1);
-    ctx.globalAlpha = 1;
   }
-  // weather greys the sky
-  if (sky.gray > 0) {
-    ctx.fillStyle = `rgba(${skyState.weather === 'fog' ? '170,176,184' : '60,66,76'},${(sky.gray * (skyState.weather === 'fog' ? 0.45 : 0.55)).toFixed(2)})`;
-    ctx.fillRect(0, 0, skyWidth, skyHeight);
-  }
-  // hills (snowy in winter): the snow is a band from the far hills' ridge down to 6 px below it
+}
+// the sun's glow on its day arc; it reddens near the horizon
+function drawSun(sky, hour, skyWidth, skyHeight) {
+  const arc = (hour - 5.6) / 13.8,
+    x = skyWidth * (0.08 + 0.84 * arc),
+    y = skyHeight - 26 - Math.sin(Math.PI * arc) * (skyHeight - 60),
+    low = 1 - Math.sin(Math.PI * arc);
+  const sunGlow = ctx.createRadialGradient(x, y, 2, x, y, 90);
+  sunGlow.addColorStop(0, `rgba(255,${(240 - low * 40) | 0},${(200 - low * 80) | 0},${1 - sky.gray * 0.8})`);
+  sunGlow.addColorStop(
+    0.12,
+    `rgba(255,${(220 - low * 50) | 0},${(150 - low * 60) | 0},${0.9 - sky.gray * 0.7})`
+  );
+  sunGlow.addColorStop(1, 'rgba(255,190,120,0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(x - 90, y - 90, 180, 180);
+}
+// the moon with its glow and craters on the night arc, which wraps past midnight
+function drawMoon(sky, hour, skyWidth, skyHeight) {
+  const nightHour = hour < 12 ? hour + 24 : hour,
+    arc = (nightHour - 19.4) / 10.2,
+    x = skyWidth * (0.12 + 0.76 * arc),
+    y = skyHeight - 30 - Math.sin(Math.PI * arc) * (skyHeight - 70);
+  ctx.globalAlpha = 1 - sky.gray * 0.85;
+  const moonGlow = ctx.createRadialGradient(x, y, 4, x, y, 40);
+  moonGlow.addColorStop(0, 'rgba(220,230,255,.35)');
+  moonGlow.addColorStop(1, 'rgba(220,230,255,0)');
+  ctx.fillStyle = moonGlow;
+  ctx.fillRect(x - 40, y - 40, 80, 80);
+  ctx.fillStyle = '#e8ecf4';
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#c8ccd8';
+  ctx.fillRect(x - 3, y - 2, 2, 2);
+  ctx.fillRect(x + 2, y + 2, 3, 2);
+  ctx.fillRect(x - 1, y + 4, 1, 1);
+  ctx.globalAlpha = 1;
+}
+// a grey veil over the sky in bad weather, paler in fog
+function drawWeatherGrey(sky, skyWidth, skyHeight) {
+  if (sky.gray <= 0) return;
+  ctx.fillStyle = `rgba(${skyState.weather === 'fog' ? '170,176,184' : '60,66,76'},${(sky.gray * (skyState.weather === 'fog' ? 0.45 : 0.55)).toFixed(2)})`;
+  ctx.fillRect(0, 0, skyWidth, skyHeight);
+}
+// far and near hills; in winter the snow is a band from the far hills' ridge down to 6 px below it
+function drawHills(sky, skyWidth, skyHeight) {
   const farHillTop = x => skyHeight - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.041) * 6;
   const SNOW_DEPTH = 6;
   ctx.fillStyle = sky.far;
@@ -208,7 +223,9 @@ function drawSky() {
   for (let x = 0; x <= skyWidth; x += 20) ctx.lineTo(x, skyHeight - 16 - Math.sin(x * 0.021 + 2) * 9);
   ctx.lineTo(skyWidth, skyHeight);
   ctx.fill();
-  // clouds: more and darker in bad weather
+}
+// the drifting clouds: bigger, more opaque and darker in bad weather
+function drawClouds(sky) {
   const cloudColor =
     skyState.weather === 'storm'
       ? '#4a4e58'
@@ -225,11 +242,13 @@ function drawSky() {
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  if (skyState.weather === 'fog' && skyState.wint > 0) {
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = `rgba(210,214,220,${(0.12 * skyState.wint).toFixed(2)})`;
-      ctx.fillRect(0, skyHeight - 40 - i * 14 + Math.sin(frame * 0.004 + i) * 4, skyWidth, 26);
-    }
+}
+// slow mist bands over the hills in fog
+function drawFogBands(skyWidth, skyHeight) {
+  if (skyState.weather !== 'fog' || skyState.wint <= 0) return;
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = `rgba(210,214,220,${(0.12 * skyState.wint).toFixed(2)})`;
+    ctx.fillRect(0, skyHeight - 40 - i * 14 + Math.sin(frame * 0.004 + i) * 4, skyWidth, 26);
   }
 }
 

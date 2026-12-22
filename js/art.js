@@ -175,76 +175,77 @@ TILE_TEXTURES[TRAP_RIGHT] = [trapTex(1)];
 TILE_TEXTURES[BRICK] = [0, 1, 2, 3].map(variant =>
   makeTexture((setPixel, random) => brickFill(setPixel, random, SAND_C, [120, 92, 58]), 1000 + variant)
 );
+// the carved glyphs on sandstone bricks, one list of pixels per texture variant
+const GLYPH_SHAPES = [
+  [
+    [5, 4],
+    [6, 4],
+    [7, 4],
+    [8, 5],
+    [8, 6],
+    [7, 7],
+    [6, 7],
+    [5, 6],
+    [6, 9],
+    [6, 10],
+    [6, 11],
+    [5, 10],
+    [7, 10],
+  ],
+  [
+    [4, 4],
+    [4, 5],
+    [4, 6],
+    [4, 7],
+    [5, 7],
+    [6, 7],
+    [7, 7],
+    [9, 4],
+    [10, 5],
+    [11, 6],
+    [10, 7],
+    [9, 8],
+    [9, 9],
+    [9, 10],
+  ],
+  [
+    [5, 4],
+    [6, 4],
+    [7, 4],
+    [8, 4],
+    [9, 4],
+    [7, 5],
+    [7, 6],
+    [7, 7],
+    [5, 9],
+    [6, 10],
+    [7, 10],
+    [8, 10],
+    [9, 9],
+  ],
+  [
+    [6, 3],
+    [7, 3],
+    [5, 4],
+    [8, 4],
+    [5, 5],
+    [8, 5],
+    [6, 6],
+    [7, 6],
+    [6, 7],
+    [7, 7],
+    [4, 9],
+    [5, 9],
+    [9, 9],
+    [10, 9],
+    [7, 11],
+  ],
+];
 TILE_TEXTURES[GLYPH] = [0, 1, 2, 3].map(variant =>
   makeTexture((setPixel, random) => {
     brickFill(setPixel, random, SAND_C, [120, 92, 58]);
     const glyphColor = [92, 66, 38];
-    const glyphs = [
-      [
-        [5, 4],
-        [6, 4],
-        [7, 4],
-        [8, 5],
-        [8, 6],
-        [7, 7],
-        [6, 7],
-        [5, 6],
-        [6, 9],
-        [6, 10],
-        [6, 11],
-        [5, 10],
-        [7, 10],
-      ],
-      [
-        [4, 4],
-        [4, 5],
-        [4, 6],
-        [4, 7],
-        [5, 7],
-        [6, 7],
-        [7, 7],
-        [9, 4],
-        [10, 5],
-        [11, 6],
-        [10, 7],
-        [9, 8],
-        [9, 9],
-        [9, 10],
-      ],
-      [
-        [5, 4],
-        [6, 4],
-        [7, 4],
-        [8, 4],
-        [9, 4],
-        [7, 5],
-        [7, 6],
-        [7, 7],
-        [5, 9],
-        [6, 10],
-        [7, 10],
-        [8, 10],
-        [9, 9],
-      ],
-      [
-        [6, 3],
-        [7, 3],
-        [5, 4],
-        [8, 4],
-        [5, 5],
-        [8, 5],
-        [6, 6],
-        [7, 6],
-        [6, 7],
-        [7, 7],
-        [4, 9],
-        [5, 9],
-        [9, 9],
-        [10, 9],
-        [7, 11],
-      ],
-    ][variant];
-    for (const [x, y] of glyphs) setPixel(x, y, glyphColor);
+    for (const [x, y] of GLYPH_SHAPES[variant]) setPixel(x, y, glyphColor);
   }, 1100 + variant)
 );
 TILE_TEXTURES[SHOP_WALL] = [0, 1, 2, 3].map(variant =>
@@ -588,54 +589,61 @@ function pixIcon(draw, size = 16) {
   return canvas.toDataURL();
 }
 const ICON = {};
-(function buildIcons() {
-  const pick = (head, highlight) => paint => {
-    for (let i = 0; i < 9; i++) {
-      paint(3 + i, 13 - i, 1, 1, '#8a5f34');
-      paint(4 + i, 13 - i, 1, 1, '#5e3c1c');
-    }
-    for (const [x, y] of [
-      [4, 4],
-      [5, 3],
-      [6, 2],
-      [7, 2],
-      [8, 2],
-      [9, 3],
-      [10, 3],
-      [11, 4],
-      [12, 5],
-      [12, 6],
-      [13, 7],
-      [13, 8],
-    ])
-      paint(x, y, 1, 1, head);
-    paint(6, 2, 2, 1, highlight);
-    paint(12, 5, 1, 1, highlight);
-  };
-  ICON.pick = pixIcon(pick('#9aa3ad', '#d6dde3'));
-  ICON.pick2 = pixIcon(pick('#43c9e6', '#c8fbff'));
-  const drill = (body, tip) => paint => {
-    paint(2, 6, 7, 5, body);
-    paint(2, 6, 7, 1, '#c8d0d8');
-    paint(3, 11, 2, 3, '#3a3236');
-    paint(4, 8, 2, 1, '#d24a2e');
-    paint(9, 6, 2, 5, tip);
-    paint(11, 7, 2, 3, tip);
-    paint(13, 8, 2, 1, tip);
-    paint(10, 7, 1, 1, '#555');
-    paint(12, 8, 1, 1, '#555');
-  };
-  ICON.drill = pixIcon(drill('#5e6670', '#b9c3cc'));
-  ICON.drill2 = pixIcon(drill('#7a5a20', '#f2c84b'));
-  ICON.fez = pixIcon(paint => {
+// Paints each painter of the table as an icon and stores it in ICON under the same name.
+function addIcons(painters) {
+  for (const name in painters) ICON[name] = pixIcon(painters[name]);
+}
+// A pickaxe painter with the given head and highlight colours (the plain and the diamond pickaxe).
+const pickaxeIcon = (head, highlight) => paint => {
+  for (let i = 0; i < 9; i++) {
+    paint(3 + i, 13 - i, 1, 1, '#8a5f34');
+    paint(4 + i, 13 - i, 1, 1, '#5e3c1c');
+  }
+  for (const [x, y] of [
+    [4, 4],
+    [5, 3],
+    [6, 2],
+    [7, 2],
+    [8, 2],
+    [9, 3],
+    [10, 3],
+    [11, 4],
+    [12, 5],
+    [12, 6],
+    [13, 7],
+    [13, 8],
+  ])
+    paint(x, y, 1, 1, head);
+  paint(6, 2, 2, 1, highlight);
+  paint(12, 5, 1, 1, highlight);
+};
+// A drill painter with the given body and tip colours.
+const drillIcon = (body, tip) => paint => {
+  paint(2, 6, 7, 5, body);
+  paint(2, 6, 7, 1, '#c8d0d8');
+  paint(3, 11, 2, 3, '#3a3236');
+  paint(4, 8, 2, 1, '#d24a2e');
+  paint(9, 6, 2, 5, tip);
+  paint(11, 7, 2, 3, tip);
+  paint(13, 8, 2, 1, tip);
+  paint(10, 7, 1, 1, '#555');
+  paint(12, 8, 1, 1, '#555');
+};
+// The tools, materials, food, weapons and items of the hotbar, the shops and the crafting screen.
+addIcons({
+  pick: pickaxeIcon('#9aa3ad', '#d6dde3'),
+  pick2: pickaxeIcon('#43c9e6', '#c8fbff'),
+  drill: drillIcon('#5e6670', '#b9c3cc'),
+  drill2: drillIcon('#7a5a20', '#f2c84b'),
+  fez: paint => {
     paint(5, 4, 6, 9, '#b8322a');
     paint(4, 12, 8, 1, '#8a1e18');
     paint(6, 3, 4, 1, '#b8322a');
     paint(10, 4, 1, 9, '#d85a4a');
     paint(4, 4, 1, 6, '#1a1410');
     paint(4, 10, 1, 1, '#d6b04a');
-  });
-  ICON.dye = pixIcon(paint => {
+  },
+  dye: paint => {
     paint(4, 6, 8, 8, '#8a6a44');
     paint(5, 5, 6, 1, '#a8845a');
     paint(6, 3, 4, 2, '#6a4a2a');
@@ -643,79 +651,79 @@ const ICON = {};
     paint(8, 8, 2, 2, '#2f4470');
     paint(6, 11, 2, 2, '#c99a2a');
     paint(9, 11, 2, 2, '#3c6a34');
-  });
-  ICON.m_fiber = pixIcon(paint => {
+  },
+  m_fiber: paint => {
     for (let i = 0; i < 4; i++) {
       paint(4 + i * 2, 3 + i, 1, 10 - i, '#5f8a40');
       paint(5 + i * 2, 4, 1, 9, '#7aa652');
     }
     paint(3, 11, 10, 2, '#c8b070');
-  });
-  ICON.m_wood = pixIcon(paint => {
+  },
+  m_wood: paint => {
     paint(2, 6, 12, 5, '#7a5230');
     paint(2, 6, 12, 1, '#9a6a3a');
     paint(12, 6, 2, 5, '#c49a62');
     paint(12, 7, 1, 3, '#8a6a44');
     paint(4, 8, 5, 1, '#5e3e22');
-  });
-  ICON.m_silk = pixIcon(paint => {
+  },
+  m_silk: paint => {
     for (let i = 0; i < 5; i++) paint(3 + i * 2, 3, 1, 10, 'rgba(230,232,240,.85)');
     for (let j = 0; j < 4; j++) paint(3, 4 + j * 3, 9, 1, 'rgba(230,232,240,.6)');
-  });
-  ICON.m_bone = pixIcon(paint => {
+  },
+  m_bone: paint => {
     paint(4, 7, 8, 2, '#efe8d8');
     paint(2, 6, 3, 2, '#efe8d8');
     paint(2, 8, 3, 2, '#efe8d8');
     paint(11, 6, 3, 2, '#efe8d8');
     paint(11, 8, 3, 2, '#efe8d8');
     paint(4, 9, 8, 1, '#c8bfa8');
-  });
-  ICON.m_scrap = pixIcon(paint => {
+  },
+  m_scrap: paint => {
     paint(3, 8, 6, 4, '#8f99a3');
     paint(7, 5, 5, 4, '#6b747d');
     paint(4, 8, 2, 1, '#c8d0d8');
     paint(9, 10, 3, 2, '#a0522d');
     paint(5, 11, 2, 1, '#5e6670');
-  });
-  ICON.m_powder = pixIcon(paint => {
+  },
+  m_powder: paint => {
     paint(4, 9, 8, 4, '#d8d0c0');
     paint(5, 8, 6, 1, '#d8d0c0');
     paint(6, 7, 4, 1, '#e8e2d4');
     paint(4, 12, 8, 1, '#a89c86');
     paint(7, 9, 1, 1, '#fff');
-  });
-  ICON.m_spores = pixIcon(paint => {
+  },
+  m_spores: paint => {
     paint(7, 8, 2, 6, '#e8e0d0');
     paint(4, 5, 8, 3, '#58e0d0');
     paint(5, 4, 6, 1, '#7fe8d8');
     paint(6, 5, 1, 1, '#fff');
     paint(3, 3, 1, 1, '#7fe8d8');
     paint(12, 4, 1, 1, '#7fe8d8');
-  });
-  ICON.torch = pixIcon(paint => {
+  },
+  torch: paint => {
     paint(7, 7, 2, 8, '#5a3a20');
     paint(6, 4, 4, 4, '#ffb347');
     paint(7, 2, 2, 3, '#fff1b0');
-  });
-  ICON.ladder = pixIcon(paint => {
+  },
+  ladder: paint => {
     paint(4, 1, 2, 14, '#7a5230');
     paint(10, 1, 2, 14, '#7a5230');
     for (let y = 3; y < 15; y += 4) paint(5, y, 6, 2, '#9a6a3a');
-  });
-  ICON.bandage = pixIcon(paint => {
+  },
+  bandage: paint => {
     paint(3, 5, 10, 6, '#efe8dc');
     paint(3, 5, 10, 1, '#fff');
     paint(7, 6, 2, 4, '#e2483d');
     paint(6, 7, 4, 2, '#e2483d');
-  });
-  ICON.stew = pixIcon(paint => {
+  },
+  stew: paint => {
     paint(3, 8, 10, 5, '#5e6670');
     paint(2, 7, 12, 2, '#7a828c');
     paint(4, 8, 8, 1, '#c98a4a');
     paint(6, 4, 1, 3, 'rgba(220,220,220,.6)');
     paint(9, 3, 1, 3, 'rgba(220,220,220,.5)');
-  });
-  ICON.meal_fried = pixIcon(paint => {
+  },
+  meal_fried: paint => {
     paint(2, 9, 12, 3, '#5e6670');
     paint(1, 9, 1, 2, '#7a828c');
     paint(14, 10, 2, 1, '#3a3236');
@@ -730,8 +738,8 @@ const ICON = {};
     }
     paint(5, 3, 1, 3, 'rgba(220,220,220,.5)');
     paint(9, 2, 1, 3, 'rgba(220,220,220,.4)');
-  });
-  ICON.meal_pie = pixIcon(paint => {
+  },
+  meal_pie: paint => {
     paint(2, 8, 12, 5, '#c49a52');
     paint(1, 8, 14, 1, '#e0b870');
     paint(3, 9, 10, 3, '#3a3a8a');
@@ -739,8 +747,8 @@ const ICON = {};
     paint(4, 10, 1, 1, '#6a6ad8');
     paint(9, 11, 1, 1, '#6a6ad8');
     paint(2, 13, 12, 1, '#8a6a3a');
-  });
-  ICON.meal_kukko = pixIcon(paint => {
+  },
+  meal_kukko: paint => {
     paint(3, 6, 10, 7, '#5a3a20');
     paint(2, 7, 12, 5, '#5a3a20');
     paint(4, 5, 8, 1, '#6b4426');
@@ -748,15 +756,15 @@ const ICON = {};
     paint(5, 8, 3, 1, '#7a4a28');
     paint(9, 10, 2, 1, '#7a4a28');
     paint(3, 13, 10, 1, '#3a2614');
-  });
-  ICON.campfireI = pixIcon(paint => {
+  },
+  campfireI: paint => {
     paint(2, 12, 12, 2, '#6a6c77');
     paint(3, 10, 10, 2, '#5a3a20');
     paint(6, 5, 4, 5, '#ff8a2a');
     paint(7, 3, 2, 3, '#ffcf5a');
     paint(7, 6, 2, 3, '#fff1b0');
-  });
-  ICON.coffeeI = pixIcon(paint => {
+  },
+  coffeeI: paint => {
     paint(3, 6, 9, 8, '#3a3236');
     paint(3, 6, 9, 1, '#6a6470');
     paint(12, 8, 2, 4, '#3a3236');
@@ -764,8 +772,8 @@ const ICON = {};
     paint(5, 2, 1, 3, 'rgba(220,220,220,.6)');
     paint(8, 1, 1, 3, 'rgba(220,220,220,.5)');
     paint(5, 9, 5, 1, '#8a5a30');
-  });
-  ICON.m_beans = pixIcon(paint => {
+  },
+  m_beans: paint => {
     for (const [x, y] of [
       [3, 6],
       [8, 4],
@@ -775,22 +783,22 @@ const ICON = {};
       paint(x, y, 4, 3, '#6b3a1a');
       paint(x + 1, y + 1, 2, 1, '#2a1408');
     }
-  });
-  ICON.blueprint = pixIcon(paint => {
+  },
+  blueprint: paint => {
     paint(2, 3, 12, 10, '#3d5fb8');
     paint(2, 3, 12, 1, '#6a8ad8');
     paint(4, 5, 6, 1, '#cfdcf0');
     paint(4, 7, 4, 1, '#cfdcf0');
     paint(9, 8, 3, 3, '#cfdcf0');
     paint(10, 9, 1, 1, '#3d5fb8');
-  });
-  ICON.none = pixIcon(paint => {
+  },
+  none: paint => {
     for (let i = 3; i < 13; i += 2) {
       paint(i, i, 1, 1, '#5a4f55');
       paint(15 - i, i, 1, 1, '#5a4f55');
     }
-  });
-  ICON.whip = pixIcon((paint, context) => {
+  },
+  whip: (paint, context) => {
     context.strokeStyle = '#8a5f34';
     context.lineWidth = 1.5;
     context.beginPath();
@@ -801,16 +809,16 @@ const ICON = {};
     context.stroke();
     paint(2, 11, 4, 2, '#4b3628');
     paint(1, 12, 2, 2, '#2a1e16');
-  });
-  ICON.gun = pixIcon(paint => {
+  },
+  gun: paint => {
     paint(3, 6, 12, 2, '#3d3f48');
     paint(3, 6, 12, 1, '#7a7e8a');
     paint(1, 7, 5, 4, '#7a4a24');
     paint(1, 8, 2, 4, '#5e3618');
     paint(7, 8, 2, 2, '#2a2228');
     paint(8, 8, 4, 1, '#3d3f48');
-  });
-  ICON.bow = pixIcon((paint, context) => {
+  },
+  bow: (paint, context) => {
     context.strokeStyle = '#8a5f34';
     context.lineWidth = 2;
     context.beginPath();
@@ -826,24 +834,24 @@ const ICON = {};
     paint(13, 6, 2, 3, '#b9c3cc');
     paint(2, 6, 2, 1, '#e6e0d0');
     paint(2, 8, 2, 1, '#e6e0d0');
-  });
-  ICON.xbow = pixIcon(paint => {
+  },
+  xbow: paint => {
     paint(1, 7, 12, 2, '#7a4a24');
     paint(1, 8, 4, 4, '#5e3618');
     paint(10, 2, 2, 12, '#5e6670');
     paint(10, 2, 2, 1, '#b9c3cc');
     paint(4, 7, 10, 1, '#b58b4c');
     paint(13, 6, 2, 3, '#b9c3cc');
-  });
-  ICON.pistol = pixIcon(paint => {
+  },
+  pistol: paint => {
     paint(3, 5, 10, 3, '#3d3f48');
     paint(3, 5, 10, 1, '#7a7e8a');
     paint(3, 8, 4, 6, '#5e3618');
     paint(4, 9, 2, 4, '#7a4a24');
     paint(7, 8, 2, 2, '#2a2228');
     paint(12, 4, 1, 1, '#7a7e8a');
-  });
-  ICON.rod = pixIcon((paint, context) => {
+  },
+  rod: (paint, context) => {
     context.strokeStyle = '#8a5f34';
     context.lineWidth = 1.3;
     context.beginPath();
@@ -862,15 +870,15 @@ const ICON = {};
     context.stroke();
     paint(12, 11, 3, 2, '#e2483d');
     paint(12, 12, 3, 1, '#fff');
-  });
-  ICON.arrows = pixIcon(paint => {
+  },
+  arrows: paint => {
     for (let k = 0; k < 3; k++) {
       for (let i = 0; i < 9; i++) paint(3 + i + k * 2, 13 - i, 1, 1, '#b58b4c');
       paint(12 + k * 2, 3, 2, 2, '#b9c3cc');
       paint(2 + k * 2, 13, 2, 1, '#e6e0d0');
     }
-  });
-  ICON.bomb = pixIcon((paint, context) => {
+  },
+  bomb: (paint, context) => {
     context.fillStyle = '#1d1d24';
     context.beginPath();
     context.arc(7, 9.5, 5, 0, 7);
@@ -879,8 +887,8 @@ const ICON = {};
     paint(10, 3, 2, 3, '#b58b4c');
     paint(11, 1, 3, 2, '#ffb347');
     paint(12, 1, 1, 1, '#fff3aa');
-  });
-  ICON.rope = pixIcon((paint, context) => {
+  },
+  rope: (paint, context) => {
     context.strokeStyle = '#b58b4c';
     context.lineWidth = 2;
     context.beginPath();
@@ -891,8 +899,8 @@ const ICON = {};
     context.beginPath();
     context.ellipse(8, 8, 2.5, 2.2, 0, 0, 7);
     context.stroke();
-  });
-  ICON.heart = pixIcon(paint => {
+  },
+  heart: paint => {
     const heartRows = ['.XX..XX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'];
     heartRows.forEach((row, y) =>
       [...row].forEach((cell, x) => {
@@ -900,23 +908,23 @@ const ICON = {};
       })
     );
     paint(4, 4, 2, 2, '#ff9a8a');
-  });
-  ICON.fuel = pixIcon(paint => {
+  },
+  fuel: paint => {
     paint(3, 4, 10, 11, '#c0392b');
     paint(3, 4, 10, 1, '#e8604f');
     paint(5, 2, 5, 2, '#7a1f16');
     paint(11, 2, 2, 3, '#d4d4d4');
     paint(5, 7, 6, 6, '#a32f22');
     paint(6, 8, 4, 4, '#c0392b');
-  });
-  ICON.ammo = pixIcon(paint => {
+  },
+  ammo: paint => {
     for (let i = 0; i < 3; i++) {
       paint(3 + i * 4, 4, 3, 7, '#c0392b');
       paint(3 + i * 4, 4, 3, 1, '#e8604f');
       paint(3 + i * 4, 11, 3, 3, '#d9b04a');
     }
-  });
-  ICON.lamp = pixIcon(paint => {
+  },
+  lamp: paint => {
     paint(3, 7, 10, 4, '#e8b32c');
     paint(2, 10, 12, 2, '#b8861a');
     paint(5, 6, 6, 1, '#f3c84a');
@@ -924,35 +932,35 @@ const ICON = {};
     paint(13, 6, 2, 1, '#fff6c0');
     paint(13, 9, 2, 1, '#fff6c0');
     paint(14, 7, 2, 1, '#fff6c0');
-  });
-  ICON.spring = pixIcon(paint => {
+  },
+  spring: paint => {
     paint(3, 3, 6, 7, '#6b4426');
     paint(3, 9, 10, 2, '#4b2e18');
     for (let i = 0; i < 3; i++) paint(4 + (i % 2), 11 + i, 8, 1, '#b9c3cc');
-  });
-  ICON.soft = pixIcon(paint => {
+  },
+  soft: paint => {
     paint(3, 3, 6, 7, '#6b4426');
     paint(3, 9, 10, 2, '#4b2e18');
     paint(2, 11, 12, 3, '#efe8dc');
     paint(3, 11, 2, 1, '#fff');
-  });
-  ICON.mask = pixIcon(paint => {
+  },
+  mask: paint => {
     paint(1, 6, 14, 4, '#3d5fb8');
     paint(3, 5, 4, 6, '#c8f0ff');
     paint(9, 5, 4, 6, '#c8f0ff');
     paint(3, 5, 1, 1, '#fff');
     paint(9, 5, 1, 1, '#fff');
     paint(7, 7, 2, 2, '#26407e');
-  });
-  ICON.stone = pixIcon((paint, context) => {
+  },
+  stone: (paint, context) => {
     context.fillStyle = '#7a7c87';
     context.beginPath();
     context.ellipse(8, 9, 5.5, 4.5, -0.3, 0, 7);
     context.fill();
     paint(5, 6, 3, 2, '#a8aab4');
     paint(9, 11, 3, 1, '#5a5c66');
-  });
-  ICON.compass = pixIcon((paint, context) => {
+  },
+  compass: (paint, context) => {
     context.fillStyle = '#b8861a';
     context.beginPath();
     context.arc(8, 8, 6.5, 0, 7);
@@ -964,5 +972,5 @@ const ICON = {};
     paint(7, 3, 2, 5, '#c0392b');
     paint(7, 8, 2, 5, '#3a3236');
     paint(7, 7, 2, 2, '#222');
-  });
-})();
+  },
+});

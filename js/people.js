@@ -439,132 +439,125 @@ function decorateNpc(npc) {
 function decorateAllNpcs() {
   for (const npc of npcs) decorateNpc(npc);
 }
-function drawPeopleDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE,
-    variant = deco.v || 0;
-  switch (deco.k) {
-    case 'flowers': {
-      const grow = deco.born !== undefined ? Math.min(1, (frame - deco.born) / 240 + 0.35) : 1,
-        sway = Math.sin(frame * 0.03 + deco.tx);
-      const colors = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
-      for (let i = 0; i < 4; i++) {
-        const flowerX = x + 2 + i * 4,
-          h = Math.round((5 + ((i + variant) % 3) * 2) * grow),
-          tipX = Math.round(flowerX + sway * (i % 2 ? 1 : -1) * 0.6);
-        fillRect(flowerX, y + 16 - h, 1, h, '#4f8a3a');
-        if (i % 2) fillRect(flowerX + 1, y + 13, 2, 1, '#5f9a44');
-        const color = colors[(i + variant) % 5];
-        fillRect(tipX - 1, y + 15 - h, 3, 2, color);
-        fillRect(tipX, y + 14 - h, 1, 1, color);
-        fillRect(tipX, y + 15 - h, 1, 1, '#fff6c0');
-      }
-      return true;
-    }
-    case 'sack': {
-      fillRect(x + 3, y + 7, 10, 9, '#8a6a40');
-      fillRect(x + 4, y + 6, 8, 1, '#a8845a');
-      fillRect(x + 6, y + 5, 4, 1, '#6a4a2a');
-      fillRect(x + 5, y + 10, 6, 3, '#5a3a1a');
-      fillRect(x + 6, y + 5, 1, 1, '#3a2410');
-      return true;
-    }
-    case 'reeds': {
-      const sway = Math.sin(frame * 0.025 + deco.tx) * 0.8;
-      for (let i = 0; i < 4; i++) {
-        const ribbonX = x + 3 + i * 3;
-        fillRect(ribbonX, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
-        fillRect(Math.round(ribbonX + sway), y + 4 + (i % 2), 2, 3, '#7a5a30');
-      }
-      return true;
-    }
-    case 'yarn': {
-      const color = ['#c0392b', '#3d5fb8', '#e0b040', '#7a3a8a'][variant];
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(x + 8, y + 12, 4, 0, 7);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.35)';
-      ctx.lineWidth = 0.6;
-      ctx.beginPath();
-      ctx.arc(x + 8, y + 12, 2.6, 0.3, 2.6);
-      ctx.stroke();
-      fillRect(x + 11, y + 15, 4, 1, color);
-      return true;
-    }
-    case 'papers': {
-      for (let i = 0; i < 4; i++)
-        fillRect(x + 3 + (i % 2), y + 14 - i * 2, 10, 2, i % 2 ? '#e8dcc0' : '#d8ccb0');
-      fillRect(x + 5, y + 8, 6, 1, '#8a7a5a');
-      return true;
-    }
-    case 'candle': {
-      fillRect(x + 6, y + 10, 3, 6, '#efe8dc');
-      const flicker = Math.sin(frame * 0.4 + deco.tx) * 0.5;
-      fillRect(x + 7, y + 8 + flicker, 1, 2, '#ffcf5a');
-      return true;
-    }
-    case 'herb': {
-      const sway = Math.sin(frame * 0.03 + deco.tx) * 0.7;
-      fillRect(x + 4, y + 12, 8, 4, '#8a5a3a');
-      fillRect(x + 4, y + 12, 8, 1, '#a8744a');
-      for (let i = 0; i < 3; i++) {
-        fillRect(Math.round(x + 5 + i * 2 + sway), y + 7 + (i % 2), 2, 5, '#5f9a44');
-        fillRect(Math.round(x + 5 + i * 2 + sway), y + 6 + (i % 2), 1, 1, '#e8f0c0');
-      }
-      return true;
-    }
-    case 'suitcase': {
-      fillRect(x + 2, y + 8, 12, 8, '#7a3a2a');
-      fillRect(x + 2, y + 8, 12, 1, '#9a5a3a');
-      fillRect(x + 6, y + 6, 4, 2, '#3a2416');
-      fillRect(x + 4, y + 10, 3, 3, '#3d5fb8');
-      fillRect(x + 9, y + 11, 3, 2, '#e0b040');
-      fillRect(x + 7, y + 12, 2, 2, '#c0392b');
-      return true;
-    }
-    case 'globe': {
-      fillRect(x + 7, y + 13, 2, 3, '#5a3a22');
-      fillRect(x + 5, y + 15, 6, 1, '#5a3a22');
-      ctx.fillStyle = '#3a6ab0';
-      ctx.beginPath();
-      ctx.arc(x + 8, y + 9, 4, 0, 7);
-      ctx.fill();
-      fillRect(x + 6, y + 7, 2, 2, '#5a9a44');
-      fillRect(x + 9, y + 9, 2, 2, '#5a9a44');
-      return true;
-    }
-    case 'crystal': {
-      const glow = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
-      ctx.fillStyle = `rgba(127,240,255,${glow})`;
-      ctx.beginPath();
-      ctx.moveTo(x + 6, y + 16);
-      ctx.lineTo(x + 8, y + 5);
-      ctx.lineTo(x + 10, y + 16);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(x + 10, y + 16);
-      ctx.lineTo(x + 13, y + 9);
-      ctx.lineTo(x + 14, y + 16);
-      ctx.fill();
-      fillRect(x + 8, y + 7, 1, 4, '#fff');
-      return true;
-    }
-    case 'saucer': {
-      fillRect(x - 2, y + 11, 20, 3, '#8f99a3');
-      fillRect(x + 2, y + 9, 12, 2, '#b9c3cc');
-      ctx.fillStyle = 'rgba(127,240,255,.5)';
-      ctx.beginPath();
-      ctx.ellipse(x + 8, y + 9, 4, 3, 0, Math.PI, 0);
-      ctx.fill();
-      for (let k = 0; k < 4; k++)
-        fillRect(x + k * 5, y + 12, 1, 1, (frame >> 3) % 4 === k ? '#7ff0ff' : '#3a4a5a');
-      fillRect(x + 12, y + 14, 6, 2, '#5e6670');
-      return true;
-    }
+function drawFlowers(deco, x, y, variant) {
+  const grow = deco.born !== undefined ? Math.min(1, (frame - deco.born) / 240 + 0.35) : 1,
+    sway = Math.sin(frame * 0.03 + deco.tx);
+  const colors = ['#ff7aa0', '#ffd24a', '#a07aff', '#ff8a4a', '#7ad0ff'];
+  for (let i = 0; i < 4; i++) {
+    const flowerX = x + 2 + i * 4,
+      h = Math.round((5 + ((i + variant) % 3) * 2) * grow),
+      tipX = Math.round(flowerX + sway * (i % 2 ? 1 : -1) * 0.6);
+    fillRect(flowerX, y + 16 - h, 1, h, '#4f8a3a');
+    if (i % 2) fillRect(flowerX + 1, y + 13, 2, 1, '#5f9a44');
+    const color = colors[(i + variant) % 5];
+    fillRect(tipX - 1, y + 15 - h, 3, 2, color);
+    fillRect(tipX, y + 14 - h, 1, 1, color);
+    fillRect(tipX, y + 15 - h, 1, 1, '#fff6c0');
   }
-  return false;
 }
+function drawSack(deco, x, y) {
+  fillRect(x + 3, y + 7, 10, 9, '#8a6a40');
+  fillRect(x + 4, y + 6, 8, 1, '#a8845a');
+  fillRect(x + 6, y + 5, 4, 1, '#6a4a2a');
+  fillRect(x + 5, y + 10, 6, 3, '#5a3a1a');
+  fillRect(x + 6, y + 5, 1, 1, '#3a2410');
+}
+function drawReeds(deco, x, y) {
+  const sway = Math.sin(frame * 0.025 + deco.tx) * 0.8;
+  for (let i = 0; i < 4; i++) {
+    const ribbonX = x + 3 + i * 3;
+    fillRect(ribbonX, y + 6 + (i % 2), 1, 10 - (i % 2), '#6a8a3a');
+    fillRect(Math.round(ribbonX + sway), y + 4 + (i % 2), 2, 3, '#7a5a30');
+  }
+}
+function drawYarnBall(deco, x, y, variant) {
+  const color = ['#c0392b', '#3d5fb8', '#e0b040', '#7a3a8a'][variant];
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 12, 4, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 12, 2.6, 0.3, 2.6);
+  ctx.stroke();
+  fillRect(x + 11, y + 15, 4, 1, color);
+}
+function drawPaperStack(deco, x, y) {
+  for (let i = 0; i < 4; i++) fillRect(x + 3 + (i % 2), y + 14 - i * 2, 10, 2, i % 2 ? '#e8dcc0' : '#d8ccb0');
+  fillRect(x + 5, y + 8, 6, 1, '#8a7a5a');
+}
+function drawCandle(deco, x, y) {
+  fillRect(x + 6, y + 10, 3, 6, '#efe8dc');
+  const flicker = Math.sin(frame * 0.4 + deco.tx) * 0.5;
+  fillRect(x + 7, y + 8 + flicker, 1, 2, '#ffcf5a');
+}
+function drawPottedHerb(deco, x, y) {
+  const sway = Math.sin(frame * 0.03 + deco.tx) * 0.7;
+  fillRect(x + 4, y + 12, 8, 4, '#8a5a3a');
+  fillRect(x + 4, y + 12, 8, 1, '#a8744a');
+  for (let i = 0; i < 3; i++) {
+    fillRect(Math.round(x + 5 + i * 2 + sway), y + 7 + (i % 2), 2, 5, '#5f9a44');
+    fillRect(Math.round(x + 5 + i * 2 + sway), y + 6 + (i % 2), 1, 1, '#e8f0c0');
+  }
+}
+function drawSuitcase(deco, x, y) {
+  fillRect(x + 2, y + 8, 12, 8, '#7a3a2a');
+  fillRect(x + 2, y + 8, 12, 1, '#9a5a3a');
+  fillRect(x + 6, y + 6, 4, 2, '#3a2416');
+  fillRect(x + 4, y + 10, 3, 3, '#3d5fb8');
+  fillRect(x + 9, y + 11, 3, 2, '#e0b040');
+  fillRect(x + 7, y + 12, 2, 2, '#c0392b');
+}
+function drawGlobe(deco, x, y) {
+  fillRect(x + 7, y + 13, 2, 3, '#5a3a22');
+  fillRect(x + 5, y + 15, 6, 1, '#5a3a22');
+  ctx.fillStyle = '#3a6ab0';
+  ctx.beginPath();
+  ctx.arc(x + 8, y + 9, 4, 0, 7);
+  ctx.fill();
+  fillRect(x + 6, y + 7, 2, 2, '#5a9a44');
+  fillRect(x + 9, y + 9, 2, 2, '#5a9a44');
+}
+function drawGlowingCrystal(deco, x, y) {
+  const glow = 0.6 + 0.4 * Math.sin(frame * 0.05 + deco.tx);
+  ctx.fillStyle = `rgba(127,240,255,${glow})`;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + 16);
+  ctx.lineTo(x + 8, y + 5);
+  ctx.lineTo(x + 10, y + 16);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 16);
+  ctx.lineTo(x + 13, y + 9);
+  ctx.lineTo(x + 14, y + 16);
+  ctx.fill();
+  fillRect(x + 8, y + 7, 1, 4, '#fff');
+}
+function drawSaucer(deco, x, y) {
+  fillRect(x - 2, y + 11, 20, 3, '#8f99a3');
+  fillRect(x + 2, y + 9, 12, 2, '#b9c3cc');
+  ctx.fillStyle = 'rgba(127,240,255,.5)';
+  ctx.beginPath();
+  ctx.ellipse(x + 8, y + 9, 4, 3, 0, Math.PI, 0);
+  ctx.fill();
+  for (let k = 0; k < 4; k++)
+    fillRect(x + k * 5, y + 12, 1, 1, (frame >> 3) % 4 === k ? '#7ff0ff' : '#3a4a5a');
+  fillRect(x + 12, y + 14, 6, 2, '#5e6670');
+}
+Object.assign(DECO_DRAWERS, {
+  flowers: drawFlowers,
+  sack: drawSack,
+  reeds: drawReeds,
+  yarn: drawYarnBall,
+  papers: drawPaperStack,
+  candle: drawCandle,
+  herb: drawPottedHerb,
+  suitcase: drawSuitcase,
+  globe: drawGlobe,
+  crystal: drawGlowingCrystal,
+  saucer: drawSaucer,
+});
 function peopleLight(hole, glows) {
   for (const deco of decos) {
     if (deco.k === 'crystal') {

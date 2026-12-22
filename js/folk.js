@@ -494,8 +494,9 @@ const BAKE_ITEMS = [
     },
   },
 ];
-(function bakeIcons() {
-  ICON.b_bun = pixIcon(paint => {
+// The bakery's goods.
+addIcons({
+  b_bun: paint => {
     paint(3, 6, 10, 7, '#b8743a');
     paint(4, 5, 8, 1, '#c8844a');
     paint(5, 7, 6, 4, '#8a4a1e');
@@ -508,8 +509,8 @@ const BAKE_ITEMS = [
       [5, 11],
     ])
       paint(x, y, 1, 1, '#fff6e0');
-  });
-  ICON.b_donut = pixIcon(paint => {
+  },
+  b_donut: paint => {
     paint(3, 5, 10, 7, '#c8884a');
     paint(4, 4, 8, 1, '#c8884a');
     paint(4, 4, 8, 5, '#ff8ab0');
@@ -519,8 +520,8 @@ const BAKE_ITEMS = [
     paint(10, 6, 1, 1, '#7fe8ff');
     paint(6, 8, 1, 1, '#ffe08a');
     paint(4, 11, 8, 1, '#a86a30');
-  });
-  ICON.b_butter = pixIcon(paint => {
+  },
+  b_butter: paint => {
     paint(3, 6, 10, 7, '#c8884a');
     paint(4, 5, 8, 1, '#d8985a');
     paint(6, 7, 4, 3, '#ffe08a');
@@ -532,8 +533,8 @@ const BAKE_ITEMS = [
       [10, 6],
     ])
       paint(x, y, 1, 1, '#fff');
-  });
-  ICON.b_crois = pixIcon(paint => {
+  },
+  b_crois: paint => {
     paint(2, 9, 3, 3, '#c07a34');
     paint(4, 7, 3, 5, '#d8944a');
     paint(7, 6, 3, 6, '#e0a454');
@@ -542,30 +543,30 @@ const BAKE_ITEMS = [
     paint(5, 8, 1, 3, '#a86020');
     paint(9, 7, 1, 4, '#a86020');
     paint(8, 6, 2, 1, '#f0c070');
-  });
-  ICON.b_pie = pixIcon(paint => {
+  },
+  b_pie: paint => {
     paint(2, 6, 12, 6, '#8a5a34');
     paint(3, 5, 10, 1, '#8a5a34');
     paint(4, 6, 8, 4, '#ffd060');
     paint(5, 7, 3, 2, '#fff0a0');
     for (let i = 0; i < 5; i++) paint(2 + i * 3, 11, 2, 1, '#6a3a1a');
-  });
-  ICON.b_bakl = pixIcon(paint => {
+  },
+  b_bakl: paint => {
     paint(3, 5, 10, 8, '#d8a040');
     for (let k = 0; k < 4; k++) paint(3, 6 + k * 2, 10, 1, '#b07a20');
     paint(6, 4, 4, 1, '#5a8a3a');
     paint(7, 3, 2, 1, '#7aaa4a');
     paint(4, 5, 8, 1, '#f0c860');
-  });
-  ICON.b_mac = pixIcon(paint => {
+  },
+  b_mac: paint => {
     paint(4, 4, 8, 3, '#b08ad8');
     paint(3, 5, 10, 1, '#b08ad8');
     paint(4, 7, 8, 2, '#f3ead8');
     paint(4, 9, 8, 3, '#b08ad8');
     paint(3, 10, 10, 1, '#b08ad8');
     paint(5, 4, 2, 1, '#d0b0f0');
-  });
-  ICON.b_blue = pixIcon(paint => {
+  },
+  b_blue: paint => {
     paint(2, 7, 12, 6, '#c8884a');
     paint(3, 6, 10, 1, '#d8985a');
     paint(4, 7, 8, 4, '#3a4aa8');
@@ -577,8 +578,8 @@ const BAKE_ITEMS = [
     ])
       paint(x, y, 1, 1, '#7a8aff');
     paint(2, 12, 12, 1, '#a86a30');
-  });
-})();
+  },
+});
 function drawBakerPortrait(canvas) {
   const context = canvas.getContext('2d');
   canvas.width = 32;
@@ -773,76 +774,64 @@ const FOLK_DRAW = {
       });
   },
 };
-function drawFolkDeco(deco) {
-  const x = deco.tx * TILE_SIZE,
-    y = deco.ty * TILE_SIZE;
-  if (drawTentDeco(deco) || drawEraDeco(deco) || drawPeopleDeco(deco) || drawAtmosDeco(deco)) return true;
-  if (deco.k === 'vent') {
-    drawVent(deco);
-    return true;
-  }
-  if (deco.k === 'goldhole') return drawGoldHole(deco);
-  if (deco.k === 'ddoor') {
-    drawDebugDoor(deco);
-    return true;
-  }
-  if (deco.k === 'oven') {
-    fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
-    ctx.fillStyle = '#9a5a3e';
-    ctx.beginPath();
-    ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
-    ctx.fill();
-    fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
-    for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
-    for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
-    fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
-    const flicker = Math.sin(frame * 0.25) * 0.6 + 0.8;
-    ctx.fillStyle = `rgba(255,140,40,${0.7 * flicker})`;
-    ctx.fillRect(x + 4, y + 10, 10, 4);
-    ctx.fillStyle = `rgba(255,220,120,${0.8 * flicker})`;
-    ctx.fillRect(x + 6, y + 12, 6, 2);
-    fillRect(x + 5, y + 7, 8, 2, '#c8884a');
-    fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
-    fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
-    if (frame % 14 === 0)
-      parts.push({
-        x: x + 14,
-        y: y - 14,
-        vx: rand(-0.1, 0.1),
-        vy: -0.35,
-        life: 80,
-        max: 80,
-        col: 'rgba(200,190,180,.35)',
-        g: -0.002,
-        sz: 2,
-      });
-    return true;
-  }
-  if (deco.k === 'breadshelf') {
-    fillRect(x, y + 9, 30, 2, '#6b4426');
-    fillRect(x, y + 9, 30, 1, '#8a5a32');
-    fillRect(x + 2, y + 5, 7, 4, '#c8884a');
-    fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
-    fillRect(x + 11, y + 6, 5, 3, '#b06a30');
-    fillRect(x + 18, y + 4, 4, 5, '#d8b070');
-    fillRect(x + 23, y + 6, 6, 3, '#c07a34');
-    fillRect(x + 24, y + 5, 4, 1, '#e0a454');
-    ctx.font = '5px "Pixelify Sans", monospace';
-    ctx.fillStyle = '#f3dfb0';
-    ctx.textAlign = 'center';
-    ctx.fillText(LANG === 'fi' ? 'LEIPOMO' : 'BAKERY', x + 15, y + 16);
-    ctx.textAlign = 'left';
-    return true;
-  }
-  if (deco.k === 'flourbag') {
-    fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
-    fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
-    fillRect(x + 6, y + 5, 4, 1, '#c8a070');
-    fillRect(x + 5, y + 10, 6, 3, '#c8b090');
-    return true;
-  }
-  return false;
+// The bakery: oven, bread shelf and flour bag.
+function drawBakeryOven(deco, x, y) {
+  fillRect(x - 2, y - 6, 22, 22, '#8a4a34');
+  ctx.fillStyle = '#9a5a3e';
+  ctx.beginPath();
+  ctx.arc(x + 9, y + 2, 11, Math.PI, 0);
+  ctx.fill();
+  fillRect(x - 2, y + 2, 22, 14, '#9a5a3e');
+  for (let k = 0; k < 4; k++) fillRect(x - 2, y + 3 + k * 4, 22, 1, '#7a3a28');
+  for (let k = 0; k < 3; k++) fillRect(x + 2 + k * 6, y - 4, 1, 6, '#7a3a28');
+  fillRect(x + 3, y + 5, 12, 9, '#1a0c08');
+  const flicker = Math.sin(frame * 0.25) * 0.6 + 0.8;
+  ctx.fillStyle = `rgba(255,140,40,${0.7 * flicker})`;
+  ctx.fillRect(x + 4, y + 10, 10, 4);
+  ctx.fillStyle = `rgba(255,220,120,${0.8 * flicker})`;
+  ctx.fillRect(x + 6, y + 12, 6, 2);
+  fillRect(x + 5, y + 7, 8, 2, '#c8884a');
+  fillRect(x + 6, y + 6, 6, 1, '#d8a05a');
+  fillRect(x + 12, y - 14, 4, 8, '#6a3a28');
+  if (frame % 14 === 0)
+    parts.push({
+      x: x + 14,
+      y: y - 14,
+      vx: rand(-0.1, 0.1),
+      vy: -0.35,
+      life: 80,
+      max: 80,
+      col: 'rgba(200,190,180,.35)',
+      g: -0.002,
+      sz: 2,
+    });
 }
+function drawBreadShelf(deco, x, y) {
+  fillRect(x, y + 9, 30, 2, '#6b4426');
+  fillRect(x, y + 9, 30, 1, '#8a5a32');
+  fillRect(x + 2, y + 5, 7, 4, '#c8884a');
+  fillRect(x + 3, y + 4, 5, 1, '#d8a05a');
+  fillRect(x + 11, y + 6, 5, 3, '#b06a30');
+  fillRect(x + 18, y + 4, 4, 5, '#d8b070');
+  fillRect(x + 23, y + 6, 6, 3, '#c07a34');
+  fillRect(x + 24, y + 5, 4, 1, '#e0a454');
+  ctx.font = '5px "Pixelify Sans", monospace';
+  ctx.fillStyle = '#f3dfb0';
+  ctx.textAlign = 'center';
+  ctx.fillText(LANG === 'fi' ? 'LEIPOMO' : 'BAKERY', x + 15, y + 16);
+  ctx.textAlign = 'left';
+}
+function drawFlourBag(deco, x, y) {
+  fillRect(x + 3, y + 7, 10, 9, '#e8e2d0');
+  fillRect(x + 4, y + 6, 8, 1, '#d8d0bc');
+  fillRect(x + 6, y + 5, 4, 1, '#c8a070');
+  fillRect(x + 5, y + 10, 6, 3, '#c8b090');
+}
+Object.assign(DECO_DRAWERS, {
+  oven: drawBakeryOven,
+  breadshelf: drawBreadShelf,
+  flourbag: drawFlourBag,
+});
 function folkLight(hole, glows) {
   tentLight(hole, glows);
   atmosLight(hole, glows);

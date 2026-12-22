@@ -307,3 +307,4 @@ function drawVent(vent) {
     ctx.fill();
   }
 }
+Object.assign(DECO_DRAWERS, { vent: drawVent });
