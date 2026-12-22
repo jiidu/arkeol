@@ -266,76 +266,92 @@ function drawAnt(foe) {
   ctx.restore();
 }
 function drawScorpion(foe) {
-  const x = Math.round(foe.x + foe.w / 2),
-    y = Math.round(foe.y + foe.h),
-    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+  const hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
     deep = biome === 'hot';
-  const bodyColor = hurtFlash ? '#fff' : deep ? '#2e1210' : '#a8783a',
-    darkColor = hurtFlash ? '#ddd' : deep ? '#140604' : '#6a4a22',
-    lightColor = deep ? '#d0602a' : '#d0a058',
-    step = (frame >> 3) % 2;
+  const colors = {
+    body: hurtFlash ? '#fff' : deep ? '#2e1210' : '#a8783a',
+    dark: hurtFlash ? '#ddd' : deep ? '#140604' : '#6a4a22',
+    light: deep ? '#d0602a' : '#d0a058',
+  };
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(Math.round(foe.x + foe.w / 2), Math.round(foe.y + foe.h));
   if (foe.face < 0) ctx.scale(-1, 1);
+  drawScorpionLegs(colors);
+  drawScorpionBody(colors);
+  drawScorpionPincers(colors);
+  drawScorpionTail(foe, colors);
+  ctx.restore();
+}
+// four legs that step in turn
+function drawScorpionLegs(colors) {
+  const step = (frame >> 3) % 2;
   for (let i = 0; i < 4; i++) {
     const legX = -4 + i * 3,
       legLift = (i + step) % 2;
-    fillRect(legX, -2, 1, 1, darkColor);
-    fillRect(legX - 1 + legLift, -1, 1, 1, darkColor);
-    fillRect(legX - 1 + legLift, 0, 1, 1, darkColor);
+    fillRect(legX, -2, 1, 1, colors.dark);
+    fillRect(legX - 1 + legLift, -1, 1, 1, colors.dark);
+    fillRect(legX - 1 + legLift, 0, 1, 1, colors.dark);
   }
-  fillRect(-5, -4, 10, 3, bodyColor);
-  fillRect(-5, -4, 10, 1, lightColor);
-  fillRect(-3, -3, 1, 1, darkColor);
-  fillRect(0, -3, 1, 1, darkColor);
-  // pincers
-  fillRect(5, -4, 3, 1, bodyColor);
-  fillRect(7, -5, 2, 1, bodyColor);
-  fillRect(7, -3, 2, 1, bodyColor);
-  fillRect(9, -5, 1, 1, darkColor);
-  fillRect(9, -3, 1, 1, darkColor);
+}
+// the body with a lit back and two spots
+function drawScorpionBody(colors) {
+  fillRect(-5, -4, 10, 3, colors.body);
+  fillRect(-5, -4, 10, 1, colors.light);
+  fillRect(-3, -3, 1, 1, colors.dark);
+  fillRect(0, -3, 1, 1, colors.dark);
+}
+// the claws in front and the eye
+function drawScorpionPincers(colors) {
+  fillRect(5, -4, 3, 1, colors.body);
+  fillRect(7, -5, 2, 1, colors.body);
+  fillRect(7, -3, 2, 1, colors.body);
+  fillRect(9, -5, 1, 1, colors.dark);
+  fillRect(9, -3, 1, 1, colors.dark);
   fillRect(6, -4, 1, 1, '#101010');
-  // tail: segments curling over the back; higher when raised, forward on strike
+}
+// the tail's joints from the rear: at rest it curls forward over the back, on a strike it whips forward
+const SCORPION_TAIL_REST = [
+  [-6, -4],
+  [-8, -5],
+  [-9, -7],
+  [-9, -9],
+  [-8, -11],
+  [-6, -12],
+  [-4, -12],
+  [-2, -11],
+];
+const SCORPION_TAIL_STRIKE = [
+  [-6, -4],
+  [-7, -6],
+  [-7, -9],
+  [-5, -11],
+  [-2, -12],
+  [1, -11],
+  [4, -9],
+  [6, -6],
+];
+// the tail segments, raised higher and leaning forward as the sting is readied, then the sting
+function drawScorpionTail(foe, colors) {
   const raise = foe.st === 'raise' ? Math.min(1, foe.t / 14) : 0,
-    striking = foe.st === 'strike';
-  // tail: rises from the rear and curls forward over the back; on a strike it whips forward
-  const REST = [
-      [-6, -4],
-      [-8, -5],
-      [-9, -7],
-      [-9, -9],
-      [-8, -11],
-      [-6, -12],
-      [-4, -12],
-      [-2, -11],
-    ],
-    HIT = [
-      [-6, -4],
-      [-7, -6],
-      [-7, -9],
-      [-5, -11],
-      [-2, -12],
-      [1, -11],
-      [4, -9],
-      [6, -6],
-    ];
-  const reach = striking ? 1 : raise * 0.25,
+    reach = foe.st === 'strike' ? 1 : raise * 0.25,
     lift = raise * 2;
   let tx = 0,
     ty = 0;
-  REST.forEach((rest, i) => {
-    const hitPose = HIT[i],
+  SCORPION_TAIL_REST.forEach((rest, i) => {
+    const hitPose = SCORPION_TAIL_STRIKE[i],
       jointX = rest[0] + (hitPose[0] - rest[0]) * reach,
       jointY = rest[1] + (hitPose[1] - rest[1]) * reach - (i > 2 ? lift : 0);
-    fillRect(Math.round(jointX), Math.round(jointY), i < 3 ? 3 : 2, 2, i % 2 ? darkColor : bodyColor);
+    fillRect(Math.round(jointX), Math.round(jointY), i < 3 ? 3 : 2, 2, i % 2 ? colors.dark : colors.body);
     tx = jointX;
     ty = jointY;
   });
-  fillRect(Math.round(tx) + 1, Math.round(ty) + 2, 1, 2, '#e8e0c0');
-  fillRect(Math.round(tx) + 2, Math.round(ty) + 3, 1, 1, '#e8e0c0');
-  if (foe.st === 'raise' && (frame >> 2) % 2)
-    fillRect(Math.round(tx) + 1, Math.round(ty) + 2, 2, 2, '#ffda6a');
-  ctx.restore();
+  drawScorpionSting(foe, Math.round(tx), Math.round(ty));
+}
+// the sting at the tail's tip, glowing while the tail is raised
+function drawScorpionSting(foe, tipX, tipY) {
+  fillRect(tipX + 1, tipY + 2, 1, 2, '#e8e0c0');
+  fillRect(tipX + 2, tipY + 3, 1, 1, '#e8e0c0');
+  if (foe.st === 'raise' && (frame >> 2) % 2) fillRect(tipX + 1, tipY + 2, 2, 2, '#ffda6a');
 }
 
 Object.assign(EXTRA_UPD, { ant: updateAnt, scorpion: updateScorpion });
