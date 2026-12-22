@@ -2139,91 +2139,122 @@ function drawPeople(view) {
   drawDogs();
 }
 // Gold, gems, relics, notes and other things to collect.
+// How to draw each kind of pickup lying in the world: kind → function (pickup).
+const PICKUP_DRAWERS = {
+  gold: drawGoldPickup,
+  gem: drawGemPickup,
+  relic: drawRelicPickup,
+  fish: drawFishPickup,
+  parrow: drawArrowPickup,
+  mat: drawMaterialPickup,
+  disc: drawDiscPickup,
+  recipe: drawRecipePickup,
+  lore: drawLorePickup,
+};
 function drawPickups(view) {
   const { inView } = view;
   for (const pickup of pickups) {
     if (!inView(pickup.x, pickup.y, 20)) continue;
-    if (pickup.kind === 'gold') {
-      fillRect(pickup.x, pickup.y + 1, 6, 4, '#b07c20');
-      fillRect(pickup.x + 1, pickup.y, 4, 4, '#f2c84b');
-      fillRect(pickup.x + 1, pickup.y, 2, 1, '#fff3aa');
-      if (pickup.fang) fillRect(pickup.x + 2, pickup.y - 2, 2, 3, '#efe8dc');
-    } else if (pickup.kind === 'gem') {
-      const gem = GEMS[pickup.gid || 4];
-      ctx.fillStyle = hexOf(gem.c[1]);
-      ctx.beginPath();
-      ctx.moveTo(pickup.x, pickup.y + 2);
-      ctx.lineTo(pickup.x + 2, pickup.y);
-      ctx.lineTo(pickup.x + 5, pickup.y);
-      ctx.lineTo(pickup.x + 7, pickup.y + 2);
-      ctx.lineTo(pickup.x + 3.5, pickup.y + 6);
-      ctx.fill();
-      fillRect(pickup.x + 2, pickup.y + 1, 3, 1, '#e8ffff');
-      fillRect(pickup.x + 1, pickup.y + 2, 2, 1, '#9af4ff');
-    } else if (pickup.kind === 'relic') {
-      const bob = Math.sin(frame * 0.08);
-      fillRect(pickup.x, pickup.y + bob, 8, 8, '#d9a826');
-      fillRect(pickup.x + 1, pickup.y + 1 + bob, 6, 6, '#f2c84b');
-      fillRect(pickup.x + 2, pickup.y + 2 + bob, 2, 2, '#fff3c0');
-      fillRect(pickup.x + 3, pickup.y + 5 + bob, 2, 1, '#3d5fb8');
-    } else if (pickup.kind === 'fish') {
-      const flicker = Math.sin(frame * 0.4);
-      ctx.fillStyle = pickup.col;
-      ctx.beginPath();
-      ctx.ellipse(pickup.x + 4, pickup.y + 2.5, 4, 2.2, 0, 0, 7);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(pickup.x, pickup.y + 2.5);
-      ctx.lineTo(pickup.x - 3, pickup.y + flicker);
-      ctx.lineTo(pickup.x - 3, pickup.y + 5 - flicker);
-      ctx.fill();
-      fillRect(pickup.x + 6, pickup.y + 1.5, 1, 1, '#111');
-    } else if (pickup.kind === 'parrow') {
-      ctx.save();
-      ctx.translate(pickup.x + 4, pickup.y + 2);
-      ctx.rotate(pickup.ang || 0);
-      fillRect(-6, -0.5, 8, 1, '#8a6132');
-      fillRect(2, -1, 2, 2, '#b8c0c8');
-      fillRect(-7, -1.5, 2, 1, '#e6e0d0');
-      fillRect(-7, 0.5, 2, 1, '#e6e0d0');
-      ctx.restore();
-    } else if (pickup.kind === 'mat') {
-      const color = MATS[pickup.mat].c,
-        bob = Math.sin(frame * 0.09 + pickup.x) * 0.6;
-      fillRect(pickup.x, pickup.y + 1 + bob, 6, 4, shade(color, -0.35));
-      fillRect(pickup.x + 1, pickup.y + bob, 4, 4, color);
-      fillRect(pickup.x + 1, pickup.y + bob, 2, 1, shade(color, 0.4));
-    } else if (pickup.kind === 'disc') {
-      const bob = Math.sin(frame * 0.1 + pickup.x) * 0.8;
-      ctx.fillStyle = '#c8ccd8';
-      ctx.beginPath();
-      ctx.arc(pickup.x + 4, pickup.y + 3 + bob, 4, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = `hsl(${(frame * 4) % 360},70%,70%)`;
-      ctx.fillRect(pickup.x + 1, pickup.y + 1 + bob, 3, 1);
-      ctx.fillStyle = '#2a2630';
-      ctx.beginPath();
-      ctx.arc(pickup.x + 4, pickup.y + 3 + bob, 1, 0, 7);
-      ctx.fill();
-    } else if (pickup.kind === 'recipe') {
-      const flicker = Math.sin(frame * 0.1 + pickup.x) * 0.8;
-      fillRect(pickup.x, pickup.y + flicker, 8, 6, '#cfdcf0');
-      fillRect(pickup.x + 1, pickup.y + 1 + flicker, 6, 1, '#3d5fb8');
-      fillRect(pickup.x + 1, pickup.y + 3 + flicker, 3, 1, '#3d5fb8');
-      fillRect(pickup.x + 5, pickup.y + 3 + flicker, 2, 2, '#3d5fb8');
-    } else if (pickup.kind === 'lore') {
-      const flicker = Math.sin(frame * 0.1 + pickup.x) * 0.8;
-      if (pickup.cat === 'paper') {
-        fillRect(pickup.x, pickup.y + flicker, 8, 6, '#e8dcc0');
-        fillRect(pickup.x + 1, pickup.y + 2 + flicker, 5, 1, '#8a7a5a');
-        fillRect(pickup.x + 1, pickup.y + 4 + flicker, 4, 1, '#8a7a5a');
-        fillRect(pickup.x + 6, pickup.y + flicker, 2, 2, '#c9b890');
-      } else {
-        fillRect(pickup.x, pickup.y + flicker, 8, 6, '#f1ead8');
-        fillRect(pickup.x + 1, pickup.y + 1 + flicker, 6, 3, '#7a6a52');
-        fillRect(pickup.x + 2, pickup.y + 2 + flicker, 2, 1, '#c9b890');
-      }
-    }
+    const draw = PICKUP_DRAWERS[pickup.kind];
+    if (draw) draw(pickup);
+  }
+}
+// A gold nugget, or a gold tooth when it has a fang.
+function drawGoldPickup(pickup) {
+  fillRect(pickup.x, pickup.y + 1, 6, 4, '#b07c20');
+  fillRect(pickup.x + 1, pickup.y, 4, 4, '#f2c84b');
+  fillRect(pickup.x + 1, pickup.y, 2, 1, '#fff3aa');
+  if (pickup.fang) fillRect(pickup.x + 2, pickup.y - 2, 2, 3, '#efe8dc');
+}
+// A cut gem in its kind's colour.
+function drawGemPickup(pickup) {
+  const gem = GEMS[pickup.gid || 4];
+  ctx.fillStyle = hexOf(gem.c[1]);
+  ctx.beginPath();
+  ctx.moveTo(pickup.x, pickup.y + 2);
+  ctx.lineTo(pickup.x + 2, pickup.y);
+  ctx.lineTo(pickup.x + 5, pickup.y);
+  ctx.lineTo(pickup.x + 7, pickup.y + 2);
+  ctx.lineTo(pickup.x + 3.5, pickup.y + 6);
+  ctx.fill();
+  fillRect(pickup.x + 2, pickup.y + 1, 3, 1, '#e8ffff');
+  fillRect(pickup.x + 1, pickup.y + 2, 2, 1, '#9af4ff');
+}
+// A golden relic box, bobbing.
+function drawRelicPickup(pickup) {
+  const bob = Math.sin(frame * 0.08);
+  fillRect(pickup.x, pickup.y + bob, 8, 8, '#d9a826');
+  fillRect(pickup.x + 1, pickup.y + 1 + bob, 6, 6, '#f2c84b');
+  fillRect(pickup.x + 2, pickup.y + 2 + bob, 2, 2, '#fff3c0');
+  fillRect(pickup.x + 3, pickup.y + 5 + bob, 2, 1, '#3d5fb8');
+}
+// A caught fish with a flicking tail.
+function drawFishPickup(pickup) {
+  const flicker = Math.sin(frame * 0.4);
+  ctx.fillStyle = pickup.col;
+  ctx.beginPath();
+  ctx.ellipse(pickup.x + 4, pickup.y + 2.5, 4, 2.2, 0, 0, 7);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(pickup.x, pickup.y + 2.5);
+  ctx.lineTo(pickup.x - 3, pickup.y + flicker);
+  ctx.lineTo(pickup.x - 3, pickup.y + 5 - flicker);
+  ctx.fill();
+  fillRect(pickup.x + 6, pickup.y + 1.5, 1, 1, '#111');
+}
+// An arrow lying at its angle.
+function drawArrowPickup(pickup) {
+  ctx.save();
+  ctx.translate(pickup.x + 4, pickup.y + 2);
+  ctx.rotate(pickup.ang || 0);
+  fillRect(-6, -0.5, 8, 1, '#8a6132');
+  fillRect(2, -1, 2, 2, '#b8c0c8');
+  fillRect(-7, -1.5, 2, 1, '#e6e0d0');
+  fillRect(-7, 0.5, 2, 1, '#e6e0d0');
+  ctx.restore();
+}
+// A crafting material in its colour, bobbing.
+function drawMaterialPickup(pickup) {
+  const color = MATS[pickup.mat].c,
+    bob = Math.sin(frame * 0.09 + pickup.x) * 0.6;
+  fillRect(pickup.x, pickup.y + 1 + bob, 6, 4, shade(color, -0.35));
+  fillRect(pickup.x + 1, pickup.y + bob, 4, 4, color);
+  fillRect(pickup.x + 1, pickup.y + bob, 2, 1, shade(color, 0.4));
+}
+// A CD-ROM with a rainbow glint.
+function drawDiscPickup(pickup) {
+  const bob = Math.sin(frame * 0.1 + pickup.x) * 0.8;
+  ctx.fillStyle = '#c8ccd8';
+  ctx.beginPath();
+  ctx.arc(pickup.x + 4, pickup.y + 3 + bob, 4, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = `hsl(${(frame * 4) % 360},70%,70%)`;
+  ctx.fillRect(pickup.x + 1, pickup.y + 1 + bob, 3, 1);
+  ctx.fillStyle = '#2a2630';
+  ctx.beginPath();
+  ctx.arc(pickup.x + 4, pickup.y + 3 + bob, 1, 0, 7);
+  ctx.fill();
+}
+// A blueprint page.
+function drawRecipePickup(pickup) {
+  const flicker = Math.sin(frame * 0.1 + pickup.x) * 0.8;
+  fillRect(pickup.x, pickup.y + flicker, 8, 6, '#cfdcf0');
+  fillRect(pickup.x + 1, pickup.y + 1 + flicker, 6, 1, '#3d5fb8');
+  fillRect(pickup.x + 1, pickup.y + 3 + flicker, 3, 1, '#3d5fb8');
+  fillRect(pickup.x + 5, pickup.y + 3 + flicker, 2, 2, '#3d5fb8');
+}
+// A paper note or a photograph.
+function drawLorePickup(pickup) {
+  const flicker = Math.sin(frame * 0.1 + pickup.x) * 0.8;
+  if (pickup.cat === 'paper') {
+    fillRect(pickup.x, pickup.y + flicker, 8, 6, '#e8dcc0');
+    fillRect(pickup.x + 1, pickup.y + 2 + flicker, 5, 1, '#8a7a5a');
+    fillRect(pickup.x + 1, pickup.y + 4 + flicker, 4, 1, '#8a7a5a');
+    fillRect(pickup.x + 6, pickup.y + flicker, 2, 2, '#c9b890');
+  } else {
+    fillRect(pickup.x, pickup.y + flicker, 8, 6, '#f1ead8');
+    fillRect(pickup.x + 1, pickup.y + 1 + flicker, 6, 3, '#7a6a52');
+    fillRect(pickup.x + 2, pickup.y + 2 + flicker, 2, 1, '#c9b890');
   }
 }
 // Food, gnats, loose rocks and ceiling drips.
