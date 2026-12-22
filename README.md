@@ -42,7 +42,7 @@ Basic keyboard controls:
 
 | Action | Keys |
 | --- | --- |
-| Move and climb | A D / ← → and W S / ↑ ↓ |
+| Move and climb | WASD or the arrow keys |
 | Jump | Space or Z |
 | Dig | X or J, or the left mouse button |
 | Use the selected item | V, or the right mouse button |

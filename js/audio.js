@@ -6,14 +6,17 @@
 /* =========================================================== audio */
 let audioContext = null,
   muted = false;
-let musicVol = 0.7,
-  sfxVol = 1,
+// The default volumes; the music sits well under the sound effects so they carry.
+const DEFAULT_MUSIC_VOLUME = 0.45;
+const DEFAULT_SFX_VOLUME = 1;
+let musicVol = DEFAULT_MUSIC_VOLUME,
+  sfxVol = DEFAULT_SFX_VOLUME,
   shakeOn = true;
 try {
   const savedSettings = JSON.parse(localStorage.getItem('arkeol-settings') || 'null');
   if (savedSettings) {
-    musicVol = savedSettings.music ?? 0.7;
-    sfxVol = savedSettings.sfx ?? 1;
+    musicVol = savedSettings.music ?? DEFAULT_MUSIC_VOLUME;
+    sfxVol = savedSettings.sfx ?? DEFAULT_SFX_VOLUME;
     shakeOn = savedSettings.shake ?? true;
   }
 } catch (error) {
@@ -48,7 +51,7 @@ const Echo = {
       this.in.connect(delay);
       const output = audioContext.createGain();
       output.gain.value = 0.55;
-      filter.connect(output).connect(audioContext.destination);
+      filter.connect(output).connect(sfxDestination());
       return output;
     };
     addEchoTap(0.19, 0.36, 1700);
@@ -58,6 +61,18 @@ const Echo = {
     if (this.in) this.in.gain.setTargetAtTime(level, audioContext.currentTime, 0.5);
   },
 };
+// Every sound effect (and its echo) plays through one gain node that lifts them all by
+// SFX_LOUDNESS: their own levels were set quiet, and they were lost under the music.
+const SFX_LOUDNESS = 1.6;
+let sfxOutput = null;
+function sfxDestination() {
+  if (!sfxOutput) {
+    sfxOutput = audioContext.createGain();
+    sfxOutput.gain.value = SFX_LOUDNESS;
+    sfxOutput.connect(audioContext.destination);
+  }
+  return sfxOutput;
+}
 function ensureAudio() {
   if (!audioContext) {
     try {
@@ -83,7 +98,7 @@ function tone(frequency, duration, type, volume, slide) {
   if (slide) oscillator.frequency.linearRampToValueAtTime(Math.max(30, frequency + slide), now + duration);
   gain.gain.setValueAtTime(Math.max(0.0001, (volume || 0.05) * sfxVol), now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  oscillator.connect(gain).connect(audioContext.destination);
+  oscillator.connect(gain).connect(sfxDestination());
   oscillator.start(now);
   oscillator.stop(now + duration + 0.02);
 }
@@ -107,7 +122,7 @@ function noise(duration, volume, freq, type) {
   filter.frequency.value = freq || 1200;
   gain.gain.setValueAtTime(Math.max(0.0001, volume * sfxVol), now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  source.connect(filter).connect(gain).connect(audioContext.destination);
+  source.connect(filter).connect(gain).connect(sfxDestination());
   if (Echo.in) gain.connect(Echo.in);
   source.start(now, Math.random() * 1.5);
   source.stop(now + duration + 0.02);
@@ -244,7 +259,7 @@ const sfx = {
     howlGain.gain.setValueAtTime(0.0001, now);
     howlGain.gain.linearRampToValueAtTime(0.05 * sfxVol + 0.0001, now + 0.3);
     howlGain.gain.linearRampToValueAtTime(0.0001, now + 1.8);
-    oscillator.connect(howlGain).connect(audioContext.destination);
+    oscillator.connect(howlGain).connect(sfxDestination());
     if (Music.rev) howlGain.connect(Music.rev);
     oscillator.start(now);
     vibrato.start(now);
@@ -265,7 +280,7 @@ const sfx = {
     gain.gain.linearRampToValueAtTime(0.14 * loudness * sfxVol + 0.0001, now + 0.25);
     gain.gain.linearRampToValueAtTime(0.0001, now + 1.8);
     filter.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(sfxDestination());
     if (Music.rev) gain.connect(Music.rev);
     for (const [frequency, detune] of [
       [68, 0],
@@ -296,7 +311,7 @@ const sfx = {
     const hissGain = audioContext.createGain();
     hissGain.gain.setValueAtTime(0.05 * loudness * sfxVol + 0.0001, now);
     hissGain.gain.linearRampToValueAtTime(0.0001, now + 1.6);
-    source.connect(hissFilter).connect(hissGain).connect(audioContext.destination);
+    source.connect(hissFilter).connect(hissGain).connect(sfxDestination());
     source.start(now);
     source.stop(now + 1.7);
   },
@@ -324,7 +339,7 @@ const sfx = {
     gain.gain.setValueAtTime((soft ? 0.09 : 0.12) * sfxVol + 0.0001, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + (soft ? 0.09 : 0.06));
     source.connect(filter).connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(sfxDestination());
     if (Echo.in) gain.connect(Echo.in);
     source.start(now, Math.random() * 1.5);
     source.stop(now + 0.12);
@@ -336,7 +351,7 @@ const sfx = {
     thudGain.gain.setValueAtTime(0.05 * sfxVol + 0.0001, now);
     thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
     oscillator.connect(thudGain);
-    thudGain.connect(audioContext.destination);
+    thudGain.connect(sfxDestination());
     if (Echo.in) thudGain.connect(Echo.in);
     oscillator.start(now);
     oscillator.stop(now + 0.1);
@@ -399,7 +414,7 @@ const sfx = {
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(0.06 * sfxVol + 0.0001, now + 1.2);
     gain.gain.linearRampToValueAtTime(0.0001, now + 3.1);
-    source.connect(filter).connect(gain).connect(audioContext.destination);
+    source.connect(filter).connect(gain).connect(sfxDestination());
     if (Echo.in) gain.connect(Echo.in);
     source.start(now);
     source.stop(now + 3.2);
@@ -420,7 +435,7 @@ const sfx = {
       gain.gain.setValueAtTime(0.0001, whisperStart);
       gain.gain.linearRampToValueAtTime(0.05 * sfxVol + 0.0001, whisperStart + 0.08);
       gain.gain.linearRampToValueAtTime(0.0001, whisperStart + 0.34);
-      source.connect(filter).connect(gain).connect(audioContext.destination);
+      source.connect(filter).connect(gain).connect(sfxDestination());
       if (Echo.in) gain.connect(Echo.in);
       source.start(whisperStart, Math.random());
       source.stop(whisperStart + 0.4);

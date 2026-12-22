@@ -136,9 +136,17 @@ function releaseAttachedToTile(tile, tx, ty, cx, cy) {
   }
   springs = springs.filter(spring => !(spring.tx === tx && spring.ty === ty));
 }
+// Writing and marks on the walls of the deep layers: scrawls, tally marks, hand prints and blood.
+const WALL_WRITING = new Set(['scrawl', 'tally', 'hand', 'blood']);
+// The wall under writing stays, so the writing cannot be dug or blown away.
+function holdsWallWriting(tx, ty) {
+  return decos.some(
+    deco => !deco.dead && WALL_WRITING.has(deco.k) && deco.tx + deco.sx === tx && deco.ty + deco.sy === ty
+  );
+}
 function breakTile(tx, ty, quiet, byAcid) {
   const tile = tileAt(tx, ty);
-  if (!IS_SOLID[tile] || UNBREAKABLE_TILES.has(tile)) return;
+  if (!IS_SOLID[tile] || UNBREAKABLE_TILES.has(tile) || holdsWallWriting(tx, ty)) return;
   const index = tileIndex(tx, ty);
   grid[index] = AIR;
   tileDamage[index] = 0;
@@ -153,14 +161,14 @@ function breakTile(tx, ty, quiet, byAcid) {
   if (!byAcid) store.stats.blocks++;
   if (!quiet) sfx.brk();
 }
-// Chance per hit that digging at bedrock or a shop wall throws a few sparks.
+// Chance per hit that digging at bedrock, a shop wall or a written wall throws a few sparks.
 const UNDIGGABLE_SPARK_CHANCE = 0.3;
 // Adds digging damage to a tile and breaks it when the damage reaches its hp.
 // Returns true when the tile was solid, so the caller knows the hit landed.
 function damageTile(tx, ty, amount) {
   const tile = tileAt(tx, ty);
   if (!IS_SOLID[tile]) return false;
-  if (tile === BEDROCK || tile === SHOP_WALL) {
+  if (tile === BEDROCK || tile === SHOP_WALL || holdsWallWriting(tx, ty)) {
     if (Math.random() < UNDIGGABLE_SPARK_CHANCE) {
       const cx = tx * TILE_SIZE + TILE_SIZE / 2,
         cy = ty * TILE_SIZE + TILE_SIZE / 2;
@@ -3901,9 +3909,11 @@ const NPC_TYPES = {
       if (!player.rod) {
         player.rod = true;
         renderHotbar();
+        // the hotbar is in the order things were first carried, so the rod's place varies
+        const rodPlace = player.order.indexOf(ROD_SLOT) + 1;
         return LANG === 'fi'
-          ? 'Ota tämä onki, minulla on toinen. Heitä se veteen ja vedä, kun koho nykäisee. (Onki: paikka 3)'
-          : 'Take this rod, I have another. Cast it into the water and reel in when the float bobs. (Rod: slot 3)';
+          ? `Ota tämä onki, minulla on toinen. Heitä se veteen ja vedä, kun koho nykäisee. (Onki: paikka ${rodPlace})`
+          : `Take this rod, I have another. Cast it into the water and reel in when the float bobs. (Rod: slot ${rodPlace})`;
       }
       addMoney(150);
       return LANG === 'fi'
