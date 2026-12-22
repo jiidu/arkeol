@@ -873,11 +873,16 @@ function drawLeaves() {
   }
   ctx.globalAlpha = 1;
 }
+// A campfire in the tile at x, y (tile column tx, for the wind): stones, logs, flames, sparks, smoke.
 function drawCampfire(x, y, tx) {
   const centerX = x + 8,
-    base = y + 16,
-    time = frame;
-  // stone ring
+    base = y + 16;
+  drawCampfireStonesAndLogs(centerX, base);
+  drawCampfireFlames(centerX, base);
+  emitCampfireSparksAndSmoke(centerX, base, tx);
+}
+// The stone ring, two crossed logs and glowing embers that shift every few frames.
+function drawCampfireStonesAndLogs(centerX, base) {
   for (const [offsetX, color] of [
     [-5, '#6a6c77'],
     [-2, '#7e808a'],
@@ -885,7 +890,6 @@ function drawCampfire(x, y, tx) {
     [4, '#6a6c77'],
   ])
     fillRect(centerX + offsetX - 1, base - 2, 3, 2, color);
-  // crossed logs and embers
   ctx.save();
   ctx.translate(centerX, base - 3);
   ctx.rotate(-0.35);
@@ -894,12 +898,22 @@ function drawCampfire(x, y, tx) {
   fillRect(-5, 0, 10, 2, '#5e3a1e');
   ctx.restore();
   for (let i = 0; i < 3; i++) {
-    const hashed = hash(i, time >> 3);
+    const hashed = hash(i, frame >> 3);
     fillRect(centerX - 3 + i * 2 + (hashed & 1), base - 3, 1, 1, hashed & 2 ? '#ff7a1a' : '#ffcf5a');
   }
-  // flames: three flickering tongues
-  const tongue = (offsetX, flameHeight, w, color) => {
-    const flicker = Math.sin(time * 0.3 + offsetX * 2) * 1.2 + Math.sin(time * 0.53 + offsetX) * 0.8,
+}
+// The flames as tongues [offset x, height, half width, colour], drawn from the outer red to the
+// pale core.
+const CAMPFIRE_TONGUES = [
+  [-2, 5, 2, '#e2451a'],
+  [2, 6, 2, '#e2451a'],
+  [0, 8, 3, '#f07a1e'],
+  [0, 5, 2, '#ffb63a'],
+  [0, 3, 1, '#fff0a0'],
+];
+function drawCampfireFlames(centerX, base) {
+  for (const [offsetX, flameHeight, w, color] of CAMPFIRE_TONGUES) {
+    const flicker = Math.sin(frame * 0.3 + offsetX * 2) * 1.2 + Math.sin(frame * 0.53 + offsetX) * 0.8,
       height = flameHeight + flicker * 1.5;
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -917,13 +931,10 @@ function drawCampfire(x, y, tx) {
       base - 4
     );
     ctx.fill();
-  };
-  tongue(-2, 5, 2, '#e2451a');
-  tongue(2, 6, 2, '#e2451a');
-  tongue(0, 8, 3, '#f07a1e');
-  tongue(0, 5, 2, '#ffb63a');
-  tongue(0, 3, 1, '#fff0a0');
-  // sparks and smoke
+  }
+}
+// Sparks fly up now and then, and a puff of smoke rises every ninth frame, both bent by the wind.
+function emitCampfireSparksAndSmoke(centerX, base, tx) {
   if (Math.random() < 0.18)
     parts.push({
       x: centerX + (Math.random() * 6 - 3),
@@ -936,7 +947,7 @@ function drawCampfire(x, y, tx) {
       g: -0.004,
       sz: 1,
     });
-  if (time % 9 === 0)
+  if (frame % 9 === 0)
     parts.push({
       x: centerX + (Math.random() * 4 - 2),
       y: base - 12,
