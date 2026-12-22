@@ -201,28 +201,29 @@ function unlock(id) {
   $('achs').appendChild(element);
   setTimeout(() => element.remove(), 4200);
 }
+const foundLoreCount = prefix => Object.keys(store.lore).filter(loreKey => loreKey[0] === prefix).length;
+const foundRelicCount = () =>
+  Object.keys(store.relics).filter(relicId => RELICS.some(relic => relic.id === relicId)).length;
+// Achievements for reaching a count, checked in this order: [achievement, the count so far, needed].
+const COUNT_ACHIEVEMENTS = [
+  ['rich5k', () => player && player.earned, 5000],
+  ['rich25k', () => player && player.earned, 25000],
+  ['depth200', () => player && (player.maxDepth || 0), 200],
+  ['depth400', () => player && (player.maxDepth || 0), 400],
+  ['spider10', () => store.stats.spiders, 10],
+  ['wolf5', () => store.stats.wolves, 5],
+  ['bomb20', () => store.stats.bombs, 20],
+  ['dig500', () => store.stats.blocks, 500],
+  ['buy5', () => store.stats.buys, 5],
+  ['fish10', () => store.stats.fish, 10],
+  ['mummy3', () => store.stats.mummies || 0, 3],
+  ['talk5', () => store.stats.talks, 5],
+  ['paper5', () => foundLoreCount('p'), 5],
+  ['photos', () => foundLoreCount('f'), PHOTOS.length],
+  ['relic3', foundRelicCount, 3],
+];
 function checkAch() {
-  const stats = store.stats;
-  if (player) {
-    if (player.earned >= 5000) unlock('rich5k');
-    if (player.earned >= 25000) unlock('rich25k');
-  }
-  if (player && (player.maxDepth || 0) >= 200) unlock('depth200');
-  if (player && (player.maxDepth || 0) >= 400) unlock('depth400');
-  if (stats.spiders >= 10) unlock('spider10');
-  if (stats.wolves >= 5) unlock('wolf5');
-  if (stats.bombs >= 20) unlock('bomb20');
-  if (stats.blocks >= 500) unlock('dig500');
-  if (stats.buys >= 5) unlock('buy5');
-  const papers = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'p').length,
-    photos = Object.keys(store.lore).filter(loreKey => loreKey[0] === 'f').length;
-  if (stats.fish >= 10) unlock('fish10');
-  if ((stats.mummies || 0) >= 3) unlock('mummy3');
-  if (stats.talks >= 5) unlock('talk5');
-  if (papers >= 5) unlock('paper5');
-  if (photos >= PHOTOS.length) unlock('photos');
-  if (Object.keys(store.relics).filter(relicId => RELICS.some(relic => relic.id === relicId)).length >= 3)
-    unlock('relic3');
+  for (const [id, count, needed] of COUNT_ACHIEVEMENTS) if (count() >= needed) unlock(id);
 }
 
 /* =========================================================== screens */
@@ -440,9 +441,9 @@ const SHOP_ITEMS = [
     d: { en: 'Fills the drill tank.', fi: 'Täyttää poran tankin.' },
     p: 350,
     ic: 'fuel',
-    ok: () => player.hasDrill && player.fuel < 100,
+    ok: () => player.hasDrill && player.fuel < FULL_TANK,
     buy: () => {
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       player.fuelWarn = false;
     },
   },

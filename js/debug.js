@@ -197,14 +197,14 @@ function goLayer(layer, opts) {
     irisOpen(player.x + 5, player.y + 20, 40);
   });
 }
+// The tent on the surface can be entered within this reach.
+const TENT_REACH_X = 2.5 * TILE_SIZE;
+const TENT_REACH_Y = 3 * TILE_SIZE;
 function nearTent() {
   if (!player || level !== 1 || !surface) return false;
   const cx = player.x + player.w / 2;
   return decos.some(
-    deco =>
-      deco.k === 'tent' &&
-      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 2.5 * TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE - player.y) < 3 * TILE_SIZE
+    deco => deco.k === 'tent' && isNearDeco(deco, 8, 0, cx, player.y, TENT_REACH_X, TENT_REACH_Y)
   );
 }
 function debugHint(figure, cx) {

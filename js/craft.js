@@ -243,7 +243,7 @@ function eatMeal(id) {
   sfx.eat();
   healPlayer(meal.hp);
   if (meal.cure) player.poison = 0;
-  if (meal.haste) player.haste = 1200;
+  if (meal.haste) player.haste = HASTE_STEPS;
   const recipe = RECIPES.find(candidate => candidate.id === id);
   floatText(player.x + 5, player.y - 10, tr(recipe.n), '#ffcf7a');
   particle(player.x + 5, player.y + 4, ['#ffcf7a', '#ff8a7a'], 12, 1.6, 24, 0, 1);
@@ -294,6 +294,9 @@ const HARVEST = {
   barrel: ['wood', 1, 1],
   sprout: ['fiber', 1, 0.5],
 };
+// Picking a red mushroom gives one, a berry bush two.
+const SHROOMS_PER_PICK = 1;
+const BERRIES_PER_PICK = 2;
 function harvestBox(box) {
   let any = false;
   const x0 = Math.floor(box.x / TILE_SIZE),
@@ -338,12 +341,20 @@ function harvestBox(box) {
     sfx.cut();
     const material = picked.kind === 'mushR' ? 'shroom' : 'berry';
     particle(picked.x + 5, picked.y + 6, [MATS[material].c, '#4a6a30'], 7, 1.2, 22, 0.1, 1);
-    dropMat(material, picked.x + 5, picked.y + 4, picked.kind === 'mushR' ? 1 : 2);
+    dropMat(
+      material,
+      picked.x + 5,
+      picked.y + 4,
+      picked.kind === 'mushR' ? SHROOMS_PER_PICK : BERRIES_PER_PICK
+    );
   }
   return any;
 }
 
 /* ------------------------------------------------ workbench = a campfire (or the coffee-boiler's fire) */
+// Crafting works within this distance of a campfire or the coffee seller.
+const CAMPFIRE_CRAFT_REACH = 4 * TILE_SIZE;
+const COFFEE_CRAFT_REACH = 5 * TILE_SIZE;
 function nearStation() {
   if (!player) return false;
   const cx = player.x + player.w / 2,
@@ -353,8 +364,8 @@ function nearStation() {
       deco =>
         !deco.dead &&
         deco.k === 'campfire' &&
-        Math.hypot(deco.tx * TILE_SIZE + 8 - cx, deco.ty * TILE_SIZE + 8 - cy) < 4 * TILE_SIZE
-    ) || npcs.some(npc => npc.type === 'coffee' && Math.hypot(npc.x - cx, npc.y - cy) < 5 * TILE_SIZE)
+        Math.hypot(deco.tx * TILE_SIZE + 8 - cx, deco.ty * TILE_SIZE + 8 - cy) < CAMPFIRE_CRAFT_REACH
+    ) || npcs.some(npc => npc.type === 'coffee' && Math.hypot(npc.x - cx, npc.y - cy) < COFFEE_CRAFT_REACH)
   );
 }
 

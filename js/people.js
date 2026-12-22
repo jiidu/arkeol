@@ -159,31 +159,36 @@ NPC_TYPES.traveler = {
     return '';
   },
 };
+// The traveler gives a souvenir on the first talk and on every TRAVELER_GIFT_EVERY-th after, at
+// most TRAVELER_MAX_GIFTS times: half the time a cosmetic, otherwise 150 to 400 coins in steps of 50.
+const TRAVELER_GIFT_EVERY = 3;
+const TRAVELER_MAX_GIFTS = 3;
+const TRAVELER_COSMETIC_CHANCE = 0.5;
+const TRAVELER_COINS = 150;
+const TRAVELER_COIN_STEP = 50;
+const TRAVELER_COIN_STEPS = 6;
+const TRAVELER_COSMETIC_DELAY_MS = 700;
+const TRAVELER_COINS_DELAY_MS = 600;
 function travelerTalk(npc) {
   npc.talks = (npc.talks || 0) + 1;
   const place = tr(PLACES)[npc.li++ % PLACES.en.length];
-  if (npc.talks === 1 || (npc.talks % 3 === 0 && (npc.given || 0) < 3)) {
+  if (npc.talks === 1 || (npc.talks % TRAVELER_GIFT_EVERY === 0 && (npc.given || 0) < TRAVELER_MAX_GIFTS)) {
     npc.given = (npc.given || 0) + 1;
     if (npc.talks === 1) {
       store.stats.talks++;
       save();
     }
     const souvenir = tr(pickRandom(SOUVENIRS));
-    let extra;
-    const cosmetic = Math.random() < 0.5 ? randomCosmetic() : null;
-    if (cosmetic) {
-      setTimeout(() => gainCosmetic(cosmetic, npc.x, npc.y - 24), 700);
-      extra = '';
-    } else {
-      const coins = 150 + ((Math.random() * 6) | 0) * 50;
-      setTimeout(() => addMoney(coins, npc.x, npc.y - 24, '#ffe08a'), 600);
-      extra = '';
+    const cosmetic = Math.random() < TRAVELER_COSMETIC_CHANCE ? randomCosmetic() : null;
+    if (cosmetic) setTimeout(() => gainCosmetic(cosmetic, npc.x, npc.y - 24), TRAVELER_COSMETIC_DELAY_MS);
+    else {
+      const coins = TRAVELER_COINS + ((Math.random() * TRAVELER_COIN_STEPS) | 0) * TRAVELER_COIN_STEP;
+      setTimeout(() => addMoney(coins, npc.x, npc.y - 24, '#ffe08a'), TRAVELER_COINS_DELAY_MS);
     }
     return (
       (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') +
       place +
-      (LANG === 'fi' ? ` Tässä, ${souvenir} sinulle tuliaiseksi.` : ` Here, ${souvenir} for you.`) +
-      extra
+      (LANG === 'fi' ? ` Tässä, ${souvenir} sinulle tuliaiseksi.` : ` Here, ${souvenir} for you.`)
     );
   }
   return (LANG === 'fi' ? 'Olen käynyt: ' : 'I have been to ') + place;
@@ -214,13 +219,13 @@ function alienTalk(npc) {
     if (!(player.drill > 2)) {
       player.hasDrill = true;
       player.drill = 3;
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       gift = inLanguage('Laser drill', 'Laserpora');
     } else if (!player.weapons.includes('laser')) {
       giveWeapon('laser');
       gift = inLanguage('Laser pistol', 'Laserase');
     } else {
-      player.fuel = 100;
+      player.fuel = FULL_TANK;
       seen.fill(1);
       if (typeof drawMini === 'function') drawMini();
       gift = inLanguage('A map of this layer', 'Tämän kerroksen kartta');
@@ -575,18 +580,24 @@ function peopleLight(hole, glows) {
       glows.push([npc.x, npc.y - 12, 1.6 * TILE_SIZE, 'rgba(140,255,200,.18)']);
     }
 }
+const SOLDIER_PLANT_INTERVAL = 90;
+const SOLDIER_PLANT_RANGE = 4;
+const SOLDIER_MAX_FLOWERS = 40;
 function updatePeople() {
   for (const npc of npcs) {
     if (Math.abs(npc.x - (player.x + player.w / 2)) > viewWidth) continue;
     updateDog(npc);
-    if (npc.type === 'soldier' && frame % 90 === 0) {
-      const tx = Math.floor(npc.x / TILE_SIZE) + (((Math.random() * 9) | 0) - 4),
+    // the soldier plants flowers around them, up to SOLDIER_MAX_FLOWERS on the layer
+    if (npc.type === 'soldier' && frame % SOLDIER_PLANT_INTERVAL === 0) {
+      const tx =
+          Math.floor(npc.x / TILE_SIZE) +
+          (((Math.random() * (2 * SOLDIER_PLANT_RANGE + 1)) | 0) - SOLDIER_PLANT_RANGE),
         ty = Math.round(npc.y / TILE_SIZE) - 1;
       if (
         grid[tileIndex(tx, ty)] === AIR &&
         isSolid(tx, ty + 1) &&
         !decos.some(deco => deco.tx === tx && deco.ty === ty) &&
-        decos.filter(deco => deco.k === 'flowers').length < 40
+        decos.filter(deco => deco.k === 'flowers').length < SOLDIER_MAX_FLOWERS
       )
         decos.push({ tx, ty, k: 'flowers', sx: 0, sy: 1, v: (tx * 3) % 4, born: frame });
     }
@@ -827,15 +838,30 @@ NPC_TYPES.coffee.lines = {
   ],
 };
 NPC_TYPES.coffee.names = ['', '', ''];
+// The coffee seller's dog starts this far to one side and wanders within DOG_RANGE of home.
+const DOG_START_DISTANCE = 20;
+const DOG_FIRST_TIMER_SPREAD = 200;
+const DOG_RANGE = 4 * TILE_SIZE;
+const DOG_WALK_SPEED = 0.45;
+// Steps between possible turns while walking, and how far ahead it checks for walls and ledges.
+const DOG_TURN_INTERVAL = 140;
+const DOG_LOOK_AHEAD = 6;
+// After walking at least DOG_MIN_WALK steps it may lie down (this chance per step), and sleeps
+// DOG_MIN_SLEEP steps plus a random share of DOG_SLEEP_SPREAD, snoring a "z" now and then.
+const DOG_MIN_WALK = 500;
+const DOG_SLEEP_CHANCE = 0.004;
+const DOG_MIN_SLEEP = 600;
+const DOG_SLEEP_SPREAD = 400;
+const DOG_SNORE_INTERVAL = 70;
 function giveDog(npc) {
   if (npc.dog || npc.type !== 'coffee') return;
   npc.dog = {
-    x: npc.x + (Math.random() < 0.5 ? -20 : 20),
+    x: npc.x + (Math.random() < 0.5 ? -DOG_START_DISTANCE : DOG_START_DISTANCE),
     y: npc.y,
     vx: 0,
     face: 1,
     st: 'walk',
-    t: (Math.random() * 200) | 0,
+    t: (Math.random() * DOG_FIRST_TIMER_SPREAD) | 0,
     home: npc.x,
   };
 }
@@ -845,24 +871,24 @@ function updateDog(npc) {
   dog.t++;
   if (dog.st === 'sleep') {
     dog.vx = 0;
-    if (dog.t > 600 + Math.random() * 400) {
+    if (dog.t > DOG_MIN_SLEEP + Math.random() * DOG_SLEEP_SPREAD) {
       dog.st = 'walk';
       dog.t = 0;
     }
   } else {
-    if (dog.t % 140 === 0) dog.face = Math.random() < 0.5 ? -1 : 1;
-    if (Math.abs(dog.x - dog.home) > 4 * TILE_SIZE) dog.face = Math.sign(dog.home - dog.x);
-    const nextX = dog.x + dog.face * 0.45,
-      tx = Math.floor((nextX + dog.face * 6) / TILE_SIZE),
+    if (dog.t % DOG_TURN_INTERVAL === 0) dog.face = Math.random() < 0.5 ? -1 : 1;
+    if (Math.abs(dog.x - dog.home) > DOG_RANGE) dog.face = Math.sign(dog.home - dog.x);
+    const nextX = dog.x + dog.face * DOG_WALK_SPEED,
+      tx = Math.floor((nextX + dog.face * DOG_LOOK_AHEAD) / TILE_SIZE),
       ty = Math.floor((dog.y - 4) / TILE_SIZE);
     if (isSolid(tx, ty) || !isSolid(tx, ty + 1)) dog.face *= -1;
     else dog.x = nextX;
-    if (dog.t > 500 && Math.random() < 0.004) {
+    if (dog.t > DOG_MIN_WALK && Math.random() < DOG_SLEEP_CHANCE) {
       dog.st = 'sleep';
       dog.t = 0;
     }
   }
-  if (dog.st === 'sleep' && frame % 70 === 0)
+  if (dog.st === 'sleep' && frame % DOG_SNORE_INTERVAL === 0)
     texts.push({ x: dog.x + 4, y: dog.y - 10, txt: 'z', col: '#c8d0dc', life: 50 });
 }
 function drawDog(dog) {
@@ -907,8 +933,13 @@ const inViewWorld = (x, y) =>
   x > cam.x - 30 && x < cam.x + viewWidth + 30 && y > cam.y - 30 && y < cam.y + viewHeight + 30;
 
 /* ================================================= sitting by a fire mends you */
+// Near a campfire or the coffee seller's stove the player gets a heart back every
+// FIRE_REST_INTERVAL steps, up to their best health this run, and is cured of poison.
+const FIRE_REST_INTERVAL = 24;
+const FIRE_REST_REACH_X = 1.8 * TILE_SIZE;
+const FIRE_REST_REACH_Y = 1.6 * TILE_SIZE;
 function updateFireRest() {
-  if (!player || player.dead || player.hp >= player.maxHp || frame % 24) return;
+  if (!player || player.dead || player.hp >= player.maxHp || frame % FIRE_REST_INTERVAL) return;
   const cx = player.x + player.w / 2,
     cy = player.y + player.h / 2;
   const near =
@@ -916,14 +947,14 @@ function updateFireRest() {
       deco =>
         !deco.dead &&
         deco.k === 'campfire' &&
-        Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
+        Math.abs(deco.tx * TILE_SIZE + 8 - cx) < FIRE_REST_REACH_X &&
+        Math.abs(deco.ty * TILE_SIZE + 8 - cy) < FIRE_REST_REACH_Y
     ) ||
     npcs.some(
       npc =>
         npc.type === 'coffee' &&
-        Math.abs(npc.x + npc.face * 13 - cx) < 1.8 * TILE_SIZE &&
-        Math.abs(npc.y - 8 - cy) < 1.6 * TILE_SIZE
+        Math.abs(npc.x + npc.face * 13 - cx) < FIRE_REST_REACH_X &&
+        Math.abs(npc.y - 8 - cy) < FIRE_REST_REACH_Y
     );
   if (!near) return;
   player.hp = Math.min(player.maxHp, player.hp + 1);
@@ -934,6 +965,7 @@ function updateFireRest() {
 }
 
 /* ================================================= no enemies right next to people or old computers */
+const FRIEND_SAFE_RADIUS = 7 * TILE_SIZE;
 function clearFriendsArea() {
   const safe = [
     ...npcs.map(npc => [npc.x, npc.y - 8]),
@@ -943,6 +975,7 @@ function clearFriendsArea() {
     if (stall && stall.merchant) safe.push([stall.merchant.x + 7, stall.merchant.y + 9]);
   if (!safe.length) return;
   foes = foes.filter(
-    foe => !safe.some(([x, y]) => Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < 7 * TILE_SIZE)
+    foe =>
+      !safe.some(([x, y]) => Math.hypot(foe.x + foe.w / 2 - x, foe.y + foe.h / 2 - y) < FRIEND_SAFE_RADIUS)
   );
 }

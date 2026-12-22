@@ -129,6 +129,12 @@ const rand = (min, max) => min + Math.random() * (max - min);
 // A whole number from min to max, both included.
 const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const pickRandom = list => list[Math.floor(Math.random() * list.length)];
+// The first [choice, share] entry whose share the roll (0 to 1) is below, else `otherwise`. The shares
+// grow along the list, so each choice gets the part of the range between its share and the one before.
+function pickByShare(entries, roll, otherwise) {
+  const entry = entries.find(([, below]) => roll < below);
+  return entry ? entry[0] : otherwise;
+}
 const formatMoney = amount => '$' + Math.round(amount).toLocaleString(LANG === 'fi' ? 'fi-FI' : 'en-US');
 
 // 2D value noise: random values on a grid, smoothly interpolated in between. The grid repeats every

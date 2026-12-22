@@ -2502,7 +2502,7 @@ function beginLighting(view) {
       ? 0.5
       : inDebug
         ? 0.45
-        : Math.min(0.97, 0.87 + level * 0.012 + clamp((player.poison || 0) / 120, 0, 1) * 0.04);
+        : Math.min(0.97, 0.87 + level * 0.012 + poisonStrength() * 0.04);
   lightCtx.fillStyle = `rgba(5,4,9,${darkness})`;
   lightCtx.fillRect(0, 0, lightCanvas.width, lightCanvas.height);
   lightCtx.setTransform(
@@ -2559,10 +2559,34 @@ function lightFromSurface(view) {
   }
   Object.assign(view, { shaftLeft, shaftRight });
 }
-// The player's lamp (dimmer when poisoned or deep down) and the light at the exit door.
+// How strongly poison and a mushroom trip show, from 0 to 1: fully until their last
+// POISON_FADE_STEPS or TRIP_FADE_STEPS, then fading out as they wear off.
+const POISON_FADE_STEPS = 120;
+const TRIP_FADE_STEPS = 90;
+const poisonStrength = () => clamp((player.poison || 0) / POISON_FADE_STEPS, 0, 1);
+const tripStrength = () => clamp((player.trip || 0) / TRIP_FADE_STEPS, 0, 1);
+// The lamp shrinks with poison, in the shop (which has its own lamps), on deep layers, on the other
+// side, and while a wisp's darkness lasts, growing back over its last WISP_DARKNESS_FADE_STEPS.
+// LAMP_IN_WISP_DARKNESS and WISP_DARKNESS_REGROWTH add up to the full lamp.
+const LAMP_POISON_DIMMING = 0.45;
+const LAMP_IN_SHOP = 0.55;
+const LAMP_IN_WISP_DARKNESS = 0.42;
+const WISP_DARKNESS_REGROWTH = 0.58;
+const WISP_DARKNESS_FADE_STEPS = 60;
+const DIM_LAMP_LAYER = 8;
+const LAMP_ON_DEEP_LAYERS = 0.9;
+const LAMP_IN_VOID = 0.62;
+// The exit door's own light.
+const DOOR_LIGHT_RADIUS = 3.4 * TILE_SIZE;
+function wispDarknessLamp() {
+  if (!(player.dark > 0)) return 1;
+  if (player.dark >= WISP_DARKNESS_FADE_STEPS) return LAMP_IN_WISP_DARKNESS;
+  return LAMP_IN_WISP_DARKNESS + WISP_DARKNESS_REGROWTH * (1 - player.dark / WISP_DARKNESS_FADE_STEPS);
+}
+// The player's lamp and the light at the exit door.
 function lightAroundPlayer(view) {
   const { playerCenterX, playerCenterY, hole } = view;
-  const poisonLevel = clamp((player.poison || 0) / 120, 0, 1);
+  const poisonLevel = poisonStrength();
   if (state !== 'menu') {
     const flick =
       1 +
@@ -2575,15 +2599,15 @@ function lightAroundPlayer(view) {
       player.lampR *
         TILE_SIZE *
         flick *
-        (1 - 0.45 * poisonLevel) *
-        (isInShopArea(playerCenterX, playerCenterY) ? 0.55 : 1) *
-        (player.dark > 0 ? (player.dark < 60 ? 0.42 + 0.58 * (1 - player.dark / 60) : 0.42) : 1) *
-        (level >= 8 ? 0.9 : 1) *
-        (inVoid ? 0.62 : 1),
+        (1 - LAMP_POISON_DIMMING * poisonLevel) *
+        (isInShopArea(playerCenterX, playerCenterY) ? LAMP_IN_SHOP : 1) *
+        wispDarknessLamp() *
+        (level >= DIM_LAMP_LAYER ? LAMP_ON_DEEP_LAYERS : 1) *
+        (inVoid ? LAMP_IN_VOID : 1),
       1
     );
   }
-  if (!inVoid) hole(door.x + 8, door.y + 12, 3.4 * TILE_SIZE, 0.9);
+  if (!inVoid) hole(door.x + 8, door.y + 12, DOOR_LIGHT_RADIUS, 0.9);
 }
 // Light from people, decorations, motes, acid, fires, flashes, pickups, springs and lava.
 // Each source cuts a hole; warm or coloured ones are also listed in glows for drawGlows().
@@ -2934,7 +2958,7 @@ function drawScreenTints(view) {
     ctx.setTransform(pixelScale, 0, 0, pixelScale, -cameraPixelX, -cameraPixelY);
   }
   if (player.trip > 0 && state === 'play') {
-    const trip = clamp(player.trip / 90, 0, 1);
+    const trip = tripStrength();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!shimC || shimC.width !== gameCanvas.width || shimC.height !== gameCanvas.height)
       shimC = makeCanvas(gameCanvas.width, gameCanvas.height);
@@ -3160,8 +3184,8 @@ function updateStatusChips() {
 }
 // Poison blurs and greys the view; a trip shifts its colours back and forth.
 function screenEffectFilter() {
-  const poison = clamp((player.poison || 0) / 120, 0, 1),
-    trip = clamp((player.trip || 0) / 90, 0, 1);
+  const poison = poisonStrength(),
+    trip = tripStrength();
   let filter =
     poison > 0
       ? `blur(${(0.5 + poison * 1.3).toFixed(1)}px) saturate(${(1 - poison * 0.35).toFixed(2)})`

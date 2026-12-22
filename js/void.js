@@ -181,13 +181,16 @@ Object.assign(sfx, {
 });
 
 /* ================================================= going through a rift and coming back */
+// Arriving in or leaving the void, the player cannot be hurt for this many steps.
+const VOID_ARRIVAL_INVULNERABLE_STEPS = 60;
+const VOID_ENTER_SHAKE = 5;
 function enterVoid(returnDirection) {
   if (inVoid || state !== 'play') return;
   state = 'trans';
   player.vx = 0;
   player.vy = 0;
   sfx.voidIn();
-  shake = Math.max(shake, 5);
+  shake = Math.max(shake, VOID_ENTER_SHAKE);
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 40, () => {
     resetAtmosphere();
     voidSnap = snapWorld();
@@ -205,12 +208,11 @@ function enterVoid(returnDirection) {
     player.vy = 0;
     player.peak = player.y;
     player.climb = null;
-    player.inv = 60;
+    player.inv = VOID_ARRIVAL_INVULNERABLE_STEPS;
     player.safeFall = true;
     player.line = null;
     door = { x: -999, y: -999, w: 0, h: 0 };
     placeDemonChest(sx);
-    foes = foes.filter(foe => !(foe.type === 'spider' || foe.type === 'wolf') || Math.random() < 0.4);
     cam.x = player.x - viewWidth / 2;
     cam.y = player.y - viewHeight / 2;
     clampCam();
@@ -234,7 +236,7 @@ function exitVoid() {
     player.vx = 0;
     player.vy = 0;
     player.climb = null;
-    player.inv = 60;
+    player.inv = VOID_ARRIVAL_INVULNERABLE_STEPS;
     player.peak = player.y;
     if (voidBack.d) voidBack.d.dead = true;
     voidSnap = null;
@@ -247,10 +249,12 @@ function exitVoid() {
     irisOpen(player.x + 5, player.y + 8, 46);
   });
 }
+// The chest goes on the free floor spot farthest from the tunnel start, of this many random tries.
+const DEMON_CHEST_TRIES = 2500;
 function placeDemonChest(tunnelStartX) {
   let best = null,
     bestDistance = 0;
-  for (let attempt = 0; attempt < 2500; attempt++) {
+  for (let attempt = 0; attempt < DEMON_CHEST_TRIES; attempt++) {
     const x = 2 + Math.floor(Math.random() * (MAP_WIDTH - 5)),
       y = 6 + Math.floor(Math.random() * (MAP_HEIGHT - 9));
     if (
@@ -274,27 +278,40 @@ function placeDemonChest(tunnelStartX) {
   protectedTiles[tileIndex(best.x, best.y)] = 1;
   protectedTiles[tileIndex(best.x + 1, best.y)] = 1;
 }
+// The demon chest gives one of the demon weapons the player does not have yet, with souls to fire
+// it; once they have all three it gives cursed gold. The way back opens after a moment.
+const DEMON_WEAPONS = ['scythe', 'hellgun', 'bonebow'];
+const DEMON_CHEST_SOULS = 12;
+const CURSED_GOLD = 3000;
+const CURSED_GOLD_RARITY = 3;
+const DEMON_CHEST_SHAKE = 10;
+const DEMON_CHEST_FLASH_TILES = 8;
+const PORTAL_NOTE_DELAY_MS = 900;
 function openDemon() {
   if (!demon || demon.open) return;
   demon.open = true;
   sfx.demonOpen();
-  shake = Math.max(shake, 10);
+  shake = Math.max(shake, DEMON_CHEST_SHAKE);
   const x = demon.tx * TILE_SIZE + 16,
     y = demon.ty * TILE_SIZE + 8;
   particle(x, y, ['#ff2a3a', '#2a0008', '#ff8a3a', '#fff1b0'], 50, 3, 60, -0.02, 2);
-  flashes.push({ x, y, life: 30, max: 30, r: 8 * TILE_SIZE });
-  const left = ['scythe', 'hellgun', 'bonebow'].filter(weapon => !player.weapons.includes(weapon));
+  flashes.push({ x, y, life: 30, max: 30, r: DEMON_CHEST_FLASH_TILES * TILE_SIZE });
+  const left = DEMON_WEAPONS.filter(weapon => !player.weapons.includes(weapon));
   if (left.length) {
     const weapon = pickRandom(left);
     giveWeapon(weapon);
     if (player.wdur) delete player.wdur[weapon];
-    player.souls = (player.souls || 0) + 12;
+    player.souls = (player.souls || 0) + DEMON_CHEST_SOULS;
     renderHotbar();
     showSlotName();
-    rareFx({ r: 4, n: WEAPONS[weapon].n, v: 0 });
+    rareFx({ r: RARE_FX_BIG_RARITY, n: WEAPONS[weapon].n, v: 0 });
   } else {
-    addMoney(3000, x, y - 10, '#ff8a8a');
-    rareFx({ r: 3, n: { en: 'A heap of cursed gold', fi: 'Kasa kirottua kultaa' }, v: 3000 });
+    addMoney(CURSED_GOLD, x, y - 10, '#ff8a8a');
+    rareFx({
+      r: CURSED_GOLD_RARITY,
+      n: { en: 'A heap of cursed gold', fi: 'Kasa kirottua kultaa' },
+      v: CURSED_GOLD,
+    });
   }
   // the way back opens beside the chest
   let portalX = demon.tx + 3;
@@ -303,27 +320,30 @@ function openDemon() {
   decos.push({ tx: portalX, ty: demon.ty, k: 'vportal', sx: 0, sy: 0, born: frame });
   setTimeout(
     () => floatText(portalX * TILE_SIZE + 8, demon.ty * TILE_SIZE - 14, t('voidOpen'), '#d8a0ff'),
-    900
+    PORTAL_NOTE_DELAY_MS
+  );
+}
+// The player can step into a rift or portal, or open the two-tile-wide demon chest, within this reach.
+const PORTAL_REACH_X = TILE_SIZE;
+const PORTAL_REACH_Y = 1.4 * TILE_SIZE;
+const DEMON_CHEST_REACH_X = 1.6 * TILE_SIZE;
+const DEMON_CHEST_REACH_Y = 1.3 * TILE_SIZE;
+// Whether (x, y) is within reach of a point given in pixels from the decoration's tile corner.
+function isNearDeco(deco, offsetX, offsetY, x, y, reachX, reachY) {
+  return (
+    Math.abs(deco.tx * TILE_SIZE + offsetX - x) < reachX &&
+    Math.abs(deco.ty * TILE_SIZE + offsetY - y) < reachY
   );
 }
 function voidHint(figure, cx) {
   const cy = figure.y + figure.h / 2;
   for (const deco of decos) {
     if (deco.dead) continue;
-    if (
-      deco.k === 'rift' &&
-      !inVoid &&
-      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
-    ) {
+    if (deco.k === 'rift' && !inVoid && isNearDeco(deco, 8, 4, cx, cy, PORTAL_REACH_X, PORTAL_REACH_Y)) {
       if (hit.act || hit.up) enterVoid(deco);
       return isCoarsePointer ? t('hintRiftT') : t('hintRift');
     }
-    if (
-      deco.k === 'vportal' &&
-      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE + 4 - cy) < 1.4 * TILE_SIZE
-    ) {
+    if (deco.k === 'vportal' && isNearDeco(deco, 8, 4, cx, cy, PORTAL_REACH_X, PORTAL_REACH_Y)) {
       if (hit.act || hit.up) exitVoid();
       return isCoarsePointer ? t('hintBackT') : t('hintBack');
     }
@@ -331,8 +351,7 @@ function voidHint(figure, cx) {
       deco.k === 'demonchest' &&
       demon &&
       !demon.open &&
-      Math.abs(deco.tx * TILE_SIZE + 16 - cx) < 1.6 * TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.3 * TILE_SIZE
+      isNearDeco(deco, 16, 8, cx, cy, DEMON_CHEST_REACH_X, DEMON_CHEST_REACH_Y)
     ) {
       if (hit.act) openDemon();
       return isCoarsePointer ? t('hintDemonT') : t('hintDemon');
@@ -340,6 +359,9 @@ function voidHint(figure, cx) {
   }
   return '';
 }
+// Every VOID_SOUND_INTERVAL steps a far-off sound may play.
+const VOID_SOUND_INTERVAL = 600;
+const VOID_SOUND_CHANCE = 0.6;
 function updateVoid() {
   if (!inVoid) return;
   updateTentacles();
@@ -355,7 +377,8 @@ function updateVoid() {
       g: -0.001,
       sz: 1,
     });
-  if (frame % 600 === 0 && Math.random() < 0.6) pickRandom([sfx.whisper, sfx.farScream, sfx.musicbox])();
+  if (frame % VOID_SOUND_INTERVAL === 0 && Math.random() < VOID_SOUND_CHANCE)
+    pickRandom([sfx.whisper, sfx.farScream, sfx.musicbox])();
 }
 function voidOverlay() {
   if (!inVoid) return;
@@ -946,9 +969,18 @@ function voidLight(hole, glows) {
 }
 
 /* ================================================= the walls of the other side: staring eyes, veins and reaching tentacles */
+// Up to this many tentacles grow from walls, floors and ceilings, at least TENTACLE_SPACING tiles
+// apart (counted along the grid), from this many random tries.
+const TENTACLE_TRIES = 3000;
+const MAX_TENTACLES = 34;
+const TENTACLE_SPACING = 3;
+// A tentacle is 16 to 32 pixels long at rest and waits up to this many steps before its first reach.
+const TENTACLE_MIN_LENGTH = 16;
+const TENTACLE_EXTRA_LENGTH = 16;
+const TENTACLE_FIRST_REST = 200;
 function spawnTentacles(randomInt) {
   let placed = 0;
-  for (let attempt = 0; attempt < 3000 && placed < 34; attempt++) {
+  for (let attempt = 0; attempt < TENTACLE_TRIES && placed < MAX_TENTACLES; attempt++) {
     const x = randomInt(2, MAP_WIDTH - 3),
       y = randomInt(3, MAP_HEIGHT - 3);
     if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) continue;
@@ -959,7 +991,11 @@ function spawnTentacles(randomInt) {
     else if (isSolid(x, y - 1)) wallSideY = -1;
     else if (isSolid(x, y + 1)) wallSideY = 1;
     else continue;
-    if (decos.some(deco => deco.k === 'tentacle' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 3))
+    if (
+      decos.some(
+        deco => deco.k === 'tentacle' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < TENTACLE_SPACING
+      )
+    )
       continue;
     decos.push({
       tx: x,
@@ -967,31 +1003,29 @@ function spawnTentacles(randomInt) {
       k: 'tentacle',
       sx: wallSideX,
       sy: wallSideY,
-      len: 16 + randomInt(0, 16),
+      len: TENTACLE_MIN_LENGTH + randomInt(0, TENTACLE_EXTRA_LENGTH),
       ph: Math.random() * 99,
       reach: 0,
-      cd: randomInt(0, 200),
+      cd: randomInt(0, TENTACLE_FIRST_REST),
       grab: 0,
     });
     placed++;
   }
 }
+// The tentacle's root and the angle it grows at, away from the surface it is set into.
 function tentBase(tentacle) {
-  const x = tentacle.tx * TILE_SIZE,
-    y = tentacle.ty * TILE_SIZE;
-  return tentacle.sx < 0
-    ? [x, y + 8, 0]
-    : tentacle.sx > 0
-      ? [x + 16, y + 8, Math.PI]
-      : tentacle.sy < 0
-        ? [x + 8, y, Math.PI / 2]
-        : [x + 8, y + 16, -Math.PI / 2];
+  const [x, y] = surfaceAnchor(tentacle);
+  const angle =
+    tentacle.sx < 0 ? 0 : tentacle.sx > 0 ? Math.PI : tentacle.sy < 0 ? Math.PI / 2 : -Math.PI / 2;
+  return [x, y, angle];
 }
+// Fully reaching, a tentacle stretches to 1 + TENTACLE_STRETCH times its length.
+const TENTACLE_STRETCH = 1.6;
 function tentPts(tentacle) {
   const [baseX, baseY, ang] = tentBase(tentacle),
     segments = 12,
     time = frame * 0.035 + tentacle.ph,
-    length = tentacle.len * (1 + tentacle.reach * 1.6),
+    length = tentacle.len * (1 + tentacle.reach * TENTACLE_STRETCH),
     pts = [[baseX, baseY]];
   let x = baseX,
     y = baseY,
@@ -1052,6 +1086,29 @@ const TENTACLE_SQUEEZE_STEPS = 120;
 // After letting go or being hit, a tentacle rests this long before reaching again.
 const TENTACLE_REST_AFTER_HOLD = 420;
 const TENTACLE_REST_AFTER_HIT = 300;
+// Each step a reaching tentacle stretches by this share, and curls back by the other.
+const TENTACLE_GROW = 0.025;
+const TENTACLE_SHRINK = 0.03;
+const TENTACLE_HOLD_GROW = 0.05;
+// It reaches for a player it can see within its full stretch plus this margin.
+const TENTACLE_SIGHT_MARGIN = 12;
+// The held player is pulled this share of the way to the tip each step; struggling free throws
+// them off.
+const TENTACLE_PULL = 0.25;
+const TENTACLE_HOLD_SHAKE_INTERVAL = 20;
+const TENTACLE_HOLD_SHAKE = 2;
+const TENTACLE_GRAB_SHAKE = 3;
+const TENTACLE_RELEASE_UP_SPEED = 2.5;
+const TENTACLE_RELEASE_SIDE_SPEED = 2;
+// It grabs when stretched past this share and the tip is within this margin of the player's body;
+// a swing hurts it once it is stretched past the other share.
+const TENTACLE_GRAB_REACH = 0.6;
+const TENTACLE_GRAB_MARGIN = 3;
+const TENTACLE_HITTABLE_REACH = 0.2;
+// A reaching tentacle may whisper every so often.
+const TENTACLE_WHISPER_REACH = 0.3;
+const TENTACLE_WHISPER_INTERVAL = 90;
+const TENTACLE_WHISPER_CHANCE = 0.15;
 
 function updateTentacles() {
   if (!player) return;
@@ -1067,7 +1124,7 @@ function updateTentacles() {
     }
     tentacleReach(deco, baseX, baseY, playerCenterX, playerCenterY);
     if (deco.tip && tentacleCanGrab(deco, playerCenterX, playerCenterY)) tentacleGrab(deco, playerCenterX);
-    if (melee && deco.tip && deco.reach > 0.2) tentacleFlinchIfHit(deco);
+    if (melee && deco.tip && deco.reach > TENTACLE_HITTABLE_REACH) tentacleFlinchIfHit(deco);
   }
 }
 // Holding the player: pull them to the tip and squeeze now and then, until they struggle free or
@@ -1081,14 +1138,14 @@ function tentacleHold(deco, baseX, baseY, playerCenterX, playerCenterY) {
     player.vx = 0;
     player.vy = 0;
   }
-  deco.reach = Math.min(1, deco.reach + 0.05);
+  deco.reach = Math.min(1, deco.reach + TENTACLE_HOLD_GROW);
   const [tipX, tipY] = deco.tip || [baseX, baseY];
-  player.x += (tipX - player.w / 2 - player.x) * 0.25;
-  player.y += (tipY - player.h / 2 - player.y) * 0.25;
+  player.x += (tipX - player.w / 2 - player.x) * TENTACLE_PULL;
+  player.y += (tipY - player.h / 2 - player.y) * TENTACLE_PULL;
   player.vx = 0;
   player.vy = 0;
   player.climb = null;
-  if (frame % 20 === 0) shake = Math.max(shake, 2);
+  if (frame % TENTACLE_HOLD_SHAKE_INTERVAL === 0) shake = Math.max(shake, TENTACLE_HOLD_SHAKE);
   if (hit.jump || hit.dig || hit.mdig || hit.weapon) {
     deco.struggle = (deco.struggle || 0) + 1;
     particle(playerCenterX, playerCenterY, ['#3a0a1a', '#7a1a3a'], 4, 1.2, 14, 0.1, 1);
@@ -1097,8 +1154,8 @@ function tentacleHold(deco, baseX, baseY, playerCenterX, playerCenterY) {
     deco.grab = 0;
     deco.struggle = 0;
     deco.cd = TENTACLE_REST_AFTER_HOLD;
-    player.vy = -2.5;
-    player.vx = (playerCenterX < baseX ? -1 : 1) * 2;
+    player.vy = -TENTACLE_RELEASE_UP_SPEED;
+    player.vx = (playerCenterX < baseX ? -1 : 1) * TENTACLE_RELEASE_SIDE_SPEED;
     sfx.squish();
   }
 }
@@ -1107,12 +1164,20 @@ function tentacleReach(deco, baseX, baseY, playerCenterX, playerCenterY) {
   const distance = Math.hypot(playerCenterX - baseX, playerCenterY - baseY);
   const wantsPlayer =
     deco.cd <= 0 &&
-    distance < deco.len * 2.6 + 12 &&
+    distance < deco.len * (1 + TENTACLE_STRETCH) + TENTACLE_SIGHT_MARGIN &&
     !player.dead &&
     state === 'play' &&
     hasLineOfSight(baseX, baseY, playerCenterX, playerCenterY);
-  deco.reach = wantsPlayer ? Math.min(1, deco.reach + 0.025) : Math.max(0, deco.reach - 0.03);
-  if (wantsPlayer && deco.reach > 0.3 && frame % 90 === 0 && Math.random() < 0.15 && sfx.whisper)
+  deco.reach = wantsPlayer
+    ? Math.min(1, deco.reach + TENTACLE_GROW)
+    : Math.max(0, deco.reach - TENTACLE_SHRINK);
+  if (
+    wantsPlayer &&
+    deco.reach > TENTACLE_WHISPER_REACH &&
+    frame % TENTACLE_WHISPER_INTERVAL === 0 &&
+    Math.random() < TENTACLE_WHISPER_CHANCE &&
+    sfx.whisper
+  )
     sfx.whisper();
 }
 // A strong, stretched-out tentacle whose tip touches the player grabs them, unless the player is
@@ -1121,10 +1186,10 @@ function tentacleCanGrab(deco, playerCenterX, playerCenterY) {
   const [tipX, tipY] = deco.tip;
   return (
     !deco.weak &&
-    deco.reach > 0.6 &&
+    deco.reach > TENTACLE_GRAB_REACH &&
     !(player.inv > 0) &&
-    Math.abs(tipX - playerCenterX) < player.w / 2 + 3 &&
-    Math.abs(tipY - playerCenterY) < player.h / 2 + 3 &&
+    Math.abs(tipX - playerCenterX) < player.w / 2 + TENTACLE_GRAB_MARGIN &&
+    Math.abs(tipY - playerCenterY) < player.h / 2 + TENTACLE_GRAB_MARGIN &&
     !decos.some(other => other.k === 'tentacle' && other.grab > 0)
   );
 }
@@ -1132,7 +1197,7 @@ function tentacleGrab(deco, playerCenterX) {
   deco.grab = TENTACLE_HOLD_STEPS;
   deco.held = 0;
   deco.struggle = 0;
-  shake = Math.max(shake, 3);
+  shake = Math.max(shake, TENTACLE_GRAB_SHAKE);
   sfx.chomp && sfx.chomp();
   floatText(playerCenterX, player.y - 10, inLanguage('Struggle free!', 'Rimpuile irti!'), '#ff8a9a');
 }
@@ -1217,18 +1282,48 @@ const HORROR_EYES = 22;
 const HORROR_TENTACLE_FACES = 14;
 
 // For a moment the rock on screen opens its eyes and reaches for the player.
+// A horror moment lasts the first value plus up to the spread, in steps.
+const HORROR_STEPS = 70;
+const HORROR_STEPS_SPREAD = 40;
+const HORROR_BIG_EYE_CHANCE = 0.3;
+const HORROR_SHAKE = 4;
+const HORROR_WHISPER_DELAY_MS = 200;
+// Its tentacles grow from rock faces no closer to the player than this, and are 18 to 34 pixels long.
+const HORROR_TENTACLE_MIN_DISTANCE = 1.5 * TILE_SIZE;
+const HORROR_TENTACLE_LENGTH = 18;
+const HORROR_TENTACLE_EXTRA_LENGTH = 16;
+// Its tentacles stretch out over this many steps and curl back over the last few.
+const HORROR_TENTACLE_GROW_STEPS = 40;
+const HORROR_TENTACLE_SHRINK_STEPS = 20;
+// The screen goes blank in flickers at the start and at the end.
+const HORROR_FLICKER_START_STEPS = 14;
+const HORROR_FLICKER_END_STEPS = 10;
+// Horror moments come from layer HORROR_FIRST_LAYER on, never in the first HORROR_CALM_STEPS of a
+// layer. The first comes after HORROR_FIRST_DELAY plus up to the spread; later ones after a pause
+// that shrinks by HORROR_PAUSE_PER_LAYER each layer, down to the minimum, plus up to the spread.
+const HORROR_FIRST_LAYER = 3;
+const HORROR_CALM_STEPS = 900;
+const HORROR_FIRST_DELAY = 3600;
+const HORROR_FIRST_DELAY_SPREAD = 5400;
+const HORROR_PAUSE = 7200;
+const HORROR_MIN_PAUSE = 2400;
+const HORROR_PAUSE_PER_LAYER = 300;
+const HORROR_PAUSE_SPREAD = 6000;
 function startHorror() {
   if (!player) return;
   const faces = shuffledRockFacesInView();
-  const eyes = faces
-    .slice(0, HORROR_EYES)
-    .map(([x, y, side]) => ({ tx: x, ty: y, sx: side === -1 ? 1 : -1, big: Math.random() < 0.3 }));
+  const eyes = faces.slice(0, HORROR_EYES).map(([x, y, side]) => ({
+    tx: x,
+    ty: y,
+    sx: side === -1 ? 1 : -1,
+    big: Math.random() < HORROR_BIG_EYE_CHANCE,
+  }));
   const tents = tentaclesNearPlayer(faces);
-  const duration = 70 + ((Math.random() * 40) | 0);
+  const duration = HORROR_STEPS + ((Math.random() * HORROR_STEPS_SPREAD) | 0);
   horror = { t: duration, dur: duration, eyes, tents, blank: false };
-  shake = Math.max(shake, 4);
+  shake = Math.max(shake, HORROR_SHAKE);
   (sfx.farScream || (() => {}))();
-  if (sfx.whisper) setTimeout(() => sfx.whisper(), 200);
+  if (sfx.whisper) setTimeout(() => sfx.whisper(), HORROR_WHISPER_DELAY_MS);
   tone(46, 1.2, 'sawtooth', 0.06, -12);
   noise(0.4, 0.06, 240, 'lowpass');
 }
@@ -1271,7 +1366,7 @@ function tentaclesNearPlayer(faces) {
       face,
       distance: Math.hypot(face[0] * TILE_SIZE + 8 - playerCenterX, face[1] * TILE_SIZE + 8 - playerCenterY),
     }))
-    .filter(candidate => candidate.distance > 1.5 * TILE_SIZE)
+    .filter(candidate => candidate.distance > HORROR_TENTACLE_MIN_DISTANCE)
     .sort((first, second) => first.distance - second.distance)
     .slice(0, HORROR_TENTACLE_FACES);
   return nearest
@@ -1282,7 +1377,7 @@ function tentaclesNearPlayer(faces) {
       k: 'tentacle',
       sx: side === -1 ? 1 : side === 1 ? -1 : 0,
       sy: side === 2 ? -1 : side === -2 ? 1 : 0,
-      len: 18 + Math.random() * 16,
+      len: HORROR_TENTACLE_LENGTH + Math.random() * HORROR_TENTACLE_EXTRA_LENGTH,
       ph: Math.random() * 99,
       reach: 0,
       cd: 0,
@@ -1298,19 +1393,27 @@ function updateHorror() {
   if (horror) {
     horror.t--;
     const age = horror.dur - horror.t;
-    horror.blank = (age < 14 && (age >> 2) % 2 === 1) || (horror.t < 10 && (horror.t >> 1) % 2 === 0);
+    horror.blank =
+      (age < HORROR_FLICKER_START_STEPS && (age >> 2) % 2 === 1) ||
+      (horror.t < HORROR_FLICKER_END_STEPS && (horror.t >> 1) % 2 === 0);
     for (const tentacle of horror.tents)
-      tentacle.reach = Math.min(1, age / 40) * (horror.t < 20 ? horror.t / 20 : 1);
+      tentacle.reach =
+        Math.min(1, age / HORROR_TENTACLE_GROW_STEPS) *
+        (horror.t < HORROR_TENTACLE_SHRINK_STEPS ? horror.t / HORROR_TENTACLE_SHRINK_STEPS : 1);
     if (horror.t <= 0 || inVoid || inDebug) {
       horror = null;
-      nextHorror = frame + Math.max(2400, 7200 - level * 300) + Math.random() * 6000;
+      nextHorror =
+        frame +
+        Math.max(HORROR_MIN_PAUSE, HORROR_PAUSE - level * HORROR_PAUSE_PER_LAYER) +
+        Math.random() * HORROR_PAUSE_SPREAD;
     }
     return;
   }
   if (inVoid || inDebug || !player || state !== 'play') return;
-  if (level >= 9) updateTentacles();
-  if (!nextHorror) nextHorror = frame + 3600 + Math.random() * 5400;
-  if (level >= 3 && frame >= nextHorror && levelTime > 900) startHorror();
+  // the corruption's tentacles live from the layer where it starts
+  if (level >= CORRUPTION_FIRST_LAYER) updateTentacles();
+  if (!nextHorror) nextHorror = frame + HORROR_FIRST_DELAY + Math.random() * HORROR_FIRST_DELAY_SPREAD;
+  if (level >= HORROR_FIRST_LAYER && frame >= nextHorror && levelTime > HORROR_CALM_STEPS) startHorror();
 }
 /* call when a new layer is built or you change worlds: no theme carries over */
 function resetAtmosphere() {
@@ -1336,12 +1439,22 @@ function spawnCorruption(layer, gen) {
   placeCorruptionTentacles(gen, Math.round(strength * 12) + 1, layer);
 }
 // Creeping, ragged round patches of the other side's rock.
+// At full strength the corruption has CORRUPTION_PATCHES + CORRUPTION_PATCHES_AT_FULL patches,
+// each 2 to 4 tiles in radius plus up to CORRUPTION_PATCH_RADIUS_AT_FULL more.
+const CORRUPTION_PATCHES = 2;
+const CORRUPTION_PATCHES_AT_FULL = 7;
+const CORRUPTION_PATCH_RADIUS = 2;
+const CORRUPTION_PATCH_EXTRA_RADIUS = 2;
+const CORRUPTION_PATCH_RADIUS_AT_FULL = 3;
 function spreadCorruptedPatches({ randomInt }, strength) {
-  const patchCount = 2 + Math.round(strength * 7);
+  const patchCount = CORRUPTION_PATCHES + Math.round(strength * CORRUPTION_PATCHES_AT_FULL);
   for (let i = 0; i < patchCount; i++) {
     const centerX = randomInt(3, MAP_WIDTH - 4),
       centerY = randomInt(6, MAP_HEIGHT - 4),
-      radius = 2 + randomInt(0, 2) + Math.round(strength * 3);
+      radius =
+        CORRUPTION_PATCH_RADIUS +
+        randomInt(0, CORRUPTION_PATCH_EXTRA_RADIUS) +
+        Math.round(strength * CORRUPTION_PATCH_RADIUS_AT_FULL);
     for (let y = centerY - radius; y <= centerY + radius; y++)
       for (let x = centerX - radius; x <= centerX + radius; x++) {
         if (x < 1 || y < 1 || x >= MAP_WIDTH - 1 || y >= MAP_HEIGHT - 1) continue;
@@ -1351,11 +1464,14 @@ function spreadCorruptedPatches({ randomInt }, strength) {
       }
   }
 }
+// Random tries for placing the wall decorations and the tentacles.
+const CORRUPTION_WALL_TRIES = 1500;
+const CORRUPTION_TENTACLE_TRIES = 2000;
 // Up to `count` decorations of `kind` on free air tiles next to a wall.
 function placeOnWalls(gen, kind, count) {
   placeAtRandomTiles(
     gen,
-    { count, attempts: 1500, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    { count, attempts: CORRUPTION_WALL_TRIES, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
     (x, y) => {
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
       const wallSide = isSolid(x - 1, y) ? -1 : isSolid(x + 1, y) ? 1 : 0;
@@ -1365,11 +1481,15 @@ function placeOnWalls(gen, kind, count) {
     }
   );
 }
-// Tentacles from walls or ceilings; they are weak on the first corrupted layer.
+// Tentacles from walls or ceilings, 14 to 28 pixels long; they are weak (cannot grab) on the first
+// corrupted layer, and wait up to CORRUPTION_TENTACLE_FIRST_REST steps before their first reach.
+const CORRUPTION_TENTACLE_LENGTH = 14;
+const CORRUPTION_TENTACLE_EXTRA_LENGTH = 14;
+const CORRUPTION_TENTACLE_FIRST_REST = 300;
 function placeCorruptionTentacles(gen, count, layer) {
   placeAtRandomTiles(
     gen,
-    { count, attempts: 2000, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
+    { count, attempts: CORRUPTION_TENTACLE_TRIES, columns: [2, MAP_WIDTH - 3], rows: [4, MAP_HEIGHT - 3] },
     (x, y) => {
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
       let supportX = 0,
@@ -1384,12 +1504,12 @@ function placeCorruptionTentacles(gen, count, layer) {
         k: 'tentacle',
         sx: supportX,
         sy: supportY,
-        len: 14 + gen.randomInt(0, 14),
+        len: CORRUPTION_TENTACLE_LENGTH + gen.randomInt(0, CORRUPTION_TENTACLE_EXTRA_LENGTH),
         ph: Math.random() * 99,
         reach: 0,
-        cd: gen.randomInt(0, 300),
+        cd: gen.randomInt(0, CORRUPTION_TENTACLE_FIRST_REST),
         grab: 0,
-        weak: layer < 10,
+        weak: layer <= CORRUPTION_FIRST_LAYER,
       });
       return true;
     }

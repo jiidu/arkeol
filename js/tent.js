@@ -232,6 +232,27 @@ function leaveTent(then) {
     else irisOpen(player.x + 5, player.y + 8, 36);
   });
 }
+// The room is a block of canvas (stone tiles) with a peaked hollow inside: it opens at TENT_PEAK_ROW
+// and widens downward by TENT_WALL_SLOPE per row up to TENT_INNER_HALF_WIDTH, over a plank floor.
+const TENT_TOP_ROW = 14;
+const TENT_PEAK_ROW = 16;
+const TENT_OUTER_HALF_WIDTH = 14;
+const TENT_INNER_HALF_WIDTH = 11;
+const TENT_WALL_SLOPE = 1.45;
+const TENT_FLOOR_HALF_WIDTH = 12;
+const TENT_GROUND_HALF_WIDTH = 16;
+const TENT_GROUND_DEPTH = 4;
+// The things on the floor, by column from the middle; the player starts just inside the flap.
+const TENT_FURNITURE = [
+  [-10, 'tflap'],
+  [-6, 'relicshelf'],
+  [-2, 'photoboard'],
+  [2, 'albumtable'],
+  [6, 'trunk'],
+  [9, 'cot'],
+];
+const TENT_RUG_X = -3;
+const TENT_START_X = -9;
 function buildTentRoom() {
   resetAtmosphere();
   inTent = true;
@@ -245,28 +266,27 @@ function buildTentRoom() {
   biome = 'tent';
   era = null;
   // a peaked canvas room on a plank floor
-  for (let y = 14; y <= TENT_FLOOR_Y; y++)
-    for (let x = TENT_CENTER_X - 14; x <= TENT_CENTER_X + 14; x++) grid[tileIndex(x, y)] = STONE;
-  for (let y = 16; y < TENT_FLOOR_Y; y++) {
-    const halfWidth = Math.min(11, 1 + Math.round((y - 16) * 1.45));
+  for (let y = TENT_TOP_ROW; y <= TENT_FLOOR_Y; y++)
+    for (let x = TENT_CENTER_X - TENT_OUTER_HALF_WIDTH; x <= TENT_CENTER_X + TENT_OUTER_HALF_WIDTH; x++)
+      grid[tileIndex(x, y)] = STONE;
+  for (let y = TENT_PEAK_ROW; y < TENT_FLOOR_Y; y++) {
+    const halfWidth = Math.min(TENT_INNER_HALF_WIDTH, 1 + Math.round((y - TENT_PEAK_ROW) * TENT_WALL_SLOPE));
     for (let x = TENT_CENTER_X - halfWidth; x <= TENT_CENTER_X + halfWidth; x++) grid[tileIndex(x, y)] = AIR;
   }
-  for (let x = TENT_CENTER_X - 12; x <= TENT_CENTER_X + 12; x++) grid[tileIndex(x, TENT_FLOOR_Y)] = PLANK;
-  for (let y = TENT_FLOOR_Y + 1; y < TENT_FLOOR_Y + 5; y++)
-    for (let x = TENT_CENTER_X - 16; x <= TENT_CENTER_X + 16; x++) grid[tileIndex(x, y)] = DIRT;
-  shaft = { x: TENT_CENTER_X, y0: 16, y1: 16 };
+  for (let x = TENT_CENTER_X - TENT_FLOOR_HALF_WIDTH; x <= TENT_CENTER_X + TENT_FLOOR_HALF_WIDTH; x++)
+    grid[tileIndex(x, TENT_FLOOR_Y)] = PLANK;
+  for (let y = TENT_FLOOR_Y + 1; y <= TENT_FLOOR_Y + TENT_GROUND_DEPTH; y++)
+    for (let x = TENT_CENTER_X - TENT_GROUND_HALF_WIDTH; x <= TENT_CENTER_X + TENT_GROUND_HALF_WIDTH; x++)
+      grid[tileIndex(x, y)] = DIRT;
+  shaft = { x: TENT_CENTER_X, y0: TENT_PEAK_ROW, y1: TENT_PEAK_ROW };
   const floorRow = TENT_FLOOR_Y - 1;
+  for (const [offsetX, kind] of TENT_FURNITURE)
+    decos.push({ tx: TENT_CENTER_X + offsetX, ty: floorRow, k: kind, sx: 0, sy: 1 });
   decos.push(
-    { tx: TENT_CENTER_X - 10, ty: floorRow, k: 'tflap', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X - 6, ty: floorRow, k: 'relicshelf', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X - 2, ty: floorRow, k: 'photoboard', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 2, ty: floorRow, k: 'albumtable', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 6, ty: floorRow, k: 'trunk', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X + 9, ty: floorRow, k: 'cot', sx: 0, sy: 1 },
-    { tx: TENT_CENTER_X, ty: 16, k: 'tlantern', sx: 0, sy: -1 },
-    { tx: TENT_CENTER_X - 3, ty: floorRow, k: 'rug', sx: 0, sy: 1 }
+    { tx: TENT_CENTER_X, ty: TENT_PEAK_ROW, k: 'tlantern', sx: 0, sy: -1 },
+    { tx: TENT_CENTER_X + TENT_RUG_X, ty: floorRow, k: 'rug', sx: 0, sy: 1 }
   );
-  player.x = (TENT_CENTER_X - 9) * TILE_SIZE + 2;
+  player.x = (TENT_CENTER_X + TENT_START_X) * TILE_SIZE + 2;
   player.y = TENT_FLOOR_Y * TILE_SIZE - player.h - 0.01;
   player.vx = player.vy = 0;
   player.peak = player.y;
@@ -319,6 +339,9 @@ const TENT_ACTS = {
     },
   },
 };
+// Things in the tent can be used within this reach.
+const TENT_THING_REACH_X = 1.3 * TILE_SIZE;
+const TENT_THING_REACH_Y = 1.6 * TILE_SIZE;
 function tentHint(figure, cx) {
   if (!inTent) {
     if (level === 1 && surface && !inVoid && !inDebug && nearTent()) {
@@ -331,10 +354,7 @@ function tentHint(figure, cx) {
   for (const deco of decos) {
     const action = TENT_ACTS[deco.k];
     if (!action) continue;
-    if (
-      Math.abs(deco.tx * TILE_SIZE + 8 - cx) < 1.3 * TILE_SIZE &&
-      Math.abs(deco.ty * TILE_SIZE + 8 - cy) < 1.6 * TILE_SIZE
-    ) {
+    if (isNearDeco(deco, 8, 8, cx, cy, TENT_THING_REACH_X, TENT_THING_REACH_Y)) {
       if (hit.act || (deco.k === 'tflap' && hit.up)) action.go();
       return action.h();
     }

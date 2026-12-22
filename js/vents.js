@@ -21,14 +21,16 @@ Object.assign(sfx, {
 
 /* direction the steam blows: away from the surface the vent sits in */
 const ventDir = vent => (vent.sx < 0 ? [1, 0] : vent.sx > 0 ? [-1, 0] : vent.sy < 0 ? [0, 1] : [0, -1]);
-function ventMouth(vent) {
-  const x = vent.tx * TILE_SIZE,
-    y = vent.ty * TILE_SIZE;
-  return vent.sx < 0
+// The middle of the tile side that a vent or tentacle is set into (sx/sy point at the solid tile).
+// For a vent this is its mouth, for a tentacle its root.
+function surfaceAnchor(deco) {
+  const x = deco.tx * TILE_SIZE,
+    y = deco.ty * TILE_SIZE;
+  return deco.sx < 0
     ? [x, y + 8]
-    : vent.sx > 0
+    : deco.sx > 0
       ? [x + 16, y + 8]
-      : vent.sy < 0
+      : deco.sy < 0
         ? [x + 8, y]
         : [x + 8, y + 16];
 }
@@ -41,15 +43,35 @@ const STRONG_BLAST_STEPS = 46;
 const STRONG_LAUNCH_SIDEWAYS = 6.5;
 const STRONG_LAUNCH_VERTICAL = 9.5;
 
+// Vents appear from the second layer (and in the void): more in hot places, fewer in cold ones,
+// at least VENT_SPACING tiles apart counted along the grid. A share of them are strong. Each first
+// rests for a random time; the steam reaches a few tiles.
+const VENTS_FIRST_LAYER = 2;
+const VENTS = 3;
+const HOT_VENTS = 6;
+const COLD_VENTS = 2;
+const EXTRA_VENTS = 2;
+const VENT_TRIES = 2500;
+const VENT_SPACING = 6;
+const STRONG_VENT_CHANCE = 0.35;
+const VENT_FIRST_REST_MIN = 60;
+const VENT_FIRST_REST_MAX = 400;
+const WEAK_VENT_REACH = 3.5 * TILE_SIZE;
+const STRONG_VENT_REACH = 6 * TILE_SIZE;
 function spawnVents(layer, gen) {
   const { randomInt, random, shaftBottom } = gen;
-  if (layer < 2 && !inVoid) return;
-  const ventCount = biome === 'hot' ? 6 + randomInt(0, 2) : biome === 'cold' ? 2 : 3 + randomInt(0, 2);
+  if (layer < VENTS_FIRST_LAYER && !inVoid) return;
+  const ventCount =
+    biome === 'hot'
+      ? HOT_VENTS + randomInt(0, EXTRA_VENTS)
+      : biome === 'cold'
+        ? COLD_VENTS
+        : VENTS + randomInt(0, EXTRA_VENTS);
   placeAtRandomTiles(
     gen,
     {
       count: ventCount,
-      attempts: 2500,
+      attempts: VENT_TRIES,
       columns: [2, MAP_WIDTH - 3],
       rows: [Math.max(3, shaftBottom), MAP_HEIGHT - 3],
     },
@@ -57,12 +79,14 @@ function spawnVents(layer, gen) {
       if (grid[tileIndex(x, y)] !== AIR || protectedTiles[tileIndex(x, y)] || isWater(x, y)) return false;
       const vent = ventOnNearbySurface(x, y, random());
       if (!vent || !hasRoomToBlow(vent)) return false;
-      if (decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < 6))
+      if (
+        decos.some(deco => deco.k === 'vent' && Math.abs(deco.tx - x) + Math.abs(deco.ty - y) < VENT_SPACING)
+      )
         return false;
-      vent.strong = random() < 0.35;
-      vent.t = randomInt(60, 400);
+      vent.strong = random() < STRONG_VENT_CHANCE;
+      vent.t = randomInt(VENT_FIRST_REST_MIN, VENT_FIRST_REST_MAX);
       vent.st = 'rest';
-      vent.len = (vent.strong ? 6 : 3.5) * TILE_SIZE;
+      vent.len = vent.strong ? STRONG_VENT_REACH : WEAK_VENT_REACH;
       decos.push(vent);
       return true;
     }
@@ -70,31 +94,36 @@ function spawnVents(layer, gen) {
 }
 // A vent set into the floor, a wall or the ceiling next to (x, y): floors are the most common, then
 // walls, then ceilings. `pick` is a random number from 0 to 1. Null if there is no surface to use.
+const FLOOR_VENT_BELOW = 0.55;
+const WALL_VENT_BELOW = 0.85;
 function ventOnNearbySurface(x, y, pick) {
   let supportX = 0,
     supportY = 0;
-  if (pick < 0.55 && isSolid(x, y + 1)) supportY = 1;
-  else if (pick < 0.85 && (isSolid(x - 1, y) || isSolid(x + 1, y))) supportX = isSolid(x - 1, y) ? -1 : 1;
+  if (pick < FLOOR_VENT_BELOW && isSolid(x, y + 1)) supportY = 1;
+  else if (pick < WALL_VENT_BELOW && (isSolid(x - 1, y) || isSolid(x + 1, y)))
+    supportX = isSolid(x - 1, y) ? -1 : 1;
   else if (isSolid(x, y - 1)) supportY = -1;
   else return null;
   return { tx: x, ty: y, k: 'vent', sx: supportX, sy: supportY };
 }
-// At least three open tiles in the direction the steam blows.
+// At least VENT_MIN_ROOM open tiles in the direction the steam blows (counting the vent's own tile).
+const VENT_MIN_ROOM = 3;
 function hasRoomToBlow(vent) {
   const [dx, dy] = ventDir(vent);
   let room = 0;
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k <= VENT_MIN_ROOM; k++) {
     if (grid[tileIndex(vent.tx + dx * k, vent.ty + dy * k)] !== AIR) break;
     room++;
   }
-  return room >= 3;
+  return room >= VENT_MIN_ROOM;
 }
-// The area the steam covers: from the mouth out to the vent's reach, 12 px wide.
+// The area the steam covers: from the mouth out to the vent's reach, VENT_STEAM_WIDTH px wide.
+const VENT_STEAM_WIDTH = 12;
 function ventBox(vent) {
-  const [mouthX, mouthY] = ventMouth(vent),
+  const [mouthX, mouthY] = surfaceAnchor(vent),
     [dx, dy] = ventDir(vent),
     reach = vent.len,
-    width = 12;
+    width = VENT_STEAM_WIDTH;
   return dx
     ? { x: dx > 0 ? mouthX : mouthX - reach, y: mouthY - width / 2, w: reach, h: width }
     : { x: mouthX - width / 2, y: dy > 0 ? mouthY : mouthY - reach, w: width, h: reach };
@@ -122,8 +151,9 @@ function isNearPlayer(vent) {
   );
 }
 // Wisps of steam, then the blast starts.
+const STRONG_VENT_SHAKE = 3;
 function ventWarn(vent) {
-  const [mouthX, mouthY] = ventMouth(vent),
+  const [mouthX, mouthY] = surfaceAnchor(vent),
     [dx, dy] = ventDir(vent);
   if (frame % 5 === 0)
     parts.push({
@@ -143,12 +173,19 @@ function ventWarn(vent) {
   vent.hit = false;
   if (isNearPlayer(vent)) {
     vent.strong ? sfx.ventBoom() : sfx.ventBlast();
-    if (vent.strong) shake = Math.max(shake, 3);
+    if (vent.strong) shake = Math.max(shake, STRONG_VENT_SHAKE);
   }
 }
 // Steam pours out, pushing or launching the player and blowing loose rocks about.
+// Steam pushes stones a little each step.
+const VENT_STONE_PUSH = 0.3;
+// After blowing a vent rests the first value plus up to the spread.
+const WEAK_VENT_REST = 180;
+const WEAK_VENT_REST_SPREAD = 240;
+const STRONG_VENT_REST = 260;
+const STRONG_VENT_REST_SPREAD = 260;
 function ventBlast(vent) {
-  const [mouthX, mouthY] = ventMouth(vent),
+  const [mouthX, mouthY] = surfaceAnchor(vent),
     [dx, dy] = ventDir(vent);
   for (let i = 0; i < (vent.strong ? 4 : 2); i++) {
     const speed = (vent.strong ? 3.2 : 2) * (0.7 + Math.random() * 0.5);
@@ -174,30 +211,48 @@ function ventBlast(vent) {
   }
   for (const rock of rocks)
     if (overlap(rock, box)) {
-      rock.vx = (rock.vx || 0) + dx * 0.3;
-      rock.vy = (rock.vy || 0) + dy * 0.3;
+      rock.vx = (rock.vx || 0) + dx * VENT_STONE_PUSH;
+      rock.vy = (rock.vy || 0) + dy * VENT_STONE_PUSH;
     }
   if (vent.t <= 0) {
     vent.st = 'rest';
-    vent.t = vent.strong ? 260 + Math.random() * 260 : 180 + Math.random() * 240;
+    vent.t = vent.strong
+      ? STRONG_VENT_REST + Math.random() * STRONG_VENT_REST_SPREAD
+      : WEAK_VENT_REST + Math.random() * WEAK_VENT_REST_SPREAD;
   }
 }
 // A strong vent throws the player once per blast; the fall that follows does no harm.
+// A launch up or down keeps some of the player's own sideways speed; one from a wall also lifts
+// them a little. The launch carries past the normal top speed for a while.
+const LAUNCH_KEEP_SIDEWAYS = 0.3;
+const WALL_LAUNCH_LIFT = 3.4;
+const VERTICAL_LAUNCH_STEPS = 40;
+const WALL_LAUNCH_STEPS = 34;
 function launchPlayerWithSteam(dx, dy) {
   player.climb = null;
-  player.vx = dx * STRONG_LAUNCH_SIDEWAYS + (dy ? player.vx * 0.3 : 0);
-  player.vy = dy ? dy * STRONG_LAUNCH_VERTICAL : -3.4;
+  player.vx = dx * STRONG_LAUNCH_SIDEWAYS + (dy ? player.vx * LAUNCH_KEEP_SIDEWAYS : 0);
+  player.vy = dy ? dy * STRONG_LAUNCH_VERTICAL : -WALL_LAUNCH_LIFT;
   player.safeFall = true;
   player.peak = player.y;
-  player.launch = dy ? 40 : 34;
+  player.launch = dy ? VERTICAL_LAUNCH_STEPS : WALL_LAUNCH_STEPS;
   sfx.jump && sfx.jump();
   floatText(player.x + player.w / 2, player.y - 8, inLanguage('Whoosh!', 'Fiuuh!'), '#e8f0f8');
 }
 // A weak vent pushes the player along while they stand in the steam.
+// A weak vent pushes sideways up to a top speed, lifts the player (at least a little, at most a
+// lot) or presses them down.
+const STEAM_SIDE_PUSH = 0.45;
+const STEAM_MAX_SIDE_SPEED = 3.2;
+const STEAM_LIFT = 0.55;
+const STEAM_MIN_RISE_SPEED = 0.4;
+const STEAM_MAX_RISE_SPEED = 3.8;
+const STEAM_PRESS_DOWN = 0.4;
+const STEAM_MAX_PRESS_SPEED = 5;
 function pushPlayerWithSteam(dx, dy) {
-  player.vx = clamp(player.vx + dx * 0.45, -3.2, 3.2);
-  if (dy < 0) player.vy = Math.max(Math.min(player.vy - 0.55, -0.4), -3.8);
-  else if (dy > 0) applyGravity(player, 0.4, 5);
+  player.vx = clamp(player.vx + dx * STEAM_SIDE_PUSH, -STEAM_MAX_SIDE_SPEED, STEAM_MAX_SIDE_SPEED);
+  if (dy < 0)
+    player.vy = Math.max(Math.min(player.vy - STEAM_LIFT, -STEAM_MIN_RISE_SPEED), -STEAM_MAX_RISE_SPEED);
+  else if (dy > 0) applyGravity(player, STEAM_PRESS_DOWN, STEAM_MAX_PRESS_SPEED);
 }
 
 function drawVent(vent) {

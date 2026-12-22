@@ -20,50 +20,51 @@ const skyState = {
 for (let i = 0; i < 70; i++)
   skyState.stars.push({ x: Math.random(), y: Math.random() * 0.8, s: Math.random(), p: Math.random() * 7 });
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+// Hours a visit to the surface can start at.
+const SKY_START_HOURS = [5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5];
+// The weather on arrival, per season: the first entry whose share the roll is below, else clear.
+const SEASON_WEATHER = {
+  winter: [
+    ['snow', 0.45],
+    ['fog', 0.6],
+    ['cloudy', 0.75],
+  ],
+  autumn: [
+    ['rain', 0.3],
+    ['storm', 0.42],
+    ['fog', 0.55],
+    ['snow', 0.62],
+    ['cloudy', 0.8],
+  ],
+  spring: [
+    ['rain', 0.3],
+    ['cloudy', 0.45],
+    ['fog', 0.55],
+  ],
+  summer: [
+    ['rain', 0.18],
+    ['storm', 0.3],
+    ['cloudy', 0.4],
+  ],
+};
+// The first change of weather comes after WEATHER_FIRST_CHANGE plus up to the spread; later ones
+// after WEATHER_CHANGE plus up to the spread. When it is not clear, a change clears the sky with
+// WEATHER_CLEAR_CHANCE.
+const WEATHER_FIRST_CHANGE = 3600;
+const WEATHER_CHANGE = 4800;
+const WEATHER_CHANGE_SPREAD = 7200;
+const WEATHER_CLEAR_CHANCE = 0.55;
+// Weather fades in and out by this share of the remaining way each step.
+const WEATHER_FADE = 0.004;
+const WEATHER_GONE = 0.02;
 function rollSky() {
   const season = pickRandom(SEASONS);
   skyState.season = season;
-  skyState.hour = pickRandom([5.6, 6.5, 8, 11, 13.5, 16, 18.4, 19.4, 21.5, 23.5, 1.5]);
-  const roll = Math.random();
-  skyState.weather =
-    season === 'winter'
-      ? roll < 0.45
-        ? 'snow'
-        : roll < 0.6
-          ? 'fog'
-          : roll < 0.75
-            ? 'cloudy'
-            : 'clear'
-      : season === 'autumn'
-        ? roll < 0.3
-          ? 'rain'
-          : roll < 0.42
-            ? 'storm'
-            : roll < 0.55
-              ? 'fog'
-              : roll < 0.62
-                ? 'snow'
-                : roll < 0.8
-                  ? 'cloudy'
-                  : 'clear'
-        : season === 'spring'
-          ? roll < 0.3
-            ? 'rain'
-            : roll < 0.45
-              ? 'cloudy'
-              : roll < 0.55
-                ? 'fog'
-                : 'clear'
-          : roll < 0.18
-            ? 'rain'
-            : roll < 0.3
-              ? 'storm'
-              : roll < 0.4
-                ? 'cloudy'
-                : 'clear';
+  skyState.hour = pickRandom(SKY_START_HOURS);
+  skyState.weather = pickByShare(SEASON_WEATHER[season], Math.random(), 'clear');
   skyState.wint = skyState.target = skyState.weather === 'clear' ? 0 : 1;
   skyState.drops = [];
-  skyState.nextWx = frame + 3600 + Math.random() * 7200;
+  skyState.nextWx = frame + WEATHER_FIRST_CHANGE + Math.random() * WEATHER_CHANGE_SPREAD;
 }
 /* sky colour keyframes through the day: hour, top, middle, horizon, daylight, far hills, near hills, clouds */
 const SKY_KEYFRAMES = [
@@ -356,7 +357,8 @@ function updateSurface() {
   if (frame > skyState.nextWx) changeWeather();
   fadeWeather();
   if (skyState.flash > 0) skyState.flash--;
-  if (skyState.weather === 'storm' && skyState.wint > 0.6 && frame > skyState.nextFlash) strikeLightning();
+  if (skyState.weather === 'storm' && skyState.wint > STORM_LIGHTNING_STRENGTH && frame > skyState.nextFlash)
+    strikeLightning();
   addPrecipitation();
   moveSkyDrops();
   if (onSurface() && frame > skyState.nextAmb) playSurfaceAmbience();
@@ -364,11 +366,11 @@ function updateSurface() {
 }
 // Every 80 to 200 seconds the weather either starts to clear or turns into something the season allows.
 function changeWeather() {
-  skyState.nextWx = frame + 4800 + Math.random() * 7200;
+  skyState.nextWx = frame + WEATHER_CHANGE + Math.random() * WEATHER_CHANGE_SPREAD;
   const oldWeather = skyState.weather;
   // drawn every time, so the order of random numbers stays the same
   const clearChance = Math.random();
-  if (skyState.wint > 0.5 && clearChance < 0.55) {
+  if (skyState.wint > 0.5 && clearChance < WEATHER_CLEAR_CHANCE) {
     skyState.target = 0;
     return;
   }
@@ -381,16 +383,24 @@ function changeWeather() {
 }
 // The weather's strength eases towards its target; faded right out, it is clear.
 function fadeWeather() {
-  skyState.wint += (skyState.target - skyState.wint) * 0.004;
-  if (skyState.target === 0 && skyState.wint < 0.02) {
+  skyState.wint += (skyState.target - skyState.wint) * WEATHER_FADE;
+  if (skyState.target === 0 && skyState.wint < WEATHER_GONE) {
     skyState.wint = 0;
     skyState.weather = 'clear';
   }
 }
+// In a strong storm lightning strikes every LIGHTNING_PAUSE steps plus up to the spread, and the
+// thunder follows after a delay.
+const LIGHTNING_PAUSE = 240;
+const LIGHTNING_PAUSE_SPREAD = 420;
+const LIGHTNING_FLASH_STEPS = 10;
+const STORM_LIGHTNING_STRENGTH = 0.6;
+const THUNDER_MIN_DELAY_MS = 400;
+const THUNDER_DELAY_SPREAD_MS = 1400;
 function strikeLightning() {
-  skyState.nextFlash = frame + 240 + Math.random() * 420;
-  skyState.flash = 10;
-  if (onSurface()) sfx.thunder(400 + Math.random() * 1400);
+  skyState.nextFlash = frame + LIGHTNING_PAUSE + Math.random() * LIGHTNING_PAUSE_SPREAD;
+  skyState.flash = LIGHTNING_FLASH_STEPS;
+  if (onSurface()) sfx.thunder(THUNDER_MIN_DELAY_MS + Math.random() * THUNDER_DELAY_SPREAD_MS);
 }
 // New rain or snow just above the visible part of the sky.
 function addPrecipitation() {

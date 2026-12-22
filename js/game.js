@@ -180,16 +180,24 @@ function healPlayer(hearts) {
   player.hp = Math.min(MAX_HEARTS, player.hp + hearts);
   player.maxHp = Math.max(player.maxHp, player.hp);
 }
+// After a hit the player cannot be hurt again for this many steps, and is knocked away from
+// what hit them. On death the body hops up and the game-over screen follows after a pause.
+const HURT_INVULNERABLE_STEPS = 80;
+const HURT_SHAKE = 7;
+const HURT_KNOCK_BACK_SPEED = 2.6;
+const HURT_KNOCK_UP_SPEED = 3;
+const DEATH_HOP_SPEED = 4;
+const GAME_OVER_DELAY_MS = 1400;
 function hurt(damage, why, fromX) {
   if (player.inv > 0 || player.dead || state !== 'play') return;
   player.hp -= damage;
-  player.inv = 80;
-  shake = Math.max(shake, 7);
+  player.inv = HURT_INVULNERABLE_STEPS;
+  shake = Math.max(shake, HURT_SHAKE);
   sfx.hurt();
   player.climb = null;
   if (fromX !== undefined) {
-    player.vx = (player.x + player.w / 2 < fromX ? -1 : 1) * 2.6;
-    player.vy = -3;
+    player.vx = (player.x + player.w / 2 < fromX ? -1 : 1) * HURT_KNOCK_BACK_SPEED;
+    player.vy = -HURT_KNOCK_UP_SPEED;
   }
   particle(player.x + player.w / 2, player.y + player.h / 2, ['#e2483d', '#a02b24'], 10, 2.5, 30, 0.2, 1.5);
   $('hurt').style.opacity = 1;
@@ -198,15 +206,22 @@ function hurt(damage, why, fromX) {
     player.dead = true;
     player.cause = why;
     state = 'dead';
-    player.vy = -4;
+    player.vy = -DEATH_HOP_SPEED;
     player.line = null;
-    setTimeout(gameOver, 1400);
+    setTimeout(gameOver, GAME_OVER_DELAY_MS);
   }
 }
+// A hit creature flashes for this many steps and is knocked away from the hit and a little up;
+// wolves fly farther. A hit wolf or mummy starts hunting the player.
+const FOE_HURT_FLASH_STEPS = 10;
+const FOE_KNOCK_BACK_SPEED = 1.8;
+const WOLF_KNOCK_BACK_SPEED = 2.4;
+const FOE_KNOCK_UP_SPEED = 1.8;
+const MUMMY_HURT_GROAN = 200;
 function damageFoe(foe, dmg, fromX, how) {
   if (foe.dead) return;
   foe.hp -= dmg;
-  foe.hurt = 10;
+  foe.hurt = FOE_HURT_FLASH_STEPS;
   if (player) {
     foe.mx = player.x + player.w / 2;
     foe.my = player.y + player.h / 2;
@@ -214,14 +229,14 @@ function damageFoe(foe, dmg, fromX, how) {
   }
   if (fromX !== undefined) {
     const pushDirection = Math.sign(foe.x + foe.w / 2 - fromX) || 1;
-    foe.vx = pushDirection * (foe.type === 'wolf' ? 2.4 : 1.8);
+    foe.vx = pushDirection * (foe.type === 'wolf' ? WOLF_KNOCK_BACK_SPEED : FOE_KNOCK_BACK_SPEED);
     if (foe.st === 'hang') foe.st = 'fall';
-    else foe.vy = Math.min(foe.vy, -1.8);
+    else foe.vy = Math.min(foe.vy, -FOE_KNOCK_UP_SPEED);
   }
   if (foe.type === 'wolf' && foe.st !== 'chase') foe.st = 'chase';
   if (foe.type === 'mummy' && foe.st !== 'chase') {
     foe.st = 'chase';
-    foe.groan = 200;
+    foe.groan = MUMMY_HURT_GROAN;
     sfx.groan();
   }
   onExtraHurt(foe);
@@ -229,6 +244,15 @@ function damageFoe(foe, dmg, fromX, how) {
   if (foe.hp <= 0) killFoe(foe, how);
   else sfx.squish();
 }
+// Money for killing the game.js creatures; wolves and mummies may also drop something.
+const SPIDER_REWARD = 25;
+const MUMMY_REWARD = 200;
+const MUMMY_RELIC_CHANCE = 0.15;
+const WOLF_REWARD = 60;
+const WOLF_FANG_CHANCE = 0.5;
+const WOLF_FANG_VALUE = 150;
+// A ranged kill from farther than this counts for the sniper achievement.
+const SNIPER_DISTANCE = 6 * TILE_SIZE;
 function killFoe(foe, how) {
   if (foe.dead) return;
   foe.dead = true;
@@ -239,13 +263,13 @@ function killFoe(foe, how) {
     sfx.squish();
     particle(foe.x + 6, foe.y + 5, ['#a6f03a', '#2b3320', '#6fb42a'], 16, 2.4, 40, 0.2, 1.5);
     store.stats.spiders++;
-    addMoney(25, foe.x + 6, foe.y - 4, '#c9f58a');
+    addMoney(SPIDER_REWARD, foe.x + 6, foe.y - 4, '#c9f58a');
   } else if (foe.type === 'mummy') {
     sfx.groan(0.5);
     particle(foe.x + 5, foe.y + 8, ['#d8cca8', '#a89878', '#6a5a48'], 22, 2.4, 50, 0.15, 1.5);
     store.stats.mummies = (store.stats.mummies || 0) + 1;
-    addMoney(200, foe.x + 5, foe.y - 4, '#efe4c0');
-    if (Math.random() < 0.15) {
+    addMoney(MUMMY_REWARD, foe.x + 5, foe.y - 4, '#efe4c0');
+    if (Math.random() < MUMMY_RELIC_CHANCE) {
       const relic = chooseRelic();
       addPickup('relic', foe.x, foe.y, { vy: -2, rid: relic.id, value: relic.value });
     }
@@ -253,12 +277,12 @@ function killFoe(foe, how) {
     sfx.growl();
     particle(foe.x + 7, foe.y + 5, ['#7d7f88', '#4a4b52', '#a02b24'], 18, 2.4, 40, 0.2, 1.5);
     store.stats.wolves++;
-    addMoney(60, foe.x + 7, foe.y - 4, '#d9dbe2');
-    if (Math.random() < 0.5)
-      addPickup('gold', foe.x + 4, foe.y, { vx: rand(-1, 1), vy: -2, value: 150, fang: true });
+    addMoney(WOLF_REWARD, foe.x + 7, foe.y - 4, '#d9dbe2');
+    if (Math.random() < WOLF_FANG_CHANCE)
+      addPickup('gold', foe.x + 4, foe.y, { vx: rand(-1, 1), vy: -2, value: WOLF_FANG_VALUE, fang: true });
   }
   if (how === 'stomp') unlock('stomp');
-  if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > 6 * TILE_SIZE)
+  if (how === 'ranged' && player && Math.hypot(foe.x - player.x, foe.y - player.y) > SNIPER_DISTANCE)
     unlock('sniper');
   save();
 }
@@ -447,32 +471,47 @@ function hitStuff(box, dmg, fromX, how) {
     }
   return any;
 }
+// What a broken pot gives. Rarely a cosmetic; otherwise one roll picks the first entry whose
+// share it is below: gold shards (two kinds of value), a coin, a bomb, a lore page or a relic.
+// The rest of the time the pot is empty.
+const POT_COSMETIC_CHANCE = 0.04;
+const POT_SHARDS_BELOW = 0.4;
+const POT_COIN_BELOW = 0.62;
+const POT_BOMB_BELOW = 0.73;
+const POT_LORE_BELOW = 0.77;
+const POT_RELIC_BELOW = 0.8;
+// One or two shards worth 40 to 80 in steps of 10; a coin is worth 30.
+const POT_MAX_SHARDS = 2;
+const POT_SHARD_VALUE = 40;
+const POT_SHARD_VALUE_STEP = 10;
+const POT_SHARD_VALUE_STEPS = 5;
+const POT_COIN_VALUE = 30;
 function breakPot(pot) {
   if (pot.broken) return;
   pot.broken = true;
   sfx.pot();
   particle(pot.x + 5, pot.y + 5, ['#a8643a', '#7a4428', '#c98a5a'], 12, 2, 30, 0.2, 2);
-  if (Math.random() < 0.04 && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
+  if (Math.random() < POT_COSMETIC_CHANCE && gainCosmetic(randomCosmetic(), pot.x + 5, pot.y - 6)) return;
   const roll = Math.random(),
     cx = pot.x + 2,
     cy = pot.y;
-  if (roll < 0.4) {
-    const shardCount = 1 + ((Math.random() * 2) | 0);
+  if (roll < POT_SHARDS_BELOW) {
+    const shardCount = 1 + ((Math.random() * POT_MAX_SHARDS) | 0);
     for (let k = 0; k < shardCount; k++)
       addPickup('gold', cx, cy, {
         vx: rand(-1.2, 1.2),
         vy: rand(-2.5, -1),
-        value: 40 + ((Math.random() * 5) | 0) * 10,
+        value: POT_SHARD_VALUE + ((Math.random() * POT_SHARD_VALUE_STEPS) | 0) * POT_SHARD_VALUE_STEP,
       });
-  } else if (roll < 0.62) {
-    addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: 30 });
-  } else if (roll < 0.73) {
+  } else if (roll < POT_COIN_BELOW) {
+    addPickup('gold', cx, cy, { vx: rand(-1, 1), vy: -2, value: POT_COIN_VALUE });
+  } else if (roll < POT_BOMB_BELOW) {
     player.bombs++;
     floatText(pot.x + 5, pot.y - 6, t('plus1Bomb'), '#ffe7a8');
-  } else if (roll < 0.77) {
+  } else if (roll < POT_LORE_BELOW) {
     const lore = chooseLore();
     if (lore) addPickup('lore', cx, cy, { vy: -2, cat: lore.cat, lid: lore.id, value: 0 });
-  } else if (roll < 0.8) {
+  } else if (roll < POT_RELIC_BELOW) {
     const relic = chooseRelic();
     addPickup('relic', cx, cy, { vy: -2.5, rid: relic.id, value: relic.value });
   }
@@ -574,52 +613,81 @@ function explode(x, y) {
   for (const pot of pots) if (!pot.broken && Math.hypot(pot.x + 5 - x, pot.y + 5 - y) < radius) breakPot(pot);
   save();
 }
+// The drill tank holds this much fuel; the gauge shows it as a percentage.
+const FULL_TANK = 100;
+function addFuel(amount) {
+  player.fuel = Math.min(FULL_TANK, player.fuel + amount);
+}
+// What a crate gives: always some wood, maybe beans, scrap, a recipe or a cosmetic. Otherwise one
+// roll picks the first entry whose share it is below: the drill (if the player has none), the bow
+// (if they have no weapon), bombs, ropes, fuel, ammunition; else a heart. The amounts match the
+// texts shown ('plus2Bombs', 'fuel50', ...).
+const CRATE_EXTRA_WOOD_CHANCE = 0.5;
+const CRATE_BEANS_CHANCE = 0.18;
+const CRATE_SCRAP_CHANCE = 0.25;
+const CRATE_RECIPE_CHANCE = 0.12;
+const CRATE_COSMETIC_CHANCE = 0.16;
+const CRATE_DRILL_BELOW = 0.3;
+const CRATE_BOW_BELOW = 0.42;
+const CRATE_BOMBS_BELOW = 0.48;
+const CRATE_ROPES_BELOW = 0.72;
+const CRATE_FUEL_BELOW = 0.84;
+const CRATE_AMMO_BELOW = 0.92;
+const CRATE_DRILL_FUEL = 60;
+const CRATE_BOW_ARROWS = 6;
+const CRATE_BOMBS = 2;
+const CRATE_ROPES = 2;
+const CRATE_FUEL = 50;
+const CRATE_ARROWS = 5;
+const CRATE_AMMO = 4;
+// The heart can fill up to the best health of the run, and always to at least this.
+const CRATE_HEART_LIMIT = 4;
 function openCrate(crate) {
   crate.open = true;
   sfx.crate();
   particle(crate.x + 6, crate.y + 5, ['#a8743c', '#7a5228'], 10, 2, 30, 0.2, 2);
-  dropMat('wood', crate.x + 6, crate.y + 4, 1 + (Math.random() < 0.5 ? 1 : 0));
-  if (Math.random() < 0.18) dropMat('beans', crate.x + 6, crate.y + 4);
-  if (Math.random() < 0.25) dropMat('scrap', crate.x + 6, crate.y + 4);
-  if (Math.random() < 0.12) {
+  dropMat('wood', crate.x + 6, crate.y + 4, 1 + (Math.random() < CRATE_EXTRA_WOOD_CHANCE ? 1 : 0));
+  if (Math.random() < CRATE_BEANS_CHANCE) dropMat('beans', crate.x + 6, crate.y + 4);
+  if (Math.random() < CRATE_SCRAP_CHANCE) dropMat('scrap', crate.x + 6, crate.y + 4);
+  if (Math.random() < CRATE_RECIPE_CHANCE) {
     const locked = lockedRecipes();
     if (locked.length) {
       addPickup('recipe', crate.x + 2, crate.y, { vy: -2, rid: pickRandom(locked).id, value: 0 });
       return;
     }
   }
-  if (Math.random() < 0.16 && gainCosmetic(randomCosmetic(), crate.x + 6, crate.y - 6)) {
+  if (Math.random() < CRATE_COSMETIC_CHANCE && gainCosmetic(randomCosmetic(), crate.x + 6, crate.y - 6)) {
     renderHotbar();
     return;
   }
   const roll = Math.random();
   let text;
-  if (!player.hasDrill && roll < 0.3) {
+  if (!player.hasDrill && roll < CRATE_DRILL_BELOW) {
     player.hasDrill = true;
-    player.fuel = 60;
+    player.fuel = CRATE_DRILL_FUEL;
     text = t('foundDrill');
     sfx.relic();
-  } else if (!player.weapons.length && roll < 0.42) {
+  } else if (!player.weapons.length && roll < CRATE_BOW_BELOW) {
     giveWeapon('bow');
     player.slot = 1;
-    player.arrows += 6;
+    player.arrows += CRATE_BOW_ARROWS;
     text = t('foundBow');
     sfx.relic();
-  } else if (roll < 0.48) {
-    player.bombs += 2;
+  } else if (roll < CRATE_BOMBS_BELOW) {
+    player.bombs += CRATE_BOMBS;
     text = t('plus2Bombs');
-  } else if (roll < 0.72) {
-    player.ropes += 2;
+  } else if (roll < CRATE_ROPES_BELOW) {
+    player.ropes += CRATE_ROPES;
     text = t('plus2Ropes');
-  } else if (roll < 0.84 && player.hasDrill) {
-    player.fuel = Math.min(100, player.fuel + 50);
+  } else if (roll < CRATE_FUEL_BELOW && player.hasDrill) {
+    addFuel(CRATE_FUEL);
     text = t('fuel50');
-  } else if (roll < 0.92 && ammoKind()) {
+  } else if (roll < CRATE_AMMO_BELOW && ammoKind()) {
     const ammoField = ammoKind();
-    player[ammoField] += ammoField === 'arrows' ? 5 : 4;
+    player[ammoField] += ammoField === 'arrows' ? CRATE_ARROWS : CRATE_AMMO;
     text = ammoField === 'arrows' ? t('plus5Arrows') : t('plus4Ammo');
   } else {
-    player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, 4));
+    player.hp = Math.min(player.hp + 1, Math.max(player.maxHp, CRATE_HEART_LIMIT));
     text = t('plusHeart');
   }
   floatText(crate.x + 6, crate.y - 6, text, '#ffe7a8');
@@ -1382,6 +1450,11 @@ function interactWithSurroundings(cx) {
   if (!hintText && player.stones < MAX_CARRIED_STONES) hintText = interactWithRocks(cx);
   return hintText;
 }
+// The player can trade with the merchant and talk to people within this reach.
+const MERCHANT_REACH_X = 3 * TILE_SIZE;
+const MERCHANT_REACH_Y = 2 * TILE_SIZE;
+const TALK_REACH_X = 1.8 * TILE_SIZE;
+const TALK_REACH_Y = 1.2 * TILE_SIZE;
 // The door, the traders and the people; when several are close, the last one's hint is shown.
 function interactWithDoorTradersAndPeople(cx) {
   let hintText = '';
@@ -1391,8 +1464,8 @@ function interactWithDoorTradersAndPeople(cx) {
   }
   if (
     shop &&
-    Math.abs(shop.merchant.x + 7 - cx) < 3 * TILE_SIZE &&
-    Math.abs(shop.merchant.y + 9 - (player.y + player.h / 2)) < 2 * TILE_SIZE
+    Math.abs(shop.merchant.x + 7 - cx) < MERCHANT_REACH_X &&
+    Math.abs(shop.merchant.y + 9 - (player.y + player.h / 2)) < MERCHANT_REACH_Y
   ) {
     hintText = hintFor('hintShop');
     if (!shop.greeted) {
@@ -1410,7 +1483,7 @@ function interactWithDoorTradersAndPeople(cx) {
     if (hit.act) openShop(junk);
   }
   const nearbyNpc = npcs.find(
-    npc => Math.abs(npc.x - cx) < 1.8 * TILE_SIZE && Math.abs(npc.y - (player.y + player.h)) < 1.2 * TILE_SIZE
+    npc => Math.abs(npc.x - cx) < TALK_REACH_X && Math.abs(npc.y - (player.y + player.h)) < TALK_REACH_Y
   );
   if (nearbyNpc) {
     hintText = hintFor('hintTalk', npcTitle(nearbyNpc));
@@ -1430,12 +1503,15 @@ function puffNearbySporeMushrooms(cx) {
         puffSpores(food);
     }
 }
+// Food within this reach of the player's middle and feet can be eaten.
+const EAT_REACH_X = 12;
+const EAT_REACH_Y = 14;
 function interactWithFood(cx) {
   const food = foods.find(
     food =>
       food.kind !== 'mushP' &&
-      Math.abs(food.x + 5 - cx) < 12 &&
-      Math.abs(food.y + 5 - (player.y + player.h - 4)) < 14
+      Math.abs(food.x + 5 - cx) < EAT_REACH_X &&
+      Math.abs(food.y + 5 - (player.y + player.h - 4)) < EAT_REACH_Y
   );
   if (!food) return '';
   const hintText = hintFor('hintEat', tr(FOOD[food.kind]));
@@ -1539,6 +1615,8 @@ function showerUnderSprings(cx) {
     }
   }
 }
+// Each new layer tops up the drill tank a little.
+const FUEL_PER_LAYER = 25;
 function enterDoor() {
   if (state !== 'play') return;
   state = 'trans';
@@ -1551,7 +1629,7 @@ function enterDoor() {
   recordLayerShot();
   irisClose(player.x + player.w / 2, player.y + player.h / 2, 34, () => {
     level++;
-    player.fuel = Math.min(100, player.fuel + 25);
+    addFuel(FUEL_PER_LAYER);
     player.fuelWarn = false;
     buildLevel();
     state = 'play';
@@ -1568,8 +1646,14 @@ const FOOD = {
   berryR: { en: 'the red berries', fi: 'punaiset marjat' },
   berryB: { en: 'the blue berries', fi: 'siniset marjat' },
 };
+// Purple mushrooms make the world swim for TRIP_STEPS; one that puffs spores rests for a while
+// before it can puff again. Red mushrooms give HASTE_STEPS of speed; blue berries ease poison.
+const SPORE_PUFF_REST_STEPS = 720;
+const TRIP_STEPS = 900;
+const HASTE_STEPS = 1200;
+const BLUE_BERRY_POISON_CURE = 200;
 function puffSpores(food) {
-  food.cd = 720;
+  food.cd = SPORE_PUFF_REST_STEPS;
   const x = food.x + 5,
     y = food.y + 3;
   noise(0.6, 0.07, 700, 'bandpass');
@@ -1586,7 +1670,7 @@ function puffSpores(food) {
       g: -0.004,
       sz: 2,
     });
-  player.trip = Math.max(player.trip || 0, 900);
+  player.trip = Math.max(player.trip || 0, TRIP_STEPS);
   floatText(x, y - 10, t('fxTrip'), '#d8a0ff');
 }
 function eatFood(food) {
@@ -1594,11 +1678,11 @@ function eatFood(food) {
   const cx = player.x + player.w / 2;
   sfx.eat();
   if (food.kind === 'mushR') {
-    player.haste = 1200;
+    player.haste = HASTE_STEPS;
     floatText(cx, player.y - 10, t('fxHaste'), '#ffb347');
     particle(cx, player.y + 4, ['#ffb347', '#fff1b0'], 12, 1.8, 24, 0, 1);
   } else if (food.kind === 'mushP') {
-    player.trip = 900;
+    player.trip = TRIP_STEPS;
     floatText(cx, player.y - 10, t('fxTrip'), '#d8a0ff');
     particle(cx, player.y + 4, ['#d8a0ff', '#7ff0d8', '#ffb0e0'], 16, 2, 30, 0, 1);
   } else if (food.kind === 'berryR') {
@@ -1606,7 +1690,7 @@ function eatFood(food) {
     floatText(cx, player.y - 10, t('plusHeart'), '#ff8a7a');
   } else {
     if (player.hp < MAX_HEARTS) healPlayer(1);
-    player.poison = Math.max(0, (player.poison || 0) - 200);
+    player.poison = Math.max(0, (player.poison || 0) - BLUE_BERRY_POISON_CURE);
     floatText(cx, player.y - 10, t('fxBlue'), '#8ab0ff');
   }
 }
@@ -2645,22 +2729,38 @@ function updateRocks() {
   }
   rocks = rocks.filter(rock => !rock.gone && rock.y < MAP_HEIGHT * TILE_SIZE);
 }
+// A spider aims its venom near the player, not at them: it lands up to this far to either side,
+// and this far above or below. The flight takes longer the farther it goes (one step per
+// SPIT_PIXELS_PER_STEP, within the limits), varied by the random share.
+const SPIT_MISS_X = 26;
+const SPIT_MISS_UP = 10;
+const SPIT_MISS_DOWN = 8;
+const SPIT_PIXELS_PER_STEP = 2.6;
+const SPIT_MIN_FLIGHT_STEPS = 18;
+const SPIT_MAX_FLIGHT_STEPS = 40;
+const SPIT_FLIGHT_MIN_SHARE = 0.8;
+const SPIT_FLIGHT_MAX_SHARE = 1.25;
+// Steps before the spider can spit again: the first value plus up to the spread.
+const SPIT_COOLDOWN = 230;
+const SPIT_COOLDOWN_SPREAD = 160;
 function spit(foe) {
   const spitX = foe.x + foe.w / 2,
     spitY = foe.y + (foe.st === 'hang' ? foe.h : 2);
-  const dx = player.x + player.w / 2 - spitX + rand(-26, 26),
-    dy = player.y + player.h / 2 - spitY + rand(-10, 8);
+  const dx = player.x + player.w / 2 - spitX + rand(-SPIT_MISS_X, SPIT_MISS_X),
+    dy = player.y + player.h / 2 - spitY + rand(-SPIT_MISS_UP, SPIT_MISS_DOWN);
   const dist = Math.hypot(dx, dy);
-  const flightSteps = clamp(dist / 2.6, 18, 40) * rand(0.8, 1.25),
-    gravity = 0.18;
+  const flightSteps =
+    clamp(dist / SPIT_PIXELS_PER_STEP, SPIT_MIN_FLIGHT_STEPS, SPIT_MAX_FLIGHT_STEPS) *
+    rand(SPIT_FLIGHT_MIN_SHARE, SPIT_FLIGHT_MAX_SHARE);
+  // the drop must arc under the same gravity that updateAcidDrops() applies
   acids.push({
     x: spitX,
     y: spitY,
     vx: dx / flightSteps,
-    vy: dy / flightSteps - 0.5 * gravity * flightSteps,
+    vy: dy / flightSteps - 0.5 * ACID_GRAVITY * flightSteps,
     life: 0,
   });
-  foe.cd = 230 + Math.random() * 160;
+  foe.cd = SPIT_COOLDOWN + Math.random() * SPIT_COOLDOWN_SPREAD;
   lastEnemyShot = frame;
   sfx.spit();
 }
@@ -3343,7 +3443,7 @@ function collectGem(pickup, x, y) {
   addMoney(pickup.value, x, y, hexOf(gem.c[0]));
   floatText(x, y + 6, tr(gem.n), hexOf(gem.c[0]));
   unlock('first_gem');
-  if (rarest) rareFx({ r: 4, n: gem.n, v: pickup.value });
+  if (rarest) rareFx({ r: RARE_FX_BIG_RARITY, n: gem.n, v: pickup.value });
   checkAch();
 }
 // A relic is sold at once and stays in the collection for good.
@@ -3574,6 +3674,20 @@ const FISH = [
   { n: { en: 'Goldfish', fi: 'Kultakala' }, v: 900, w: 3, c: '#f2c84b' },
   { n: 'relic', w: 3 },
 ];
+// The cast aims at the cursor, or at the nearest open water surface in front of the player: within
+// this many tiles ahead, up and down (a tile up or down counts half as far as one ahead).
+const CAST_SEARCH_AHEAD = 8;
+const CAST_SEARCH_UP = 3;
+const CAST_SEARCH_DOWN = 5;
+const CAST_HEIGHT_WEIGHT = 0.5;
+// The float flies one step per CAST_PIXELS_PER_STEP, within the limits; with nowhere to aim it is
+// just tossed forward.
+const CAST_PIXELS_PER_STEP = 4;
+const CAST_MIN_FLIGHT_STEPS = 14;
+const CAST_MAX_FLIGHT_STEPS = 40;
+const CAST_TOSS_SPEED = 2.2;
+const CAST_TOSS_UP_SPEED = 2;
+const LINE_GRAVITY = 0.2;
 function useRod(src, cx) {
   const angler = player;
   if (!angler.rod) {
@@ -3595,12 +3709,12 @@ function useRod(src, cx) {
       let best = 1e9;
       const anglerTileX = Math.floor(cx / TILE_SIZE),
         anglerTileY = Math.floor(angler.y / TILE_SIZE);
-      for (let dy = -3; dy <= 5; dy++)
-        for (let distance = 1; distance <= 8; distance++) {
+      for (let dy = -CAST_SEARCH_UP; dy <= CAST_SEARCH_DOWN; dy++)
+        for (let distance = 1; distance <= CAST_SEARCH_AHEAD; distance++) {
           const x = anglerTileX + angler.face * distance,
             y = anglerTileY + dy;
           if (isWater(x, y) && !isWater(x, y - 1) && !isSolid(x, y - 1)) {
-            const score = distance + Math.abs(dy) * 0.5;
+            const score = distance + Math.abs(dy) * CAST_HEIGHT_WEIGHT;
             if (score < best) {
               best = score;
               tx = x * TILE_SIZE + 8;
@@ -3612,12 +3726,16 @@ function useRod(src, cx) {
     if (tx !== null) {
       const dx = tx - (cx + angler.face * 12),
         dy = ty - (angler.y - 4),
-        flightSteps = clamp(Math.hypot(dx, dy) / 4, 14, 40);
+        flightSteps = clamp(
+          Math.hypot(dx, dy) / CAST_PIXELS_PER_STEP,
+          CAST_MIN_FLIGHT_STEPS,
+          CAST_MAX_FLIGHT_STEPS
+        );
       vx = dx / flightSteps;
-      vy = dy / flightSteps - 0.5 * 0.2 * flightSteps;
+      vy = dy / flightSteps - 0.5 * LINE_GRAVITY * flightSteps;
     } else {
-      vx = angler.face * 2.2;
-      vy = -2;
+      vx = angler.face * CAST_TOSS_SPEED;
+      vy = -CAST_TOSS_UP_SPEED;
     }
     if (angler.slot !== 2) selectSlot(2);
     angler.line = { x: rodTipX, y: rodTipY, vx, vy, st: 'fly', t: 0, wait: 0 };
@@ -3628,15 +3746,28 @@ function useRod(src, cx) {
   else sfx.reel();
   angler.line = null;
 }
+// The line snaps when the float is farther than this; a cast that finds no water gives up after
+// LINE_MAX_FLIGHT_STEPS.
+const LINE_MAX_LENGTH = 12 * TILE_SIZE;
+const LINE_MAX_FLIGHT_STEPS = 200;
+// Steps the float waits for a bite (the first wait can be longer), and how long a bite lasts.
+const BITE_MIN_WAIT = 150;
+const BITE_MAX_FIRST_WAIT = 460;
+const BITE_MAX_WAIT = 420;
+const BITE_STEPS = 50;
+// A fished-out spot says so after this pause.
+const NO_BITES_NOTE_DELAY_MS = 2600;
+// A wait so long that a fished-out spot never bites.
+const NEVER_BITES = 1e9;
 function updateLine(cx) {
   const line = player.line;
   if (!line) return;
-  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > 12 * TILE_SIZE) {
+  if (player.dead || player.climb || Math.hypot(line.x - cx, line.y - player.y) > LINE_MAX_LENGTH) {
     player.line = null;
     return;
   }
   if (line.st === 'fly') {
-    line.vy += 0.2;
+    line.vy += LINE_GRAVITY;
     line.x += line.vx;
     line.y += line.vy;
     const tx = Math.floor(line.x / TILE_SIZE),
@@ -3646,16 +3777,16 @@ function updateLine(cx) {
       while (isWater(tx, surfaceRow - 1)) surfaceRow--;
       line.y = surfaceRow * TILE_SIZE + 3;
       line.st = 'float';
-      line.wait = rand(150, 460);
+      line.wait = rand(BITE_MIN_WAIT, BITE_MAX_FIRST_WAIT);
       if (spotLeft(line.x, line.y) <= 0) {
-        line.wait = 1e9;
+        line.wait = NEVER_BITES;
         setTimeout(() => {
           if (player.line === line) floatText(line.x, line.y - 10, t('noBites'), '#c7d3d9');
-        }, 2600);
+        }, NO_BITES_NOTE_DELAY_MS);
       }
       sfx.splash();
       particle(line.x, line.y, '#9fd3f5', 5, 1.2, 16, 0.12, 1);
-    } else if (isSolid(tx, ty) || ++line.t > 200) {
+    } else if (isSolid(tx, ty) || ++line.t > LINE_MAX_FLIGHT_STEPS) {
       player.line = null;
       floatText(cx, player.y - 8, t('noWater'), '#c7d3d9');
     }
@@ -3668,7 +3799,7 @@ function updateLine(cx) {
       line.wait--;
       if (line.wait <= 0) {
         line.st = 'bite';
-        line.t = 50;
+        line.t = BITE_STEPS;
         sfx.plop();
         particle(line.x, line.y, '#cfeaff', 5, 1, 12, 0.1, 1);
       }
@@ -3676,12 +3807,15 @@ function updateLine(cx) {
       line.t--;
       if (line.t <= 0) {
         line.st = 'float';
-        line.wait = rand(150, 420);
+        line.wait = rand(BITE_MIN_WAIT, BITE_MAX_WAIT);
         floatText(line.x, line.y - 8, t('bait'), '#c7d3d9');
       }
     }
   }
 }
+// The catch is thrown towards the player, reaching them in about this many steps, with a hop.
+const CATCH_FLIGHT_STEPS = 40;
+const CATCH_HOP_SPEED = 6;
 function catchFish(line) {
   spotCaught(line.x, line.y);
   const total = FISH.reduce((sum, fishKind) => sum + fishKind.w, 0);
@@ -3699,16 +3833,16 @@ function catchFish(line) {
   if (fish.n === 'relic') {
     const relic = chooseRelic();
     addPickup('relic', line.x - 4, line.y - 6, {
-      vx: dx / 40,
-      vy: dy / 40 - 6,
+      vx: dx / CATCH_FLIGHT_STEPS,
+      vy: dy / CATCH_FLIGHT_STEPS - CATCH_HOP_SPEED,
       rid: relic.id,
       value: relic.value,
     });
     floatText(line.x, line.y - 10, t('heavy'), '#ffd27a');
   } else
     addPickup('fish', line.x - 4, line.y - 6, {
-      vx: dx / 40,
-      vy: dy / 40 - 6,
+      vx: dx / CATCH_FLIGHT_STEPS,
+      vy: dy / CATCH_FLIGHT_STEPS - CATCH_HOP_SPEED,
       fname: fish.n,
       value: fish.v,
       col: fish.c,
