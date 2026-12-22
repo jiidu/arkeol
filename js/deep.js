@@ -626,116 +626,135 @@ function wakeDragon(foe) {
   floatText(foe.x + foe.w / 2, foe.y - 8, t('dragonWakes'), '#ff8a5a');
 }
 function drawDragon(foe) {
-  const x = Math.round(foe.x + foe.w / 2),
-    y = Math.round(foe.y + foe.h),
-    hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
-    bodyColor = hurtFlash ? '#fff' : '#8a1e22',
-    darkColor = hurtFlash ? '#ddd' : '#5a1016',
-    bellyColor = hurtFlash ? '#fff' : '#d8a040';
+  const hurtFlash = foe.hurt > 0 && (foe.hurt >> 1) % 2,
+    colors = {
+      body: hurtFlash ? '#fff' : '#8a1e22',
+      dark: hurtFlash ? '#ddd' : '#5a1016',
+      belly: hurtFlash ? '#fff' : '#d8a040',
+    };
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(Math.round(foe.x + foe.w / 2), Math.round(foe.y + foe.h));
   if (foe.face < 0) ctx.scale(-1, 1);
   if (foe.st === 'sleep') {
-    ctx.fillStyle = darkColor;
-    ctx.beginPath();
-    ctx.ellipse(-2, -6, 16, 7, 0, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath();
-    ctx.ellipse(-2, -7, 14, 6, 0, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = darkColor;
-    ctx.beginPath();
-    ctx.moveTo(-6, -12);
-    ctx.lineTo(4, -16);
-    ctx.lineTo(8, -10);
-    ctx.fill();
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath();
-    ctx.ellipse(13, -4, 6, 3.5, 0, 0, 7);
-    ctx.fill();
-    fillRect(16, -6, 2, 1, '#1a0808');
-    fillRect(9, -8, 1, 2, '#e8d8a0');
-    ctx.strokeStyle = bodyColor;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-16, -5);
-    ctx.quadraticCurveTo(-24, 0, -14, 1);
-    ctx.stroke();
+    drawSleepingDragon(colors);
     ctx.restore();
     return;
   }
+  // the wings and tail beat together
   const flicker = Math.sin(frame * 0.18 + foe.anim);
-  // tail
-  ctx.strokeStyle = bodyColor;
-  ctx.lineWidth = 4;
+  drawDragonTail(colors, flicker);
+  drawDragonFarWing(colors, flicker);
+  drawDragonBody(colors);
+  drawDragonHead(foe, colors);
+  drawDragonNearWing(colors, flicker);
+  ctx.restore();
+}
+// a filled ellipse in one colour
+function fillEllipse(x, y, radiusX, radiusY, rotation, color) {
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-10, -10);
-  ctx.quadraticCurveTo(-22, -6 + flicker * 3, -30, -12 + flicker * 2);
+  ctx.ellipse(x, y, radiusX, radiusY, rotation, 0, 7);
+  ctx.fill();
+}
+// a filled shape through the given [x, y] corners
+function fillShape(corners, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(corners[0][0], corners[0][1]);
+  for (let i = 1; i < corners.length; i++) ctx.lineTo(corners[i][0], corners[i][1]);
+  ctx.fill();
+}
+// a thick curved line from (x0, y0) bending towards (bendX, bendY) to (x1, y1)
+function strokeCurve(x0, y0, bendX, bendY, x1, y1, width, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo(bendX, bendY, x1, y1);
   ctx.stroke();
-  ctx.fillStyle = darkColor;
-  ctx.beginPath();
-  ctx.moveTo(-30, -12 + flicker * 2);
-  ctx.lineTo(-35, -15 + flicker * 2);
-  ctx.lineTo(-33, -9 + flicker * 2);
-  ctx.fill();
-  // far wing
-  ctx.fillStyle = darkColor;
-  ctx.beginPath();
-  ctx.moveTo(-2, -14);
-  ctx.lineTo(-6, -30 - flicker * 10);
-  ctx.lineTo(-18, -22 - flicker * 6);
-  ctx.lineTo(-10, -14);
-  ctx.fill();
-  // body, belly, legs
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.ellipse(-2, -11, 13, 7, 0, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = bellyColor;
-  ctx.beginPath();
-  ctx.ellipse(-1, -8, 10, 3.5, 0, 0, 7);
-  ctx.fill();
+}
+// the dragon curled up asleep: body, folded wing, resting head with a shut eye, and tail
+function drawSleepingDragon(colors) {
+  fillEllipse(-2, -6, 16, 7, 0, colors.dark);
+  fillEllipse(-2, -7, 14, 6, 0, colors.body);
+  fillShape(
+    [
+      [-6, -12],
+      [4, -16],
+      [8, -10],
+    ],
+    colors.dark
+  );
+  fillEllipse(13, -4, 6, 3.5, 0, colors.body);
+  fillRect(16, -6, 2, 1, '#1a0808');
+  fillRect(9, -8, 1, 2, '#e8d8a0');
+  strokeCurve(-16, -5, -24, 0, -14, 1, 3, colors.body);
+}
+// the swaying tail with its arrow tip
+function drawDragonTail(colors, flicker) {
+  strokeCurve(-10, -10, -22, -6 + flicker * 3, -30, -12 + flicker * 2, 4, colors.body);
+  fillShape(
+    [
+      [-30, -12 + flicker * 2],
+      [-35, -15 + flicker * 2],
+      [-33, -9 + flicker * 2],
+    ],
+    colors.dark
+  );
+}
+// the wing on the far side, in shadow behind the body
+function drawDragonFarWing(colors, flicker) {
+  fillShape(
+    [
+      [-2, -14],
+      [-6, -30 - flicker * 10],
+      [-18, -22 - flicker * 6],
+      [-10, -14],
+    ],
+    colors.dark
+  );
+}
+// body, scaled belly, and legs with claws
+function drawDragonBody(colors) {
+  fillEllipse(-2, -11, 13, 7, 0, colors.body);
+  fillEllipse(-1, -8, 10, 3.5, 0, colors.belly);
   for (let i = -8; i < 6; i += 3) fillRect(i, -9, 1, 2, '#b88030');
-  fillRect(-8, -5, 3, 5, darkColor);
-  fillRect(4, -5, 3, 5, darkColor);
+  fillRect(-8, -5, 3, 5, colors.dark);
+  fillRect(4, -5, 3, 5, colors.dark);
   fillRect(-9, -1, 4, 1, '#e8d8a0');
   fillRect(3, -1, 4, 1, '#e8d8a0');
-  // neck and head
-  ctx.strokeStyle = bodyColor;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(8, -14);
-  ctx.quadraticCurveTo(13, -22, 16, -20);
-  ctx.stroke();
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.ellipse(18, -20, 6, 4, 0.15, 0, 7);
-  ctx.fill();
+}
+// neck, horned head and eye; the jaw opens wider as the fire breath builds up
+function drawDragonHead(foe, colors) {
+  strokeCurve(8, -14, 13, -22, 16, -20, 5, colors.body);
+  fillEllipse(18, -20, 6, 4, 0.15, colors.body);
   fillRect(14, -25, 2, 3, '#e8d8a0');
   fillRect(17, -26, 2, 3, '#e8d8a0');
   const open = foe.st === 'breath' ? 2 + Math.round((48 - foe.t) / 16) : 0;
-  fillRect(19, -18, 6, 2 + open, darkColor);
+  fillRect(19, -18, 6, 2 + open, colors.dark);
   if (open) {
     fillRect(20, -17, 4, open, '#ff6a1a');
     fillRect(21, -17, 2, 1, '#fff1b0');
   }
   fillRect(24, -20, 1, 1, '#1a0808');
-  // near wing
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.moveTo(0, -15);
-  ctx.lineTo(2, -34 - flicker * 12);
-  ctx.lineTo(-14, -26 - flicker * 8);
-  ctx.lineTo(-4, -14);
-  ctx.fill();
-  ctx.strokeStyle = darkColor;
+}
+// the wing on the near side, over the body, with one rib
+function drawDragonNearWing(colors, flicker) {
+  fillShape(
+    [
+      [0, -15],
+      [2, -34 - flicker * 12],
+      [-14, -26 - flicker * 8],
+      [-4, -14],
+    ],
+    colors.body
+  );
+  ctx.strokeStyle = colors.dark;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, -15);
   ctx.lineTo(-8, -27 - flicker * 9);
   ctx.stroke();
-  ctx.restore();
 }
 
 /* ================================================= drawing the new decorations */
