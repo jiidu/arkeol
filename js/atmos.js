@@ -177,7 +177,14 @@ function drawAtmos(x0, x1, y0, y1) {
     deep = Math.min(1, level / 10),
     playerCenterX = player ? player.x + player.w / 2 : 0,
     playerCenterY = player ? player.y + player.h / 2 : 0;
-  // drifting fog banks
+  drawFogBanks(fogColor, deep);
+  if (!inTent) drawFloorMist(x0, x1, y0, y1, fogColor, deep);
+  drawDustMotes(playerCenterX, playerCenterY);
+  if (!surface && !inTent && frame % 40 === 0 && player)
+    trickleCeilingDust(playerCenterX, playerCenterY, fogColor);
+}
+// drifting fog banks
+function drawFogBanks(fogColor, deep) {
   for (const fog of fogs) {
     fog.x += fog.vx;
     if (fog.x < -fog.r) fog.x = MAP_WIDTH * TILE_SIZE + fog.r;
@@ -201,20 +208,22 @@ function drawAtmos(x0, x1, y0, y1) {
     ctx.fillStyle = gradient;
     ctx.fillRect(fog.x - fog.r, fogY - fog.r * 0.6, fog.r * 2, fog.r * 1.2);
   }
-  // low mist that hugs the floors
-  if (!inTent) {
-    const time = frame * 0.02;
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) {
-        if (grid[tileIndex(x, y)] !== AIR || !isSolid(x, y + 1) || openSkyTiles[tileIndex(x, y)]) continue;
-        const alpha = (0.05 + 0.04 * Math.sin(time + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
-        ctx.fillStyle = `rgba(${fogColor},${alpha.toFixed(3)})`;
-        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
-        ctx.fillStyle = `rgba(${fogColor},${(alpha * 0.5).toFixed(3)})`;
-        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 6, TILE_SIZE, 4);
-      }
-  }
-  // dust motes that catch the lamp light
+}
+// low mist that hugs the floors of the visible tiles
+function drawFloorMist(x0, x1, y0, y1, fogColor, deep) {
+  const time = frame * 0.02;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      if (grid[tileIndex(x, y)] !== AIR || !isSolid(x, y + 1) || openSkyTiles[tileIndex(x, y)]) continue;
+      const alpha = (0.05 + 0.04 * Math.sin(time + x * 0.7 + y * 1.3)) * (0.7 + deep * 0.5);
+      ctx.fillStyle = `rgba(${fogColor},${alpha.toFixed(3)})`;
+      ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 10, TILE_SIZE, 6);
+      ctx.fillStyle = `rgba(${fogColor},${(alpha * 0.5).toFixed(3)})`;
+      ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + 6, TILE_SIZE, 4);
+    }
+}
+// dust motes that catch the lamp light
+function drawDustMotes(playerCenterX, playerCenterY) {
   for (const mote of dust) {
     const moteX =
         cam.x +
@@ -230,24 +239,24 @@ function drawAtmos(x0, x1, y0, y1) {
     ctx.fillStyle = `rgba(${biome === 'void' ? '255,120,120' : '255,240,210'},${alpha.toFixed(2)})`;
     ctx.fillRect(moteX, moteY, mote.z > 1 ? 1.5 : 1, mote.z > 1 ? 1.5 : 1);
   }
-  // now and then a little dust trickles from the ceiling
-  if (!surface && !inTent && frame % 40 === 0 && player) {
-    const tx = Math.floor((playerCenterX + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
-      ty = Math.floor((playerCenterY - rand(20, viewHeight / 2)) / TILE_SIZE);
-    if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
-      for (let k = 0; k < 5; k++)
-        parts.push({
-          x: tx * TILE_SIZE + rand(2, 14),
-          y: (ty + 1) * TILE_SIZE,
-          vx: rand(-0.05, 0.05),
-          vy: rand(0.2, 0.5),
-          life: 60,
-          max: 60,
-          col: `rgba(${fogColor},.6)`,
-          g: 0.01,
-          sz: 1,
-        });
-  }
+}
+// a little dust trickling from the ceiling somewhere near the player
+function trickleCeilingDust(playerCenterX, playerCenterY, fogColor) {
+  const tx = Math.floor((playerCenterX + rand(-viewWidth / 2, viewWidth / 2)) / TILE_SIZE),
+    ty = Math.floor((playerCenterY - rand(20, viewHeight / 2)) / TILE_SIZE);
+  if (isSolid(tx, ty) && !isSolid(tx, ty + 1))
+    for (let k = 0; k < 5; k++)
+      parts.push({
+        x: tx * TILE_SIZE + rand(2, 14),
+        y: (ty + 1) * TILE_SIZE,
+        vx: rand(-0.05, 0.05),
+        vy: rand(0.2, 0.5),
+        life: 60,
+        max: 60,
+        col: `rgba(${fogColor},.6)`,
+        g: 0.01,
+        sz: 1,
+      });
 }
 
 /* ================================================= kinder, present-minded things to say */
