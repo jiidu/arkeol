@@ -150,11 +150,22 @@ const FOG_COLORS = {
 let fogs = [],
   dust = [],
   fogSeedLv = -1;
+// Fog and dust are made again whenever the place changes: a new layer, the other side or a domain.
+const atmosPlaceKey = () => level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
+// No fog in the tent and a little under open sky; in the caves it thickens every second layer.
+const DOMAIN_FOG_PATCHES = 4;
+const CAVE_FOG_PATCHES = 6;
+const MAX_EXTRA_FOG_PATCHES = 6;
+const DUST_SPECKS = 90;
 function seedAtmos() {
-  fogSeedLv = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
+  fogSeedLv = atmosPlaceKey();
   fogs = [];
   dust = [];
-  const fogCount = inTent ? 0 : domain ? 4 : 6 + Math.min(6, level >> 1);
+  const fogCount = inTent
+    ? 0
+    : domain
+      ? DOMAIN_FOG_PATCHES
+      : CAVE_FOG_PATCHES + Math.min(MAX_EXTRA_FOG_PATCHES, level >> 1);
   for (let i = 0; i < fogCount; i++)
     fogs.push({
       x: Math.random() * MAP_WIDTH * TILE_SIZE,
@@ -164,13 +175,12 @@ function seedAtmos() {
       ph: Math.random() * 9,
       a: 0.03 + Math.random() * 0.04,
     });
-  for (let i = 0; i < 90; i++)
+  for (let i = 0; i < DUST_SPECKS; i++)
     dust.push({ x: Math.random(), y: Math.random(), z: 0.4 + Math.random() * 0.9, ph: Math.random() * 9 });
 }
 function drawAtmos(x0, x1, y0, y1) {
   if (state === 'menu' && !surface) return;
-  const key = level + (inVoid ? 100 : 0) + (domain ? 200 : 0);
-  if (key !== fogSeedLv) seedAtmos();
+  if (atmosPlaceKey() !== fogSeedLv) seedAtmos();
   const fogColor = FOG_COLORS[biome] || FOG_COLORS.normal,
     deep = Math.min(1, level / 10),
     playerCenterX = player ? player.x + player.w / 2 : 0,
