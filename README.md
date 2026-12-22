@@ -84,9 +84,11 @@ Done so far:
   tools and weapons, hazards, people, the surface weather, the hidden rooms, crafting, the domains,
   the lighting and the whole level generation. Particle effects, colours and drawing coordinates
   stay as literal data.
-
-Still to do: split the remaining long drawing functions (such as the photographs, the decorations,
-the relics, the people, the dragon and the sky) into smaller steps.
+- Long drawing functions split as well. Every decoration kind, photograph, relic, hat, pickup and
+  icon has its own small painter in a table (`DECO_DRAWERS`, `PHOTO_SCENES`, `RELIC_PAINTERS`,
+  `HAT_DRAWERS`, `PICKUP_DRAWERS`, `addIcons()`), and single drawings such as the sky, the dragon,
+  the people, the spider and the minimap are lists of named drawing steps. No function in the
+  game is longer than about 80 lines, and no drawing function longer than 60.
 
 ## Licence
 

@@ -243,9 +243,17 @@ Push `{tx, ty, k:'mykind', sx, sy}` into `decos` during generation, write a draw
 `DECO_DRAWERS` table with `Object.assign(DECO_DRAWERS, { mykind: drawMyKind })` in the file that draws it.
 `render.js` holds the table and the common kinds. Light sources are added in the lighting pass with `hole()` and `glows`.
 
+### Add a photograph, relic or hat
+
+- A photograph is an entry in `PHOTOS` (`lore.js`) whose `draw` names a scene in `PHOTO_SCENES`. A scene painter
+  receives `{ context, random, sepia, fillSepia, sky, photoWidth, photoHeight }`; `drawPhoto()` adds the grain and wear.
+- A relic is an entry in `RELICS` with a painter in `RELIC_PAINTERS` (`{ context, paint, size }`, 24×24).
+- A hat is an entry in `HATS` (`wardrobe.js`) with a drawing in `HAT_DRAWERS` (`(outfit, color, dark, light)`).
+
 ### Add a recipe or material
 
-- Materials are entries in `MATS` (`craft.js`). Each needs an icon `ICON['m_' + id]` in `art.js`.
+- Materials are entries in `MATS` (`craft.js`). Each needs an icon `m_<id>` in the `addIcons({ ... })` table in `art.js`:
+  a painter `paint => { paint(x, y, w, h, color); ... }` on a 16×16 grid.
 - Recipes go in `RECIPES`:
   - `need` lists the materials.
   - `make` runs the effect, or set `meal: 1` for food that is stored in the pack.
