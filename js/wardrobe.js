@@ -164,85 +164,96 @@ function gainCosmetic(key, x, y) {
 }
 
 /* ------------------------------------------------ drawing the outfit (origin at the feet, facing right) */
-function drawHat(outfit) {
-  const color = outfit.hc,
-    dark = shade(color, -0.25),
-    light = shade(color, 0.22);
-  switch (outfit.hat) {
-    case 'none': {
-      const hair = outfit.hc2;
-      fillRect(-4, -16, 8, 2, hair);
-      fillRect(-4, -14, 2, 2, hair);
-      fillRect(-3, -17, 5, 1, shade(hair, 0.15));
-      if (outfit.body === 'f') {
-        fillRect(-5, -16, 2, 5, hair);
-        fillRect(2, -16, 2, 1, hair);
-      }
-      break;
-    }
-    case 'fedora':
-      fillRect(-6, -16, 12, 1, dark);
-      fillRect(-4, -19, 8, 3, color);
-      fillRect(-4, -19, 8, 1, light);
-      fillRect(-1, -19, 2, 1, dark);
-      fillRect(-4, -17, 8, 1, '#2a1e16');
-      break;
-    case 'cap':
-      fillRect(-4, -18, 8, 3, color);
-      fillRect(-3, -19, 6, 1, color);
-      fillRect(-3, -19, 6, 1, light);
-      fillRect(3, -16, 4, 1, dark);
-      fillRect(-1, -20, 2, 1, light);
-      break;
-    case 'hardhat':
-      fillRect(-5, -16, 10, 1, dark);
-      fillRect(-4, -19, 8, 3, color);
-      fillRect(-3, -20, 6, 1, color);
-      fillRect(-1, -20, 2, 4, light);
-      fillRect(3, -18, 2, 2, '#fff6c0');
-      break;
-    case 'beanie':
-      fillRect(-4, -19, 8, 4, color);
-      fillRect(-3, -20, 6, 1, color);
-      fillRect(-4, -16, 8, 1, dark);
-      fillRect(-4, -18, 8, 1, light);
-      fillRect(-1, -22, 2, 2, light);
-      break;
-    case 'cowboy':
-      fillRect(-7, -16, 14, 1, dark);
-      fillRect(-7, -17, 1, 1, dark);
-      fillRect(6, -17, 1, 1, dark);
-      fillRect(-3, -20, 6, 4, color);
-      fillRect(-3, -20, 6, 1, light);
-      fillRect(-1, -20, 2, 1, dark);
-      fillRect(-3, -17, 6, 1, '#2a1e16');
-      break;
-    case 'straw':
-      fillRect(-7, -16, 14, 1, '#d8bc6a');
-      fillRect(-6, -16, 1, 1, '#b89a4a');
-      fillRect(4, -16, 1, 1, '#b89a4a');
-      fillRect(-3, -19, 6, 3, '#e0c47a');
-      fillRect(-3, -19, 6, 1, '#f0dc9a');
-      fillRect(-3, -17, 6, 1, color);
-      break;
-    case 'fez': {
-      fillRect(-3, -20, 6, 5, color);
-      fillRect(-2, -21, 4, 1, color);
-      fillRect(-3, -20, 1, 5, dark);
-      fillRect(2, -20, 1, 5, light);
-      const sway = Math.round(Math.sin(frame * 0.12) * 0.6);
-      fillRect(-4 + sway, -20, 1, 4, '#1a1410');
-      fillRect(-4 + sway, -17, 1, 1, '#d6b04a');
-      break;
-    }
-    default:
-      fillRect(-6, -16, 12, 1, shade(color, -0.15));
-      fillRect(-4, -18, 8, 2, color);
-      fillRect(-3, -19, 6, 1, color);
-      fillRect(-4, -18, 8, 1, light);
-      fillRect(-4, -16, 8, 1, '#5a3a22');
-      fillRect(3, -18, 2, 2, '#fff6c0');
+function drawHairWithoutHat(outfit) {
+  const hair = outfit.hc2;
+  fillRect(-4, -16, 8, 2, hair);
+  fillRect(-4, -14, 2, 2, hair);
+  fillRect(-3, -17, 5, 1, shade(hair, 0.15));
+  if (outfit.body === 'f') {
+    fillRect(-5, -16, 2, 5, hair);
+    fillRect(2, -16, 2, 1, hair);
   }
+}
+function drawFedora(outfit, color, dark, light) {
+  fillRect(-6, -16, 12, 1, dark);
+  fillRect(-4, -19, 8, 3, color);
+  fillRect(-4, -19, 8, 1, light);
+  fillRect(-1, -19, 2, 1, dark);
+  fillRect(-4, -17, 8, 1, '#2a1e16');
+}
+function drawCap(outfit, color, dark, light) {
+  fillRect(-4, -18, 8, 3, color);
+  fillRect(-3, -19, 6, 1, color);
+  fillRect(-3, -19, 6, 1, light);
+  fillRect(3, -16, 4, 1, dark);
+  fillRect(-1, -20, 2, 1, light);
+}
+function drawHardHat(outfit, color, dark, light) {
+  fillRect(-5, -16, 10, 1, dark);
+  fillRect(-4, -19, 8, 3, color);
+  fillRect(-3, -20, 6, 1, color);
+  fillRect(-1, -20, 2, 4, light);
+  fillRect(3, -18, 2, 2, '#fff6c0');
+}
+function drawBeanie(outfit, color, dark, light) {
+  fillRect(-4, -19, 8, 4, color);
+  fillRect(-3, -20, 6, 1, color);
+  fillRect(-4, -16, 8, 1, dark);
+  fillRect(-4, -18, 8, 1, light);
+  fillRect(-1, -22, 2, 2, light);
+}
+function drawCowboyHat(outfit, color, dark, light) {
+  fillRect(-7, -16, 14, 1, dark);
+  fillRect(-7, -17, 1, 1, dark);
+  fillRect(6, -17, 1, 1, dark);
+  fillRect(-3, -20, 6, 4, color);
+  fillRect(-3, -20, 6, 1, light);
+  fillRect(-1, -20, 2, 1, dark);
+  fillRect(-3, -17, 6, 1, '#2a1e16');
+}
+function drawStrawHat(outfit, color) {
+  fillRect(-7, -16, 14, 1, '#d8bc6a');
+  fillRect(-6, -16, 1, 1, '#b89a4a');
+  fillRect(4, -16, 1, 1, '#b89a4a');
+  fillRect(-3, -19, 6, 3, '#e0c47a');
+  fillRect(-3, -19, 6, 1, '#f0dc9a');
+  fillRect(-3, -17, 6, 1, color);
+}
+function drawFez(outfit, color, dark, light) {
+  fillRect(-3, -20, 6, 5, color);
+  fillRect(-2, -21, 4, 1, color);
+  fillRect(-3, -20, 1, 5, dark);
+  fillRect(2, -20, 1, 5, light);
+  const sway = Math.round(Math.sin(frame * 0.12) * 0.6);
+  fillRect(-4 + sway, -20, 1, 4, '#1a1410');
+  fillRect(-4 + sway, -17, 1, 1, '#d6b04a');
+}
+function drawPithHelmet(outfit, color, dark, light) {
+  fillRect(-6, -16, 12, 1, shade(color, -0.15));
+  fillRect(-4, -18, 8, 2, color);
+  fillRect(-3, -19, 6, 1, color);
+  fillRect(-4, -18, 8, 1, light);
+  fillRect(-4, -16, 8, 1, '#5a3a22');
+  fillRect(3, -18, 2, 2, '#fff6c0');
+}
+// How to draw each hat: id → function (outfit, color, dark, light), with the hat colour and its
+// darker and lighter shade. Origin at the feet, facing right.
+const HAT_DRAWERS = {
+  none: drawHairWithoutHat,
+  fedora: drawFedora,
+  cap: drawCap,
+  hardhat: drawHardHat,
+  beanie: drawBeanie,
+  cowboy: drawCowboyHat,
+  straw: drawStrawHat,
+  fez: drawFez,
+  pith: drawPithHelmet,
+};
+// An unknown hat id falls back to the pith helmet, the hat every expedition starts with.
+function drawHat(outfit) {
+  const color = outfit.hc;
+  const drawStyle = HAT_DRAWERS[outfit.hat] || drawPithHelmet;
+  drawStyle(outfit, color, shade(color, -0.25), shade(color, 0.22));
 }
 function drawHairBack(outfit) {
   const hair = outfit.hc2;
