@@ -47,6 +47,9 @@ function buildDomain(kind) {
   const phase = Math.random() * 9;
   createTileArrays(AIR, true);
   clearPlacedThings();
+  // The cave generated before this replaced it left its old ropes waiting for buildLevel(); the
+  // open meadow has none.
+  pendingRopes = [];
   biome = kind === 'traveler' ? 'desert' : 'normal';
   era = null;
   const exitX = MAP_WIDTH - DOMAIN_EXIT_FROM_EDGE,
