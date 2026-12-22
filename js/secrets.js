@@ -706,6 +706,7 @@ function drawWButton(deco) {
   fillRect(x + (deco.sx < 0 ? 1 : 0), y + 2, 3, 3, deco.on ? '#5a8a3a' : '#c0392b');
   if (!deco.on && (frame >> 5) % 2) fillRect(x + (deco.sx < 0 ? 2 : 1), y + 3, 1, 1, '#ff8a7a');
 }
+Object.assign(DECO_DRAWERS, { terminal: drawTerminal, lever: drawLever, wbutton: drawWButton });
 function secretsLight(hole, glows) {
   for (const terminal of terms) {
     if (terminal.locked) continue;
