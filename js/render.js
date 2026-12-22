@@ -472,6 +472,16 @@ function drawMerchant(merchant) {
   fillRect(x + 14, y + 8, 3, 4, '#3d9fbf');
   fillRect(x + 15, y + 7, 1, 1, '#bff3ff');
 }
+// The clothes of the cave dwellers drawn here: shirt, trousers, skin and hat colours.
+const DWELLER_OUTFITS = {
+  coffee: { shirt: '#4a6a3a', pants: '#3a3a48', skin: '#e2b48a', hat: '#b03a2e' },
+  fisher: { shirt: '#c9a043', pants: '#3a4a68', skin: '#d8a47a', hat: '#4a6a3a' },
+  harmonica: { shirt: '#3d5fb8', pants: '#4b3628', skin: '#c98f68', hat: '#2a2a32' },
+  knitter: { shirt: '#8a3a5a', pants: '#5a4a5a', skin: '#ecc49a', hat: '#c8c8cc' },
+  reader: { shirt: '#6a6a72', pants: '#3a3a48', skin: '#e2b48a', hat: '#5a4a3a' },
+};
+// A dweller sits at x, y (the feet) facing face (1 right, -1 left). Characters with their own
+// drawing in FOLK_DRAW use that instead.
 function drawNpc(npc) {
   if (FOLK_DRAW[npc.type]) {
     FOLK_DRAW[npc.type](npc);
@@ -481,113 +491,132 @@ function drawNpc(npc) {
     y = Math.round(npc.y),
     face = npc.face,
     bob = Math.sin(npc.anim * 0.05) > 0.92 ? 1 : 0;
-  if (npc.type === 'coffee') {
-    const cupX = x + face * 13;
-    fillRect(cupX - 6, y - 2, 12, 2, '#5a3a20');
-    fillRect(cupX - 5, y - 3, 10, 1, '#6b4426');
-    fillRect(cupX - 7, y - 3, 3, 3, '#6a6c77');
-    fillRect(cupX + 4, y - 3, 3, 3, '#6a6c77');
-    const flicker = Math.sin(frame * 0.4) * 1;
-    fillRect(cupX - 2, y - 6 + flicker * 0.5, 4, 3, '#ffb347');
-    fillRect(cupX - 1, y - 8 + flicker, 2, 2, '#fff1b0');
-    fillRect(cupX - 1, y - 13, 9, 1, '#3a3236');
-    fillRect(cupX - 1, y - 15, 1, 2, '#3a3236');
-    fillRect(cupX + 7, y - 15, 1, 2, '#3a3236');
-    fillRect(cupX + 1, y - 14, 5, 4, '#1d1d24');
-    fillRect(cupX + 2, y - 15, 3, 1, '#2a2a32');
-    fillRect(cupX + 6, y - 13, 2, 1, '#1d1d24');
-    fillRect(x - 8, y - 4, 16, 4, '#6b4426');
-    fillRect(x - 8, y - 4, 16, 1, '#8a5a32');
-  } else if (npc.type === 'knitter') {
-    fillRect(x - 7, y - 12, 2, 12, '#6b4426');
-    fillRect(x - 7, y - 1, 12, 1, '#5a3a20');
-    fillRect(x - 5, y - 4, 10, 2, '#6b4426');
-    const lanternX = x - face * 12;
-    fillRect(lanternX - 2, y - 8, 5, 7, '#ffcf7a');
-    fillRect(lanternX - 2, y - 9, 5, 1, '#3a3236');
-    fillRect(lanternX - 2, y - 1, 5, 1, '#3a3236');
-    ctx.fillStyle = '#c0392b';
-    ctx.beginPath();
-    ctx.arc(x + face * 9, y - 2, 2.5, 0, 7);
-    ctx.fill();
-  } else if (npc.type === 'reader') {
-    fillRect(x - 6, y - 5, 12, 5, '#8a5a2c');
-    fillRect(x - 6, y - 5, 12, 1, '#b07a40');
-    const lanternX = x - face * 12;
-    fillRect(lanternX - 2, y - 8, 5, 7, '#ffcf7a');
-    fillRect(lanternX - 2, y - 9, 5, 1, '#3a3236');
-    fillRect(lanternX - 2, y - 1, 5, 1, '#3a3236');
-  } else {
-    fillRect(x - 5, y - 4, 10, 4, '#6a6c77');
-    fillRect(x - 5, y - 4, 10, 1, '#8a8c96');
-  }
+  (DWELLER_SEATS[npc.type] || drawStoneSeat)(x, y, face);
+  const outfit = DWELLER_OUTFITS[npc.type];
   ctx.save();
   ctx.translate(x, y - 4);
   if (face < 0) ctx.scale(-1, 1);
-  const outfits = {
-    coffee: { shirt: '#4a6a3a', pants: '#3a3a48', skin: '#e2b48a', hat: '#b03a2e' },
-    fisher: { shirt: '#c9a043', pants: '#3a4a68', skin: '#d8a47a', hat: '#4a6a3a' },
-    harmonica: { shirt: '#3d5fb8', pants: '#4b3628', skin: '#c98f68', hat: '#2a2a32' },
-    knitter: { shirt: '#8a3a5a', pants: '#5a4a5a', skin: '#ecc49a', hat: '#c8c8cc' },
-    reader: { shirt: '#6a6a72', pants: '#3a3a48', skin: '#e2b48a', hat: '#5a4a3a' },
-  }[npc.type];
-  fillRect(-3, -3, 8, 3, outfits.pants);
-  fillRect(4, -3, 2, 6, outfits.pants);
+  drawSittingDweller(outfit, bob);
+  DWELLER_DETAILS[npc.type](outfit, bob);
+  ctx.restore();
+  if (npc.type === 'fisher') drawFisherRodAndLine(npc, x, y, face);
+}
+// What a dweller sits on and keeps beside them; the others sit on a stone.
+const DWELLER_SEATS = {
+  coffee: drawCoffeeFireAndLog,
+  knitter: drawKnitterChair,
+  reader: drawReaderBench,
+};
+function drawStoneSeat(x, y) {
+  fillRect(x - 5, y - 4, 10, 4, '#6a6c77');
+  fillRect(x - 5, y - 4, 10, 1, '#8a8c96');
+}
+// A small fire with a coffee pot hanging over it, in front of the log the drinker sits on.
+function drawCoffeeFireAndLog(x, y, face) {
+  const cupX = x + face * 13;
+  fillRect(cupX - 6, y - 2, 12, 2, '#5a3a20');
+  fillRect(cupX - 5, y - 3, 10, 1, '#6b4426');
+  fillRect(cupX - 7, y - 3, 3, 3, '#6a6c77');
+  fillRect(cupX + 4, y - 3, 3, 3, '#6a6c77');
+  const flicker = Math.sin(frame * 0.4) * 1;
+  fillRect(cupX - 2, y - 6 + flicker * 0.5, 4, 3, '#ffb347');
+  fillRect(cupX - 1, y - 8 + flicker, 2, 2, '#fff1b0');
+  fillRect(cupX - 1, y - 13, 9, 1, '#3a3236');
+  fillRect(cupX - 1, y - 15, 1, 2, '#3a3236');
+  fillRect(cupX + 7, y - 15, 1, 2, '#3a3236');
+  fillRect(cupX + 1, y - 14, 5, 4, '#1d1d24');
+  fillRect(cupX + 2, y - 15, 3, 1, '#2a2a32');
+  fillRect(cupX + 6, y - 13, 2, 1, '#1d1d24');
+  fillRect(x - 8, y - 4, 16, 4, '#6b4426');
+  fillRect(x - 8, y - 4, 16, 1, '#8a5a32');
+}
+function drawKnitterChair(x, y, face) {
+  fillRect(x - 7, y - 12, 2, 12, '#6b4426');
+  fillRect(x - 7, y - 1, 12, 1, '#5a3a20');
+  fillRect(x - 5, y - 4, 10, 2, '#6b4426');
+  drawDwellerLantern(x, y, face);
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.arc(x + face * 9, y - 2, 2.5, 0, 7);
+  ctx.fill();
+}
+function drawReaderBench(x, y, face) {
+  fillRect(x - 6, y - 5, 12, 5, '#8a5a2c');
+  fillRect(x - 6, y - 5, 12, 1, '#b07a40');
+  drawDwellerLantern(x, y, face);
+}
+// A lantern on the floor behind the dweller.
+function drawDwellerLantern(x, y, face) {
+  const lanternX = x - face * 12;
+  fillRect(lanternX - 2, y - 8, 5, 7, '#ffcf7a');
+  fillRect(lanternX - 2, y - 9, 5, 1, '#3a3236');
+  fillRect(lanternX - 2, y - 1, 5, 1, '#3a3236');
+}
+// The sitting figure, facing right with the origin at the seat; bob lifts the upper body.
+function drawSittingDweller(outfit, bob) {
+  fillRect(-3, -3, 8, 3, outfit.pants);
+  fillRect(4, -3, 2, 6, outfit.pants);
   fillRect(4, 2, 4, 1, '#2a1e16');
-  fillRect(-4, -10 - bob, 7, 7, outfits.shirt);
+  fillRect(-4, -10 - bob, 7, 7, outfit.shirt);
   fillRect(-4, -10 - bob, 7, 1, 'rgba(255,255,255,.15)');
-  fillRect(-3, -14 - bob, 6, 4, outfits.skin);
+  fillRect(-3, -14 - bob, 6, 4, outfit.skin);
   fillRect(1, -13 - bob, 1, 1, '#1a1410');
-  if (npc.type === 'coffee') {
-    fillRect(-4, -16 - bob, 7, 3, outfits.hat);
-    fillRect(-2, -17 - bob, 3, 1, outfits.hat);
+}
+// Each dweller's hat and what they hold, in the figure's frame.
+const DWELLER_DETAILS = {
+  coffee: (outfit, bob) => {
+    fillRect(-4, -16 - bob, 7, 3, outfit.hat);
+    fillRect(-2, -17 - bob, 3, 1, outfit.hat);
     fillRect(-3, -11 - bob, 6, 2, '#d8d0c4');
     fillRect(3, -8, 3, 3, '#efe8dc');
     fillRect(6, -7, 1, 1, '#efe8dc');
-  } else if (npc.type === 'fisher') {
-    fillRect(-5, -15 - bob, 9, 1, outfits.hat);
-    fillRect(-3, -17 - bob, 6, 2, outfits.hat);
-    fillRect(2, -8, 4, 2, outfits.skin);
-  } else if (npc.type === 'harmonica') {
-    fillRect(-4, -16 - bob, 7, 2, outfits.hat);
-    fillRect(2, -16 - bob, 3, 1, outfits.hat);
+  },
+  fisher: (outfit, bob) => {
+    fillRect(-5, -15 - bob, 9, 1, outfit.hat);
+    fillRect(-3, -17 - bob, 6, 2, outfit.hat);
+    fillRect(2, -8, 4, 2, outfit.skin);
+  },
+  harmonica: (outfit, bob) => {
+    fillRect(-4, -16 - bob, 7, 2, outfit.hat);
+    fillRect(2, -16 - bob, 3, 1, outfit.hat);
     const smokeStep = (frame >> 4) % 2;
     fillRect(3, -12 - bob + smokeStep, 3, 1, '#c8ccd2');
-    fillRect(2, -11, 3, 2, outfits.skin);
-  } else if (npc.type === 'knitter') {
-    fillRect(-4, -16 - bob, 6, 3, outfits.hat);
-    fillRect(-5, -15 - bob, 2, 2, outfits.hat);
+    fillRect(2, -11, 3, 2, outfit.skin);
+  },
+  knitter: (outfit, bob) => {
+    fillRect(-4, -16 - bob, 6, 3, outfit.hat);
+    fillRect(-5, -15 - bob, 2, 2, outfit.hat);
     fillRect(-4, -9, 8, 3, '#b03a2e');
     fillRect(3, -7, 3, 2, '#c0392b');
     fillRect(2, -10, 1, 4, '#c8ccd2');
     fillRect(5, -10, 1, 4, '#c8ccd2');
-  } else if (npc.type === 'reader') {
-    fillRect(-4, -16 - bob, 7, 2, outfits.hat);
+  },
+  reader: (outfit, bob) => {
+    fillRect(-4, -16 - bob, 7, 2, outfit.hat);
     fillRect(1, -13 - bob, 3, 1, '#c8ccd2');
     fillRect(3, -12, 6, 7, '#efe8dc');
     fillRect(4, -10, 4, 1, '#8a8478');
     fillRect(4, -8, 3, 1, '#8a8478');
-  }
-  ctx.restore();
-  if (npc.type === 'fisher') {
-    const tx = x + face * 16,
-      ty = y - 20;
-    ctx.strokeStyle = '#8a5f34';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x + face * 4, y - 11);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    if (npc.wy) {
-      ctx.strokeStyle = 'rgba(225,225,215,.5)';
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(npc.wx, npc.wy);
-      ctx.stroke();
-      fillRect(npc.wx - 1, npc.wy - 1 + Math.sin(frame * 0.07 + npc.anim) * 0.6, 3, 2, '#e2483d');
-    }
-  }
+  },
+};
+// The fisher's rod and, when there is water to fish in, the line and the float bobbing on it.
+function drawFisherRodAndLine(npc, x, y, face) {
+  const tipX = x + face * 16,
+    tipY = y - 20;
+  ctx.strokeStyle = '#8a5f34';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + face * 4, y - 11);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  if (!npc.wy) return;
+  ctx.strokeStyle = 'rgba(225,225,215,.5)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(npc.wx, npc.wy);
+  ctx.stroke();
+  fillRect(npc.wx - 1, npc.wy - 1 + Math.sin(frame * 0.07 + npc.anim) * 0.6, 3, 2, '#e2483d');
 }
 function drawDoor(doorway) {
   fillRect(doorway.x - 4, doorway.y - 4, 24, 28, '#3f3a44');
