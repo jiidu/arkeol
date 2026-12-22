@@ -494,8 +494,9 @@ const BAKE_ITEMS = [
     },
   },
 ];
-(function bakeIcons() {
-  ICON.b_bun = pixIcon(paint => {
+// The bakery's goods.
+addIcons({
+  b_bun: paint => {
     paint(3, 6, 10, 7, '#b8743a');
     paint(4, 5, 8, 1, '#c8844a');
     paint(5, 7, 6, 4, '#8a4a1e');
@@ -508,8 +509,8 @@ const BAKE_ITEMS = [
       [5, 11],
     ])
       paint(x, y, 1, 1, '#fff6e0');
-  });
-  ICON.b_donut = pixIcon(paint => {
+  },
+  b_donut: paint => {
     paint(3, 5, 10, 7, '#c8884a');
     paint(4, 4, 8, 1, '#c8884a');
     paint(4, 4, 8, 5, '#ff8ab0');
@@ -519,8 +520,8 @@ const BAKE_ITEMS = [
     paint(10, 6, 1, 1, '#7fe8ff');
     paint(6, 8, 1, 1, '#ffe08a');
     paint(4, 11, 8, 1, '#a86a30');
-  });
-  ICON.b_butter = pixIcon(paint => {
+  },
+  b_butter: paint => {
     paint(3, 6, 10, 7, '#c8884a');
     paint(4, 5, 8, 1, '#d8985a');
     paint(6, 7, 4, 3, '#ffe08a');
@@ -532,8 +533,8 @@ const BAKE_ITEMS = [
       [10, 6],
     ])
       paint(x, y, 1, 1, '#fff');
-  });
-  ICON.b_crois = pixIcon(paint => {
+  },
+  b_crois: paint => {
     paint(2, 9, 3, 3, '#c07a34');
     paint(4, 7, 3, 5, '#d8944a');
     paint(7, 6, 3, 6, '#e0a454');
@@ -542,30 +543,30 @@ const BAKE_ITEMS = [
     paint(5, 8, 1, 3, '#a86020');
     paint(9, 7, 1, 4, '#a86020');
     paint(8, 6, 2, 1, '#f0c070');
-  });
-  ICON.b_pie = pixIcon(paint => {
+  },
+  b_pie: paint => {
     paint(2, 6, 12, 6, '#8a5a34');
     paint(3, 5, 10, 1, '#8a5a34');
     paint(4, 6, 8, 4, '#ffd060');
     paint(5, 7, 3, 2, '#fff0a0');
     for (let i = 0; i < 5; i++) paint(2 + i * 3, 11, 2, 1, '#6a3a1a');
-  });
-  ICON.b_bakl = pixIcon(paint => {
+  },
+  b_bakl: paint => {
     paint(3, 5, 10, 8, '#d8a040');
     for (let k = 0; k < 4; k++) paint(3, 6 + k * 2, 10, 1, '#b07a20');
     paint(6, 4, 4, 1, '#5a8a3a');
     paint(7, 3, 2, 1, '#7aaa4a');
     paint(4, 5, 8, 1, '#f0c860');
-  });
-  ICON.b_mac = pixIcon(paint => {
+  },
+  b_mac: paint => {
     paint(4, 4, 8, 3, '#b08ad8');
     paint(3, 5, 10, 1, '#b08ad8');
     paint(4, 7, 8, 2, '#f3ead8');
     paint(4, 9, 8, 3, '#b08ad8');
     paint(3, 10, 10, 1, '#b08ad8');
     paint(5, 4, 2, 1, '#d0b0f0');
-  });
-  ICON.b_blue = pixIcon(paint => {
+  },
+  b_blue: paint => {
     paint(2, 7, 12, 6, '#c8884a');
     paint(3, 6, 10, 1, '#d8985a');
     paint(4, 7, 8, 4, '#3a4aa8');
@@ -577,8 +578,8 @@ const BAKE_ITEMS = [
     ])
       paint(x, y, 1, 1, '#7a8aff');
     paint(2, 12, 12, 1, '#a86a30');
-  });
-})();
+  },
+});
 function drawBakerPortrait(canvas) {
   const context = canvas.getContext('2d');
   canvas.width = 32;
