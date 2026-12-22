@@ -2027,67 +2027,83 @@ function drawTiles(view) {
       const i = tileIndex(x, y),
         tile = grid[i];
       if (!IS_SOLID[tile]) continue;
-      const textures =
-          BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tile] || TILE_TEXTURES[tile],
-        tileHash = hash(x, y);
-      ctx.drawImage(
-        tile === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : textures[tileHash % textures.length],
-        x * TILE_SIZE,
-        y * TILE_SIZE
-      );
-      if (tile === DIRT || tile === STONE || tile === GRANITE || tile === SAND) {
-        const shade =
-          (((hash(x >> 2, y >> 2) >>> 3) % 7) - 3) * 0.024 + (((tileHash >>> 20) % 5) - 2) * 0.012;
-        if (shade) {
-          ctx.fillStyle =
-            shade > 0 ? `rgba(255,240,220,${shade.toFixed(3)})` : `rgba(0,0,0,${(-shade).toFixed(3)})`;
-          ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-        }
-      }
-      if (!isSolid(x, y - 1) && !IS_LIQUID[tileAt(x, y - 1)]) {
-        const soil = tile === DIRT || tile === STONE || tile === GRANITE;
-        if (biome === 'moss' && soil) ctx.drawImage(MOSSB[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'shroom' && soil)
-          ctx.drawImage(MYCELIUM_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'cold' && (tile === DIRT || tile === STONE || tile === GRANITE))
-          ctx.drawImage(SNOW_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (biome === 'hot' && tile === DIRT)
-          ctx.drawImage(ASH_TEXTURES[hash(y, x) & 3], x * TILE_SIZE, y * TILE_SIZE);
-        else if (tile === DIRT)
-          ctx.drawImage(
-            isSky(x, y - 1) ? GRASS[hash(y, x) & 3] : MOSS_TEXTURES[hash(y, x) & 3],
-            x * TILE_SIZE,
-            y * TILE_SIZE
-          );
-      }
-      if (!isSolid(x, y - 1)) {
-        ctx.fillStyle = 'rgba(255,255,255,.07)';
-        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, 1);
-      }
-      if (!isSolid(x, y + 1)) {
-        ctx.fillStyle = 'rgba(0,0,0,.32)';
-        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + TILE_SIZE - 2, TILE_SIZE, 2);
-      }
-      if (tile === TRAP_LEFT || tile === TRAP_RIGHT) {
-        const link = links.find(link => link.tx === x && link.ty === y);
-        if (link && link.spent) {
-          ctx.fillStyle = 'rgba(0,0,0,.45)';
-          ctx.fillRect(x * TILE_SIZE + (tile === TRAP_LEFT ? 0 : 12), y * TILE_SIZE + 6, 4, 4);
-        }
-      }
-      if (tile === PRESSURE_PLATE) {
-        const link = links.find(link => link.px === x && link.py === y);
-        if (link && (link.pressed || link.anim > 0)) {
-          ctx.fillStyle = 'rgba(0,0,0,.35)';
-          ctx.fillRect(x * TILE_SIZE + 2, y * TILE_SIZE, 12, 2);
-        }
-      }
-      const damage = tileDamage[i];
-      if (damage > 0 && isFinite(TILE_HP[tile])) {
-        const crackStage = Math.min(2, Math.floor((damage / TILE_HP[tile]) * 3));
-        ctx.drawImage(CRACK[crackStage], x * TILE_SIZE, y * TILE_SIZE);
-      }
+      const tileHash = hash(x, y);
+      drawTileTexture(x, y, i, tile, tileHash);
+      if (tile === DIRT || tile === STONE || tile === GRANITE || tile === SAND)
+        shadeEarthTile(x, y, tileHash);
+      if (!isSolid(x, y - 1) && !IS_LIQUID[tileAt(x, y - 1)]) drawTileCover(x, y, tile);
+      drawTileEdges(x, y);
+      drawTrapState(x, y, tile);
+      drawTileCracks(x, y, i, tile);
     }
+}
+// The tile's texture: the biome's own (or the other side's, where it seeps in) when it has one,
+// a texture variant picked by the tile's hash, and a diamond in its gem type's colour.
+function drawTileTexture(x, y, i, tile, tileHash) {
+  const textures =
+    BIOME_TILE_TEXTURES[horrorOn() || corruptAt(i) ? 'void' : biome][tile] || TILE_TEXTURES[tile];
+  ctx.drawImage(
+    tile === DIAMOND ? TILE_TEXTURES[DIAMOND][gemTypeAt(x, y)] : textures[tileHash % textures.length],
+    x * TILE_SIZE,
+    y * TILE_SIZE
+  );
+}
+// Earth is lightened or darkened a little, in patches of 4×4 tiles plus a touch per tile, so
+// large areas do not look tiled.
+function shadeEarthTile(x, y, tileHash) {
+  const shade = (((hash(x >> 2, y >> 2) >>> 3) % 7) - 3) * 0.024 + (((tileHash >>> 20) % 5) - 2) * 0.012;
+  if (!shade) return;
+  ctx.fillStyle = shade > 0 ? `rgba(255,240,220,${shade.toFixed(3)})` : `rgba(0,0,0,${(-shade).toFixed(3)})`;
+  ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+}
+// What grows or lies on a tile open to the air above: moss, mycelium, snow or ash by biome,
+// otherwise grass under the sky or moss in the caves on dirt.
+function drawTileCover(x, y, tile) {
+  const soil = tile === DIRT || tile === STONE || tile === GRANITE,
+    variant = hash(y, x) & 3;
+  let cover = null;
+  if (biome === 'moss' && soil) cover = MOSSB[variant];
+  else if (biome === 'shroom' && soil) cover = MYCELIUM_TEXTURES[variant];
+  else if (biome === 'cold' && soil) cover = SNOW_TEXTURES[variant];
+  else if (biome === 'hot' && tile === DIRT) cover = ASH_TEXTURES[variant];
+  else if (tile === DIRT) cover = isSky(x, y - 1) ? GRASS[variant] : MOSS_TEXTURES[variant];
+  if (cover) ctx.drawImage(cover, x * TILE_SIZE, y * TILE_SIZE);
+}
+// A light top edge where the tile is open above and a shadow where it is open below.
+function drawTileEdges(x, y) {
+  if (!isSolid(x, y - 1)) {
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, 1);
+  }
+  if (!isSolid(x, y + 1)) {
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE + TILE_SIZE - 2, TILE_SIZE, 2);
+  }
+}
+// A spent arrow trap shows its empty hole, and a pressure plate sinks while pressed.
+function drawTrapState(x, y, tile) {
+  if (tile === TRAP_LEFT || tile === TRAP_RIGHT) {
+    const link = links.find(link => link.tx === x && link.ty === y);
+    if (link && link.spent) {
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillRect(x * TILE_SIZE + (tile === TRAP_LEFT ? 0 : 12), y * TILE_SIZE + 6, 4, 4);
+    }
+  }
+  if (tile === PRESSURE_PLATE) {
+    const link = links.find(link => link.px === x && link.py === y);
+    if (link && (link.pressed || link.anim > 0)) {
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.fillRect(x * TILE_SIZE + 2, y * TILE_SIZE, 12, 2);
+    }
+  }
+}
+// Cracks in three stages as digging damage builds up on a breakable tile.
+function drawTileCracks(x, y, i, tile) {
+  const damage = tileDamage[i];
+  if (damage > 0 && isFinite(TILE_HP[tile])) {
+    const crackStage = Math.min(2, Math.floor((damage / TILE_HP[tile]) * 3));
+    ctx.drawImage(CRACK[crackStage], x * TILE_SIZE, y * TILE_SIZE);
+  }
 }
 // Spider webs, acid puddles, crates and pots.
 function drawWebsAndProps(view) {
