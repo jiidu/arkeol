@@ -122,8 +122,6 @@ function drawAtmosDeco(deco) {
       fillRect(x + 3, y - 7, 3, 1, '#3a3236');
       return true;
     }
-    case 'amphora':
-      return false;
   }
   return false;
 }

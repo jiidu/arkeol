@@ -1419,7 +1419,7 @@ function drawExpeditionDeco(deco, x, y, variant) {
   }
   return true;
 }
-// Torches, lanterns and candles. Returns false for kinds it does not draw.
+// Torches and lanterns. Returns false for kinds it does not draw.
 function drawLightDeco(deco, x, y, variant) {
   switch (deco.k) {
     case 'ftorch': {
@@ -1469,16 +1469,6 @@ function drawLightDeco(deco, x, y, variant) {
       fillRect(x + 5, y + 5, 1, 6, '#6b3a1e');
       fillRect(x + 9, y + 5, 1, 6, '#6b3a1e');
       fillRect(x + 5, y + 11, 5, 1, '#3a3236');
-      break;
-    }
-    case 'candle': {
-      const flicker = Math.sin(frame * 0.25 + deco.tx * 3);
-      fillRect(x + 6, y + 10, 3, 6, '#d8d0b8');
-      fillRect(x + 5, y + 15, 5, 1, '#8a7a5a');
-      fillRect(x + 7, y + 9, 1, 1, '#2a1e16');
-      fillRect(x + 6 + (flicker > 0.6 ? 1 : 0), y + 6, 2, 3, '#ffb347');
-      fillRect(x + 7, y + 5 + (flicker > 0 ? 1 : 0), 1, 2, '#fff1b0');
-      fillRect(x + 9, y + 12, 1, 3, '#e8e0c8');
       break;
     }
     default:
