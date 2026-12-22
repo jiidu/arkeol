@@ -3039,54 +3039,63 @@ function drawFloatingTexts(view) {
   }
   ctx.globalAlpha = 1;
 }
+// Minimap pixels per tile.
+const MINIMAP_SCALE = 3;
+// Minimap colour of each seen tile kind; other solid tiles are grey, and dirt is green in the moss biome.
+const MINIMAP_TILE_COLORS = {
+  [SAND]: '#b8a070',
+  [AIR]: '#2a2226',
+  [WATER]: '#2a6ab0',
+  [LAVA]: '#e2601e',
+  [ICE]: '#a8d8f0',
+  [GOLD]: '#c9a23a',
+  [DIAMOND]: '#4ad6ee',
+  [SHOP_WALL]: '#c4744a',
+  [BRICK]: '#a8865a',
+  [GLYPH]: '#a8865a',
+  [BEDROCK]: '#141216',
+  [VAULT]: '#3a3e4a',
+  [VAULT_DOOR]: '#c8a030',
+};
+const MINIMAP_SKY_COLOR = '#5a6a8a';
+const MINIMAP_OTHER_COLOR = '#5a5058';
+const MINIMAP_MOSS_DIRT_COLOR = '#3e5a2a';
+// The map: the open sky and every tile seen so far, the door and the traders once seen, and a
+// blinking dot for the player.
 function drawMini() {
   const element = $('mini'),
     context = element.getContext('2d');
-  const scale = 3;
-  element.width = MAP_WIDTH * scale;
-  element.height = MAP_HEIGHT * scale;
+  element.width = MAP_WIDTH * MINIMAP_SCALE;
+  element.height = MAP_HEIGHT * MINIMAP_SCALE;
   context.fillStyle = '#08060a';
   context.fillRect(0, 0, element.width, element.height);
+  drawMiniTiles(context);
+  drawMiniLandmarks(context);
+  context.fillStyle = (frame >> 4) % 2 ? '#fff' : '#f2c84b';
+  context.fillRect(
+    ((player.x + player.w / 2) / TILE_SIZE) * MINIMAP_SCALE - 2,
+    ((player.y + player.h / 2) / TILE_SIZE) * MINIMAP_SCALE - 2,
+    4,
+    4
+  );
+}
+function drawMiniTiles(context) {
   for (let y = 0; y < MAP_HEIGHT; y++)
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = tileIndex(x, y);
-      if (openSkyTiles[i]) {
-        context.fillStyle = '#5a6a8a';
-        context.fillRect(x * scale, y * scale, scale, scale);
-        continue;
-      }
-      if (!seen[i]) continue;
-      const tile = grid[i];
-      context.fillStyle =
-        tile === SAND
-          ? '#b8a070'
-          : tile === AIR
-            ? '#2a2226'
-            : tile === DIRT && biome === 'moss'
-              ? '#3e5a2a'
-              : tile === WATER
-                ? '#2a6ab0'
-                : tile === LAVA
-                  ? '#e2601e'
-                  : tile === ICE
-                    ? '#a8d8f0'
-                    : tile === GOLD
-                      ? '#c9a23a'
-                      : tile === DIAMOND
-                        ? '#4ad6ee'
-                        : tile === SHOP_WALL
-                          ? '#c4744a'
-                          : tile === BRICK || tile === GLYPH
-                            ? '#a8865a'
-                            : tile === BEDROCK
-                              ? '#141216'
-                              : tile === VAULT
-                                ? '#3a3e4a'
-                                : tile === VAULT_DOOR
-                                  ? '#c8a030'
-                                  : '#5a5058';
-      context.fillRect(x * scale, y * scale, scale, scale);
+      if (openSkyTiles[i]) context.fillStyle = MINIMAP_SKY_COLOR;
+      else if (seen[i]) context.fillStyle = minimapTileColor(grid[i]);
+      else continue;
+      context.fillRect(x * MINIMAP_SCALE, y * MINIMAP_SCALE, MINIMAP_SCALE, MINIMAP_SCALE);
     }
+}
+function minimapTileColor(tile) {
+  if (tile === DIRT && biome === 'moss') return MINIMAP_MOSS_DIRT_COLOR;
+  return MINIMAP_TILE_COLORS[tile] || MINIMAP_OTHER_COLOR;
+}
+// The door to the next layer, Reijo's scrap stall and Sabu's shop, each once its spot has been seen.
+function drawMiniLandmarks(context) {
+  const scale = MINIMAP_SCALE;
   if (seen[tileIndex(Math.floor(door.x / TILE_SIZE), Math.floor((door.y + 16) / TILE_SIZE))]) {
     context.fillStyle = '#ffb347';
     context.fillRect((door.x / TILE_SIZE) * scale - 1, (door.y / TILE_SIZE) * scale, scale + 2, scale * 2);
@@ -3099,13 +3108,6 @@ function drawMini() {
     context.fillStyle = '#3d5fb8';
     context.fillRect((shop.x0 + 6) * scale - 2, (shop.y0 + 2) * scale, 6, 6);
   }
-  context.fillStyle = (frame >> 4) % 2 ? '#fff' : '#f2c84b';
-  context.fillRect(
-    ((player.x + player.w / 2) / TILE_SIZE) * scale - 2,
-    ((player.y + player.h / 2) / TILE_SIZE) * scale - 2,
-    4,
-    4
-  );
 }
 function toggleMap() {
   mapOn = !mapOn;
