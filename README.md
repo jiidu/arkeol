@@ -2,7 +2,9 @@
 
 **Play in the browser: https://jiidu.github.io/arkeol/**
 
-Arkeol is an open source 2D digging and exploration game. You play an archaeologist who climbs down
+More games by me: [Jiidu Games](https://jiidu.github.io/games/).
+
+Arkeol is an open source 2D digging and exploration game by JP Hakoluoto. You play an archaeologist who climbs down
 from a quiet camp on the surface through a procedurally generated underground world, one layer at a
 time. Dig through rock, gather gold, gems and relics, avoid what lives in the dark, and find the door
 to the next layer. Earlier expeditions have left notes, photographs and old camps behind, and piece
