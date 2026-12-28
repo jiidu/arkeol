@@ -92,6 +92,10 @@ Done so far:
   the people, the spider and the minimap are lists of named drawing steps. No function in the
   game is longer than about 80 lines, and no drawing function longer than 60.
 
+## Contributing
+
+Ideas, code and media are all welcome! I make my projects in the hope that others will enjoy them and find them useful too, so feel free to join in. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
 ## Licence
 
 © 2026 JP Hakoluoto. Arkeol is free software under the [GNU GPL v3 or later](LICENSE), with an
