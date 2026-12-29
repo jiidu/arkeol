@@ -2,7 +2,7 @@
 
 **Play in the browser: https://jiidu.github.io/arkeol/**
 
-![The archaeologist by a campfire in a mossy cave, with a treasure chest, a ladder and a furnished room below](docs/screenshot.webp)
+![The archaeologist in a mossy cave with a treasure chest, ore, plants and a frog](docs/screenshot.webp)
 
 More games by me: [jiidusoft](https://jiidu.github.io/games/).
 
