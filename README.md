@@ -2,6 +2,8 @@
 
 **Play in the browser: https://jiidu.github.io/arkeol/**
 
+![The archaeologist in a cave with plants, a chest and glowing mushrooms](docs/screenshot.webp)
+
 More games by me: [jiidusoft](https://jiidu.github.io/games/).
 
 Arkeol is an open source 2D digging and exploration game by JP Hakoluoto. You play an archaeologist who climbs down
