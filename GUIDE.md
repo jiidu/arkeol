@@ -1,6 +1,6 @@
 # Arkeol – Player's Guide
 
-*Version 0.3.5 · Arkeol by JP Hakoluoto · Spoiler-free*
+*Version 0.3.5 · Spoiler-free*
 
 Arkeol is an open source browser game about digging. You play an archaeologist who climbs down through a
 procedurally generated underground world, one layer at a time. Each layer is new: dig, gather treasure and

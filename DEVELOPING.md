@@ -1,6 +1,6 @@
 # Developing Arkeol
 
-*Version 0.3.5 · Arkeol by JP Hakoluoto · GPL-3.0-or-later with an attribution term (see `LICENSE` and `NOTICE`)*
+*Version 0.3.5 · GPL-3.0-or-later with an attribution term (see `LICENSE` and `NOTICE`)*
 
 This document is for people who want to read, modify or extend the code. It describes the architecture,
 conventions and the usual extension points. It does not explain the story or the game's secrets. Where a file
