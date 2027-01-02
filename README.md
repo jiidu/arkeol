@@ -4,7 +4,7 @@
 
 ![The archaeologist in a mossy cave with a treasure chest, ore, plants and a frog](docs/screenshot.webp)
 
-More games by me: [jiidusoft](https://jiidu.github.io/games/).
+More games by me: [Jiidu's Workshop](https://jiidu.github.io/workshop/#games).
 
 Arkeol is an open source 2D digging and exploration game. You play an archaeologist who climbs down
 from a quiet camp on the surface through a procedurally generated underground world, one layer at a
