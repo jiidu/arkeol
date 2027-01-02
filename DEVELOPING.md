@@ -10,7 +10,7 @@ holds that kind of content, it is marked **(contains spoilers)**.
 
 ## Quick start
 
-There is no build step, no package manager and no dependencies.
+There is no build step and there are no dependencies.
 
 1. Clone or unzip the project.
 2. Open `index.html` in a browser, or serve the folder with any static server (for example
@@ -29,6 +29,8 @@ index.html        Page markup: canvas, HUD, menus and every screen (all hidden b
 favicon.svg       16×16 pixel-art icon (pickaxe and gem)
 css/style.css     All styling. Later rules deliberately override earlier ones in places
 js/               Game code, loaded in a fixed order (see below)
+test/             Automated tests, run with `npm test`
+package.json      Only for `npm test`; there are no dependencies
 .prettierrc.json  Formatter settings (Prettier) for js/ and css/
 LICENSE           GNU GPL v3
 NOTICE            Additional attribution term under GPL §7(b)
@@ -311,8 +313,12 @@ For manual testing there is a hidden **debug hall**: start a run, stand at the t
 fresh layer with forced options (`debugOptions.biome`, `debugOptions.era`, `debugOptions.shop`, `debugOptions.junk`, `debugOptions.bake`, `debugOptions.dragon`), so you can
 jump straight to the content you are working on. The other side's door returns you to the hall.
 
-There is no automated test suite in the repository. A practical approach that has worked well during
-development is a headless browser (for example Playwright with Chromium):
+`npm test` runs the automated tests in `test/` (Node.js 22 or newer, nothing to install). `test/game.js` loads the whole
+game into Node with stand-ins for the browser, and the tests build every layer with several seeds, compare the two
+languages and play the first layers for a while. GitHub runs them on every pull request.
+
+They do not see what is drawn. For that, a practical approach has been a headless browser (for example Playwright
+with Chromium):
 
 1. Copy `index.html` to a test page and add a small script after `main.js` that exposes internals, for example:
 
@@ -330,7 +336,7 @@ development is a headless browser (for example Playwright with Chromium):
 
 Before submitting a change:
 
-- Run `node --check` on every file in `js/`.
+- Run `npm test`.
 - Run `npx prettier@3 --check .` and fix anything it reports.
 - Play at least a few layers of each kind.
 - Test both languages.
